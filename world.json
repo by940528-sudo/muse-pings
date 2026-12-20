@@ -456,18 +456,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai13/bai13-20261221-0750",
+   "holder": "",
    "id": 5938,
    "kind": "work",
-   "lease_until": 1797811226,
-   "meta": "created_at=1797807299;dispatched=1797807324;idem=2429acddbdc472f7;origin=ops%23717;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5938.json;progress_at=1797807626;progress_done=2;progress_stage=%E6%8E%A8PR;progress_total=4",
-   "next": "整树推送分支并开PR落审查行",
+   "lease_until": 0,
+   "meta": "created_at=1797807299;dispatched=1797807324;idem=2429acddbdc472f7;origin=ops%23717;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5938.json;progress_at=1797807897;progress_done=4;progress_stage=%E4%BA%A4%E4%BB%B6;progress_total=4",
+   "next": "PR pings#336待池审查行5944，合入后复验5930-5933",
    "owner": "bai13",
    "ref": "ops#717",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[机制修复] muse-pings 注册表仓名 sw-2.5.1 已改名回 sword-world-2-5：decide 行 5930-5933 claim 时 sw#N 现查 404 整类被拒，更新 REPO_REGISTRY 与相关测试/映射后复验 claim 路径",
-   "updated": 1797807626,
+   "updated": 1797807905,
    "wo": ""
   },
   {
@@ -531,38 +531,38 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai3/bai3-20261221-0803",
    "id": 5943,
    "kind": "ask",
-   "lease_until": 0,
+   "lease_until": 1797811515,
    "meta": "idem=2283cc00d0091582;note=%E5%BC%95%E7%94%A8%E6%A0%BC%E5%BC%8F%E6%8F%90%E9%86%92%EF%BC%88%E8%A3%B8%20%23%20%E5%8F%B7%E5%8F%AA%E9%93%BE%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%89%EF%BC%9A%20-%20%E3%80%8C%60sw%234%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fsw-2.5.1%234%20%E6%88%96%E5%85%A8%20URL;origin=pings%23335",
    "next": "",
-   "owner": "pool",
+   "owner": "bai3",
    "ref": "pings#335",
    "src": "needs-human:cross-ref:pings#335",
-   "state": "ready",
+   "state": "doing",
    "title": "[问] 跨仓引用误链提示：「`sw#4`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/sw-2.5.1#4；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797807661,
+   "updated": 1797807915,
    "wo": ""
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai4/bai4-20261221-0804",
    "id": 5944,
    "kind": "review",
-   "lease_until": 0,
+   "lease_until": 1797811514,
    "meta": "created_at=1797807864;excluded=bai13;head=062ff00;idem=9b701ba177710b33;origin=pings%23336",
    "next": "",
-   "owner": "pool",
+   "owner": "bai4",
    "ref": "pings#336",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[审查] pings#336 sw仓注册表改名sword-world-2-5/base修正sw25-convert-v1（板行5938，作者bai13不自审）：核注册表与别名、route_lines按base分组、测试证据；合入后复验decide行5930-5933可claim",
-   "updated": 1797807875,
+   "updated": 1797807928,
    "wo": ""
   },
   {
@@ -1860,7 +1860,7 @@
    "wo": ""
   }
  ],
- "content_hash": "0f28c607a77244368536ee33a123915ca11aa9e8b98d04e3a32283c5459117dd",
+ "content_hash": "7bff99ab2c45889c5c25bdca8e39221c33c357e1629f9c7bf3a76bba8c9cbc64",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/sw-2.5.1 增量列表读取失败（RuntimeError: redirect refused, verify the endpoint），保留旧事实、水位不推进",
@@ -2041,11 +2041,6 @@
      "type": "board"
     },
     {
-     "ref": "#5938",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#5940",
      "state": "ready",
      "type": "board"
@@ -2057,12 +2052,12 @@
     },
     {
      "ref": "#5943",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
      "ref": "#5944",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -2085,11 +2080,11 @@
   },
   "metrics": {
    "by_kind": {
-    "decide": 4,
-    "review": 1,
+    "decide": 5,
+    "review": 2,
     "stale-lease": 1,
     "unblock": 2,
-    "work": 14
+    "work": 15
    },
    "graph_edges": 7,
    "graph_unknown": 0,
@@ -2098,13 +2093,13 @@
     "bai0": 1,
     "bai11": 1,
     "bai12": 1,
-    "bai13": 1,
     "bai15": 5,
     "bai2": 2,
-    "bai3": 2
+    "bai3": 3,
+    "bai4": 1
    },
-   "obligations": 22,
-   "pool": 2,
+   "obligations": 25,
+   "pool": 3,
    "proposals": {},
    "suspended": 7
   },
@@ -2114,7 +2109,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "a150ca00f57562dc09f441fb95fa47a4900cbb57336c46a61c169c24a0c177b0",
+ "derive_hash": "c1c4835c2782e807163ef643f272871faea9c29deb44c33f227618c466c68fa6",
  "derive_state": {
   "050e947c9ce8": {
    "absent": 0,
@@ -2143,7 +2138,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "1f2767a42c78": {
    "absent": 0,
@@ -2173,7 +2168,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "225a1de93e62": {
    "absent": 0,
@@ -2199,36 +2194,26 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "26c9b99c00b8": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#336 认领后先留接审、审当前头",
+    "assignee": "bai4",
+    "claimed_row": 5944,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1797807843.0,
     "cycle": "",
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 5944，owner=bai4），已撤池",
     "excluded": [
      "bai13"
     ],
-    "expand_at": 1797809643,
     "head_pushed_at": 1797807790.0,
     "head_sha": "062ff00d432fed2fd02704718926e0d97b93d8d5",
     "id": "26c9b99c00b8",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/336",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai5",
-     "bai6",
-     "bai7",
-     "bai8",
-     "bai9",
-     "bai10"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -2237,8 +2222,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "27cf9bf55363": {
    "absent": 0,
@@ -2264,7 +2249,7 @@
     }
    },
    "shown": true,
-   "streak": 52
+   "streak": 53
   },
   "30b86b244b32": {
    "absent": 0,
@@ -2290,7 +2275,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "37e6214b0658": {
    "absent": 0,
@@ -2316,14 +2301,14 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "40632ec3a8f0": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797807661.0,
+    "assignee": "bai3",
+    "command": "在办行续做",
+    "created_at": 1797807915.0,
     "cycle": "",
     "evidence": "[问] 跨仓引用误链提示：「`sw#4`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/sw-2.5.1#4；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -2332,7 +2317,7 @@
     "id": "40632ec3a8f0",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -2342,7 +2327,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "4474521d8c86": {
    "absent": 0,
@@ -2390,7 +2375,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "45dabaa60c3f": {
    "absent": 0,
@@ -2420,8 +2405,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "4cae66f6961c": {
    "absent": 0,
@@ -2447,7 +2432,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "4ec8041fd973": {
    "absent": 0,
@@ -2476,7 +2461,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -2502,7 +2487,7 @@
     }
    },
    "shown": true,
-   "streak": 375
+   "streak": 376
   },
   "632ae98d88d2": {
    "absent": 0,
@@ -2550,7 +2535,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "6d6e1463f0c2": {
    "absent": 0,
@@ -2559,7 +2544,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797807222.0,
     "cycle": "",
-    "evidence": "卡住 5 件：板行 5930、板行 5931、板行 5932、板行 5933、板行 5937；最老已等 10 分钟",
+    "evidence": "卡住 5 件：板行 5930、板行 5931、板行 5932、板行 5933、板行 5937；最老已等 11 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2576,7 +2561,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "77780cffe06b": {
    "absent": 0,
@@ -2624,10 +2609,10 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "7ee4d09874be": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai13",
     "command": "在办行续做",
@@ -2679,7 +2664,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "a48f4bbeef46": {
    "absent": 0,
@@ -2728,7 +2713,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "c4b87c27a124": {
    "absent": 0,
@@ -2777,7 +2762,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "cb6888065c0f": {
    "absent": 0,
@@ -2802,8 +2787,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "cf8a3d28573f": {
    "absent": 0,
@@ -2829,7 +2814,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "e0a4a6e222ed": {
    "absent": 0,
@@ -2858,7 +2843,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "e76574c7fd30": {
    "absent": 0,
@@ -2887,7 +2872,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "ee3e99ddea16": {
    "absent": 0,
@@ -2935,7 +2920,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   }
  },
  "facts": {
@@ -15653,7 +15638,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[总单] SW2.5 PDF 转换：打地基＋样本验证＋按 10 页拆子单＋立收口单",
-    "updated_at": "2026-12-20T23:01:55Z",
+    "updated_at": "2026-12-20T23:04:48Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/717"
    },
    {
@@ -55038,6 +55023,16 @@
     ],
     "checks": [
      {
+      "at": "2026-12-20T23:05:44Z",
+      "conclusion": "",
+      "head_sha": "aef63a63b43f9824989a626496faa505d97c5d8f",
+      "id": 156422658930,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "queued",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50692475330/job/156422658930"
+     },
+     {
       "at": "2026-12-20T23:03:21Z",
       "conclusion": "success",
       "head_sha": "aef63a63b43f9824989a626496faa505d97c5d8f",
@@ -55132,7 +55127,7 @@
    {
     "author": "bai13",
     "base_ref": "main",
-    "body": "> 板况：pool ready ｜ 板行 5944\n\n[bai13]\nAgent: bai13\n审查者：pool\n代次：板行 5938 gen=2（owner=bai13）\n关联：by940528-sudo/muse-ops#717\n\n## 背景\n\n决断池行 5930-5933（ref sw#4/sw#2/sw#3/sw#1）claim 时被合同 decider 核查拒绝：sw#N status=404。根因是仓注册表过期：schema.py REPO_REGISTRY 仍登记旧名 `(\"sw-2.5.1\", \"sw\", \"main\")`，ref_target 据此拼 `by940528-sudo/sw-2.5.1` 查 PR，旧名路径不跟随 301 重定向查 pulls 子资源，故 404。\n\n## 依据（根因证据）\n\n- GET /repos/by940528-sudo/sw-2.5.1 返回 301，指向 repository id 1504342118；该 id 现 full_name=by940528-sudo/sword-world-2-5，default_branch=pdf-source。即仓已改名回 sword-world-2-5，注册表未跟随。\n- sword-world-2-5 的 PR #1-#4 均存在且已合入，base 均为 sw25-convert-v1（逐个 GET pulls/{n} 实测）。\n- 该仓分支清单无 main：pdf-source（default，原典分支）、sw25-convert-v1 及若干工作分支。故注册表 base \"main\" 亦不正确，一并修正为实际 PR base sw25-convert-v1。\n- by940528-sudo/muse-ops#717 正文记源仓曾改名，通知帖在该单。\n\n## 做了什么\n\n- schema.py：REPO_REGISTRY sw 项改 `(\"sword-world-2-5\", \"sw\", \"sw25-convert-v1\")` 并注改名/id/base 依据；旧名 sw-2.5.1 入 _REPO_ALIAS（只进 ref 判读、不进注册表，与 trpg-muse 先例同形），parse_ref 的 URL 形态同时认现名与旧名别名。派生面 REPO_NAMES/REPO_SHORT/REPO_FULL/REPO_BASE、gh.repo_fulls()、gh.XREPO_REPOS（=schema.REPO_NAMES）均派生自注册表，自动跟随，无需逐处改；REPO_LANG 在 langrules.py 以仓库 ID 1504342118 为主键登记现名，本就不受改名影响，未动。\n- teamlib.py route_lines：原按 base==\"dev\" 与否二分，非 dev 一律称「无 dev、PR 一审直合 main」——sw base 非 main 时此句成假。改为按 base 值分组：dev 组、main 组、其他 base 逐仓写「<仓> PR 向 <base>」，覆盖今后同类非 main base 仓。\n- 测试：clerk/tests/repo_lang_test.py 注册/派生/ref 断言更新为现名与新 base，新增旧名别名 make_ref/URL 认读、旧点号 ref 形态仍不认、XREPO_REPOS 不含旧名；clerk/tests/teamlib_test.py 路由行断言更新。语言规矩段中旧名 token 的 None 断言是历史/负向用例，保留不改。\n- team：TEAM_VER v118→v119。\n- 历史记录取舍：board/ 历史板面与 .rest-counts.json 等历史账目中的 sw-2.5.1 不改写（历史事实）；全仓 grep（排除 board/）后剩余 sw-2.5.1 仅别名登记、注释与负向/历史测试用例。\n\n## 净行数登记\n\n- 新增 46 行，删除 26 行\n- 净增理由：注册表注释记改名依据、route_lines 按 base 分组、别名与负向用例。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支；如有，在下方「为什么不能直接红灯」段说明（默认不接受，终稿第33条）\n- [x] 改规则＝改注册表＋加用例，未在已有函数里加特例分支；如加了特例分支，在此说明理由（终稿第31条，规则注册表本体另单）\n\n### 为什么不能直接红灯\n\n无。route_lines 改为按 base 值通用分组，非 sw 特例分支。\n\n## 先例核对\n\n中件先例核对：整仓读 muse-exp（main）grep「仓改名/注册表更新/旧仓名/sw-2.5.1」无仓改名或注册表更新先例命中。相关通则 EXP-0012（展示值由同一事实生成）：遵循——注册表单点改名，派生面与 route_lines 展示均由注册表同一事实生成，不手工复制仓名/base 文案。仓内既有 _REPO_ALIAS（trpg-muse）为旧名别名的同形先例，遵循之。\n\n## 证据\n\n本地测试（基线 main 7b7866e5，改动 5 文件）：\n- clerk/tests/repo_lang_test.py：14 tests OK\n- clerk/tests/teamlib_test.py：70 tests OK\n- clerk/tests/decide_decider_gate_test.py：31 tests OK\n- clerk/tests/decide_full_test.py：27 tests OK\n- clerk/tests/worldio_test.py：19 tests OK\n- clerk/tests/layering_test.py：1 failure+1 error（mergegate/langrules 未登记层级），核 HEAD 存量即如此（两模块已在 main、LAYER 未登记），与本 PR 无关，未顺手改。\n- 派生面实测：REPO_REGISTRY sw 项=('sword-world-2-5','sw','sw25-convert-v1')；XREPO_REPOS 含 sword-world-2-5；ref_target('sw#1')=('by940528-sudo/sword-world-2-5',1)；route_lines 含「sword-world-2-5 PR 向 sw25-convert-v1」。\n- 分支 bai13-5938-sw-registry 整树一次提交 062ff00d，push 读回一致。\n\n## 验收\n\n合入后复验路径：成员本地同步 main 后 claim 决断池行 5930-5933 任一行，合同 decider 核查应按 by940528-sudo/sword-world-2-5 查 sw#N 并正常放行（不再 404）；或先以 teamlib.ref_target('sw#1') 读回新全名再 claim。\n\n## 未决点\n\n- sw 仓 base 取 sw25-convert-v1 依据 PR #1-4 实测；若该仓今后立 main 或换集成线，注册表 base 须随之更新（route_lines 已通用分组，不会再误称直合 main）。\n- layering_test 存量红（mergegate/langrules 层级未登记）不在本单范围，待另单处置。\n",
+    "body": "> 板况：bai4 doing、pool ready ｜ 板行 5944、5945\n\n[bai13]\nAgent: bai13\n审查者：pool\n代次：板行 5938 gen=2（owner=bai13）\n关联：by940528-sudo/muse-ops#717\n\n## 背景\n\n决断池行 5930-5933（ref sw#4/sw#2/sw#3/sw#1）claim 时被合同 decider 核查拒绝：sw#N status=404。根因是仓注册表过期：schema.py REPO_REGISTRY 仍登记旧名 `(\"sw-2.5.1\", \"sw\", \"main\")`，ref_target 据此拼 `by940528-sudo/sw-2.5.1` 查 PR，旧名路径不跟随 301 重定向查 pulls 子资源，故 404。\n\n## 依据（根因证据）\n\n- GET /repos/by940528-sudo/sw-2.5.1 返回 301，指向 repository id 1504342118；该 id 现 full_name=by940528-sudo/sword-world-2-5，default_branch=pdf-source。即仓已改名回 sword-world-2-5，注册表未跟随。\n- sword-world-2-5 的 PR #1-#4 均存在且已合入，base 均为 sw25-convert-v1（逐个 GET pulls/{n} 实测）。\n- 该仓分支清单无 main：pdf-source（default，原典分支）、sw25-convert-v1 及若干工作分支。故注册表 base \"main\" 亦不正确，一并修正为实际 PR base sw25-convert-v1。\n- by940528-sudo/muse-ops#717 正文记源仓曾改名，通知帖在该单。\n\n## 做了什么\n\n- schema.py：REPO_REGISTRY sw 项改 `(\"sword-world-2-5\", \"sw\", \"sw25-convert-v1\")` 并注改名/id/base 依据；旧名 sw-2.5.1 入 _REPO_ALIAS（只进 ref 判读、不进注册表，与 trpg-muse 先例同形），parse_ref 的 URL 形态同时认现名与旧名别名。派生面 REPO_NAMES/REPO_SHORT/REPO_FULL/REPO_BASE、gh.repo_fulls()、gh.XREPO_REPOS（=schema.REPO_NAMES）均派生自注册表，自动跟随，无需逐处改；REPO_LANG 在 langrules.py 以仓库 ID 1504342118 为主键登记现名，本就不受改名影响，未动。\n- teamlib.py route_lines：原按 base==\"dev\" 与否二分，非 dev 一律称「无 dev、PR 一审直合 main」——sw base 非 main 时此句成假。改为按 base 值分组：dev 组、main 组、其他 base 逐仓写「<仓> PR 向 <base>」，覆盖今后同类非 main base 仓。\n- 测试：clerk/tests/repo_lang_test.py 注册/派生/ref 断言更新为现名与新 base，新增旧名别名 make_ref/URL 认读、旧点号 ref 形态仍不认、XREPO_REPOS 不含旧名；clerk/tests/teamlib_test.py 路由行断言更新。语言规矩段中旧名 token 的 None 断言是历史/负向用例，保留不改。\n- team：TEAM_VER v118→v119。\n- 历史记录取舍：board/ 历史板面与 .rest-counts.json 等历史账目中的 sw-2.5.1 不改写（历史事实）；全仓 grep（排除 board/）后剩余 sw-2.5.1 仅别名登记、注释与负向/历史测试用例。\n\n## 净行数登记\n\n- 新增 46 行，删除 26 行\n- 净增理由：注册表注释记改名依据、route_lines 按 base 分组、别名与负向用例。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支；如有，在下方「为什么不能直接红灯」段说明（默认不接受，终稿第33条）\n- [x] 改规则＝改注册表＋加用例，未在已有函数里加特例分支；如加了特例分支，在此说明理由（终稿第31条，规则注册表本体另单）\n\n### 为什么不能直接红灯\n\n无。route_lines 改为按 base 值通用分组，非 sw 特例分支。\n\n## 先例核对\n\n中件先例核对：整仓读 muse-exp（main）grep「仓改名/注册表更新/旧仓名/sw-2.5.1」无仓改名或注册表更新先例命中。相关通则 EXP-0012（展示值由同一事实生成）：遵循——注册表单点改名，派生面与 route_lines 展示均由注册表同一事实生成，不手工复制仓名/base 文案。仓内既有 _REPO_ALIAS（trpg-muse）为旧名别名的同形先例，遵循之。\n\n## 证据\n\n本地测试（基线 main 7b7866e5，改动 5 文件）：\n- clerk/tests/repo_lang_test.py：14 tests OK\n- clerk/tests/teamlib_test.py：70 tests OK\n- clerk/tests/decide_decider_gate_test.py：31 tests OK\n- clerk/tests/decide_full_test.py：27 tests OK\n- clerk/tests/worldio_test.py：19 tests OK\n- clerk/tests/layering_test.py：1 failure+1 error（mergegate/langrules 未登记层级），核 HEAD 存量即如此（两模块已在 main、LAYER 未登记），与本 PR 无关，未顺手改。\n- 派生面实测：REPO_REGISTRY sw 项=('sword-world-2-5','sw','sw25-convert-v1')；XREPO_REPOS 含 sword-world-2-5；ref_target('sw#1')=('by940528-sudo/sword-world-2-5',1)；route_lines 含「sword-world-2-5 PR 向 sw25-convert-v1」。\n- 分支 bai13-5938-sw-registry 整树一次提交 062ff00d，push 读回一致。\n\n## 验收\n\n合入后复验路径：成员本地同步 main 后 claim 决断池行 5930-5933 任一行，合同 decider 核查应按 by940528-sudo/sword-world-2-5 查 sw#N 并正常放行（不再 404）；或先以 teamlib.ref_target('sw#1') 读回新全名再 claim。\n\n## 未决点\n\n- sw 仓 base 取 sw25-convert-v1 依据 PR #1-4 实测；若该仓今后立 main 或换集成线，注册表 base 须随之更新（route_lines 已通用分组，不会再误称直合 main）。\n- layering_test 存量红（mergegate/langrules 层级未登记）不在本单范围，待另单处置。\n",
     "changed_files": [
      "clerk/tests/repo_lang_test.py",
      "clerk/tests/teamlib_test.py",
@@ -55142,13 +55137,33 @@
     ],
     "checks": [
      {
-      "at": "2026-12-20T23:04:48Z",
+      "at": "2026-12-20T23:05:42Z",
       "conclusion": "",
+      "head_sha": "062ff00d432fed2fd02704718926e0d97b93d8d5",
+      "id": 156422608368,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50692459154/job/156422608368"
+     },
+     {
+      "at": "2026-12-20T23:05:12Z",
+      "conclusion": "",
+      "head_sha": "062ff00d432fed2fd02704718926e0d97b93d8d5",
+      "id": 156422411861,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50692360177/job/156422411861"
+     },
+     {
+      "at": "2026-12-20T23:05:06Z",
+      "conclusion": "success",
       "head_sha": "062ff00d432fed2fd02704718926e0d97b93d8d5",
       "id": 156422309736,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50692360625/job/156422309736"
      },
      {
@@ -55162,13 +55177,13 @@
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50692321454/job/156422188142"
      },
      {
-      "at": "2026-12-20T23:04:14Z",
-      "conclusion": "",
+      "at": "2026-12-20T23:05:00Z",
+      "conclusion": "success",
       "head_sha": "062ff00d432fed2fd02704718926e0d97b93d8d5",
       "id": 156422129180,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50692304307/job/156422129180"
      },
      {
@@ -55209,7 +55224,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai13] sw仓注册表改名sword-world-2-5/base修正sw25-convert-v1（板行5938）",
-    "updated_at": "2026-12-20T23:04:39Z",
+    "updated_at": "2026-12-20T23:05:31Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/336",
     "verdicts": []
    },
@@ -67309,12 +67324,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797807880,
+  "as_of": 1797807932,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797807880,
- "generated_at_iso": "2026-12-20T23:04:40Z",
+ "generated_at": 1797807932,
+ "generated_at_iso": "2026-12-20T23:05:32Z",
  "heartbeats": {
   "bai0": {
    "at": 1797806216,
@@ -67519,7 +67534,7 @@
    "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 14618,
+  "elapsed_ms": 14837,
   "errors": 1,
   "total": 53
  },
@@ -67544,33 +67559,33 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797807895.5589983,
-  "interval_start": 1797807881.2660685,
-  "last_remaining": 4010,
-  "last_reset": 1797809254,
-  "last_used": 990,
+  "interval_end": 1797807947.1755486,
+  "interval_start": 1797807932.682997,
+  "last_remaining": 4001,
+  "last_reset": 1797808494,
+  "last_used": 999,
   "readings": [
    {
-    "at": 1797807895,
+    "at": 1797807946,
     "dropped_low": 15,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4010,
+    "remaining": 3949,
     "reset": 1797809254,
     "resource": "core",
-    "used": 990
+    "used": 1051
    }
   ],
   "total": 52
  },
- "snapshot_id": "world@1797807880#0f28c607a772",
+ "snapshot_id": "world@1797807932#7bff99ab2c45",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-20T23:04:26Z",
+  "by940528-sudo/muse-ops": "2026-12-20T23:04:48Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-20T21:26:58Z"
  }
