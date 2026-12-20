@@ -1,24 +1,12 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 05:29 JST（epoch 1797798548）
+- 生成：2026-12-21 05:31 JST（epoch 1797798687）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：5（used 344→349，remaining 4651）
-- 卡住 60 项（blocker_idle×29、stale_unblocked×31）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：4（used 386→390，remaining 4610）
+- 卡住 48 项（blocker_idle×23、stale_unblocked×25）
 
-## 卡住 60 项
+## 卡住 48 项
 
-- [stale_unblocked] 板行 5644 （ops#762）#5644（owner pool）无未满足前置，静默起算=1797790834（max(updated=1797790834, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 5645 （ops#763）#5645（owner pool）无未满足前置，静默起算=1797790846（max(updated=1797790846, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 5646 （ops#764）#5646（owner pool）无未满足前置，静默起算=1797790857（max(updated=1797790857, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 5647 （ops#765）#5647（owner pool）无未满足前置，静默起算=1797790867（max(updated=1797790867, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 5649 （ops#766）#5649（owner pool）无未满足前置，静默起算=1797790879（max(updated=1797790879, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [stale_unblocked] 板行 5650 （ops#767）#5650（owner pool）无未满足前置，静默起算=1797790890（max(updated=1797790890, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
 - [stale_unblocked] 板行 5651 （ops#768）#5651（owner pool）无未满足前置，静默起算=1797790901（max(updated=1797790901, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
 - [stale_unblocked] 板行 5652 （ops#769）#5652（owner pool）无未满足前置，静默起算=1797790912（max(updated=1797790912, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
@@ -69,68 +57,56 @@
   - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
 - [stale_unblocked] 板行 5695 （ops#723）#5695（owner pool）无未满足前置，静默起算=1797793123（max(updated=1797793123, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5644（owner pool，ready）已 123 分钟，#5644 自 updated 起静默 128 分钟（owner pool）
-  - 建议：催 pool 推进或收口 #5644（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5645（owner pool，ready）已 123 分钟，#5645 自 updated 起静默 128 分钟（owner pool）
-  - 建议：催 pool 推进或收口 #5645（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5646（owner pool，ready）已 123 分钟，#5646 自 updated 起静默 128 分钟（owner pool）
-  - 建议：催 pool 推进或收口 #5646（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5647（owner pool，ready）已 123 分钟，#5647 自 updated 起静默 128 分钟（owner pool）
-  - 建议：催 pool 推进或收口 #5647（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5649（owner pool，ready）已 123 分钟，#5649 自 updated 起静默 128 分钟（owner pool）
-  - 建议：催 pool 推进或收口 #5649（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5650（owner pool，ready）已 123 分钟，#5650 自 updated 起静默 127 分钟（owner pool）
-  - 建议：催 pool 推进或收口 #5650（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5651（owner pool，ready）已 123 分钟，#5651 自 updated 起静默 127 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5651（owner pool，ready）已 125 分钟，#5651 自 updated 起静默 130 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5651（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5652（owner pool，ready）已 123 分钟，#5652 自 updated 起静默 127 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5652（owner pool，ready）已 125 分钟，#5652 自 updated 起静默 129 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5652（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5653（owner pool，ready）已 123 分钟，#5653 自 updated 起静默 127 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5653（owner pool，ready）已 125 分钟，#5653 自 updated 起静默 129 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5653（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5654（owner pool，ready）已 123 分钟，#5654 自 updated 起静默 127 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5654（owner pool，ready）已 125 分钟，#5654 自 updated 起静默 129 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5654（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5655（owner pool，ready）已 123 分钟，#5655 自 updated 起静默 126 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5655（owner pool，ready）已 125 分钟，#5655 自 updated 起静默 129 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5655（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5656（owner pool，ready）已 123 分钟，#5656 自 updated 起静默 126 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5656（owner pool，ready）已 125 分钟，#5656 自 updated 起静默 129 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5656（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5657（owner pool，ready）已 123 分钟，#5657 自 updated 起静默 126 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5657（owner pool，ready）已 125 分钟，#5657 自 updated 起静默 128 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5657（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5658（owner pool，ready）已 123 分钟，#5658 自 updated 起静默 126 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5658（owner pool，ready）已 125 分钟，#5658 自 updated 起静默 128 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5658（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5659（owner pool，ready）已 123 分钟，#5659 自 updated 起静默 126 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5659（owner pool，ready）已 125 分钟，#5659 自 updated 起静默 128 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5659（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5660（owner pool，ready）已 123 分钟，#5660 自 updated 起静默 125 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5660（owner pool，ready）已 125 分钟，#5660 自 updated 起静默 128 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5660（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5661（owner pool，ready）已 123 分钟，#5661 自 updated 起静默 125 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5661（owner pool，ready）已 125 分钟，#5661 自 updated 起静默 128 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5661（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5662（owner pool，ready）已 123 分钟，#5662 自 updated 起静默 125 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5662（owner pool，ready）已 125 分钟，#5662 自 updated 起静默 127 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5662（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5663（owner pool，ready）已 123 分钟，#5663 自 updated 起静默 125 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5663（owner pool，ready）已 125 分钟，#5663 自 updated 起静默 127 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5663（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5664（owner pool，ready）已 123 分钟，#5664 自 updated 起静默 125 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5664（owner pool，ready）已 125 分钟，#5664 自 updated 起静默 127 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5664（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5665（owner pool，ready）已 123 分钟，#5665 自 updated 起静默 124 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5665（owner pool，ready）已 125 分钟，#5665 自 updated 起静默 127 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5665（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5666（owner pool，ready）已 123 分钟，#5666 自 updated 起静默 124 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5666（owner pool，ready）已 125 分钟，#5666 自 updated 起静默 127 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5666（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5667（owner pool，ready）已 123 分钟，#5667 自 updated 起静默 124 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5667（owner pool，ready）已 125 分钟，#5667 自 updated 起静默 127 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5667（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5668（owner pool，ready）已 123 分钟，#5668 自 updated 起静默 124 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5668（owner pool，ready）已 125 分钟，#5668 自 updated 起静默 126 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5668（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5669（owner pool，ready）已 123 分钟，#5669 自 updated 起静默 124 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5669（owner pool，ready）已 125 分钟，#5669 自 updated 起静默 126 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5669（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5670（owner pool，ready）已 123 分钟，#5670 自 updated 起静默 123 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5670（owner pool，ready）已 125 分钟，#5670 自 updated 起静默 126 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5670（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5671（owner pool，ready）已 123 分钟，#5671 自 updated 起静默 123 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5671（owner pool，ready）已 125 分钟，#5671 自 updated 起静默 126 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5671（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5672（owner pool，ready）已 123 分钟，#5672 自 updated 起静默 123 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5672（owner pool，ready）已 125 分钟，#5672 自 updated 起静默 125 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5672（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 5674 #5674（owner pool）等 #5673（owner pool，ready）已 123 分钟，#5673 自 updated 起静默 123 分钟（owner pool）
+- [blocker_idle] 板行 5674 #5674（owner pool）等 #5673（owner pool，ready）已 125 分钟，#5673 自 updated 起静默 125 分钟（owner pool）
   - 建议：催 pool 推进或收口 #5673（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
-- bai11：未核销整跳 4 次/24h，已核销 3 次（核销行 #5593），最近间隔 30.1min≈2×15min 档；建议：核本机 team-next cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回，证据回帖 by940528-sudo/muse-ops#310
+- bai11：未核销整跳 1 次/24h，已核销 6 次（核销行 #5783），未达落行阈值、无新义务，不落核查行、不指名当事人
 - bai13：未核销整跳 1 次/24h，已核销 3 次（核销行 #5713），未达落行阈值、无新义务，不落核查行、不指名当事人
 - bai7：未核销整跳 1 次/24h，已核销 3 次（核销行 #5722），未达落行阈值、无新义务，不落核查行、不指名当事人
 
