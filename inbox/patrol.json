@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797761186,
- "generated_jst": "2026-12-20 19:06",
+ "generated_at": 1797761244,
+ "generated_jst": "2026-12-20 19:07",
  "wake": true,
  "reasons": [
-  "卡住 3 项（blocker_idle×1、progress_stalled×1、ready_unclaimed×1）"
+  "卡住 2 项（progress_stalled×1、ready_unclaimed×1）"
  ],
- "hash": "faa67bd629e0ce34",
- "count": 3,
+ "hash": "49cf372b39964ec8",
+ "count": 2,
  "findings": [
   {
    "category": "progress_stalled",
@@ -24,23 +24,12 @@
    "progress_total": null
   },
   {
-   "category": "blocker_idle",
-   "row_id": 5020,
-   "owner": "pool",
-   "waiting_on": "#5020（owner bai12）等 #5326（owner pool，ready）已 121 分钟，#5326 自 updated 起静默 81 分钟",
-   "since": 1797753927,
-   "action": "催 pool 推进或收口 #5326（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    5020
-   ]
-  },
-  {
    "category": "ready_unclaimed",
    "row_id": 5326,
    "owner": "pool",
    "ref": "ops#692",
    "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai3、bai4、bai5、bai6、bai8、bai10、bai12、bai14、bai15）",
-   "since": 1797756342,
+   "since": 1797761206,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   }
  ],
@@ -56,10 +45,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 3,
-  "used_before": 351,
-  "used_after": 354,
-  "remaining_after": 4646,
+  "delta": 1,
+  "used_before": 358,
+  "used_after": 359,
+  "remaining_after": 4641,
   "reset": 1797761504
  },
  "whole_skip": {
