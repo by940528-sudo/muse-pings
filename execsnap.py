@@ -24,6 +24,7 @@ AttributeError 走 degraded（2026-12-16 同日两次）。
 =0 关闭快照（回滚/夹具直跑；派生异常响亮上抛走 degraded，
 无子进程重试兜底）。
 """
+import ast
 import hashlib
 import os
 import re
@@ -112,6 +113,83 @@ def executing_copy_check(exec_dir, clone):
             f"（将被 fetch+reset 对齐 origin/main）")
 
 
+def _resolve_module(origin, dotted):
+    """点分模块名 → origin 内存在的相对文件集（含沿途包
+    __init__）；不存在返回空集（外部/缺件不造错误）。"""
+    parts = [p for p in dotted.split(".") if p]
+    out = []
+    for i in range(1, len(parts) + 1):
+        base = "/".join(parts[:i])
+        for cand in (base + ".py", base + "/__init__.py"):
+            if os.path.isfile(os.path.join(origin, cand)):
+                out.append(cand)
+    return out
+
+
+def _imports_of(origin, rel):
+    """AST 解析 rel 的本地导入目标文件集：绝对/相对 import、
+    from 包 import 子模块、importlib.import_module/__import__
+    字面量。解析失败返回空集（缺件形态不变）。"""
+    try:
+        with open(os.path.join(origin, rel), encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return set()
+    # 当前文件所在包（相对导入基准）：包内文件以其目录为包，
+    # 顶层文件包为空。
+    pkg_parts = rel.split("/")[:-1]
+    found = set()
+    for node in ast.walk(tree):
+        dotted_names = []
+        if isinstance(node, ast.Import):
+            dotted_names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = list(pkg_parts)
+            if node.level:
+                base = base[:len(base) - (node.level - 1)] \
+                    if node.level - 1 <= len(base) else []
+            else:
+                base = []
+            if node.module:
+                base = base + node.module.split(".")
+            if base:
+                dotted_names.append(".".join(base))
+            # from X import sub：sub 可能是子模块，一并试解析
+            dotted_names += [".".join(base + [a.name])
+                             for a in node.names if base]
+        elif isinstance(node, ast.Call) and node.args and isinstance(
+                node.args[0], ast.Constant) and isinstance(
+                node.args[0].value, str):
+            fn = node.func
+            name = fn.attr if isinstance(fn, ast.Attribute) else \
+                getattr(fn, "id", "")
+            if name in ("import_module", "__import__"):
+                dotted_names = [node.args[0].value.lstrip(".")]
+        for dotted in dotted_names:
+            found.update(_resolve_module(origin, dotted))
+    return found
+
+
+def _ast_import_closure(origin, seeds):
+    """seeds 出发的 AST 导入闭包（传递、确定序）：登记名单
+    漏登的新增同目录模块自动并入（ops#792，langrules 事故
+    整类），不再靠人记 SELFCHECK_FILES。"""
+    seen = []
+    seen_set = set()
+    queue = [r for r in seeds
+             if os.path.isfile(os.path.join(origin, r))]
+    while queue:
+        rel = queue.pop(0)
+        if rel in seen_set:
+            continue
+        seen_set.add(rel)
+        seen.append(rel)
+        for dep in sorted(_imports_of(origin, rel)):
+            if dep not in seen_set:
+                queue.append(dep)
+    return seen
+
+
 def snapshot_relpaths(origin, entry_name=None):
     """快照文件清单（相对 origin）：闭包全集＋clerk 子件全集
     （gh.entity 惰性载入 clerk/gh.py、clerk/gh.py）＋开关
@@ -139,6 +217,12 @@ def snapshot_relpaths(origin, entry_name=None):
                      and pkg + "/" + n not in rels]
         except OSError:
             pass
+    # 登记名单 ∪ AST 导入闭包（ops#792）：名单漏登的新增本地
+    # 模块（schema→langrules 形态）运行期自动并入快照；名单
+    # 本身仍由 team_selfcheck_test 钉死供野副本判据用。
+    for rel in _ast_import_closure(origin, rels):
+        if rel not in rels:
+            rels.append(rel)
     return [r for r in rels
             if os.path.isfile(os.path.join(origin, r))]
 
