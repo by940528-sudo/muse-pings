@@ -1,12 +1,12 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 03:35 JST（epoch 1797791755）
+- 生成：2026-12-21 03:37 JST（epoch 1797791823）
 - 结论：空，无卡住项
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 437→439，remaining 4561）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：1（used 442→443，remaining 4557）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
-- bai11：未核销整跳 4 次/24h，最近间隔 29.1min≈2×15min 档；建议：核本机 team-next cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回，证据回帖 by940528-sudo/muse-ops#310
+- bai11：未核销整跳 1 次/24h，已核销 3 次（核销行 #5593），未达落行阈值、无新义务，不落核查行、不指名当事人
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
