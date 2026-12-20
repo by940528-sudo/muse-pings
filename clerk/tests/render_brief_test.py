@@ -232,5 +232,54 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(st["claimant"], "bai5")
 
 
+class LangFieldTest(unittest.TestCase):
+    """ops#712：行 ref 所在仓带 REPO_LANG 标注时，team next
+    呈现带机读字段 lang=<代码>；无标注仓不加。"""
+
+    def test_sw_row_carries_lang_ja_other_repo_none(self):
+        text = "\n".join(render.render_wake_brief(
+            "bai2", rows=[row(ref="sw#1")], now=NOW))
+        self.assertIn("ref=sw#1 lang=ja", text)
+        text = "\n".join(render.render_wake_brief(
+            "bai2", rows=[row(ref="ops#712")], now=NOW))
+        self.assertIn("ref=ops#712", text)
+        self.assertNotIn("lang=", text)
+
+    def test_pool_obligation_board_ref_lang(self):
+        pool = [{"kind": "work", "pool": True, "board_id": 42,
+                 "board_ref": "sw#2",
+                 "target": {"type": "board", "ref": "板行 42"},
+                 "evidence": "sw 仓施工", "origin": "sw#2"}]
+        text = "\n".join(render.render_wake_brief(
+            "bai2", rows=[], pool=pool, now=NOW))
+        self.assertIn("lang=ja", text)
+        pool[0]["board_ref"] = "ops#712"
+        pool[0]["origin"] = "ops#712"
+        text = "\n".join(render.render_wake_brief(
+            "bai2", rows=[], pool=pool, now=NOW))
+        self.assertNotIn("lang=", text)
+
+    def test_inbox_target_full_repo_ref_lang(self):
+        # 派生义务 target ref 为 owner/全名形态，全名带点号
+        inbox = [{"kind": "review",
+                  "target": {"type": "pr",
+                             "ref": "by940528-sudo/sw-2.5.1#3"},
+                  "evidence": "待审", "origin": "sw#3"}]
+        text = "\n".join(render.render_wake_brief(
+            "bai2", rows=[], inbox=inbox, now=NOW))
+        self.assertIn("lang=ja", text)
+
+    def test_template_lang_rule_v5(self):
+        root = os.path.join(os.path.dirname(__file__), "..", "..")
+        with open(os.path.join(root, "team-next-body.md"),
+                  encoding="utf-8") as f:
+            body = f.read()
+        self.assertTrue(body.startswith(
+            "模板版本: team-next-template-v5"))
+        for kw in ("语言标注通则", "lang=<代码>", "仓内产出",
+                   "单子与板面不在此列", "单子\n恒落 muse-ops"):
+            self.assertIn(kw, body)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -656,10 +656,32 @@ def origin_line(row=None, obligation=None):
     return "⚠ origin 缺失：出处未登记，开工前先补 origin/design 并读出处，不得凭标题施工"
 
 
+def _lang_field(*refs):
+    """ref 所在仓语言标注 -> 机读字段 lang=<代码>（ops#712）。
+
+    仓判定走 teamlib.repo_lang 单点（REPO_LANG 唯一读取入口）；
+    ref 形态含短名（sw#1）与 owner/全名（by940528-sudo/
+    sw-2.5.1#3，全名带点号 parse_ref 不认，故只剥 #号段把仓
+    token 交单点判读）。无标注/判不出返回空串，呈现不加字段。
+    多个候选按序取首个有标注者（行 ref 优先于义务 target）。
+    """
+    for ref in refs:
+        token = str(ref or "").strip()
+        if "#" in token:
+            token = token.rsplit("#", 1)[0]
+        lang = teamlib.repo_lang(token) if token else None
+        if lang:
+            return f"lang={lang}"
+    return ""
+
+
 def _row_line(row):
     bits = [f"板行 {row.get('id')} [{row.get('state')}] {row.get('title') or ''}"]
     if row.get("ref"):
         bits.append(f"ref={row['ref']}")
+        lang = _lang_field(row["ref"])
+        if lang:
+            bits.append(lang)
     if row.get("branch"):
         bits.append(f"分支={row['branch']}")
     if row.get("next"):
@@ -688,6 +710,9 @@ def _ob_line(ob, now=None):
     hint = (_SUBTYPE_HINTS.get(ob.get("subtype"))
             or _HINTS.get(ob.get("kind"), ob.get("command") or ""))
     line = f"[{ob.get('kind')}] {ref} {ob.get('evidence') or ''}".strip()
+    lang = _lang_field(ob.get("board_ref"), ref, ob.get("ref"))
+    if lang:
+        line += f" {lang}"
     _pres = teamlib.effective_presentation(ob, now)
     if _pres == "expanded":
         line += "｜超时扩呈现"
@@ -748,8 +773,10 @@ def render_relay_page(relay, board, now, timeout=None):
         label = {"claimable": "待认领送达", "claimed": f"已认领（{st['claimant']}）",
                  "returned_to_pool": "超时回池待换人",
                  "delivered": "已送达"}[st["status"]]
+        lang = _lang_field(item.get("ref"))
         lines.append(f"  [{label}] {item.get('ref')} "
-                     f"decider={item.get('decider')} "
+                     + (f"{lang} " if lang else "")
+                     + f"decider={item.get('decider')} "
                      f"{item.get('question') or ''}".rstrip())
         lines.append("    " + origin_line(obligation=item))
     return lines
