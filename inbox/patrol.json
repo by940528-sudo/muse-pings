@@ -1,23 +1,15 @@
 {
  "schema": 1,
- "generated_at": 1797767647,
- "generated_jst": "2026-12-20 20:54",
+ "generated_at": 1797768081,
+ "generated_jst": "2026-12-20 21:01",
  "wake": true,
  "reasons": [
-  "卡住 14 项（board_gh_conflict×9、held_only_issue×1、stale_unblocked×4）"
+  "卡住 12 项（board_gh_conflict×9、stale_unblocked×3）",
+  "GitHub 侧 1 处读不到（unknown 不当干净）"
  ],
- "hash": "8f112543b5fe7b5f",
- "count": 14,
+ "hash": "1d0cfc7f5b256084",
+ "count": 12,
  "findings": [
-  {
-   "category": "stale_unblocked",
-   "row_id": 5366,
-   "owner": "bai3",
-   "ref": "ops#692",
-   "waiting_on": "#5366（owner bai3）无未满足前置，静默起算=1797760861（max(updated=1797760861, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797760861,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
-  },
   {
    "category": "stale_unblocked",
    "row_id": 5370,
@@ -134,20 +126,6 @@
    "waiting_on": "ops#692 已关闭但行 #5429 未 done",
    "since": 1797766652,
    "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
-  },
-  {
-   "category": "held_only_issue",
-   "row_id": 5444,
-   "row_ids": [
-    5444
-   ],
-   "owner": "pool",
-   "ref": "ops#707",
-   "entity_title": "[bai2] 薄壳个人补办收口：装薄壳、定时实跑落戳与演练证据回 ops#692（板行 5341）",
-   "hold_since": null,
-   "waiting_on": "ops#707 实质行已有 1 行终结、剩余活行 #5444 全为 /hold 暂停且超 1.5 小时，单仍 open 无人被提醒「[bai2] 薄壳个人补办收口：装薄壳、定时实跑落戳与演练证据回 ops#692」",
-   "since": null,
-   "action": "认领处置：核关闭条件与关联 PR 合入证据，证据齐即关单并把 held 复测行 done/取消（复测独立成行/成单、坏了走事故落单重开，关单不许挂未来时间窗，ops#526 禁等待期）；确等事件（非日历）就 gate 挂 blocked_by 写明等谁与到期动作并 /ready 解除 hold；禁止续 /hold 无限挂起销账（by940528-sudo/muse-ops#571）"
   }
  ],
  "expected_waiting": [],
@@ -158,14 +136,18 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.9
+  "elapsed_sec": 27.7,
+  "gh_unknown_detail": {
+   "ops#709": "issues/709 HTTP 404: by940528-sudo/muse-ops#709 不在 world facts（generated_at=1797767841）"
+  },
+  "gh_unknown_refs": 1
  },
  "error": null,
  "rest": {
-  "delta": 6,
-  "used_before": 320,
-  "used_after": 326,
-  "remaining_after": 4674,
+  "delta": 9,
+  "used_before": 400,
+  "used_after": 409,
+  "remaining_after": 4591,
   "reset": 1797768749
  },
  "whole_skip": {

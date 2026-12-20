@@ -1,14 +1,13 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-20 20:54 JST（epoch 1797767647）
+- 生成：2026-12-20 21:01 JST（epoch 1797768081）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：6（used 320→326，remaining 4674）
-- 卡住 14 项（board_gh_conflict×9、held_only_issue×1、stale_unblocked×4）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：9（used 400→409，remaining 4591）
+- 卡住 12 项（board_gh_conflict×9、stale_unblocked×3）
+- GitHub 侧 1 处读不到（unknown 不当干净）
 
-## 卡住 14 项
+## 卡住 12 项
 
-- [stale_unblocked] 板行 5366 （ops#692）#5366（owner bai3）无未满足前置，静默起算=1797760861（max(updated=1797760861, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai3）
-  - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
 - [stale_unblocked] 板行 5370 （ops#692）#5370（owner bai6）无未满足前置，静默起算=1797760881（max(updated=1797760881, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai6）
   - 建议：认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）
 - [stale_unblocked] 板行 5373 （ops#692）#5373（owner bai15）无未满足前置，静默起算=1797760903（max(updated=1797760903, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai15）
@@ -33,8 +32,11 @@
   - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示
 - [board_gh_conflict] 板行 5429 （ops#692）ops#692 已关闭但行 #5429 未 done（owner bai10）
   - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示
-- [held_only_issue] 板行 5444 （ops#707）ops#707 实质行已有 1 行终结、剩余活行 #5444 全为 /hold 暂停且超 1.5 小时，单仍 open 无人被提醒「[bai2] 薄壳个人补办收口：装薄壳、定时实跑落戳与演练证据回 ops#692」（owner pool）
-  - 建议：认领处置：核关闭条件与关联 PR 合入证据，证据齐即关单并把 held 复测行 done/取消（复测独立成行/成单、坏了走事故落单重开，关单不许挂未来时间窗，ops#526 禁等待期）；确等事件（非日历）就 gate 挂 blocked_by 写明等谁与到期动作并 /ready 解除 hold；禁止续 /hold 无限挂起销账（by940528-sudo/muse-ops#571）
+
+## 读不到（不当干净）
+
+- 1 个 ref 的 GitHub 状态读不到
+- ops#709：issues/709 HTTP 404: by940528-sudo/muse-ops#709 不在 world facts（generated_at=1797767841）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
