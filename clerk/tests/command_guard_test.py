@@ -173,7 +173,7 @@ class IdempotentApplyTest(unittest.TestCase):
         files = {f"board/{r['id']}.tsv": teamlib.dump_row(r)
                  for r in rows}
         backend = store.FakeBackend(files=files)
-        applier = ActionApplier(store.Store(backend))
+        applier = ActionApplier(store.Store(backend), board_branch="main")
         shas = {p: store.blob_sha(t) for p, t in files.items()}
         return backend, applier, shas
 
@@ -239,7 +239,8 @@ class CliVerdictParseTest(unittest.TestCase):
                          ["command", "verdict", "changes@be4aeea3"],
                          dict(vals), True,
                          lambda: (rows, {}, shas, {}),
-                         store.Store(backend), [], NOW)
+                         store.Store(backend), [], NOW,
+                         board_target=lambda: ("main", {}, set()))
         self.assertEqual(rc, 1)
 
 

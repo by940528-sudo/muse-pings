@@ -716,11 +716,13 @@ def read_board_state(clone):
     # main、在/缺席未明 unknown 写 fail-closed；shas 配写目标树。
     board_src = "main"
     board_write_branch = "unknown" if _bf.returncode != 0 and not board_branch_absent else "main"
+    main_rows = list(rows); main_shas = {k: v for k, v in shas.items() if k.startswith("board/")}
     if not board_branch_absent:
         import boardio
         rows, shas, _wb, board_src = boardio.apply_orphan_snapshot(
             clone, rows, shas, archived_ids, bad_files)
         board_write_branch = _wb if _wb == BOARD_BRANCH else board_write_branch
+    merged = {r["id"]: r for r in rows}; main_won_ids = {r["id"] for r in main_rows if merged.get(r["id"]) == r} if board_write_branch == BOARD_BRANCH else set()
     # 戳文件只有个位数：直接 git show 自 stamps 分支读（reset--hard 只对 main 工作区，戳不在 main 工作区里）。
     for path in stamp_paths:
         text = _git(clone, "show", f"{stamp_ref}:{path}",
@@ -733,7 +735,7 @@ def read_board_state(clone):
     rows.sort(key=lambda r: r["id"])
     return {"rows": rows, "stamps": stamps, "shas": shas,
             "board_src": board_src, "board_write_branch": board_write_branch,
-            "stamp_meta": stamp_meta, "bad_files": bad_files,
+            "main_shas": main_shas, "main_won_ids": main_won_ids, "stamp_meta": stamp_meta, "bad_files": bad_files,
             "archived_ids": archived_ids,
             "timings": {"fetch": int((_t1 - _t0) * 1000),
                         "tree": int((_t2 - _t1) * 1000),
@@ -1213,6 +1215,10 @@ def _row_at(clone, sha, rid, deadline=None):
                 return rows[0]
     return None
 
+def _existing_refs(clone, refs):  # 过滤本地可读 ref（孤儿未建不炸）
+    return [r for r in refs if _git(clone, "rev-parse", "--verify", "-q", r, check=False).returncode == 0]
+
+
 def row_versions(clone, rid, deadline=None):
     """该行全部版本 [(epoch, row|None)]，时刻升序。None＝该提交后
     文件不存在（删除点；归档是移动，删除点后通常紧跟归档版本）。
@@ -1225,14 +1231,10 @@ def row_versions(clone, rid, deadline=None):
         if rem <= 0:
             raise TimeoutError("schema 预算耗尽")
         timeout = min(120, rem)
-    # 版本源两路：main 历史（活板期＋迁移前归档期路径）与
-    # archive 孤儿分支历史（迁移后归档期）。两路按
-    # 时刻合并；迁移首版与迁移前末版内容相同，去连续重复版，
-    # show/chain 呈现与迁移前逐例一致。
-    seen_sha = set()
+    seen_sha = set()  # 版本源三路 main/board/archive 合并去重
     entries = []
-    for ref in ("HEAD", "origin/main",
-                f"origin/{ARCHIVE_BRANCH}"):
+    for ref in _existing_refs(clone, ("HEAD", "origin/main",
+            f"origin/{BOARD_BRANCH}", f"origin/{ARCHIVE_BRANCH}")):
         out = _hist_git(clone, "log", "--reverse",
                    "--format=%H %ct", ref, "--",
                    f"board/{rid}.tsv",
@@ -1350,9 +1352,9 @@ def entered_at_fast(clone, rid, deadline=None):
         deadline = time.monotonic() + FAST_TIMEOUT_SEC
     if time.monotonic() >= deadline:
         raise TimeoutError("schema 预算耗尽")
+    refs = _existing_refs(clone, ("HEAD", "origin/main", f"origin/{BOARD_BRANCH}", f"origin/{ARCHIVE_BRANCH}")) or ["HEAD"]
     proc = subprocess.Popen(
-        ["git", "-C", clone, "log", "--format=%H %ct", "--",
-         f"board/{rid}.tsv", f"board-archive/{rid}.tsv"],
+        ["git", "-C", clone, "log", "--format=%H %ct"] + refs + ["--", f"board/{rid}.tsv", f"board-archive/{rid}.tsv"],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
     try:
         combo = since = None
@@ -1417,12 +1419,10 @@ def board_commits(clone):
     """全量走一遍板历史：生成 (epoch, sha, [(status, path), ...])，
     时刻升序。status 为 git name-status 的首字母（A/M/D/R/C）。
     stats_extract 的唯一历史入口（设计稿第 5 步）。"""
-    # main 历史＋archive 分支历史合并：归档事件迁移
-    # 后落在 archive 分支，统计口径不变。按时刻排序输出。
-    commits = []
+    commits = []  # main＋board＋archive 三路历史合并
     seen_sha = set()
-    for ref in ("HEAD", "origin/main",
-                f"origin/{ARCHIVE_BRANCH}"):
+    for ref in _existing_refs(clone, ("HEAD", "origin/main",
+            f"origin/{BOARD_BRANCH}", f"origin/{ARCHIVE_BRANCH}")):
         out = _hist_git(clone, "log", "--reverse",
                    "--format=COMMIT %H %ct", "--name-status",
                    ref, "--", "board", "board-archive")

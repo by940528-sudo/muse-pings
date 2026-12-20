@@ -222,13 +222,16 @@ class ActionApplier:
     后端（缺省同 store 后端，live 时为 RestBackend 凭据分离）。"""
 
     def __init__(self, store_, issues=None, repo=REPO, board_dir_name="board",
-                 archive_dir_name="board-archive"):
+                 archive_dir_name="board-archive", board_branch="unknown"):
         self.store = store_
         self.issues = issues if issues is not None else store_.backend
         self.repo = repo
         self.board_dir_name = board_dir_name
         self.archive_dir_name = archive_dir_name
         self.archived_ids = set()  # 调用方填：归档 id 集合，新 id 不复用
+        # 写目标必须明示 board/main（缺省 unknown fail-closed）
+        self.board_branch, self.main_only_ids = board_branch, set()
+        self.main_won_ids, self.main_shas = set(), {}  # main CAS 面
         self.simulate_file_deletes = False  # 影子模式置 True：delete_file 只记账不真删
 
     @property
@@ -253,12 +256,20 @@ class ActionApplier:
             return None, None
         return parsed[0], sha
 
+    def _main_cas_ok(self, rid):
+        """main 版胜出行落写前核 main 现行 sha 与快照一致。"""
+        if rid not in self.main_won_ids:
+            return True
+        path = f"{self.board_dir_name}/{rid}.tsv"
+        return self._read_current(path, branch="main")[1] == self.main_shas.get(path)
+
     def _write_existing(self, row, mutate, expect_sha, message):
         """写已存在行（done／update 共用）：经 store.transact
         落写，撞 409 时 plan 重放——重读当前行、把 mutate 重放
         上去、用新 sha 只重试一次（retries=2）；非冲突错误不
         重试。返回 (status, final)：成功 final 为实际落盘行
         dict，失败 final=None、status 为末次状态码。"""
+        if not self._main_cas_ok(row["id"]): return CONFLICT_STATUS, None
         state = {"first": True}
 
         def plan():
@@ -266,15 +277,14 @@ class ActionApplier:
                 state["first"] = False
                 cand = dict(row)
                 mutate(cand)
-                return [store.Write( f"{self.board_dir_name}/{row['id']}.tsv",
-                    teamlib.dump_row(cand), expect_sha)], cand
-            fresh, fresh_sha = self._read_current( f"{self.board_dir_name}/{row['id']}.tsv")
+                return [store.Write(f"{self.board_dir_name}/{row['id']}.tsv", teamlib.dump_row(cand), expect_sha, branch=self.board_branch)], cand
+            fresh, fresh_sha = self._read_current(f"{self.board_dir_name}/{row['id']}.tsv", branch=self.board_branch)
             if fresh is None or fresh.get("id") != row["id"] \
                     or not fresh_sha:
                 raise store.WriteError(CONFLICT_STATUS, "reread-failed", str(row["id"]))
             mutate(fresh)
-            return [store.Write( f"{self.board_dir_name}/{row['id']}.tsv",
-                teamlib.dump_row(fresh), fresh_sha)], fresh
+            return [store.Write(f"{self.board_dir_name}/{row['id']}.tsv",
+                teamlib.dump_row(fresh), fresh_sha, branch=self.board_branch)], fresh
 
         try:
             final = self.store.transact(plan, message, retries=2, on_retry=lambda *a: None)
@@ -307,10 +317,12 @@ class ActionApplier:
         pending, failed_detail = [], []
         for r in batch_rows:
             sha = shas.get(f"{self.board_dir_name}/{r['id']}.tsv")
-            if not sha:
+            if not sha and r["id"] not in self.main_only_ids:
                 failed_detail.append((r["id"], "archive-no-snapshot-sha"))
-            else:
-                pending.append((r, sha))
+            else:  # main 独有行只落副本，main 原件靠墓碑过滤
+                pending.append((r, sha, r["id"] in self.main_only_ids))
+        pending = [x for x in pending if self._main_cas_ok(x[0]["id"]) or
+                   failed_detail.append((x[0]["id"], "archive-main-cas-mismatch"))]
         if not pending:
             return [], failed_detail
         state = {"pending": pending, "first": True, "stale": [], "unreadable": []}
@@ -318,8 +330,8 @@ class ActionApplier:
         def plan():
             if not state["first"]:
                 retry = []
-                for r, _sha in state["pending"]:
-                    fresh, fresh_sha = self._read_current( f"{self.board_dir_name}/{r['id']}.tsv")
+                for r, _sha, main_only in state["pending"]:
+                    fresh, fresh_sha = self._read_current(f"{self.board_dir_name}/{r['id']}.tsv", branch="main" if main_only else self.board_branch)
                     if (fresh is None or fresh.get("id") != r["id"]
                             or not fresh_sha):
                         state["unreadable"].append(r["id"])
@@ -328,26 +340,24 @@ class ActionApplier:
                         state["stale"].append(r["id"])
                         failed_detail.append( (r["id"], "archive-no-longer-done"))
                     else:
-                        retry.append((fresh, fresh_sha))
+                        retry.append((fresh, None if main_only else fresh_sha, main_only))
                 state["pending"] = retry
                 if not retry:
                     raise store.WriteError(CONFLICT_STATUS, "archive-none-retryable")
             state["first"] = False
             entries, expect = [], {}
-            for r, sha in state["pending"]:
+            for r, sha, main_only in state["pending"]:
                 entries.append((f"{self.archive_dir_name}/{r['id']}.tsv", teamlib.dump_row(r)))
-                board_path = f"{self.board_dir_name}/{r['id']}.tsv"
-                entries.append((board_path, None))
-                expect[board_path] = sha
-            return entries, expect, [r["id"] for r, _s
-                                     in state["pending"]]
+                if sha and not main_only:
+                    board_path = f"{self.board_dir_name}/{r['id']}.tsv"
+                    entries.append((board_path, None))
+                    expect[board_path] = sha
+            return entries, expect, [r["id"] for r, _s, _m in state["pending"]]
 
-        ids = [r["id"] for r, _sha in pending]
+        ids = [r["id"] for r, _sha, _m in pending]
         msg = (f"{COMMIT_PREFIX} archive batch {len(ids)} rows\n\n"
                + " ".join(f"#{i}" for i in ids))
-        # 两段落盘（ops#658）：副本先落 archive、删除再落
-        # main（expect 核对在 main 段）；plan 每段重算，main
-        # 段撞冲突重放重读行，副本同内容重写无害。
+        # 两段落盘：副本先落 archive、删除再落写目标分支。
         def split_plan(want_arch):
             def _plan():
                 entries, expect, ok = plan()
@@ -361,12 +371,9 @@ class ActionApplier:
 
         stage = "archive"
         try:
-            self.store.publish(split_plan(True), msg, branch=self._archive_branch,
-                               retries=2, on_retry=lambda *a: None)
-            stage = "board"
-            state["first"] = True
-            ok_ids = self.store.publish(split_plan(False), msg, branch="main",
-                                        retries=2, on_retry=lambda *a: None)
+            self.store.publish(split_plan(True), msg, branch=self._archive_branch, retries=2, on_retry=lambda *a: None)
+            stage, state["first"] = "board", True
+            ok_ids = self.store.publish(split_plan(False), msg, branch=self.board_branch, retries=2, on_retry=lambda *a: None)
         except store.WriteError as e:
             done_ids = {rid for rid, _st in failed_detail}
             failed_detail.extend( (i, e.status) for i in ids if i not in done_ids)
@@ -377,12 +384,10 @@ class ActionApplier:
                 cleanup_stale()
             return [], failed_detail
         # 删除已落地：终同步失败只出声，不报全批失败。
-        sync = [(f"{self.archive_dir_name}/{r['id']}.tsv",
-                 teamlib.dump_row(r)) for r, _s in state["pending"]]
+        sync = [(f"{self.archive_dir_name}/{r['id']}.tsv", teamlib.dump_row(r))
+                for r, _s, _m in state["pending"]]
         try:
-            self.store.publish(lambda: (sync, {}, ok_ids), msg,
-                               branch=self._archive_branch,
-                               retries=2, on_retry=lambda *a: None)
+            self.store.publish(lambda: (sync, {}, ok_ids), msg, branch=self._archive_branch, retries=2, on_retry=lambda *a: None)
         except store.WriteError:
             failed_detail.extend((i, "archive-copy-sync-failed")
                                  for i in ok_ids)
@@ -398,16 +403,19 @@ class ActionApplier:
         (成功 bool, 失败状态/原因或 None)。"""
         board_path = f"{self.board_dir_name}/{row['id']}.tsv"
         archive_path = f"{self.archive_dir_name}/{row['id']}.tsv"
-        if not shas.get(board_path):
+        main_only = row["id"] in self.main_only_ids
+        if not shas.get(board_path) and not main_only:
             return False, "archive-no-snapshot-sha"
         if getattr(self.store.backend, "delete_contents", None) is None:
             return False, "no-delete-backend"
-        state = {"cur": row, "cur_sha": shas[board_path],
+        if not self._main_cas_ok(row["id"]): return False, "archive-main-cas-mismatch"
+        state = {"cur": row, "cur_sha": shas.get(board_path),
                  "first": True, "copy_present": False}
 
         def plan():
             if not state["first"]:
-                fresh, fresh_sha = self._read_current(board_path)
+                fresh, fresh_sha = self._read_current(
+                    board_path, branch="main" if main_only else self.board_branch)
                 if fresh is None or fresh.get("id") != row["id"] \
                         or not fresh_sha:
                     raise store.WriteError(
@@ -428,8 +436,9 @@ class ActionApplier:
                     archive_path, content, archive_sha,
                     branch=self._archive_branch, on_success=lambda:
                     state.update(copy_present=True)))
-            writes.append(store.Write(board_path, None,
-                                      state["cur_sha"]))
+            if not main_only:
+                writes.append(store.Write(board_path, None, state["cur_sha"],
+                                          branch=self.board_branch))
             return writes, None
 
         try:
@@ -469,11 +478,9 @@ class ActionApplier:
                     new.get("meta"),
                     draft.replace("{row_id}", str(new["id"])))
                 teamlib.with_origin_meta(new)
-            return store.Write(
-                f"{self.board_dir_name}/{new['id']}.tsv",
-                teamlib.dump_row(new), None, bump=bump,
-                message=(f"{COMMIT_PREFIX} add #{new['id']} "
-                         f"({new.get('kind') or 'work'})"))
+            return store.Write(f"{self.board_dir_name}/{new['id']}.tsv",
+                teamlib.dump_row(new), None, bump=bump, branch=self.board_branch,
+                message=f"{COMMIT_PREFIX} add #{new['id']} ({new.get('kind') or 'work'})")
 
         def bump():
             if bumps[0] >= 99:
@@ -483,9 +490,8 @@ class ActionApplier:
             return row_write()
 
         try:
-            self.store.transact(lambda: ([row_write()], None),
-                                f"{COMMIT_PREFIX} add", retries=1,
-                                on_retry=lambda *a: None)
+            self.store.transact(lambda: ([row_write()], None), f"{COMMIT_PREFIX} add",
+                                retries=1, on_retry=lambda *a: None)
             return True, 201
         except store.WriteError as e:
             return False, e.status
@@ -503,18 +509,16 @@ class ActionApplier:
         pb = a["patch_body"]
         repo = full_repo(pb.get("repo") or self.repo)
         number = int(pb["number"])
-        getter = getattr(self.issues, "get_issue", None)
-        patcher = getattr(self.issues, "patch_issue", None)
+        getter, patcher = (getattr(self.issues, "get_issue", None),
+                           getattr(self.issues, "patch_issue", None))
         if getter is None or patcher is None:
             ctx.failed.append(number)
-            ctx.failed_detail.append((f"{repo}#{number}",
-                                  "no-patch-body-backend"))
+            ctx.failed_detail.append((f"{repo}#{number}", "no-patch-body-backend"))
             return
         st, cur = getter(repo, number)
         if st != 200:
             ctx.failed.append(number)
-            ctx.failed_detail.append((f"{repo}#{number}",
-                                  f"get-issue-{st}"))
+            ctx.failed_detail.append((f"{repo}#{number}", f"get-issue-{st}"))
             return
         try:
             new_body = bookkeep.splice_status_block(
@@ -525,8 +529,7 @@ class ActionApplier:
             # B1：重读后首部形似块认不准——出声失败待人工，
             # 不盲插双块。
             ctx.failed.append(number)
-            ctx.failed_detail.append((f"{repo}#{number}",
-                                  "ambiguous-status-block"))
+            ctx.failed_detail.append((f"{repo}#{number}", "ambiguous-status-block"))
             return
         if new_body is None:
             ctx.patch_skipped.append(number)
@@ -612,7 +615,7 @@ class ActionApplier:
         sha = a["delete_file"].get("sha") or ctx.shas.get(path)
         name = path.rsplit("/", 1)[-1]
         _ok, st, _detail = self.store.attempt_write(
-            store.Write(path, None, sha),
+            store.Write(path, None, sha, branch="main"),
             f"{COMMIT_PREFIX} transfer-expired {name}")
         if st in (200, 201):
             ctx.deleted.append(path)
@@ -897,6 +900,8 @@ class ActionApplier:
               "patch_skipped": [幂等跳过的状态块 key]}。
         不设写入上限（2026-12-11 删熔断）：计划有几项执行几项，
         失败逐项进 failed 出声，不静默丢弃。"""
+        if self.board_branch not in ("main", "board"):
+            raise store.WriteError(None, "board-write-branch-unknown", self.board_branch)
         rows = [dict(r) for r in rows]
         by_id = {r["id"]: r for r in rows}
         # 规划快照 base（板行 3335 自审必改）：全部动作都对同一

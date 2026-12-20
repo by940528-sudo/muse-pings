@@ -152,7 +152,7 @@ class ExpectFencingTest(unittest.TestCase):
         remote = Remote(row(owner="bai5", state="doing", gen=3,
                             lease_until=NOW + 3600,
                             holder="bai5/s2"), "sha-remote")
-        applier = apply_mod.ActionApplier(store.Store(remote))
+        applier = apply_mod.ActionApplier(store.Store(remote), board_branch="main")
         res = applier.apply(acts, [snap],
                             {"board/9.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["written"], [])

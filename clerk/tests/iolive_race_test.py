@@ -115,7 +115,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
         # 文员快照=doing（sha-snap），并发 done 先落远端（sha-done）
         snap = review_row()
         ft = Remote(done_row(), "sha-done")
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             [rounds_action(snap)], [snap],
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["written"], [3331])
@@ -141,7 +141,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
                "draft": None, "done": 3331,
                "update": {"id": 3331, "set": {"lease_until": 0,
                                               "holder": ""}}}
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             [act], [snap], {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["written"], [3331])
         self.assertEqual(res["failed"], [])
@@ -165,7 +165,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
         act["update"]["set"].update(
             {"state": "ready", "lease_until": 1797299999,
              "holder": "bai2/xyz", "owner": "pool", "gen": 2})
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             [act], [snap], {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["written"], [3331])
         stored = ft.stored()
@@ -207,7 +207,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
         # 不误伤，rounds 照常落、终态不变。
         snap = done_row()
         ft = Remote(done_row(), "sha-done")
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             [rounds_action(snap)], [snap],
             {"board/3331.tsv": "sha-done"}, NOW)
         self.assertEqual(res["written"], [3331])
@@ -233,7 +233,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
                  "update": {"id": 3331, "set": {
                      "state": "ready", "owner": "pool", "gen": 2,
                      "lease_until": 0, "holder": ""}}}
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             [close, lease], [snap], {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["failed"], [])
         stored = ft.stored()
@@ -255,7 +255,7 @@ class DoneRoundsRaceTest(unittest.TestCase):
                      "state": "ready", "owner": "pool", "gen": 2,
                      "lease_until": 0, "holder": "",
                      "meta": teamlib.fmt_meta(lease_meta)}}}
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             [rounds_action(snap), lease], [snap],
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["failed"], [])
@@ -336,7 +336,7 @@ class ArchiveRaceTest(unittest.TestCase):
                          + ";rounds=1;rounds_src=c7716516523%3D1")
         ft = ArchiveRemote(
             {"board/3331.tsv": (teamlib.dump_row(fresh), "sha-rounds")})
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             [archive_action()], [snap],
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["archived"], [3331])
@@ -359,7 +359,7 @@ class ArchiveRaceTest(unittest.TestCase):
         reopened = review_row()
         ft = ArchiveRemote(
             {"board/3331.tsv": (teamlib.dump_row(reopened), "sha-re")})
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             [archive_action()], [snap],
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["archived"], [])
@@ -371,7 +371,7 @@ class ArchiveRaceTest(unittest.TestCase):
         # 无 snapshot sha：fail-closed，batch 一次都不调。
         ft2 = ArchiveRemote(
             {"board/3331.tsv": (teamlib.dump_row(snap), "sha-snap")})
-        res2 = iolive.ActionApplier(store.Store(ft2)).apply(
+        res2 = iolive.ActionApplier(store.Store(ft2), board_branch="main").apply(
             [archive_action()], [done_row()], {}, NOW)
         self.assertEqual(res2["archived"], [])
         self.assertEqual(res2["failed"], [3331])
@@ -391,7 +391,7 @@ class ArchiveRaceTest(unittest.TestCase):
         ft = SingleRemote(
             {"board/3331.tsv": (teamlib.dump_row(fresh), "sha-rounds")})
         # ActionApplier 以 getattr 判 batch 能力：None 视为不具备
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             [archive_action()], [snap],
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["archived"], [3331])
@@ -418,7 +418,7 @@ class ArchiveRaceTest(unittest.TestCase):
 
         ft = BoardFailRemote(
             {"board/3331.tsv": (teamlib.dump_row(snap), "sha-snap")})
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             [archive_action()], [snap],
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["archived"], [])
@@ -450,7 +450,7 @@ class ArchiveRaceTest(unittest.TestCase):
 
         ft = SyncFailRemote(
             {"board/3331.tsv": (teamlib.dump_row(snap), "sha-snap")})
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             [archive_action()], [snap],
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["archived"], [3331])
@@ -476,7 +476,7 @@ class ArchiveRaceTest(unittest.TestCase):
 
         ft = DeleteFailRemote(
             {"board/3331.tsv": (teamlib.dump_row(snap), "sha-snap")})
-        res = iolive.ActionApplier(store.Store(ft)).apply(
+        res = iolive.ActionApplier(store.Store(ft), board_branch="main").apply(
             [archive_action()], [snap],
             {"board/3331.tsv": "sha-snap"}, NOW)
         self.assertEqual(res["archived"], [])

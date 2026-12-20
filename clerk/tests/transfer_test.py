@@ -134,7 +134,7 @@ class ExecuteTransferTest(unittest.TestCase):
 
     def test_expired_fixture_actually_deleted(self):
         tr = FakeTransport()
-        w = iolive.ActionApplier(store.Store(tr))
+        w = iolive.ActionApplier(store.Store(tr), board_branch="main")
         result = w.apply(self._actions(), [], {}, NOW)
         self.assertEqual(result["deleted"], [f"transfer/{EXPIRED}"])
         self.assertEqual(result["failed"], [])
@@ -150,7 +150,7 @@ class ExecuteTransferTest(unittest.TestCase):
             for name in (EXPIRED, "README.md", FRESH):
                 with open(os.path.join(tdir, name), "w") as f:
                     f.write("fixture\n")
-            w = iolive.ActionApplier(store.Store(store.FakeBackend(root)))
+            w = iolive.ActionApplier(store.Store(store.FakeBackend(root)), board_branch="main")
             result = w.apply(self._actions(), [], {}, NOW)
             self.assertEqual(result["deleted"], [f"transfer/{EXPIRED}"])
             self.assertFalse(os.path.exists(os.path.join(tdir, EXPIRED)))
@@ -164,7 +164,7 @@ class ExecuteTransferTest(unittest.TestCase):
             path = os.path.join(tdir, EXPIRED)
             with open(path, "w") as f:
                 f.write("fixture\n")
-            w = iolive.ActionApplier(store.Store(store.FakeBackend(root)))
+            w = iolive.ActionApplier(store.Store(store.FakeBackend(root)), board_branch="main")
             w.simulate_file_deletes = True
             result = w.apply(self._actions(), [], {}, NOW)
             self.assertEqual(result["deleted"], [f"transfer/{EXPIRED}"])
@@ -176,7 +176,7 @@ class ExecuteTransferTest(unittest.TestCase):
         bad = "random.md"
         future = "bai0-to-bai1-202612120900-future.md"
         acts = clerk.reconcile_transfer_cleanup([bad, future], NOW)
-        w = iolive.ActionApplier(store.Store(FakeTransport()))
+        w = iolive.ActionApplier(store.Store(FakeTransport()), board_branch="main")
         result = w.apply(acts, [], {}, NOW)
         rows = result["rows"]
         self.assertEqual(result["failed"], [])
@@ -197,10 +197,10 @@ class ExecuteTransferTest(unittest.TestCase):
                          sorted(by_src))
 
     def test_delete_404_idempotent_and_500_fails_loud(self):
-        w = iolive.ActionApplier(store.Store(FakeTransport(delete_status=404)))
+        w = iolive.ActionApplier(store.Store(FakeTransport(delete_status=404)), board_branch="main")
         self.assertEqual(w.apply(self._actions(), [], {}, NOW)["deleted"],
                          [f"transfer/{EXPIRED}"])
-        w = iolive.ActionApplier(store.Store(FakeTransport(delete_status=500)))
+        w = iolive.ActionApplier(store.Store(FakeTransport(delete_status=500)), board_branch="main")
         result = w.apply(self._actions(), [], {}, NOW)
         self.assertEqual(result["deleted"], [])
         self.assertEqual(result["failed"], [f"transfer/{EXPIRED}"])

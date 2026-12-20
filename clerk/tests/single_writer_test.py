@@ -135,7 +135,8 @@ def violations(module, source):
                 rows[row["category"]] = (row, p)
         if not rows and branch is not None:
             brows = [r for r in store.SINGLE_WRITERS
-                     if r["branch"] == branch]
+                     if branch in (r["branch"] if isinstance(
+                         r["branch"], tuple) else (r["branch"],))]
             if brows and not any(module in r["modules"]
                                  for r in brows):
                 out.append(f"{module}:{node.lineno} 写 {branch} "
@@ -203,6 +204,11 @@ class DeclarationTest(unittest.TestCase):
             store.writer_for_path("metrics/latency.json",
                                   "world")["category"], "world")
         self.assertIsNone(store.writer_for_path("README.md"))
+        # board 过渡期双分支声明：board/main 均机械可判
+        self.assertEqual(store.writer_for_path(
+            "board/1.tsv", "board")["category"], "board")
+        self.assertEqual(store.writer_for_path(
+            "board/1.tsv", "main")["category"], "board")
 
 
 class LintFixtureTest(unittest.TestCase):

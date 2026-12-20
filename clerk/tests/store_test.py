@@ -150,7 +150,8 @@ class WriteFileReadFailureTest(unittest.TestCase):
     supplied，真因被掩盖）；只有读回 404 才许无 sha 新建。"""
 
     def _backend(self, reads):
-        backend = store.FakeBackend(files={"stamps/bai3.txt": "old\n"})
+        backend = store.FakeBackend(
+            files={"stamps:stamps/bai3.txt": "old\n"})
         state = {"reads": list(reads), "puts": []}
         orig_put = backend.put_contents
 
@@ -177,7 +178,7 @@ class WriteFileReadFailureTest(unittest.TestCase):
                                on_retry=lambda *a: None)
         self.assertEqual(status, 200)
         self.assertEqual(state["puts"], [sha])  # 读失败那轮零落写
-        self.assertEqual(backend.files["stamps/bai3.txt"], "new\n")
+        self.assertEqual(backend.files["stamps:stamps/bai3.txt"], "new\n")
 
     def test_read_failure_exhausted_never_writes(self):
         for reads in ([(500, None, None)], [(200, None, None)]):
@@ -189,7 +190,7 @@ class WriteFileReadFailureTest(unittest.TestCase):
                               on_retry=lambda *a: None)
             self.assertEqual(state["puts"], [])
             self.assertIn("读现行 sha 失败", cm.exception.detail)
-            self.assertEqual(backend.files["stamps/bai3.txt"], "old\n")
+            self.assertEqual(backend.files["stamps:stamps/bai3.txt"], "old\n")
 
     def test_read_404_creates_without_sha(self):
         backend, state = self._backend([(404, None, None)])

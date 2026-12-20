@@ -234,7 +234,7 @@ def stamp_epoch_meta(text):
 LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
 ARCHIVED_IDS = set()  # archive 分支归档行 id（read_state 填）：不复用，blocked_by 指向视为已解
 STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自适应判读（teamlib.stamp_ttl_sec）取数处
-BOARD_WRITE_BRANCH = ["main"]  # read_state 填：板写目标分支（board 分支在→board，缺席→main）
+BOARD_WRITE_BRANCH, MAIN_BOARD_SHAS, MAIN_WON_IDS = ["main"], {}, set()  # read_state 填
 
 
 def read_state():
@@ -247,7 +247,7 @@ def read_state():
     ARCHIVED_IDS.update(state["archived_ids"])
     STAMP_META.clear()
     STAMP_META.update(state["stamp_meta"])
-    BOARD_WRITE_BRANCH[0] = state.get("board_write_branch") or "main"
+    BOARD_WRITE_BRANCH[0] = state.get("board_write_branch") or "main"; MAIN_BOARD_SHAS.clear(); MAIN_BOARD_SHAS.update(state.get("main_shas") or {}); MAIN_WON_IDS.clear(); MAIN_WON_IDS.update(state.get("main_won_ids") or ())
     _t = state["timings"]
     log_rest(f"read_state files={len(state['shas'])} fetch={_t['fetch']}ms "
              f"tree={_t['tree']}ms read={_t['read']}ms "
@@ -5243,8 +5243,8 @@ def _run_command(ctx):
             "--deadline-sec": "", "--object": "", "--action": "", "--who": "",
             "--reason": "", "--pr-head": ""}
     from reconciler.commands import cli_command
-    return cli_command(me, args, vals, "--pr" in args, read_state,
-                       STORE, ARCHIVED_IDS, now())
+    return cli_command(me, args, vals, "--pr" in args, read_state, STORE, ARCHIVED_IDS, now(),
+                       board_target=lambda: (BOARD_WRITE_BRANCH[0], dict(MAIN_BOARD_SHAS), set(MAIN_WON_IDS)))
 
 
 def _run_done(ctx):

@@ -194,7 +194,7 @@ class IolivePatchBodyTest(unittest.TestCase):
         # 快照后人工改了叙事句：重读再拼只更新指针，不覆盖人话
         t = FakeTransport({("by940528-sudo/muse-ops", 83):
                            "> 人工新叙事 ｜ 板行 100\n\n正文\n"})
-        w = iolive.ActionApplier(store.Store(t))
+        w = iolive.ActionApplier(store.Store(t), board_branch="main")
         res = w.apply([self._action()], [], {}, NOW)
         self.assertEqual(res["patched"], [83])
         self.assertIn("> 人工新叙事 ｜ 板行 692",
@@ -203,7 +203,7 @@ class IolivePatchBodyTest(unittest.TestCase):
     def test_already_correct_skips_and_get_failure_speaks(self):
         t = FakeTransport({("by940528-sudo/muse-ops", 83):
                            "> 在办 ｜ 板行 692\n"})
-        w = iolive.ActionApplier(store.Store(t))
+        w = iolive.ActionApplier(store.Store(t), board_branch="main")
         res = w.apply([self._action()], [], {}, NOW)
         self.assertEqual(res["patch_skipped"], [83])
         t.fail_get = True
@@ -212,7 +212,7 @@ class IolivePatchBodyTest(unittest.TestCase):
 
     def test_ledger_comment_idempotent(self):
         t = FakeTransport({})
-        w = iolive.ActionApplier(store.Store(t))
+        w = iolive.ActionApplier(store.Store(t), board_branch="main")
         act = {"kind": "rounds-ledger", "text": "x", "writes": 1,
                "draft": None,
                "comment": {"repo": "muse-ops", "number": 83,
@@ -271,7 +271,7 @@ class ReworkB1StatusBlockTest(unittest.TestCase):
         self.assertIn("跳过", act["text"])
         # iolive 重读后认不准 -> failed 出声（带仓名），不 PATCH
         t = FakeTransport({("by940528-sudo/muse-ops", 83): body})
-        res = iolive.ActionApplier(store.Store(t)).apply(
+        res = iolive.ActionApplier(store.Store(t), board_branch="main").apply(
             [{"kind": "status-block", "text": "x", "writes": 1,
               "draft": None,
               "patch_body": {"repo": "muse-ops", "number": 83,
@@ -343,7 +343,7 @@ class ReworkB2IdempotentTest(unittest.TestCase):
         self.assertEqual([a["kind"] for a in kept],
                          [a["kind"] for a in actions])
         t = FakeTransport({})
-        res = iolive.ActionApplier(store.Store(t)).apply(kept, rows, {}, NOW)
+        res = iolive.ActionApplier(store.Store(t), board_branch="main").apply(kept, rows, {}, NOW)
         self.assertNotIn("dropped", res)
         self.assertEqual(res["failed"], [])
         # 整组都落了：账评论＋耗尽池行
