@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797766372,
- "generated_jst": "2026-12-20 20:32",
+ "generated_at": 1797766431,
+ "generated_jst": "2026-12-20 20:33",
  "wake": true,
  "reasons": [
-  "卡住 9 项（blocker_idle×1、ready_unclaimed×1、stale_unblocked×7）"
+  "卡住 7 项（stale_unblocked×7）"
  ],
- "hash": "35db32a24ea86c6d",
- "count": 9,
+ "hash": "40d6f37c3ddd8698",
+ "count": 7,
  "findings": [
   {
    "category": "stale_unblocked",
@@ -71,26 +71,6 @@
    "waiting_on": "#5373（owner bai15）无未满足前置，静默起算=1797760903（max(updated=1797760903, 解锁时刻)，ops#668）起超 1.5 小时未动",
    "since": 1797760903,
    "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 5020,
-   "owner": "pool",
-   "waiting_on": "#5020（owner bai12）等 #5326（owner pool，ready）已 207 分钟，#5326 自 updated 起静默 84 分钟",
-   "since": 1797753927,
-   "action": "催 pool 推进或收口 #5326（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    5020
-   ]
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 5326,
-   "owner": "pool",
-   "ref": "ops#692",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai3、bai4、bai5、bai6、bai8、bai10、bai12、bai14、bai15）",
-   "since": 1797761315,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   }
  ],
  "expected_waiting": [],
@@ -105,10 +85,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 5,
-  "used_before": 110,
-  "used_after": 115,
-  "remaining_after": 4885,
+  "delta": 8,
+  "used_before": 119,
+  "used_after": 127,
+  "remaining_after": 4873,
   "reset": 1797768749
  },
  "whole_skip": {
