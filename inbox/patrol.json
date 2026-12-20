@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797731536,
- "generated_jst": "2026-12-20 10:52",
+ "generated_at": 1797732278,
+ "generated_jst": "2026-12-20 11:04",
  "wake": true,
  "reasons": [
-  "卡住 2 项（progress_stalled×2）"
+  "卡住 3 项（blocker_idle×1、progress_stalled×2）"
  ],
- "hash": "ab08b860d3f03a31",
- "count": 2,
+ "hash": "47128994e885cc3e",
+ "count": 3,
  "findings": [
   {
    "category": "progress_stalled",
@@ -36,6 +36,17 @@
    "progress_stage": "awaiting-main-agent-apply-v2",
    "progress_done": 2,
    "progress_total": null
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 5286,
+   "owner": "bai0",
+   "waiting_on": "#5286（owner bai9）等 #5274（owner bai0，ready）已 60 分钟，#5274 自 updated 起静默 82 分钟",
+   "since": 1797728682,
+   "action": "催 bai0 推进或收口 #5274（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    5286
+   ]
   }
  ],
  "expected_waiting": [],
@@ -44,14 +55,14 @@
   "bad_files": [],
   "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 22.3
+  "elapsed_sec": 14.4
  },
  "error": null,
  "rest": {
   "delta": 0,
-  "used_before": 211,
-  "used_after": 211,
-  "remaining_after": 4789,
+  "used_before": 310,
+  "used_after": 310,
+  "remaining_after": 4690,
   "reset": 1797732593
  },
  "whole_skip": {
