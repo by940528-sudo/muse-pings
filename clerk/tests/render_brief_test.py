@@ -6,6 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
+import inbox  # noqa: E402
 import teamlib  # noqa: E402
 from rules import policy  # noqa: E402 阈值单点（ops#661）
 import render  # noqa: E402
@@ -166,7 +167,7 @@ class RelayTest(unittest.TestCase):
         page = render.render_relay_page([self.ITEM], [], NOW)
         self.assertIn("引擎攒页", page[0])
         self.assertIn("待认领送达", page[1])
-        obs = teamlib.relay_obligations([self.ITEM], [], NOW)
+        obs = inbox.relay_obligations([self.ITEM], [], NOW)
         self.assertEqual(len(obs), 1)
         self.assertTrue(obs[0]["pool"])
         self.assertIn("经 bai0 送达", obs[0]["command"])
@@ -174,16 +175,16 @@ class RelayTest(unittest.TestCase):
     def test_relay_claimed_within_timeout_not_pool(self):
         board = [self.claim_row(NOW - 600)]
         self.assertEqual(
-            teamlib.relay_status(self.ITEM, board, NOW)["status"],
+            inbox.relay_status(self.ITEM, board, NOW)["status"],
             "claimed")
-        self.assertEqual(teamlib.relay_obligations([self.ITEM], board,
+        self.assertEqual(inbox.relay_obligations([self.ITEM], board,
                                                      NOW), [])
 
     def test_relay_timeout_returns_to_pool_excluding_claimant(self):
         board = [self.claim_row(NOW - policy.RELAY_TIMEOUT_SEC - 1)]
-        st = teamlib.relay_status(self.ITEM, board, NOW)
+        st = inbox.relay_status(self.ITEM, board, NOW)
         self.assertEqual(st["status"], "returned_to_pool")
-        obs = teamlib.relay_obligations([self.ITEM], board, NOW)
+        obs = inbox.relay_obligations([self.ITEM], board, NOW)
         self.assertEqual(len(obs), 1)
         self.assertTrue(obs[0]["pool"])
         self.assertEqual(obs[0]["excluded"], ["bai5"])
@@ -194,9 +195,9 @@ class RelayTest(unittest.TestCase):
     def test_relay_delivered_not_presented_as_obligation(self):
         board = [self.claim_row(NOW - 99999, state="done")]
         self.assertEqual(
-            teamlib.relay_status(self.ITEM, board, NOW)["status"],
+            inbox.relay_status(self.ITEM, board, NOW)["status"],
             "delivered")
-        self.assertEqual(teamlib.relay_obligations([self.ITEM], board,
+        self.assertEqual(inbox.relay_obligations([self.ITEM], board,
                                                      NOW), [])
 
 
@@ -206,18 +207,18 @@ class RelayTest(unittest.TestCase):
                  row(id=10, owner="bai5", state="doing", ref="ops#10",
                      meta=f"relay=1;relay_claimed_at={NOW - 600}",
                      updated=NOW - 600)]
-        st = teamlib.relay_status(self.ITEM, board, NOW)
+        st = inbox.relay_status(self.ITEM, board, NOW)
         self.assertEqual(st["status"], "claimed")
         self.assertEqual(st["claimant"], "bai5")
-        self.assertEqual(teamlib.relay_obligations([self.ITEM], board,
+        self.assertEqual(inbox.relay_obligations([self.ITEM], board,
                                                      NOW), [])
 
     def test_relay_missing_claimed_at_and_updated_returns_to_pool(self):
         board = [row(id=11, owner="bai5", state="doing", ref="ops#10",
                      meta="relay=1", updated=0)]
-        st = teamlib.relay_status(self.ITEM, board, NOW)
+        st = inbox.relay_status(self.ITEM, board, NOW)
         self.assertEqual(st["status"], "returned_to_pool")
-        obs = teamlib.relay_obligations([self.ITEM], board, NOW)
+        obs = inbox.relay_obligations([self.ITEM], board, NOW)
         self.assertEqual(len(obs), 1)
         self.assertEqual(obs[0]["excluded"], ["bai5"])
 
@@ -227,7 +228,7 @@ class RelayTest(unittest.TestCase):
                  row(id=12, owner="bai5", state="doing", ref="ops#10",
                      meta=f"relay=1;relay_claimed_at={NOW - 60}",
                      updated=NOW - 60)]
-        st = teamlib.relay_status(self.ITEM, board, NOW)
+        st = inbox.relay_status(self.ITEM, board, NOW)
         self.assertEqual(st["status"], "claimed")
         self.assertEqual(st["claimant"], "bai5")
 

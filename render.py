@@ -9,7 +9,7 @@ render_wake_brief；inbox 判读核心属判据层不迁入。旧模块同批
 derive，调用方备好快照/事实传入。
 """
 import teamgraph
-import teamlib
+import inbox, teamlib
 from rules import policy # noqa: E402 阈值单点
 
 
@@ -25,7 +25,7 @@ def _index(snap):
 
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令
 # （find/show/chain/stuck/load）的结果 dict 字段只增不改义，
-# 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。QUERY_SCHEMA_VER=33：expected_wait 双件去 held 前置（ops#715 板行 5542）——note 登记未 hold 行未到期抑制 progress_stalled/owner_silent 等活动检出，到期 expected_wait_expired decide 承接；字段不变、判据口径变。 QUERY_SCHEMA_VER=32：held_only/stale_entity 认预期等待双件（判据 boardactivity.expected_wait 单点）——双件齐全未到期不派生滞留/静默检查行、到期由 expected_wait_expired 落 pool decide 不双报，双件缺一照常检出；字段不变、判据口径变。
+# 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。QUERY_SCHEMA_VER=33：expected_wait 双件去 held 前置（出处见 rules.registry）——note 登记未 hold 行未到期抑制 progress_stalled/owner_silent 等活动检出，到期 expected_wait_expired decide 承接；字段不变、判据口径变。 QUERY_SCHEMA_VER=32：held_only/stale_entity 认预期等待双件（判据 boardactivity.expected_wait 单点）——双件齐全未到期不派生滞留/静默检查行、到期由 expected_wait_expired 落 pool decide 不双报，双件缺一照常检出；字段不变、判据口径变。
 # QUERY_SCHEMA_VER=29：stale_entity finding 增 stale_row_ids（静默可行动行号），patrol 检查行标题/meta 披露 since 起算与静默行、board_activity_at 仅为活动最大值披露；字段只增、判据不变。
 # QUERY_SCHEMA_VER=28（原 27 与 main 撞号、同步 main 解冲突顺延 28）：stale_entity/stale_unblocked 实质板面活动候选增 meta created_at（boardactivity.substantive_activity_at 单点）——派生/指名 ready 行新建未满阈值不报、创建后静默满阈值照报；字段不变、判据口径变。
 # QUERY_SCHEMA_VER=27：closed_issue_open_rows/board_gh_conflict finding 增 closed_at_unknown 字段、disclosures 增 closed_at_unknown_refs——closed_at 缺失时照报并披露 unknown、证据锚豁免只认显式标记；world facts 补齐 closed_at 传递与存量回填使窗外老关单证据锚豁免恢复。字段只增。
@@ -744,7 +744,7 @@ def render_relay_page(relay, board, now, timeout=None):
     lines = [f"-- 转达清单（引擎攒页，共 {len(items)} 件；池内认领者经 bai0 送达，"
              f"认领逾 {timeout // 60} 分钟未送达自动回池） --"]
     for item in items:
-        st = teamlib.relay_status(item, board, now, timeout)
+        st = inbox.relay_status(item, board, now, timeout)
         label = {"claimable": "待认领送达", "claimed": f"已认领（{st['claimant']}）",
                  "returned_to_pool": "超时回池待换人",
                  "delivered": "已送达"}[st["status"]]
