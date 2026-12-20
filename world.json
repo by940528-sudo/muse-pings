@@ -173,15 +173,15 @@
    "holder": "bai11/bai11-20261220-1133",
    "id": 5311,
    "kind": "review",
-   "lease_until": 1797737769,
-   "meta": "created_at=1797733935;dispatched=1797734086;excluded=bai1;idem=281e28d98a15b2bb;origin=ops%23685;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5311.json;progress_at=1797734169;progress_done=1;progress_stage=%E6%8E%A5%E5%AE%A1%E6%A0%B8%E5%AF%B9;progress_total=4",
-   "next": "核diff与检查输出后发verdict",
+   "lease_until": 1797737971,
+   "meta": "created_at=1797733935;dispatched=1797734086;excluded=bai1;idem=281e28d98a15b2bb;origin=ops%23685;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5311.json;progress_at=1797734371;progress_done=4;progress_stage=%E5%AE%A1%E6%9F%A5%E6%89%93%E5%9B%9E%E6%94%B6%E5%8F%A3;progress_total=4",
+   "next": "verdict changes已发,销行;返工复审由PR事实派生",
    "owner": "bai11",
    "ref": "ops#685",
    "src": "",
    "state": "doing",
    "title": "[审] pings#312 team gate 撤已终结归档门控残留放行（板行 5309，ops#685）",
-   "updated": 1797734169,
+   "updated": 1797734371,
    "wo": ""
   },
   {
@@ -909,10 +909,9 @@
    "wo": ""
   }
  ],
- "content_hash": "93dec473016af792604de8b76186c72d61411707d98d4e5603ca250699af6345",
+ "content_hash": "b8a576137fe61a86a764adb245c6451f023bcff2316e342ff9753bf57798d521",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#312 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -1050,7 +1049,7 @@
    "by_kind": {
     "review": 1,
     "unblock": 2,
-    "work": 6
+    "work": 5
    },
    "graph_edges": 8,
    "graph_unknown": 0,
@@ -1059,8 +1058,8 @@
     "bai13": 2,
     "bai2": 2
    },
-   "obligations": 9,
-   "pool": 1,
+   "obligations": 8,
+   "pool": 0,
    "proposals": {},
    "suspended": 3
   },
@@ -1070,7 +1069,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "ee2626f11816dfaf0ae88aa48c406ae0417c1a6ac8ce4c91ecdb5d1358673cdb",
+ "derive_hash": "99571466a2f28a71b7f21344c8d865ce26ebbd9076b5fec4c820bb47e8c470fb",
  "derive_state": {
   "11999c808de9": {
    "absent": 0,
@@ -1079,7 +1078,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797727601.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 110 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 112 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1096,7 +1095,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "2d596bf67576": {
    "absent": 0,
@@ -1122,7 +1121,7 @@
     }
    },
    "shown": true,
-   "streak": 65
+   "streak": 66
   },
   "348a0efe04c3": {
    "absent": 0,
@@ -1148,7 +1147,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -1174,7 +1173,7 @@
     }
    },
    "shown": true,
-   "streak": 157
+   "streak": 158
   },
   "545d8dde975c": {
    "absent": 0,
@@ -1200,33 +1199,7 @@
     }
    },
    "shown": true,
-   "streak": 32
-  },
-  "820e17bba16c": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai1",
-    "command": "在办行续做",
-    "created_at": 1797733844.0,
-    "cycle": "",
-    "evidence": "[工具] team gate撤已终结归档门控行被拒面：5020 blocked_by残留5267，有效门控仅5254（ops#685，证据见本单最新bai12帖）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "820e17bba16c",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "5309",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 2
+   "streak": 33
   },
   "ca20392591c1": {
    "absent": 0,
@@ -1252,7 +1225,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "ef27cc23588d": {
    "absent": 0,
@@ -1261,7 +1234,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797727601.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 5254；最老已等 110 分钟",
+    "evidence": "卡住 1 件：板行 5254；最老已等 112 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1278,10 +1251,10 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "f55152587eb8": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": null,
     "command": "team claim by940528-sudo/muse-pings#312 认领后先留接审、审当前头",
@@ -1318,6 +1291,32 @@
    },
    "shown": true,
    "streak": 2
+  },
+  "f7920cda57ec": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai1",
+    "command": "按打回意见返工推新头",
+    "created_at": 1797734348.0,
+    "cycle": "",
+    "evidence": "verdict changes by bai11",
+    "excluded": [],
+    "head_pushed_at": 1797733867.0,
+    "head_sha": "c72807ceff1a9f58ddad6aa04b4c23c93f5c6516",
+    "id": "f7920cda57ec",
+    "kind": "rework",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/312",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#312",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "facts": {
@@ -13525,7 +13524,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "活板迁独立孤儿分支：工具全线收口后开工，平滑切换、切后不留残余",
-    "updated_at": "2026-12-20T02:32:48Z",
+    "updated_at": "2026-12-20T02:39:24Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/685"
    },
    {
@@ -50851,18 +50850,30 @@
     "head_pushed_at": "2026-12-20T02:31:07Z",
     "head_pusher": "bai1",
     "head_sha": "c72807ceff1a9f58ddad6aa04b4c23c93f5c6516",
-    "mergeable": "unknown",
-    "mergeable_since": "",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-20T02:39:09Z",
     "merged_at": "",
     "number": 312,
     "repo": "by940528-sudo/muse-pings",
-    "rework_done": [],
+    "rework_done": [
+     {
+      "at": "2026-12-20T02:39:08Z",
+      "by": "bai11"
+     }
+    ],
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai1] team gate 撤已终结归档门控残留放行（板行 5309，by940528-sudo/muse-ops#685）",
-    "updated_at": "2026-12-20T02:36:29Z",
+    "updated_at": "2026-12-20T02:39:09Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/312",
-    "verdicts": []
+    "verdicts": [
+     {
+      "at": "2026-12-20T02:39:08Z",
+      "by": "bai11",
+      "head_sha": "c72807ce",
+      "value": "changes"
+     }
+    ]
    },
    {
     "author": "bai2",
@@ -62960,12 +62971,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797734240,
+  "as_of": 1797734378,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797734240,
- "generated_at_iso": "2026-12-20T02:37:20Z",
+ "generated_at": 1797734378,
+ "generated_at_iso": "2026-12-20T02:39:38Z",
  "heartbeats": {
   "bai0": {
    "at": 1797733311,
@@ -62979,11 +62990,11 @@
    "used_pct": 23
   },
   "bai1": {
-   "at": 1797733432,
+   "at": 1797734339,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4810,
+   "quota_rem": 4756,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v115",
@@ -63067,15 +63078,15 @@
    "used_pct": 1
   },
   "bai3": {
-   "at": 1797733452,
+   "at": 1797734348,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4952,
+   "quota_rem": 4698,
    "reason": "",
    "reset_at": 1797765840,
    "team_ver": "v115",
-   "used_pct": 98
+   "used_pct": 99
   },
   "bai4": {
    "at": 1797734069,
@@ -63122,11 +63133,11 @@
    "used_pct": 16
   },
   "bai8": {
-   "at": 1797733488,
+   "at": 1797734383,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4949,
+   "quota_rem": 4689,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v115",
@@ -63169,7 +63180,7 @@
    "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 17896,
+  "elapsed_ms": 13374,
   "errors": 0,
   "total": 51
  },
@@ -63194,33 +63205,33 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797734258.3091748,
-  "interval_start": 1797734240.767397,
-  "last_remaining": 4703,
-  "last_reset": 1797736203,
-  "last_used": 297,
+  "interval_end": 1797734392.0420878,
+  "interval_start": 1797734379.0475044,
+  "last_remaining": 4713,
+  "last_reset": 1797736801,
+  "last_used": 287,
   "readings": [
    {
-    "at": 1797734257,
-    "dropped_low": 13,
+    "at": 1797734392,
+    "dropped_low": 14,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4760,
+    "remaining": 4713,
     "reset": 1797736801,
     "resource": "core",
-    "used": 240
+    "used": 287
    }
   ],
   "total": 51
  },
- "snapshot_id": "world@1797734240#93dec473016a",
+ "snapshot_id": "world@1797734378#b8a576137fe6",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-20T02:32:48Z",
+  "by940528-sudo/muse-ops": "2026-12-20T02:39:24Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-20T01:38:31Z"
  }
