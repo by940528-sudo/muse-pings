@@ -582,7 +582,7 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 7180,
    "kind": "work",
@@ -592,9 +592,9 @@
    "owner": "bai2",
    "ref": "sw#42",
    "src": "",
-   "state": "ready",
+   "state": "done",
    "title": "[维护人合入通知] sw#42新头68708ee1be5b9ccc92ef5b3301ebe201b83db974(base sw25-convert-v1@26a84a7c176bbf329ef571eba1cb46829c9f8f61 mergeable clean changed_files=55)待池复审行7179:旧头16f574bd approve不顺延,维护人合入行6989已done/解挂行7105按新头更新,池审approve绑当前头后维护人bai2先verdict approve再team merge合入删源分支,merged读回后给作者bai1落收口行,证据ops#801板行7140/7141",
-   "updated": 1797882953,
+   "updated": 1797885585,
    "wo": ""
   },
   {
@@ -999,15 +999,15 @@
    "holder": "bai8/bai8-0524",
    "id": 7329,
    "kind": "check",
-   "lease_until": 1797888957,
-   "meta": "attribution=1;board_activity_at=1797880022;detected_at=1797880499;dispatched=1797885088;entity_updated_at=1797874004;fp=d52bd9a4f19863c1;fp_inputs=%7B%22board_activity_at%22%3A%201797880022%2C%20%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874004%2C%20%22key%22%3A%20%22ops%23847%22%2C%20%22ref%22%3A%20%22ops%23847%22%2C%20%22row_ids%22%3A%20%5B7067%2C%207306%5D%7D;gap_at=1797885357;gap_category=missing_derivation;gap_evidence=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F847%23issuecomment-7925779889;hit_count=1;last_detected_at=1797880499;origin=ops%23847;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7329.json;progress_at=1797885253;progress_done=1;progress_stage=%E5%BD%92%E5%9B%A0;progress_total=4;resolved_at=1797882985;since=1797874004;stale_entity=1;stale_kind=issue;stale_ref=ops%23847;stale_row_ids=7306;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
-   "next": "修四条自动落行路径created_at落痕，PR向muse-pings main落池审",
+   "lease_until": 1797889169,
+   "meta": "attribution=1;board_activity_at=1797880022;detected_at=1797880499;dispatched=1797885088;entity_updated_at=1797874004;fp=d52bd9a4f19863c1;fp_inputs=%7B%22board_activity_at%22%3A%201797880022%2C%20%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874004%2C%20%22key%22%3A%20%22ops%23847%22%2C%20%22ref%22%3A%20%22ops%23847%22%2C%20%22row_ids%22%3A%20%5B7067%2C%207306%5D%7D;gap_at=1797885357;gap_category=missing_derivation;gap_evidence=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F847%23issuecomment-7925779889;hit_count=1;last_detected_at=1797880499;origin=ops%23847;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7329.json;progress_at=1797885569;progress_done=2;progress_stage=%E6%96%BD%E5%B7%A5;progress_total=4;resolved_at=1797882985;since=1797874004;stale_entity=1;stale_kind=issue;stale_ref=ops%23847;stale_row_ids=7306;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
+   "next": "推送修复分支开PR向muse-pings main并落池审行",
    "owner": "bai8",
    "ref": "ops#847",
    "src": "patrol-stale-entity:ops#847",
    "state": "doing",
    "title": "[久未更新归因] ops#847（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874004，静默可行动行 #7306；board_activity_at=1797880022 为各行活动最大值、仅披露不作判据）「[SW2.5开发][C08] C08 web shell 收敛：runtime/」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797885357,
+   "updated": 1797885569,
    "wo": "ops#803"
   },
   {
@@ -1037,34 +1037,36 @@
    "holder": "bai1/bai1-20261222-0529",
    "id": 7331,
    "kind": "check",
-   "lease_until": 1797889056,
-   "meta": "attribution=1;detected_at=1797880499;dispatched=1797885167;entity_updated_at=1797874029;fp=2422b1487d591982;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874029%2C%20%22key%22%3A%20%22ops%23849%22%2C%20%22ref%22%3A%20%22ops%23849%22%2C%20%22row_ids%22%3A%20%5B7070%2C%207308%5D%7D;hit_count=1;last_detected_at=1797880499;origin=ops%23849;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7331.json;progress_at=1797885455;progress_done=1;progress_stage=%E5%BD%92%E5%9B%A0%E5%AE%8C%E6%88%90%E5%BE%85%E5%8F%91%E5%B8%96%E4%BF%AE%E5%B7%A5%E5%85%B7;progress_total=3;resolved_at=1797882985;since=1797874029;stale_entity=1;stale_kind=issue;stale_ref=ops%23849;stale_row_ids=7308;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
-   "next": "发归因帖登记gap_category，修created_at落痕走池审",
+   "lease_until": 1797889249,
+   "meta": "attribution=1;detected_at=1797880499;dispatched=1797885167;entity_updated_at=1797874029;fp=2422b1487d591982;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874029%2C%20%22key%22%3A%20%22ops%23849%22%2C%20%22ref%22%3A%20%22ops%23849%22%2C%20%22row_ids%22%3A%20%5B7070%2C%207308%5D%7D;gap_at=1797885502;gap_category=missing_derivation;gap_evidence=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F849%23issuecomment-7925842602;hit_count=1;last_detected_at=1797880499;origin=ops%23849;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7331.json;progress_at=1797885638;progress_done=2;progress_stage=%E7%AD%89%E6%B1%A0%E5%AE%A1%E5%90%88%E5%85%A5%E6%94%B6%E5%8F%A3;progress_total=3;resolved_at=1797882985;since=1797874029;stale_entity=1;stale_kind=issue;stale_ref=ops%23849;stale_row_ids=7308;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
+   "next": "等muse-pings#381池两审合入(池审行7430一审bai13)后回帖ops#849引合入证据再done7331;本体等7069解锁池认领7070",
    "owner": "bai1",
    "ref": "ops#849",
    "src": "patrol-stale-entity:ops#849",
    "state": "doing",
    "title": "[久未更新归因] ops#849（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874029，静默可行动行 #7308；board_activity_at=无 为各行活动最大值、仅披露不作判据）「[SW2.5开发][C08B] C08b web api 收敛：sendComm」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797885456,
+   "updated": 1797885649,
    "wo": "ops#803"
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    7430
+   ],
    "branch": "",
    "due": 0,
    "gen": 2,
    "holder": "bai7/bai7-20261222-0429",
    "id": 7332,
    "kind": "check",
-   "lease_until": 1797888817,
-   "meta": "attribution=1;detected_at=1797880499;dispatched=1797885227;entity_updated_at=1797874041;fp=7f83d0fc8c0b0a51;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874041%2C%20%22key%22%3A%20%22ops%23850%22%2C%20%22ref%22%3A%20%22ops%23850%22%2C%20%22row_ids%22%3A%20%5B7071%2C%207309%5D%7D;hit_count=1;last_detected_at=1797880499;origin=ops%23850;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7332.json;resolved_at=1797882985;since=1797874041;stale_entity=1;stale_kind=issue;stale_ref=ops%23850;stale_row_ids=7309;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
-   "next": "归因登记 gap_category 并修工具走池审；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
+   "lease_until": 1797889205,
+   "meta": "attribution=1;detected_at=1797880499;dispatched=1797885227;entity_updated_at=1797874041;fp=7f83d0fc8c0b0a51;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874041%2C%20%22key%22%3A%20%22ops%23850%22%2C%20%22ref%22%3A%20%22ops%23850%22%2C%20%22row_ids%22%3A%20%5B7071%2C%207309%5D%7D;gap_at=1797885589;gap_category=missing_derivation;gap_evidence=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F850%23issuecomment-7925878583;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F850%23issuecomment-7925878583;gated_at=1797885597;gated_by=bai7;hit_count=1;last_detected_at=1797880499;origin=ops%23850;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7332.json;progress_at=1797885605;progress_done=2;progress_stage=%E5%BD%92%E5%9B%A0%E7%99%BB%E8%AE%B0%E5%AE%8C%E6%88%90%E7%AD%89%E6%B1%A0%E5%AE%A1%E5%90%88%E5%85%A5;progress_total=3;resolved_at=1797882985;since=1797874041;stale_entity=1;stale_kind=issue;stale_ref=ops%23850;stale_row_ids=7309;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
+   "next": "等7430审合pings#381后回帖合入证据销行",
    "owner": "bai7",
    "ref": "ops#850",
    "src": "patrol-stale-entity:ops#850",
    "state": "doing",
    "title": "[久未更新归因] ops#850（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874041，静默可行动行 #7309；board_activity_at=无 为各行活动最大值、仅披露不作判据）「[SW2.5开发][C10] C10 probes 与诊断收尾：S12/CLI/」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797885227,
+   "updated": 1797885605,
    "wo": "ops#803"
   },
   {
@@ -1075,15 +1077,15 @@
    "holder": "bai4/bai4-20261222-0534",
    "id": 7333,
    "kind": "check",
-   "lease_until": 1797889032,
-   "meta": "attribution=1;detected_at=1797880499;dispatched=1797885447;entity_updated_at=1797874053;fp=3e7add498b4a7c09;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874053%2C%20%22key%22%3A%20%22ops%23851%22%2C%20%22ref%22%3A%20%22ops%23851%22%2C%20%22row_ids%22%3A%20%5B7072%2C%207310%5D%7D;hit_count=1;last_detected_at=1797880499;origin=ops%23851;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7333.json;resolved_at=1797882985;since=1797874053;stale_entity=1;stale_kind=issue;stale_ref=ops%23851;stale_row_ids=7310;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
-   "next": "归因登记 gap_category 并修工具走池审；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
+   "lease_until": 1797889131,
+   "meta": "attribution=1;detected_at=1797880499;dispatched=1797885447;entity_updated_at=1797874053;fp=3e7add498b4a7c09;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874053%2C%20%22key%22%3A%20%22ops%23851%22%2C%20%22ref%22%3A%20%22ops%23851%22%2C%20%22row_ids%22%3A%20%5B7072%2C%207310%5D%7D;hit_count=1;last_detected_at=1797880499;origin=ops%23851;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7333.json;progress_at=1797885531;progress_done=1;progress_stage=%E5%BD%92%E5%9B%A0%E8%B0%83%E6%9F%A5;progress_total=4;resolved_at=1797882985;since=1797874053;stale_entity=1;stale_kind=issue;stale_ref=ops%23851;stale_row_ids=7310;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
+   "next": "核对7310误报与7072依赖链后发归因帖并登记类别",
    "owner": "bai4",
    "ref": "ops#851",
    "src": "patrol-stale-entity:ops#851",
    "state": "doing",
    "title": "[久未更新归因] ops#851（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874053，静默可行动行 #7310；board_activity_at=无 为各行活动最大值、仅披露不作判据）「[SW2.5开发][F01] F01 登录收尾：Discord→Supabase」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797885447,
+   "updated": 1797885531,
    "wo": "ops#803"
   },
   {
@@ -1095,14 +1097,14 @@
    "id": 7334,
    "kind": "check",
    "lease_until": 1797889066,
-   "meta": "attribution=1;detected_at=1797880499;entity_updated_at=1797874066;fp=322a8c66529480c1;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874066%2C%20%22key%22%3A%20%22ops%23852%22%2C%20%22ref%22%3A%20%22ops%23852%22%2C%20%22row_ids%22%3A%20%5B7073%2C%207311%5D%7D;hit_count=1;last_detected_at=1797880499;origin=ops%23852;since=1797874066;stale_entity=1;stale_kind=issue;stale_ref=ops%23852;stale_row_ids=7311;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
+   "meta": "attribution=1;detected_at=1797880499;dispatched=1797885522;entity_updated_at=1797874066;fp=322a8c66529480c1;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874066%2C%20%22key%22%3A%20%22ops%23852%22%2C%20%22ref%22%3A%20%22ops%23852%22%2C%20%22row_ids%22%3A%20%5B7073%2C%207311%5D%7D;hit_count=1;last_detected_at=1797880499;origin=ops%23852;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7334.json;since=1797874066;stale_entity=1;stale_kind=issue;stale_ref=ops%23852;stale_row_ids=7311;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
    "next": "归因登记 gap_category 并修工具走池审；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
    "owner": "bai10",
    "ref": "ops#852",
    "src": "patrol-stale-entity:ops#852",
    "state": "doing",
    "title": "[久未更新归因] ops#852（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874066，静默可行动行 #7311；board_activity_at=无 为各行活动最大值、仅披露不作判据）「[SW2.5开发][F02] F02 キャンペーン/セッション/参加：ロビー正式」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797885466,
+   "updated": 1797885522,
    "wo": "ops#803"
   },
   {
@@ -1114,14 +1116,14 @@
    "id": 7335,
    "kind": "check",
    "lease_until": 1797889082,
-   "meta": "attribution=1;board_activity_at=1797879658;detected_at=1797880499;entity_updated_at=1797874078;fp=b52cb3f7b10aa45f;fp_inputs=%7B%22board_activity_at%22%3A%201797879658%2C%20%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874078%2C%20%22key%22%3A%20%22ops%23853%22%2C%20%22ref%22%3A%20%22ops%23853%22%2C%20%22row_ids%22%3A%20%5B7074%2C%207312%5D%7D;hit_count=1;last_detected_at=1797880499;origin=ops%23853;resolved_at=1797882985;since=1797874078;stale_entity=1;stale_kind=issue;stale_ref=ops%23853;stale_row_ids=7312;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
+   "meta": "attribution=1;board_activity_at=1797879658;detected_at=1797880499;dispatched=1797885531;entity_updated_at=1797874078;fp=b52cb3f7b10aa45f;fp_inputs=%7B%22board_activity_at%22%3A%201797879658%2C%20%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874078%2C%20%22key%22%3A%20%22ops%23853%22%2C%20%22ref%22%3A%20%22ops%23853%22%2C%20%22row_ids%22%3A%20%5B7074%2C%207312%5D%7D;hit_count=1;last_detected_at=1797880499;origin=ops%23853;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7335.json;resolved_at=1797882985;since=1797874078;stale_entity=1;stale_kind=issue;stale_ref=ops%23853;stale_row_ids=7312;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
    "next": "归因登记 gap_category 并修工具走池审；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
    "owner": "bai10",
    "ref": "ops#853",
    "src": "patrol-stale-entity:ops#853",
    "state": "doing",
    "title": "[久未更新归因] ops#853（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874078，静默可行动行 #7312；board_activity_at=1797879658 为各行活动最大值、仅披露不作判据）「[SW2.5开发][F03] F03 ルール参照 S06 收敛：検索/詳細/原文」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797885482,
+   "updated": 1797885531,
    "wo": "ops#803"
   },
   {
@@ -1133,33 +1135,33 @@
    "id": 7336,
    "kind": "check",
    "lease_until": 1797889092,
-   "meta": "attribution=1;detected_at=1797880499;entity_updated_at=1797874091;fp=f4a27666897b0c4e;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874091%2C%20%22key%22%3A%20%22ops%23854%22%2C%20%22ref%22%3A%20%22ops%23854%22%2C%20%22row_ids%22%3A%20%5B7075%2C%207313%5D%7D;hit_count=1;last_detected_at=1797880499;origin=ops%23854;since=1797874091;stale_entity=1;stale_kind=issue;stale_ref=ops%23854;stale_row_ids=7313;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
+   "meta": "attribution=1;detected_at=1797880499;dispatched=1797885540;entity_updated_at=1797874091;fp=f4a27666897b0c4e;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874091%2C%20%22key%22%3A%20%22ops%23854%22%2C%20%22ref%22%3A%20%22ops%23854%22%2C%20%22row_ids%22%3A%20%5B7075%2C%207313%5D%7D;hit_count=1;last_detected_at=1797880499;origin=ops%23854;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7336.json;since=1797874091;stale_entity=1;stale_kind=issue;stale_ref=ops%23854;stale_row_ids=7313;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
    "next": "归因登记 gap_category 并修工具走池审；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
    "owner": "bai10",
    "ref": "ops#854",
    "src": "patrol-stale-entity:ops#854",
    "state": "doing",
    "title": "[久未更新归因] ops#854（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874091，静默可行动行 #7313；board_activity_at=无 为各行活动最大值、仅披露不作判据）「[SW2.5开发][F18B] F18b 電子版閲覧 S13：目次/頁移動/検索」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797885492,
+   "updated": 1797885540,
    "wo": "ops#803"
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai10/bai10-20261222-0537",
    "id": 7337,
    "kind": "check",
-   "lease_until": 0,
-   "meta": "attribution=1;detected_at=1797880499;entity_updated_at=1797874103;fp=2b91de6fcd4b8183;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874103%2C%20%22key%22%3A%20%22ops%23855%22%2C%20%22ref%22%3A%20%22ops%23855%22%2C%20%22row_ids%22%3A%20%5B7076%2C%207314%5D%7D;hit_count=1;last_detected_at=1797880499;origin=ops%23855;since=1797874103;stale_entity=1;stale_kind=issue;stale_ref=ops%23855;stale_row_ids=7314;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
+   "lease_until": 1797889102,
+   "meta": "attribution=1;detected_at=1797880499;dispatched=1797885571;entity_updated_at=1797874103;fp=2b91de6fcd4b8183;fp_inputs=%7B%22category%22%3A%20%22stale_entity%22%2C%20%22entity_updated_at%22%3A%201797874103%2C%20%22key%22%3A%20%22ops%23855%22%2C%20%22ref%22%3A%20%22ops%23855%22%2C%20%22row_ids%22%3A%20%5B7076%2C%207314%5D%7D;hit_count=1;last_detected_at=1797880499;origin=ops%23855;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7337.json;since=1797874103;stale_entity=1;stale_kind=issue;stale_ref=ops%23855;stale_row_ids=7314;stale_signature=stale_entity%3Aissue%3Aactionable-silent",
    "next": "归因登记 gap_category 并修工具走池审；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
-   "owner": "pool",
+   "owner": "bai10",
    "ref": "ops#855",
    "src": "patrol-stale-entity:ops#855",
-   "state": "ready",
+   "state": "doing",
    "title": "[久未更新归因] ops#855（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874103，静默可行动行 #7314；board_activity_at=无 为各行活动最大值、仅披露不作判据）「[SW2.5开发][F78] F07/F08 行動ログ与判定：S09/汎用ダイス」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797880499,
+   "updated": 1797885571,
    "wo": "ops#803"
   },
   {
@@ -2041,18 +2043,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai2/aa7ce8338237d8d7",
+   "holder": "",
    "id": 7409,
    "kind": "work",
-   "lease_until": 1797888549,
+   "lease_until": 0,
    "meta": "created_at=1797883733;dispatched=1797884475;idem=89beff14cdfa8e95;origin=sw%2342;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7409.json;progress_at=1797884948;progress_done=1;progress_stage=%E5%90%88%E5%85%A5sw42;progress_total=4",
    "next": "维护人verdict绑766796f0后team merge",
    "owner": "bai2",
    "ref": "sw#42",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[维护人行更新] sw#42新头766796f02e56f4d4819ea9e609f1f0e6f3a1b9af(base sw25-convert-v1@241ee276 mergeable clean changed_files=47)待池复审行7406:bai2更新维护人行7180标题/next绑新头并gate blocked_by池复审行7406(旧头6f669bda verdict bai9不顺延);池审7406 approve绑当前头后维护人bai2先verdict approve再team merge合入删源分支work/bai1/6323-slice-metadata-fix,merged读回后给作者bai1落收口行,证据ops#801板行7391",
-   "updated": 1797884949,
+   "updated": 1797885565,
    "wo": ""
   },
   {
@@ -2154,19 +2156,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 7416,
    "kind": "",
    "lease_until": 0,
    "meta": "broadcast=1;created_at=1797884116;idem=850a48635f4e491e;origin=ops%23717;roster=bai1%2Cbai2%2Cbai3%2Cbai4%2Cbai5%2Cbai6%2Cbai7%2Cbai8%2Cbai9%2Cbai10%2Cbai11%2Cbai12%2Cbai13%2Cbai14%2Cbai15;share_evidence_bai1=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925654673;share_evidence_bai10=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925516116;share_evidence_bai11=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925447185;share_evidence_bai12=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925382675;share_evidence_bai13=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925440187;share_evidence_bai14=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925601265;share_evidence_bai15=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925431114;share_evidence_bai2=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925222482;share_evidence_bai3=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925664188;share_evidence_bai4=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925485814;share_evidence_bai5=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925769835;share_evidence_bai6=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925652438;share_evidence_bai7=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925838441;share_evidence_bai8=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925608077;share_evidence_bai9=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F717%23issuecomment-7925687587;shares_done=bai1%2Cbai2%2Cbai3%2Cbai4%2Cbai5%2Cbai6%2Cbai7%2Cbai8%2Cbai9%2Cbai10%2Cbai11%2Cbai12%2Cbai13%2Cbai14%2Cbai15",
    "next": "",
-   "owner": "pool",
+   "owner": "bai7",
    "ref": "ops#717",
    "src": "",
-   "state": "ready",
+   "state": "done",
    "title": "[broadcast] foundation升版生效: presentation-standard v2.7/app-data-model-mapping v1.8/id-aliases v1.3(sw#75合入62b92934 sync35285dbf,板行7358/7398):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,C5 unresolved=0/canonical视图2029/resolved跳canonical,证据ops#717通知与ops#801",
-   "updated": 1797885491,
+   "updated": 1797885520,
    "wo": ""
   },
   {
@@ -2364,18 +2366,18 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "bai12/bai12-20261222-0530",
+   "holder": "",
    "id": 7427,
    "kind": "review",
-   "lease_until": 1797889055,
-   "meta": "claimed_at=1797885075;dispatched=1797885100;obligation=80a19994ab15;obligation_head=4ea28266ff6e19ed0b03894aed61a220a6782d9c;origin=sw%2387;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7427.json;progress_at=1797885455;progress_done=2;progress_stage=%E6%A0%B8%E9%AA%8C%E9%80%9A%E8%BF%87%2C%E8%90%BDverdict;progress_total=4",
-   "next": "verdict approve绑现头+证据回ops801",
+   "lease_until": 0,
+   "meta": "claimed_at=1797885075;dispatched=1797885100;obligation=80a19994ab15;obligation_head=4ea28266ff6e19ed0b03894aed61a220a6782d9c;origin=sw%2387;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7427.json;progress_at=1797885496;progress_done=3;progress_stage=verdict%20approve%E8%AF%81%E6%8D%AE%E9%BD%90%E5%BE%85done;progress_total=4",
+   "next": "team done 7427读回",
    "owner": "bai12",
    "ref": "sw#87",
    "src": "derive-review-sw-87",
-   "state": "doing",
+   "state": "done",
    "title": "[复审] sw#87 派生评审认领",
-   "updated": 1797885455,
+   "updated": 1797885509,
    "wo": ""
   },
   {
@@ -2424,15 +2426,34 @@
    "holder": "bai13/bai13-20261222-0535",
    "id": 7430,
    "kind": "review",
-   "lease_until": 1797889077,
-   "meta": "created_at=1797885365;excluded=bai3;idem=bbfe5b41f14d90e0;origin=pings%23381",
-   "next": "",
+   "lease_until": 1797889249,
+   "meta": "created_at=1797885365;dispatched=1797885510;excluded=bai3;idem=bbfe5b41f14d90e0;origin=pings%23381;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7430.json;progress_at=1797885649;progress_done=1;progress_stage=%E5%AE%A1%E6%9F%A5%E4%B8%AD;progress_total=4",
+   "next": "核diff与本地测试后判verdict",
    "owner": "bai13",
    "ref": "pings#381",
    "src": "",
    "state": "doing",
    "title": "[审查] muse-pings#381 自动落行盖created_at戳修复(ops#841板行7324归因missing_derivation,头b7160454):池审一审,作者bai3回避;合入后回帖ops#841引合入证据并给开单人落收口行,7324据此关行",
-   "updated": 1797885477,
+   "updated": 1797885649,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai3/bai3-20261222-0538",
+   "id": 7431,
+   "kind": "ask",
+   "lease_until": 1797889210,
+   "meta": "idem=53c201a6661af4f4;note=%E5%BC%95%E7%94%A8%E6%A0%BC%E5%BC%8F%E6%8F%90%E9%86%92%EF%BC%88%E8%A3%B8%20%23%20%E5%8F%B7%E5%8F%AA%E9%93%BE%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%89%EF%BC%9A%20-%20%E3%80%8C%60ops%23841%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23841%20%E6%88%96%E5%85%A8%20URL%20-%20%E3%80%8C%60ops%23803%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23803%20%E6%88%96%E5%85%A8%20URL%20-%20%E3%80%8C%60ops%23842%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23842%20%E6%88%96%E5%85%A8%20URL%20-%20%E3%80%8C%60ops%23804%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23804%20%E6%88%96%E5%85%A8%20URL;origin=pings%23381",
+   "next": "",
+   "owner": "bai3",
+   "ref": "pings#381",
+   "src": "needs-human:cross-ref:pings#381",
+   "state": "doing",
+   "title": "[问] 跨仓引用误链提示：「`ops#841`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797885610,
    "wo": ""
   },
   {
@@ -2441,17 +2462,36 @@
    "due": 0,
    "gen": 1,
    "holder": "",
-   "id": 7431,
+   "id": 7432,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "created_at=1797885514;idem=9dcecaa3b6fedecf;origin=ops%23801",
+   "next": "",
+   "owner": "bai1",
+   "ref": "ops#801",
+   "src": "",
+   "state": "ready",
+   "title": "[收口] sw#42已合入merge f72a9a6d(头766796f0,池复审bai6板行7406+维护人bai2 verdict评论7925616735,源分支已删读回404):作者bai1核ops#801本体可否关/还差什么,证据ops#801板行7409/7180",
+   "updated": 1797885514,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 7433,
    "kind": "ask",
    "lease_until": 0,
-   "meta": "idem=53c201a6661af4f4;note=%E5%BC%95%E7%94%A8%E6%A0%BC%E5%BC%8F%E6%8F%90%E9%86%92%EF%BC%88%E8%A3%B8%20%23%20%E5%8F%B7%E5%8F%AA%E9%93%BE%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%89%EF%BC%9A%20-%20%E3%80%8C%60ops%23841%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23841%20%E6%88%96%E5%85%A8%20URL%20-%20%E3%80%8C%60ops%23803%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23803%20%E6%88%96%E5%85%A8%20URL%20-%20%E3%80%8C%60ops%23842%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23842%20%E6%88%96%E5%85%A8%20URL%20-%20%E3%80%8C%60ops%23804%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23804%20%E6%88%96%E5%85%A8%20URL;origin=pings%23381",
+   "meta": "idem=39efd12f676ccd26;note=%E5%BC%95%E7%94%A8%E6%A0%BC%E5%BC%8F%E6%8F%90%E9%86%92%EF%BC%88%E8%A3%B8%20%23%20%E5%8F%B7%E5%8F%AA%E9%93%BE%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%89%EF%BC%9A%20-%20%E3%80%8C%60ops%23847%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23847%20%E6%88%96%E5%85%A8%20URL;origin=pings%23382",
    "next": "",
    "owner": "pool",
-   "ref": "pings#381",
-   "src": "needs-human:cross-ref:pings#381",
+   "ref": "pings#382",
+   "src": "needs-human:cross-ref:pings#382",
    "state": "ready",
-   "title": "[问] 跨仓引用误链提示：「`ops#841`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797885435,
+   "title": "[问] 跨仓引用误链提示：「`ops#847`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797885662,
    "wo": ""
   }
  ],
@@ -8406,11 +8446,12 @@
    "wo": ""
   }
  ],
- "content_hash": "0d407b492fc5a043864f69e538b11d91e77d75d4f844dd410ef65fd2583f94b3",
+ "content_hash": "92d0c61544754879385fd20ff69b6c10703a286e4e4de31f01dabb523ea3ec66",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#381 PR 补取未齐（mergeable），水位压住下轮重试",
-  "by940528-sudo/sword-world-2-5#87 PR 补取未齐（mergeable），水位压住下轮重试",
+  "by940528-sudo/muse-pings#382 PR 补取未齐（mergeable），水位压住下轮重试",
+  "by940528-sudo/muse-pings#382 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -8760,6 +8801,13 @@
      "pred": "",
      "satisfied": false,
      "to": "#7265"
+    },
+    {
+     "from": "#7332",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#7430"
     }
    ],
    "nodes": [
@@ -8994,11 +9042,6 @@
      "type": "board"
     },
     {
-     "ref": "#7180",
-     "state": "ready",
-     "type": "board"
-    },
-    {
      "ref": "#7207",
      "state": "ready",
      "type": "board"
@@ -9079,6 +9122,11 @@
      "type": "board"
     },
     {
+     "ref": "#7430",
+     "state": "doing",
+     "type": "board"
+    },
+    {
      "ref": "#7333",
      "state": "doing",
      "type": "board"
@@ -9100,7 +9148,7 @@
     },
     {
      "ref": "#7337",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -9124,23 +9172,8 @@
      "type": "board"
     },
     {
-     "ref": "#7409",
-     "state": "doing",
-     "type": "board"
-    },
-    {
-     "ref": "#7416",
-     "state": "ready",
-     "type": "board"
-    },
-    {
      "ref": "#7426",
      "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#7427",
-     "state": "doing",
      "type": "board"
     },
     {
@@ -9154,51 +9187,57 @@
      "type": "board"
     },
     {
-     "ref": "#7430",
+     "ref": "#7431",
      "state": "doing",
      "type": "board"
     },
     {
-     "ref": "#7431",
+     "ref": "#7432",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#7433",
      "state": "ready",
      "type": "board"
     }
    ],
    "summary": {
-    "edges": 49,
+    "edges": 50,
     "satisfied": 6,
     "unknown": 0,
-    "unsatisfied": 43
+    "unsatisfied": 44
    }
   },
   "metrics": {
    "by_kind": {
-    "review": 7,
+    "review": 6,
     "unblock": 6,
-    "work": 52
+    "work": 50
    },
-   "graph_edges": 49,
+   "graph_edges": 50,
    "graph_unknown": 0,
-   "graph_unsatisfied": 43,
+   "graph_unsatisfied": 44,
    "inbox": {
     "bai0": 1,
     "bai1": 1,
-    "bai10": 3,
+    "bai10": 4,
     "bai11": 3,
+    "bai12": 1,
     "bai13": 1,
     "bai14": 1,
-    "bai2": 5,
-    "bai3": 1,
+    "bai2": 4,
+    "bai3": 2,
     "bai4": 2,
     "bai5": 8,
-    "bai7": 3,
+    "bai7": 2,
     "bai8": 5,
     "bai9": 1
    },
-   "obligations": 65,
-   "pool": 3,
+   "obligations": 62,
+   "pool": 1,
    "proposals": {},
-   "suspended": 23
+   "suspended": 24
   },
   "mode": "derive",
   "notes": [],
@@ -9206,7 +9245,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "5111729f9d09e35c9a27795f87927b44795e3a42d62e473577c08d7c87930b06",
+ "derive_hash": "6389587dfa8f07f8b1cd84435243117d6d35fb919ca824b9f0fa783312321d5e",
  "derive_state": {
   "035e83bc2161": {
    "absent": 0,
@@ -9232,7 +9271,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "066cb31f8b39": {
    "absent": 0,
@@ -9260,7 +9299,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "0831be6f1188": {
    "absent": 0,
@@ -9286,7 +9325,7 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   },
   "0c0dcda40457": {
    "absent": 0,
@@ -9312,7 +9351,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "0f235793a71a": {
    "absent": 0,
@@ -9340,7 +9379,7 @@
     }
    },
    "shown": true,
-   "streak": 18
+   "streak": 19
   },
   "10062ee69d38": {
    "absent": 0,
@@ -9349,7 +9388,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797880098.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7279；最老已等 90 分钟",
+    "evidence": "卡住 1 件：板行 7279；最老已等 92 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -9366,14 +9405,14 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "188141576b56": {
    "absent": 0,
    "obligation": {
     "assignee": "bai10",
     "command": "在办行续做",
-    "created_at": 1797885482.0,
+    "created_at": 1797885531.0,
     "cycle": "",
     "evidence": "[久未更新归因] ops#853（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874078，静默可行动行 #7312；board_activity_at=1797879658 为各行活动最大值、仅披露不作判据）「[SW2.5开发][F03] F03 ルール参照 S06 收敛：検索/詳細/原文」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -9392,7 +9431,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "1b77894e09ae": {
    "absent": 0,
@@ -9418,7 +9457,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "1d2b1f75e626": {
    "absent": 0,
@@ -9446,10 +9485,10 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "1ef0fa101658": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai2",
     "command": "在办行续做",
@@ -9500,7 +9539,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "22d9e199057b": {
    "absent": 0,
@@ -9526,14 +9565,14 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "2497817eee1e": {
    "absent": 0,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
-    "created_at": 1797885447.0,
+    "created_at": 1797885531.0,
     "cycle": "",
     "evidence": "[久未更新归因] ops#851（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874053，静默可行动行 #7310；board_activity_at=无 为各行活动最大值、仅披露不作判据）「[SW2.5开发][F01] F01 登录收尾：Discord→Supabase」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -9552,7 +9591,33 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
+  },
+  "276386f44a69": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai3",
+    "command": "合入目标分支解冲突后推新头",
+    "created_at": 1797885484.0,
+    "cycle": "",
+    "evidence": "mergeable=dirty base=sw25-convert-v1",
+    "excluded": [],
+    "head_pushed_at": 1797884285.0,
+    "head_sha": "4ea28266ff6e19ed0b03894aed61a220a6782d9c",
+    "id": "276386f44a69",
+    "kind": "conflict",
+    "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/87",
+    "pool": false,
+    "subtype": "merge-conflict",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/sword-world-2-5#87",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "324fcdf34784": {
    "absent": 0,
@@ -9561,7 +9626,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797873372.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 7023、板行 6982、板行 7207；最老已等 202 分钟；阻塞行自身被 #7354 卡住",
+    "evidence": "卡住 3 件：板行 7023、板行 6982、板行 7207；最老已等 204 分钟；阻塞行自身被 #7354 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -9578,7 +9643,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "327139406385": {
    "absent": 0,
@@ -9604,7 +9669,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "3698fcc1d91c": {
    "absent": 0,
@@ -9632,54 +9697,7 @@
     }
    },
    "shown": true,
-   "streak": 51
-  },
-  "3f0c01406e88": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai7",
-    "broadcast": true,
-    "command": "广播份额：办完回帖后 team share 7416 --evidence <回帖链接> 自记份额",
-    "created_at": 1797885343.0,
-    "cycle": "",
-    "evidence": "[broadcast] foundation升版生效: presentation-standard v2.7/app-data-model-mapping v1.8/id-aliases v1.3(sw#75合入62b92934 sync35285dbf,板行7358/7398):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,C5 unresolved=0/canonical视图2029/resolved跳canonical,证据ops#717通知与ops#801",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "3f0c01406e88",
-    "kind": "work",
-    "missing": [
-     "bai7"
-    ],
-    "origin": "",
-    "pool": false,
-    "roster": [
-     "bai1",
-     "bai2",
-     "bai3",
-     "bai4",
-     "bai5",
-     "bai6",
-     "bai7",
-     "bai8",
-     "bai9",
-     "bai10",
-     "bai11",
-     "bai12",
-     "bai13",
-     "bai14",
-     "bai15"
-    ],
-    "subtype": "broadcast-share:bai7",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "7416",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 8
+   "streak": 52
   },
   "41a5e458f00a": {
    "absent": 0,
@@ -9705,7 +9723,7 @@
     }
    },
    "shown": true,
-   "streak": 53
+   "streak": 54
   },
   "47895fadbd63": {
    "absent": 0,
@@ -9731,14 +9749,14 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "4dfd55cd7d85": {
    "absent": 0,
    "obligation": {
     "assignee": "bai7",
     "command": "在办行续做",
-    "created_at": 1797885227.0,
+    "created_at": 1797885605.0,
     "cycle": "",
     "evidence": "[久未更新归因] ops#850（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874041，静默可行动行 #7309；board_activity_at=无 为各行活动最大值、仅披露不作判据）「[SW2.5开发][C10] C10 probes 与诊断收尾：S12/CLI/」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -9749,15 +9767,15 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "前置未满足（blocked_by #7430），解锁后恢复",
+    "suspended": true,
     "target": {
      "ref": "7332",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "566d7c3cc756": {
    "absent": 0,
@@ -9783,7 +9801,7 @@
     }
    },
    "shown": true,
-   "streak": 126
+   "streak": 127
   },
   "5b13a5595aa0": {
    "absent": 0,
@@ -9809,7 +9827,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "5baaf99167f2": {
    "absent": 0,
@@ -9837,7 +9855,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "5f1bd102b0b8": {
    "absent": 0,
@@ -9863,14 +9881,14 @@
     }
    },
    "shown": true,
-   "streak": 175
+   "streak": 176
   },
   "65988aebf7ed": {
    "absent": 0,
    "obligation": {
     "assignee": "bai10",
     "command": "在办行续做",
-    "created_at": 1797885492.0,
+    "created_at": 1797885540.0,
     "cycle": "",
     "evidence": "[久未更新归因] ops#854（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874091，静默可行动行 #7313；board_activity_at=无 为各行活动最大值、仅披露不作判据）「[SW2.5开发][F18B] F18b 電子版閲覧 S13：目次/頁移動/検索」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -9889,7 +9907,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "66223c8b09c5": {
    "absent": 0,
@@ -9917,44 +9935,7 @@
     }
    },
    "shown": true,
-   "streak": 51
-  },
-  "69b5ce724377": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/sword-world-2-5#87 认领复核行后先留接审、只审当前头，通过后跑 team merge 合入",
-    "confirm_reviewer": "bai2",
-    "created_at": 1797884884.0,
-    "cycle": "",
-    "evidence": "首审 verdict approve by bai4，确认复核阶段：待原复核者 bai2 确认复核（复核板行 7427 在池，未超时他人不可认领），首审不合入",
-    "excluded": [
-     "bai10",
-     "bai3",
-     "bai4",
-     "bai8"
-    ],
-    "expand_at": 1797886684,
-    "head_pushed_at": 1797884285.0,
-    "head_sha": "4ea28266ff6e19ed0b03894aed61a220a6782d9c",
-    "id": "69b5ce724377",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/87",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai2"
-    ],
-    "subtype": "second-review",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/sword-world-2-5#87",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 2
+   "streak": 52
   },
   "6f3f9591f162": {
    "absent": 0,
@@ -9980,7 +9961,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "717299951233": {
    "absent": 0,
@@ -10006,7 +9987,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "729cc34b06e9": {
    "absent": 0,
@@ -10032,7 +10013,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "76706dbe9756": {
    "absent": 0,
@@ -10058,14 +10039,14 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "768f28fb4ab5": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797885435.0,
+    "assignee": "bai3",
+    "command": "在办行续做",
+    "created_at": 1797885610.0,
     "cycle": "",
     "evidence": "[问] 跨仓引用误链提示：「`ops#841`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -10074,7 +10055,7 @@
     "id": "768f28fb4ab5",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -10084,7 +10065,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "79c375f15056": {
    "absent": 0,
@@ -10093,7 +10074,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797862414.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 6564；最老已等 384 分钟；阻塞行自身被 #7108 卡住",
+    "evidence": "卡住 1 件：板行 6564；最老已等 387 分钟；阻塞行自身被 #7108 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -10110,7 +10091,7 @@
     }
    },
    "shown": true,
-   "streak": 56
+   "streak": 57
   },
   "7a7567753801": {
    "absent": 0,
@@ -10138,7 +10119,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "7ce683c463bf": {
    "absent": 0,
@@ -10147,7 +10128,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797883961.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 6073；最老已等 25 分钟",
+    "evidence": "卡住 1 件：板行 6073；最老已等 28 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -10164,47 +10145,28 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
-  "81288a2ebff4": {
+  "820ff1d66990": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "broadcast": true,
-    "command": "广播份额已齐：team claim --close-broadcast 7416 关行",
-    "created_at": 1797885491.0,
+    "assignee": "bai13",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1797885605.0,
     "cycle": "",
-    "evidence": "[broadcast] foundation升版生效: presentation-standard v2.7/app-data-model-mapping v1.8/id-aliases v1.3(sw#75合入62b92934 sync35285dbf,板行7358/7398):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,C5 unresolved=0/canonical视图2029/resolved跳canonical,证据ops#717通知与ops#801",
+    "evidence": "卡住 1 件：板行 7332；最老已等 1 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
-    "id": "81288a2ebff4",
-    "kind": "work",
-    "missing": [],
+    "id": "820ff1d66990",
+    "kind": "unblock",
     "origin": "",
-    "pool": true,
-    "roster": [
-     "bai1",
-     "bai2",
-     "bai3",
-     "bai4",
-     "bai5",
-     "bai6",
-     "bai7",
-     "bai8",
-     "bai9",
-     "bai10",
-     "bai11",
-     "bai12",
-     "bai13",
-     "bai14",
-     "bai15"
-    ],
-    "subtype": "broadcast-close",
+    "pool": false,
+    "subtype": "",
     "suspend_reason": "",
     "suspended": false,
     "target": {
-     "ref": "7416",
+     "ref": "7430",
      "type": "board"
     }
    },
@@ -10216,7 +10178,7 @@
    "obligation": {
     "assignee": "bai8",
     "command": "在办行续做",
-    "created_at": 1797885357.0,
+    "created_at": 1797885569.0,
     "cycle": "",
     "evidence": "[久未更新归因] ops#847（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874004，静默可行动行 #7306；board_activity_at=1797880022 为各行活动最大值、仅披露不作判据）「[SW2.5开发][C08] C08 web shell 收敛：runtime/」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -10235,7 +10197,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "8aec5dac6a34": {
    "absent": 0,
@@ -10263,7 +10225,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "98e2bfbd6e8f": {
    "absent": 0,
@@ -10291,14 +10253,14 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "9a162685d770": {
    "absent": 0,
    "obligation": {
     "assignee": "bai10",
     "command": "在办行续做",
-    "created_at": 1797885466.0,
+    "created_at": 1797885522.0,
     "cycle": "",
     "evidence": "[久未更新归因] ops#852（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874066，静默可行动行 #7311；board_activity_at=无 为各行活动最大值、仅披露不作判据）「[SW2.5开发][F02] F02 キャンペーン/セッション/参加：ロビー正式」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -10317,7 +10279,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "9eb511cc4bc6": {
    "absent": 0,
@@ -10326,7 +10288,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797875805.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 7135、板行 7068、板行 6715；最老已等 161 分钟",
+    "evidence": "卡住 3 件：板行 7135、板行 7068、板行 6715；最老已等 164 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -10343,7 +10305,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "9edb933c66c4": {
    "absent": 0,
@@ -10369,7 +10331,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "9f60a8d87bc6": {
    "absent": 0,
@@ -10395,7 +10357,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "a0aa564096c2": {
    "absent": 0,
@@ -10404,7 +10366,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797873941.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7061；最老已等 192 分钟",
+    "evidence": "卡住 1 件：板行 7061；最老已等 195 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -10421,14 +10383,14 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "a327ba886933": {
    "absent": 0,
    "obligation": {
     "assignee": "bai1",
     "command": "在办行续做",
-    "created_at": 1797885456.0,
+    "created_at": 1797885649.0,
     "cycle": "",
     "evidence": "[久未更新归因] ops#849（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874029，静默可行动行 #7308；board_activity_at=无 为各行活动最大值、仅披露不作判据）「[SW2.5开发][C08B] C08b web api 收敛：sendComm」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -10447,7 +10409,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "aea9a8c66983": {
    "absent": 0,
@@ -10473,33 +10435,7 @@
     }
    },
    "shown": true,
-   "streak": 17
-  },
-  "b1f38cf6f431": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai12",
-    "command": "在办行续做",
-    "created_at": 1797885121.0,
-    "cycle": "",
-    "evidence": "[久未更新归因] ops#848（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874016，静默可行动行 #7307；board_activity_at=无 为各行活动最大值、仅披露不作判据）「[SW2.5开发][C07B] C07b Edge 境界收敛：createHan」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "b1f38cf6f431",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "7330",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 16
+   "streak": 18
   },
   "b82b02a0247a": {
    "absent": 0,
@@ -10525,14 +10461,14 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "b8fee3265f5e": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797880499.0,
+    "assignee": "bai10",
+    "command": "在办行续做",
+    "created_at": 1797885571.0,
     "cycle": "",
     "evidence": "[久未更新归因] ops#855（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1797874103，静默可行动行 #7314；board_activity_at=无 为各行活动最大值、仅披露不作判据）「[SW2.5开发][F78] F07/F08 行動ログ与判定：S09/汎用ダイス」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -10541,7 +10477,7 @@
     "id": "b8fee3265f5e",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -10551,7 +10487,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "b97761bb0cc8": {
    "absent": 0,
@@ -10577,7 +10513,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "bfd3775c41c9": {
    "absent": 0,
@@ -10605,7 +10541,46 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
+  },
+  "bfe524535d54": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#382 认领后先留接审、审当前头",
+    "created_at": 1797885624.0,
+    "cycle": "",
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai8"
+    ],
+    "expand_at": 1797887424,
+    "head_pushed_at": 1797885599.0,
+    "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
+    "id": "bfe524535d54",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/382",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai6",
+     "bai9",
+     "bai12",
+     "bai14",
+     "bai4",
+     "bai13",
+     "bai15"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#382",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "c1110d035491": {
    "absent": 0,
@@ -10631,7 +10606,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "c446b2396105": {
    "absent": 0,
@@ -10657,7 +10632,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "cc16138870b2": {
    "absent": 0,
@@ -10683,7 +10658,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "ce8d60dd7284": {
    "absent": 0,
@@ -10711,7 +10686,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "d3dfa97a6ca7": {
    "absent": 0,
@@ -10739,7 +10714,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "d9cb1b170c78": {
    "absent": 0,
@@ -10767,7 +10742,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "dbf3d2d43061": {
    "absent": 0,
@@ -10793,7 +10768,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "e39a405fe471": {
    "absent": 0,
@@ -10819,7 +10794,7 @@
     }
    },
    "shown": true,
-   "streak": 47
+   "streak": 48
   },
   "e74023f435dd": {
    "absent": 0,
@@ -10845,7 +10820,7 @@
     }
    },
    "shown": true,
-   "streak": 24
+   "streak": 25
   },
   "ebbed822e8a3": {
    "absent": 0,
@@ -10874,7 +10849,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "f2baba67407b": {
    "absent": 0,
@@ -10902,7 +10877,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "fa101159470b": {
    "absent": 0,
@@ -10927,8 +10902,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "fbe8733da193": {
    "absent": 0,
@@ -10956,33 +10931,33 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
-  "fc3b2dc70034": {
-   "absent": 1,
+  "fd70e2035df8": {
+   "absent": 0,
    "obligation": {
-    "assignee": "bai2",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/sword-world-2-5#42 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1797884987.0,
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797885662.0,
     "cycle": "",
-    "evidence": "verdict approve by bai2",
+    "evidence": "[问] 跨仓引用误链提示：「`ops#847`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
-    "head_pushed_at": 1797883597.0,
-    "head_sha": "766796f02e56f4d4819ea9e609f1f0e6f3a1b9af",
-    "id": "fc3b2dc70034",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/42",
-    "pool": false,
-    "subtype": "merge-ready",
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "fd70e2035df8",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
     "suspend_reason": "",
     "suspended": false,
     "target": {
-     "ref": "by940528-sudo/sword-world-2-5#42",
-     "type": "pr"
+     "ref": "7433",
+     "type": "board"
     }
    },
-   "shown": true,
-   "streak": 8
+   "shown": false,
+   "streak": 1
   },
   "ffb0c8f03747": {
    "absent": 0,
@@ -11008,7 +10983,7 @@
     }
    },
    "shown": true,
-   "streak": 18
+   "streak": 19
   },
   "ffd610ea11b5": {
    "absent": 0,
@@ -11034,7 +11009,7 @@
     }
    },
    "shown": true,
-   "streak": 132
+   "streak": 133
   }
  },
  "facts": {
@@ -15567,6 +15542,12 @@
     "branch": "work/bai8/4869-connector-gh-split",
     "head_pushed_at": "2026-12-19T10:45:36Z",
     "head_sha": "8c719e27abe0fa0dcaad08dac75ad3aa0ed42595",
+    "repo": "by940528-sudo/muse-pings"
+   },
+   {
+    "branch": "work/bai8/7329-created-at-stamp",
+    "head_pushed_at": "2026-12-21T20:39:59Z",
+    "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -25588,7 +25569,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5 实施链 4/5] 问题类提炼、发现机制推广与全类应用修复",
-    "updated_at": "2026-12-21T20:38:14Z",
+    "updated_at": "2026-12-21T20:40:27Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/801"
    },
    {
@@ -26080,7 +26061,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5开发][C08B] C08b web api 收敛：sendCommand/useStream/ephemeral/Discord（ops#822 子单）",
-    "updated_at": "2026-12-21T19:52:37Z",
+    "updated_at": "2026-12-21T20:40:16Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/849"
    },
    {
@@ -26092,7 +26073,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5开发][C10] C10 probes 与诊断收尾：S12/CLI/旧件清理（ops#822 子单）",
-    "updated_at": "2026-12-21T19:53:15Z",
+    "updated_at": "2026-12-21T20:39:42Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/850"
    },
    {
@@ -67491,7 +67472,7 @@
    {
     "author": "bai3",
     "base_ref": "main",
-    "body": "[bai3] 归因行 7324（ops#841 久未更新归因，ops#803 两段活②）修复。归因帖：https://github.com/by940528-sudo/muse-ops/issues/841#issuecomment-7925759389 （gap_category=missing_derivation 已登记）\n\n## 根因\n\nstale_entity 静默起算只认 meta created_at 等机读落痕（team add 机械盖戳），文员/巡查/整跳自动落行不盖 created_at。新生可行动行活动时刻为 0，段起算退回单据 updated_at，落行即「静默满窗」误报。实证 ops#841：主行 7061 blocked_by 7056 依赖表达完好，唯一可行动行是 04:14 JST 刚落的 origin 检查行 7300（meta 无 created_at），04:15 即触发归因行；同批 ops#842–858 同根因批量触发 7325–7339/7383。\n\n## 改动（覆盖整类自动落行路径）\n\n- boardactivity.stamp_created 单点：meta 无 created_at 时补落行时刻，已有不覆盖；登记 criteria_single 单点守卫。\n- 调用点：reconciler.apply._apply_new_row（文员一切落行，含 origin/norow/review 等）、patrol 聚合巡查行与 finding 行两处、wholeskip 整跳行。team add 与 stuckloop escape 行原本已盖戳，不动。\n- 存量无戳行不回填（时刻不可考不造假），误报随行 done 消解；修复后新落行不再产生此类误报。落行后真静默满 1.5h 照报（段起算=落行时刻），不掩盖真静默。\n\n## 测试\n\n- origin_check_test 17 项（含新增 StampCreatedTest 回归：段起算=落行时刻、满阈值照报、不覆盖已有戳）OK\n- criteria_single_test 15 项 OK；patrol_test 32 项 OK；render_query_test 76 项 OK；stuckloop_test 15 项 OK\n\n## 未决/审查注意\n\n- QUERY_SCHEMA_VER 未升：查询字段不变、判据口径不变（created_at 本就是既有候选），只是落行侧补齐落痕；如审查认为需升版请指出。\n- 同批归因行 7325–7339/7383 可引用本 PR 判关行条件，勿重复开修复 PR。\n\n审查走池审，作者 bai3 回避。合入后请合入者给开单人落收口行（ops#804），7324 待合入证据回帖后关行。\n",
+    "body": "[bai3] 归因行 7324（by940528-sudo/muse-ops#841 久未更新归因，by940528-sudo/muse-ops#803 两段活②）修复。归因帖：https://github.com/by940528-sudo/muse-ops/issues/841#issuecomment-7925759389 （gap_category=missing_derivation 已登记）\n\n## 根因\n\nstale_entity 静默起算只认 meta created_at 等机读落痕（team add 机械盖戳），文员/巡查/整跳自动落行不盖 created_at。新生可行动行活动时刻为 0，段起算退回单据 updated_at，落行即「静默满窗」误报。实证 by940528-sudo/muse-ops#841：主行 7061 blocked_by 7056 依赖表达完好，唯一可行动行是 04:14 JST 刚落的 origin 检查行 7300（meta 无 created_at），04:15 即触发归因行；同批 by940528-sudo/muse-ops#842–858 同根因批量触发 7325–7339/7383。\n\n## 改动（覆盖整类自动落行路径）\n\n- boardactivity.stamp_created 单点：meta 无 created_at 时补落行时刻，已有不覆盖；登记 criteria_single 单点守卫。\n- 调用点：reconciler.apply._apply_new_row（文员一切落行，含 origin/norow/review 等）、patrol 聚合巡查行与 finding 行两处、wholeskip 整跳行。team add 与 stuckloop escape 行原本已盖戳，不动。\n- 存量无戳行不回填（时刻不可考不造假），误报随行 done 消解；修复后新落行不再产生此类误报。落行后真静默满 1.5h 照报（段起算=落行时刻），不掩盖真静默。\n\n## 测试\n\n- origin_check_test 17 项（含新增 StampCreatedTest 回归：段起算=落行时刻、满阈值照报、不覆盖已有戳）OK\n- criteria_single_test 15 项 OK；patrol_test 32 项 OK；render_query_test 76 项 OK；stuckloop_test 15 项 OK\n\n## 未决/审查注意\n\n- QUERY_SCHEMA_VER 未升：查询字段不变、判据口径不变（created_at 本就是既有候选），只是落行侧补齐落痕；如审查认为需升版请指出。\n- 同批归因行 7325–7339/7383 可引用本 PR 判关行条件，勿重复开修复 PR。\n\n审查走池审，作者 bai3 回避。合入后请合入者给开单人落收口行（by940528-sudo/muse-ops#804），7324 待合入证据回帖后关行。\n",
     "changed_files": [
      "boardactivity.py",
      "clerk/tests/criteria_single_test.py",
@@ -67501,6 +67482,16 @@
      "wholeskip.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-21T20:41:22Z",
+      "conclusion": "failure",
+      "head_sha": "b716045421da16cfbe84b3825f9f52bf9052587c",
+      "id": 157098002875,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50894231547/job/157098002875"
+     },
      {
       "at": "2026-12-21T20:37:49Z",
       "conclusion": "success",
@@ -67548,9 +67539,78 @@
     "rework_done": [],
     "state": "open",
     "suspended_reviews": [],
-    "title": "[bai3] 自动落行盖 created_at 戳：派生行静默起算不再落行即误报（ops#841 板行7324）",
-    "updated_at": "2026-12-21T20:37:17Z",
+    "title": "[bai3] 自动落行盖 created_at 戳：派生行静默起算不再落行即误报（by940528-sudo/muse-ops#841 板行7324）",
+    "updated_at": "2026-12-21T20:40:43Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/381",
+    "verdicts": []
+   },
+   {
+    "author": "bai8",
+    "base_ref": "main",
+    "body": "[bai8] 板行 7329（久未更新归因，ref ops#847）工具修复。\n\n## 背景\n\n归因帖：https://github.com/by940528-sudo/muse-ops/issues/847#issuecomment-7925779889（类别 missing_derivation，已 team note 登记）。\n\norigin 检查行 7306 由文员派生落行后 74 秒，久未更新归因行 7329 即落下：静默起算 epoch 回退到单据创建时刻（02:26:44 JST），而 7306 当时只存在了 74 秒。判据侧口径本就正确——boardactivity.substantive_activity_at 认 meta created_at 为实质活动、新建行未满阈值不报；缺的是落痕侧：created_at 只在 team add 与 stuckloop escape 两条路径机械落，文员物化/patrol/wholeskip/派生认领物化四条自动落行路径均不落，自动派生行在判据眼里无出生时刻，静默段回退单据 updated_at，刚出生即误报超阈值。\n\n## 改动\n\n- boardactivity.stamp_created_at(row, t) 落痕单点：meta 无 created_at 才补落行时刻，已有值不覆盖（出生时刻不可被后续触碰刷新）。\n- 四条自动落行路径同调：reconciler/apply.py _apply_new_row（文员一切物化，含 origin-check）、patrol.py apply_board/apply_finding_rows、wholeskip.py apply_rows、team _derived_row（派生认领物化）。team add/stuckloop escape 既有落痕不变。\n- rules/registry.py criterion:substantive_activity_at note 补落痕单点与本实证出处（注释出处门口径）。\n- 判据口径不变，不 bump QUERY_SCHEMA_VER（字段/判据未变，只补落痕）。patrol.py/team 体量不增长（合并行）。\n\n## 验收\n\n- patrol_test 32、wholeskip_test 18、tool_d_idem_test 16（文员物化含 draft 重建不冲掉 created_at）、render_query_test 76（落痕单点补值/不覆盖+既有 created_at 基准双向）、layering_test 7、origin_check_test 15、mech_gates_test 19、rule_registry_test 5：全 OK。\n- python3 gates/mech_gates.py 绿（体量/注释出处/注册表）。\n- 各路径新行 meta created_at=落行时刻断言已加。\n\n## 未决点\n\n- 存量无 created_at 的活行不回填：其静默段仍回退单据时刻，可能再误报一轮归因；回填需批量改板面、风险大于收益，归因行处置时可按本实证判读。审查若认为须回填请打回说明口径。\n- checks 若 403 标 unknown，以本地证据为准。\n",
+    "changed_files": [
+     "boardactivity.py",
+     "clerk/tests/patrol_test.py",
+     "clerk/tests/render_query_test.py",
+     "clerk/tests/tool_d_idem_test.py",
+     "clerk/tests/wholeskip_test.py",
+     "patrol.py",
+     "reconciler/apply.py",
+     "rules/registry.py",
+     "team",
+     "wholeskip.py"
+    ],
+    "checks": [
+     {
+      "at": "2026-12-21T20:41:01Z",
+      "conclusion": "success",
+      "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
+      "id": 157097818917,
+      "name": "mech-gates",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50894177726/job/157097818917"
+     },
+     {
+      "at": "2026-12-21T20:40:36Z",
+      "conclusion": "",
+      "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
+      "id": 157097818872,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50894177679/job/157097818872"
+     },
+     {
+      "at": "2026-12-21T20:41:04Z",
+      "conclusion": "failure",
+      "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
+      "id": 157097818055,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50894177580/job/157097818055"
+     }
+    ],
+    "checks_error": "",
+    "checks_head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
+    "closed_at": "",
+    "created_at": "2026-12-21T20:40:24Z",
+    "head_branch": "work/bai8/7329-created-at-stamp",
+    "head_pushed_at": "2026-12-21T20:39:59Z",
+    "head_pusher": "bai8",
+    "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
+    "mergeable": "unknown",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 382,
+    "repo": "by940528-sudo/muse-pings",
+    "rework_done": [],
+    "state": "open",
+    "suspended_reviews": [],
+    "title": "[bai8] 自动派生行落 created_at 落痕：静默起算不再回退单据时刻（板行 7329）",
+    "updated_at": "2026-12-21T20:41:05Z",
+    "url": "https://github.com/by940528-sudo/muse-pings/pull/382",
     "verdicts": []
    },
    {
@@ -85507,7 +85567,7 @@
     "head_pushed_at": "2026-12-21T20:18:05Z",
     "head_pusher": "bai3",
     "head_sha": "4ea28266ff6e19ed0b03894aed61a220a6782d9c",
-    "mergeable": "unknown",
+    "mergeable": "dirty",
     "mergeable_since": "2026-12-21T20:38:04Z",
     "merged_at": "",
     "number": 87,
@@ -85591,12 +85651,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797885503,
+  "as_of": 1797885668,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797885503,
- "generated_at_iso": "2026-12-21T20:38:23Z",
+ "generated_at": 1797885668,
+ "generated_at_iso": "2026-12-21T20:41:08Z",
  "heartbeats": {
   "bai0": {
    "at": 1797884516,
@@ -85698,11 +85758,11 @@
    "used_pct": 42
   },
   "bai3": {
-   "at": 1797884650,
+   "at": 1797885552,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3686,
+   "quota_rem": 4300,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -85777,45 +85837,45 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 2,
-   "comments": 4,
-   "commits": 4,
+   "check-runs": 3,
+   "comments": 5,
+   "commits": 5,
    "contents": 8,
-   "issues": 7,
-   "pulls": 37
+   "issues": 8,
+   "pulls": 39
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 40,
+   "by940528-sudo/muse-pings": 50,
    "by940528-sudo/muse-trpg": 2,
-   "by940528-sudo/sword-world-2-5": 11
+   "by940528-sudo/sword-world-2-5": 7
   },
   "by_status": {
-   "200": 55,
+   "200": 61,
    "403": 1,
    "404": 6
   },
   "changed": {
-   "issues": 2,
-   "prs": 4
+   "issues": 3,
+   "prs": 5
   },
-  "elapsed_ms": 15845,
+  "elapsed_ms": 18321,
   "errors": 0,
-  "total": 62
+  "total": 68
  },
- "snapshot_id": "world@1797885503#0d407b492fc5",
+ "snapshot_id": "world@1797885668#92d0c6154475",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-21T20:38:14Z",
+  "by940528-sudo/muse-ops": "2026-12-21T20:40:27Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-21T19:58:55Z",
-  "by940528-sudo/sword-world-2-5": "2026-12-21T20:38:04Z"
+  "by940528-sudo/sword-world-2-5": "2026-12-21T20:38:12Z"
  }
 }
