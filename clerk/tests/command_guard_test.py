@@ -240,7 +240,7 @@ class CliVerdictParseTest(unittest.TestCase):
                          dict(vals), True,
                          lambda: (rows, {}, shas, {}),
                          store.Store(backend), [], NOW,
-                         board_target=lambda: ("main", {}, set()))
+                         board_target=lambda: "board")
         self.assertEqual(rc, 1)
 
 

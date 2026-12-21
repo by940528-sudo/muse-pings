@@ -48,9 +48,10 @@ class WorkflowOptionsTest(unittest.TestCase):
                 encoding="utf-8") as f:
             clerk = f.read()  # reconcile.yml 全文
         self.assertIn("python3 patrol.py --emit-row", clerk)
-        # 巡查 commit 步提交后须丢弃 stamps/metrics 等工作区残留，
-        # 否则 rebase 因 unstaged changes 失败、落行整轮丢失。
-        self.assertIn("git restore --worktree -- .", clerk)
+        # 巡查落行经 --commit-board 只提交触碰路径到 board
+        # 分支，不 restore board、不整树丢弃工作区。
+        self.assertIn("python3 patrol.py --commit-board", clerk)
+        self.assertNotIn("--worktree -- board", clerk)
         self.assertIn('cron: "4,19,34,49 * * * *"', clerk)
 
 

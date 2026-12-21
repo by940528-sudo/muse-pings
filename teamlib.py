@@ -33,8 +33,7 @@ from schema import (  # noqa: F401
     parse_head_single_declaration, parse_meta, parse_ref, parse_stamp,
     merge_commit_text, refspec_covers, repo_full_name, repo_lang, repo_ref_alt, resolve_board_candidates, resolve_identity,
     row_line, same_snapshot, snapshot_id, valid_owner,
-    format_rest_delta, parse_rest_delta, rest_stamp_lines,
-    format_rest_segments, parse_rest_segments,
+    format_rest_delta, parse_rest_delta, rest_stamp_lines, format_rest_segments, parse_rest_segments,
 )
 from archiveio import archive_row, archived_ids_branch, load_archive_rows  # noqa: E402,F401
 from schema import _epoch_or_none  # noqa: E402,F401 新鲜度形状内部件

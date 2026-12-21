@@ -23,6 +23,7 @@ from datetime import datetime, timezone, timedelta
 from urllib.parse import quote, unquote
 import flags # 开关统一登记入口
 from langrules import REPO_LANG, repo_lang  # 语言规矩单点转出
+from reststamp import (format_rest_delta, format_rest_segments, parse_rest_delta, parse_rest_segments, rest_stamp_lines)  # noqa: F401 戳尾形状单点转出
 
 JST = timezone(timedelta(hours=9))
 
@@ -197,7 +198,7 @@ BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
 ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check", "decide")
 
 ARCHIVE_BRANCH = "archive" # 归档行所在孤儿分支
-BOARD_BRANCH = "board"  # 活板孤儿分支（迁移第二步：分支在则写改投此分支，缺席写 main）
+BOARD_BRANCH = "board"  # 活板孤儿分支（活板正本，读/写只此分支，main 无 board/）
 ARCHIVE_DIR = "board-archive"  # 归档分支内路径前缀
 
 def fetch_refspec(branch):
@@ -644,13 +645,16 @@ def read_board_state(clone):
         raise RuntimeError(
             f"fetch main/archive 失败：{_f.stderr.strip()[:200]}")
     _git(clone, *fetch_args(STAMPS_BRANCH), check=False)
-    # 活板孤儿分支单独 fetch：未建时失败不连累其余 fetch，
-    # 远端明确无此 ref 判缺席（不读本地残留旧引用）；其余
-    # 失败（离线等）仍读本地 origin/board，与 stamps 同口径。
+    # 活板孤儿分支单独 fetch：远端明确无此 ref 即正本缺席，
+    # fail-closed 抛错（不读本地残留旧引用、不退 main，
+    # main 上无 board/）；其余失败（离线等）仍读本地
+    # origin/board，CAS expect 兜底陈旧。
     _bf = _git(clone, *fetch_args(BOARD_BRANCH), check=False)
-    board_branch_absent = (_bf.returncode != 0
-                           and "couldn't find remote ref"
-                           in (_bf.stderr or ""))
+    if _bf.returncode != 0 and "couldn't find remote ref" \
+            in (_bf.stderr or ""):
+        raise RuntimeError(
+            f"活板孤儿分支 {BOARD_BRANCH} 不存在，拒绝读板"
+            "（fail-closed，不退 main）")
     _t1 = time.time()
     tree = _git(clone, "ls-tree", "-r", "origin/main").stdout.splitlines()
     _t2 = time.time()
@@ -659,9 +663,10 @@ def read_board_state(clone):
         meta, path = line.split("\t", 1)
         parts = meta.split()
         if len(parts) >= 3 and parts[1] == "blob":
-            shas[path] = parts[2]
             paths.append(path)
-    rows, stamps, stamp_meta = [], {}, {}
+            if not path.startswith("board/"):
+                shas[path] = parts[2]
+    stamps, stamp_meta = {}, {}
     # 戳读 stamps 孤儿分支：ls-tree origin/stamps 取戳路径清单；分支尚不存在（迁移前）时回退 main 树的 stamps/ 条目（仅 迁移过渡，分支建成后此回退永不触发）。
     stamp_paths, stamp_ref = [], "origin/stamps"
     _st = _git(clone, "ls-tree", "-r", "origin/stamps", check=False)
@@ -676,40 +681,22 @@ def read_board_state(clone):
                        if p.startswith("stamps/") and p.endswith(".txt")]
     import archiveio
     archived_ids = archiveio.archived_ids_branch(clone)
-    # 读路：fetch 后 reset --hard 到 origin/main 直接读盘（旧路
-    # per-file git show 约 44ms/文件、340 个板+戳文件约 15 秒/次）；
-    # reset 失败才回退 git show。
+    # 克隆工作区对齐 origin/main（代码正本面；活板不在 main
+    # 工作区里，下方直读 board 分支树）。
     disk_ok = _git(clone, "reset", "--hard", "-q", "origin/main",
                    check=False).returncode == 0
-
-    def _read(path):
-        if disk_ok:
-            try:
-                with open(os.path.join(clone, path),
-                          encoding="utf-8") as f:
-                    return f.read()
-            except OSError:
-                pass
-        return _git(clone, "show", f"origin/main:{path}",
-                    check=False).stdout
-
-    for path in paths:
-        if path.startswith("board/") and path.endswith(".tsv"):
-            got, bad = parse_board_checked(_read(path))
-            rows.extend(got)
-            if bad:
-                bad_files.append(path)  # 坏文件跳过并记录，不炸全板
-    # 双读合并＋写目标（第二步）：孤儿在则写 board、明确缺席写
-    # main、在/缺席未明 unknown 写 fail-closed；shas 配写目标树。
-    board_src = "main"
-    board_write_branch = "unknown" if _bf.returncode != 0 and not board_branch_absent else "main"
-    main_rows = list(rows); main_shas = {k: v for k, v in shas.items() if k.startswith("board/")}
-    if not board_branch_absent:
-        import boardio
-        rows, shas, _wb, board_src = boardio.apply_orphan_snapshot(
-            clone, rows, shas, archived_ids, bad_files)
-        board_write_branch = _wb if _wb == BOARD_BRANCH else board_write_branch
-    merged = {r["id"]: r for r in rows}; main_won_ids = {r["id"] for r in main_rows if merged.get(r["id"]) == r} if board_write_branch == BOARD_BRANCH else set()
+    # 读板只读 board 孤儿分支（归档墓碑过滤在 boardio）；
+    # 本地引用亦不可读即 fail-closed 抛错，不拿空板冒充
+    # 活板（空板会双落 claim）。board shas 配 board 树，
+    # 与上方 main 非 board 路径 shas 并集供 CAS。
+    import boardio
+    rows, board_shas, present = boardio.read_board_branch(
+        clone, archived_ids, bad_files)
+    if not present:
+        raise RuntimeError(
+            f"活板孤儿分支 {BOARD_BRANCH} 不可读，拒绝读板"
+            "（fail-closed，不退 main）")
+    shas.update(board_shas)
     # 戳文件只有个位数：直接 git show 自 stamps 分支读（reset--hard 只对 main 工作区，戳不在 main 工作区里）。
     for path in stamp_paths:
         text = _git(clone, "show", f"{stamp_ref}:{path}",
@@ -721,8 +708,9 @@ def read_board_state(clone):
             stamp_meta[who] = st["raw"]
     rows.sort(key=lambda r: r["id"])
     return {"rows": rows, "stamps": stamps, "shas": shas,
-            "board_src": board_src, "board_write_branch": board_write_branch,
-            "main_shas": main_shas, "main_won_ids": main_won_ids, "stamp_meta": stamp_meta, "bad_files": bad_files,
+            "board_src": BOARD_BRANCH,
+            "board_write_branch": BOARD_BRANCH,
+            "stamp_meta": stamp_meta, "bad_files": bad_files,
             "archived_ids": archived_ids,
             "timings": {"fetch": int((_t1 - _t0) * 1000),
                         "tree": int((_t2 - _t1) * 1000),
@@ -748,95 +736,6 @@ def parse_time(v):
 # 合入对账回溯门时刻（2026-12-15T14:24:00Z）：此后合入的 PR 才补 verdict 链对账事实/落 decide，历史合入不回溯。事实收集
 # （gh.xrepo）与判据（derive）共用同一时刻，定义只此一处（R2）。
 MERGE_AUDIT_EPOCH = 1797344640
-
-# ---------- 戳尾 REST 打点行形状 ----------
-
-def format_rest_delta(delta):
-    """分桶增量 dict -> 戳行值：逗号分隔「<桶>=<数>」按桶序， member| 前缀省略（成员戳默认身份）；零增量写 none，与旧戳缺行（未报）区分。桶键不含逗号/等号（gh.transport 归
-    一保证），可无歧义回读。"""
-    items = []
-    for k in sorted(delta or {}):
-        v = int(delta[k])
-        if v <= 0:
-            continue
-        key = k[len("member|"):] if k.startswith("member|") else k
-        items.append(f"{key}={v}")
-    return ",".join(items) if items else "none"
-
-def parse_rest_delta(text):
-    """戳行 rest_delta 值 -> {桶: 增量}；none/空/坏项 -> {}，无身份前缀的桶补 member|（与计数文件桶键同形）。"""
-    out = {}
-    for part in str(text or "").split(","):
-        part = part.strip()
-        if not part or part == "none" or "=" not in part:
-            continue
-        k, _, v = part.rpartition("=")
-        k = k.strip()
-        if not k or not v.strip().isdigit():
-            continue
-        if "|" not in k:
-            k = "member|" + k
-        out[k] = out.get(k, 0) + int(v)
-    return out
-
-def format_rest_segments(segments):
-    """分段增量 -> 戳行值（ops#808）：段按 (resource, reset) 分组，
-    形如「core@<reset>:<桶>=<数>,...;search@<reset>:...」；
-    member| 前缀省略（与 rest_delta 同口径）。桶键不含
-    ,=;:（transport 归一保证），可无歧义回读。"""
-    parts = []
-    for seg in segments or []:
-        reset = seg.get("reset")
-        buckets = seg.get("buckets") or {}
-        if reset is None or not buckets:
-            continue
-        items = []
-        for k in sorted(buckets):
-            v = int(buckets[k])
-            if v <= 0:
-                continue
-            key = k[len("member|"):] if k.startswith("member|") else k
-            items.append(f"{key}={v}")
-        if items:
-            parts.append(f"{seg.get('resource') or 'core'}@{int(reset)}:"
-                         + ",".join(items))
-    return ";".join(parts)
-
-
-def parse_rest_segments(text):
-    """戳行 rest_segments 值 -> [{reset, resource, buckets}]，
-    桶键补 member| 前缀与计数文件同形；坏段跳过不崩。"""
-    out = []
-    for part in str(text or "").split(";"):
-        part = part.strip()
-        if not part or "@" not in part or ":" not in part:
-            continue
-        head, _, rest = part.partition(":")
-        resource, _, reset = head.rpartition("@")
-        try:
-            reset_i = int(reset)
-        except ValueError:
-            continue
-        buckets = parse_rest_delta(rest)
-        if buckets:
-            out.append({"reset": reset_i,
-                        "resource": resource or "core",
-                        "buckets": buckets})
-    return out
-
-
-def rest_stamp_lines(delta, rest_cum=None, segments=None):
-    """REST 打点戳尾两行：本人增量＋成员池本机累计（只增不减），
-    取不到写 unknown。戳只承担归因，池级 used/remaining/reset
-    裸标量不再发射（曾被拼成池总量/窗界成假象）；池总量与窗界
-    只许来自单一权威观测流（tools/reconcile 的
-    authoritative_pool_series）。旧戳三行 parse_stamp 仍认。"""
-    cum = rest_cum if isinstance(rest_cum, int) else "unknown"
-    lines = [f"rest_delta: {format_rest_delta(delta)}", f"rest_cum: {cum}"]
-    seg_text = format_rest_segments(segments)
-    if seg_text:
-        lines.append(f"rest_segments: {seg_text}")
-    return lines
 
 # ---------- 文本事实解析（R4 下沉） ---------- 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
 # 查询面（gh.entity）与 world 增量共用同一实现，不再经 reconciler 入口上行加载。判据（是否据此落行/关单）仍在判据层。

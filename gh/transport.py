@@ -435,7 +435,7 @@ def record_response(method, url, headers, auth_label=None,
                 d["reset"] = reset
             d["buckets"][bucket] = d["buckets"].get(bucket, 0) + 1
             if reset is not None:
-                # 按 (resource, 该桶当前 reset) 分开累计（ops#808）：
+                # 按 (resource, 该桶当前 reset) 分开累计：
                 # reset 只在响应到达的这一刻可见，戳区间跨重置点
                 # 时唯有此处能精确切分；戳写出按段给出，对账按段
                 # 整段入窗，不再按区间时长分摊。
@@ -511,7 +511,7 @@ def peek_stamp_delta():
         # 测量假象来源）。快照带 pool/resource/reading_at，
         # 消费端凭池别判读；戳本身只带归因两行，不带池级字段。
         _m = (d.get("readings") or {}).get("member|core") or {}
-        # 分段增量（ops#808）：seg_buckets 按 (resource, reset)
+        # 分段增量：seg_buckets 按 (resource, reset)
         # 累计、seg_reported 为已随戳上报水位；增量按段成形，
         # 各段之和恒等于同期平桶增量（带 reset 的调用全入段）。
         _seg_by_key = {}
@@ -555,7 +555,7 @@ def commit_stamp_delta(snap):
                 if v <= (d.get("buckets") or {}).get(k, 0):
                     d["reported"][k] = max(
                         (d.get("reported") or {}).get(k, 0), v)
-            # 分段销账（ops#808）：seg_reported 推进到 peek 时的
+            # 分段销账：seg_reported 推进到 peek 时的
             # 分段累计；已全报且窗早已结束的段顺手清掉，免计数
             # 文件随窗数无限增长。
             for k, v in ((snap or {}).get("seg_buckets") or {}).items():
@@ -682,7 +682,7 @@ def request_raw(method, path, body=None, headers=None, auth=None,
                                      headers=req_headers)
     # 池标签在发请求时按实际施加的凭据一次绑定：响应到达时
     # 进程/线程的 ambient auth 可能已被并发切换（文员双凭据
-    # 会话），记录时再推断会把读数归到另一把凭据的池（ops#807）。
+    # 会话），记录时再推断会把读数归到另一把凭据的池。
     bound_label = auth_label or _auth_label(auth)
     _apply_auth(request, auth)
     try:

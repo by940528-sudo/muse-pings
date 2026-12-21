@@ -230,10 +230,9 @@ class ActionApplier(StaleCopyCleanup):
         self.board_dir_name = board_dir_name
         self.archive_dir_name = archive_dir_name
         self.archived_ids = set()  # 调用方填：归档 id 集合，新 id 不复用
-        # 写目标必须明示 board/main（缺省 unknown fail-closed）
-        self.board_branch, self.main_only_ids = board_branch, set()
-        self.main_won_ids, self.main_shas = set(), {}  # main CAS 面
-        self.main_copy_shas = {}  # main 面全部 board 文件 sha（归档删 main 副本）
+        # 写目标必须明示（生产恒 board，缺省 unknown
+        # fail-closed；夹具以注入分支名模拟）
+        self.board_branch = board_branch
         self.simulate_file_deletes = False  # 影子模式置 True：delete_file 只记账不真删
 
     @property
@@ -258,20 +257,12 @@ class ActionApplier(StaleCopyCleanup):
             return None, None
         return parsed[0], sha
 
-    def _main_cas_ok(self, rid):
-        """main 版胜出行落写前核 main 现行 sha 与快照一致。"""
-        if rid not in self.main_won_ids:
-            return True
-        path = f"{self.board_dir_name}/{rid}.tsv"
-        return self._read_current(path, branch="main")[1] == self.main_shas.get(path)
-
     def _write_existing(self, row, mutate, expect_sha, message):
         """写已存在行（done／update 共用）：经 store.transact
         落写，撞 409 时 plan 重放——重读当前行、把 mutate 重放
         上去、用新 sha 只重试一次（retries=2）；非冲突错误不
         重试。返回 (status, final)：成功 final 为实际落盘行
         dict，失败 final=None、status 为末次状态码。"""
-        if not self._main_cas_ok(row["id"]): return CONFLICT_STATUS, None
         state = {"first": True}
 
         def plan():
@@ -304,12 +295,10 @@ class ActionApplier(StaleCopyCleanup):
         pending, failed_detail = [], []
         for r in batch_rows:
             sha = shas.get(f"{self.board_dir_name}/{r['id']}.tsv")
-            if not sha and r["id"] not in self.main_only_ids:
+            if not sha:
                 failed_detail.append((r["id"], "archive-no-snapshot-sha"))
-            else:  # main 独有行落副本，main 原件同批删
-                pending.append((r, sha, r["id"] in self.main_only_ids))
-        pending = [x for x in pending if self._main_cas_ok(x[0]["id"]) or
-                   failed_detail.append((x[0]["id"], "archive-main-cas-mismatch"))]
+            else:
+                pending.append((r, sha))
         if not pending:
             return [], failed_detail
         state = {"pending": pending, "first": True, "stale": [], "unreadable": []}
@@ -317,8 +306,8 @@ class ActionApplier(StaleCopyCleanup):
         def plan():
             if not state["first"]:
                 retry = []
-                for r, _sha, main_only in state["pending"]:
-                    fresh, fresh_sha = self._read_current(f"{self.board_dir_name}/{r['id']}.tsv", branch="main" if main_only else self.board_branch)
+                for r, _sha in state["pending"]:
+                    fresh, fresh_sha = self._read_current(f"{self.board_dir_name}/{r['id']}.tsv", branch=self.board_branch)
                     if (fresh is None or fresh.get("id") != r["id"]
                             or not fresh_sha):
                         state["unreadable"].append(r["id"])
@@ -327,21 +316,20 @@ class ActionApplier(StaleCopyCleanup):
                         state["stale"].append(r["id"])
                         failed_detail.append( (r["id"], "archive-no-longer-done"))
                     else:
-                        retry.append((fresh, None if main_only else fresh_sha, main_only))
+                        retry.append((fresh, fresh_sha))
                 state["pending"] = retry
                 if not retry:
                     raise store.WriteError(CONFLICT_STATUS, "archive-none-retryable")
             state["first"] = False
             entries, expect = [], {}
-            for r, sha, main_only in state["pending"]:
+            for r, sha in state["pending"]:
                 entries.append((f"{self.archive_dir_name}/{r['id']}.tsv", teamlib.dump_row(r)))
-                if sha and not main_only:
-                    board_path = f"{self.board_dir_name}/{r['id']}.tsv"
-                    entries.append((board_path, None))
-                    expect[board_path] = sha
-            return entries, expect, [r["id"] for r, _s, _m in state["pending"]]
+                board_path = f"{self.board_dir_name}/{r['id']}.tsv"
+                entries.append((board_path, None))
+                expect[board_path] = sha
+            return entries, expect, [r["id"] for r, _s in state["pending"]]
 
-        ids = [r["id"] for r, _sha, _m in pending]
+        ids = [r["id"] for r, _sha in pending]
         msg = (f"{COMMIT_PREFIX} archive batch {len(ids)} rows\n\n"
                + " ".join(f"#{i}" for i in ids))
         # 两段落盘：副本先落 archive、删除再落写目标分支。
@@ -370,12 +358,9 @@ class ActionApplier(StaleCopyCleanup):
             else:
                 cleanup_stale()
             return [], failed_detail
-        # board 删除已落地：同批删 main 旧副本，失败只进
-        # failed_detail 下轮清扫重试，不回滚 archive 正本。
-        failed_detail.extend(self._delete_main_copies(ok_ids, msg))
         # 删除已落地：终同步失败只出声，不报全批失败。
         sync = [(f"{self.archive_dir_name}/{r['id']}.tsv", teamlib.dump_row(r))
-                for r, _s, _m in state["pending"]]
+                for r, _s in state["pending"]]
         try:
             self.store.publish(lambda: (sync, {}, ok_ids), msg, branch=self._archive_branch, retries=2, on_retry=lambda *a: None)
         except store.WriteError:
@@ -393,19 +378,17 @@ class ActionApplier(StaleCopyCleanup):
         (成功 bool, 失败状态/原因或 None)。"""
         board_path = f"{self.board_dir_name}/{row['id']}.tsv"
         archive_path = f"{self.archive_dir_name}/{row['id']}.tsv"
-        main_only = row["id"] in self.main_only_ids
-        if not shas.get(board_path) and not main_only:
+        if not shas.get(board_path):
             return False, "archive-no-snapshot-sha"
         if getattr(self.store.backend, "delete_contents", None) is None:
             return False, "no-delete-backend"
-        if not self._main_cas_ok(row["id"]): return False, "archive-main-cas-mismatch"
         state = {"cur": row, "cur_sha": shas.get(board_path),
                  "first": True, "copy_present": False}
 
         def plan():
             if not state["first"]:
                 fresh, fresh_sha = self._read_current(
-                    board_path, branch="main" if main_only else self.board_branch)
+                    board_path, branch=self.board_branch)
                 if fresh is None or fresh.get("id") != row["id"] \
                         or not fresh_sha:
                     raise store.WriteError(
@@ -426,21 +409,15 @@ class ActionApplier(StaleCopyCleanup):
                     archive_path, content, archive_sha,
                     branch=self._archive_branch, on_success=lambda:
                     state.update(copy_present=True)))
-            if not main_only:
-                writes.append(store.Write(board_path, None, state["cur_sha"],
-                                          branch=self.board_branch))
+            writes.append(store.Write(board_path, None, state["cur_sha"],
+                                      branch=self.board_branch))
             return writes, None
 
         try:
             self.store.transact(
                 plan, f"{COMMIT_PREFIX} archive #{row['id']}",
                 retries=2, on_retry=lambda *a: None)
-            # 同批删 main 旧副本（含 main_only 原件）；失败
-            # 不推翻已归档，原因随成功返回披露，下轮重试。
-            bad = self._delete_main_copies(
-                [row["id"]],
-                f"{COMMIT_PREFIX} archive #{row['id']}")
-            return True, (bad[0][1] if bad else None)
+            return True, None
         except store.WriteError as e:
             if e.detail == "archive-reread-failed":
                 return False, e.detail  # 可能已并发归档，副本不清

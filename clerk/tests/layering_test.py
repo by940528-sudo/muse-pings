@@ -27,7 +27,9 @@ LAYER = {
     # localfacts 成员零 REST 本地事实层 ops#651）
     "gh": 1, "localfacts": 1, "connector_gh": 1, "connector_tripwire": 1,
     "worldio": 1, "bookkeep": 1, "schema": 1, "archiveio": 1,
-    "boardio": 1,  # 活板孤儿分支读法（迁移第一步）
+    "boardio": 1,  # 活板孤儿分支读法
+    "langrules": 1,  # 语言规矩单点（schema 转出）
+    "reststamp": 1,  # 戳尾 REST 打点行形状单点（schema 转出）
     "teamsession": 1,  # 本机稳定会话号（只依赖 flags）
     # 2 判据层：判据单点
     "teamlib": 2, "derive": 2, "predicates": 2, "scans": 2,
@@ -40,6 +42,7 @@ LAYER = {
     "command": 2,  # rules/command.py 命令评论/CLI 共用 guard（ops#657）
     "teamgraph": 2, "policy": 2,  # rules/policy.py 阈值单点（ops#661）
     "stuckloop": 2,  # 卡死判定/豁免门/检查者规范单点（ops#692）
+    "mergegate": 2,  # 合入门判据（只依赖事实层）
     # 3 呈现层：只呈现不判读
     "render": 3, "patrol": 3,
     # 4 命令层：只解析与调度
@@ -47,6 +50,7 @@ LAYER = {
     "thin_shell": 4,  # 薄壳装载命令（ops#692 板行 5253，无仓内模块依赖）
     "worldrun": 4, "common": 4, "review": 4, "hygiene": 4,
     "commands": 4, "misc": 4, "xrepo": 4, "apply": 4, "entry": 4,
+    "stale_copies": 4,  # reconciler 已归档副本清理 mixin
 }
 
 # 存量上行边：R2（ops#610）已清事实层 8 条静态边与动态边

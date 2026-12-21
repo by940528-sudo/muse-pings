@@ -426,17 +426,13 @@ def cli_command(me, argv, vals, is_pr, read_state, store_obj,
                            idem_key=vals["--idem"] or None,
                            is_pr=is_pr, pr_head=vals["--pr-head"])
     rows, stamps, shas, _meta = read_state()
-    branch, main_shas, main_won = board_target() if board_target else ("unknown", {}, set())
-    if branch not in ("main", "board"):
-        print("error: 活板孤儿分支在/缺席未明，拒绝写板防双写；稍后重试",
+    branch = board_target() if board_target else "unknown"
+    if branch != "board":
+        print("error: 活板孤儿分支缺席/未明，拒绝写板；稍后重试",
               file=sys.stderr)
         return 1
     applier = ActionApplier(store_obj, board_branch=branch)
     applier.archived_ids = set(archived_ids)
-    applier.main_only_ids = {r["id"] for r in rows if branch == "board"
-                             and f"board/{r['id']}.tsv" not in shas}
-    applier.main_won_ids, applier.main_shas = set(main_won), dict(main_shas)
-    applier.main_copy_shas = dict(main_shas)  # schema 面 main_shas 为全量
     actions, result = apply_command(cmd, rows, shas, now_ts, stamps,
                                     applier=applier)
     for a in actions:

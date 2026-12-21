@@ -3,7 +3,7 @@
 derive/inbox 等下层单点，by940528-sudo/muse-ops#614）。
 
 唯一真相 = muse-pings 仓的分片表：
-  board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞（main 分支）；
+  board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞（board 孤儿分支）；
   stamps/<代号>.txt 一人一存活戳文件，只有本人门铃脚本心跳写
     （doorbell.py 唯一写戳路径），team 命令只读戳不写戳；住孤儿
     分支 `stamps`。戳三数（used_pct/quota_rem/reset_at）由门铃
@@ -67,7 +67,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v119" # v119＝merge 板行/登记面派生门；沿革在 git 历史
+TEAM_VER = "v120" # v120＝活板只读 board 分支（删双读/兜底/合并）；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -234,7 +234,7 @@ def stamp_epoch_meta(text):
 LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
 ARCHIVED_IDS = set()  # archive 分支归档行 id（read_state 填）：不复用，blocked_by 指向视为已解
 STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自适应判读（teamlib.stamp_ttl_sec）取数处
-BOARD_WRITE_BRANCH, MAIN_BOARD_SHAS, MAIN_WON_IDS = ["main"], {}, set()  # read_state 填
+BOARD_WRITE_BRANCH = ["board"]  # 唯一写分支；read_state 填，读不到即抛错
 
 
 def read_state():
@@ -247,7 +247,7 @@ def read_state():
     ARCHIVED_IDS.update(state["archived_ids"])
     STAMP_META.clear()
     STAMP_META.update(state["stamp_meta"])
-    BOARD_WRITE_BRANCH[0] = state.get("board_write_branch") or "main"; MAIN_BOARD_SHAS.clear(); MAIN_BOARD_SHAS.update(state.get("main_shas") or {}); MAIN_WON_IDS.clear(); MAIN_WON_IDS.update(state.get("main_won_ids") or ())
+    BOARD_WRITE_BRANCH[0] = state.get("board_write_branch") or "unknown"
     _t = state["timings"]
     log_rest(f"read_state files={len(state['shas'])} fetch={_t['fetch']}ms "
              f"tree={_t['tree']}ms read={_t['read']}ms "
@@ -289,7 +289,7 @@ def transact_rows(fn, message, retries=5):
         rows, stamps, shas, _meta = read_state()
         write_branch = BOARD_WRITE_BRANCH[0]
         if write_branch == "unknown":
-            raise BusinessError("活板孤儿分支在/缺席未明（fetch 非缺席失败），拒绝写板防双写；稍后重试")
+            raise BusinessError("活板孤儿分支缺席/未明，拒绝写板；稍后重试")
         writes, result = fn(rows, stamps, shas)
         store_writes = []
         for row, expect in writes:
@@ -945,7 +945,7 @@ def board_at(epoch):
     取不到（无更早提交等）返回 None。只读 git 通道，与 read_state 同路。"""
     try:
         sha = git("rev-list", "-1", f"--before={epoch}",
-                  "origin/main").stdout.strip()
+                  "origin/board").stdout.strip()
         if not sha:
             return None
         rows = []
@@ -1485,7 +1485,7 @@ def cmd_next(me):
                           for ln in _blocking_lines)
         # 新鲜度自报（ops#589）：板快照/world 派生/配额三元组
         # ＋克隆/spec/stamps 一行，next 开头恒呈现、过期响亮。
-        _board_fr = teamlib.freshness(t, "git fetch origin/main 板面", t)
+        _board_fr = teamlib.freshness(t, "git fetch origin/board 板面", t)
         _quota_fr = teamlib.freshness(
             stamps.get(me), "门铃心跳戳三数", t,
             teamlib.stamp_ttl_sec(
@@ -1523,11 +1523,11 @@ def cmd_next(me):
     if not BEGIN_INFO.get("statics"):
         print("  （BRIEF 正本无静态要点段；规矩以 spec 正本为准）")
     try:
-        _h = git("log", "-1", "--format=%h %ct", "origin/main").stdout.split()
+        _h = git("log", "-1", "--format=%h %ct", "origin/board").stdout.split()
         _board_fr = teamlib.freshness(
-            int(_h[1]), f"origin/main {_h[0]} 板快照", t)
+            int(_h[1]), f"origin/board {_h[0]} 板快照", t)
     except Exception:
-        _board_fr = teamlib.freshness(None, "origin/main 板快照", t)
+        _board_fr = teamlib.freshness(None, "origin/board 板快照", t)
     print("  " + teamlib.freshness_line(
               [("板快照", _board_fr),
                ("BRIEF", teamlib.freshness(
@@ -4304,11 +4304,11 @@ def doctor_checks(me):
     _doctor_run(checks, "BRIEF可达性", c_brief)
 
     def c_board():
-        tree = git("ls-tree", "-r", "--name-only", "origin/main",
+        tree = git("ls-tree", "-r", "--name-only", "origin/board",
                    check=False).stdout.splitlines()
         board = [x for x in tree if x.startswith("board/") and x.endswith(".tsv")]
         if not board:
-            return "FAIL", "origin/main 上 board/ 无行文件（板环异常）"
+            return "FAIL", "origin/board 上 board/ 无行文件（板环异常）"
         return "PASS", f"板可读，board/ 共 {len(board)} 行文件"
     _doctor_run(checks, "板连通性", c_board)
 
@@ -4457,8 +4457,8 @@ def cmd_accept(me, ref):
         if not m:
             raise RuntimeError(f"落行无行号回显：{buf.getvalue()[:200]}")
         tid = int(m.group(1))
-        git(*teamlib.fetch_args("main"), check=False)
-        row_text = git("show", f"origin/main:board/{tid}.tsv",
+        git(*teamlib.fetch_args("board"), check=False)
+        row_text = git("show", f"origin/board:board/{tid}.tsv",
                        check=False).stdout
         if idem not in row_text:
             raise RuntimeError(f"测试行 {tid} 读回无 idem={idem}")
@@ -4489,9 +4489,9 @@ def cmd_accept(me, ref):
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 cmd_done(me, tid)
-            git(*teamlib.fetch_args("main", schema.ARCHIVE_BRANCH),
+            git(*teamlib.fetch_args("board", schema.ARCHIVE_BRANCH),
                 check=False)
-            row_text = git("show", f"origin/main:board/{tid}.tsv",
+            row_text = git("show", f"origin/board:board/{tid}.tsv",
                            check=False).stdout
             arch = git("show",
                        f"origin/{schema.ARCHIVE_BRANCH}:"
@@ -5190,7 +5190,7 @@ def _run_command(ctx):
             "--reason": "", "--pr-head": ""}
     from reconciler.commands import cli_command
     return cli_command(me, args, vals, "--pr" in args, read_state, STORE, ARCHIVED_IDS, now(),
-                       board_target=lambda: (BOARD_WRITE_BRANCH[0], dict(MAIN_BOARD_SHAS), set(MAIN_WON_IDS)))
+                       board_target=lambda: BOARD_WRITE_BRANCH[0])
 
 
 def _run_done(ctx):

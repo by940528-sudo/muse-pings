@@ -378,6 +378,12 @@ class GitReadPublishTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = self.tmp.name
         git(self.root, "init", "-q", "-b", "main")
+        with open(os.path.join(self.root, "README.md"), "w") as f:
+            f.write("x\n")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "main")
+        git(self.root, "checkout", "-q", "--orphan", "board")
+        git(self.root, "rm", "-q", "-rf", ".")
         os.makedirs(os.path.join(self.root, "board"))
         row = {"id": 7, "owner": "bai1", "state": "doing",
                "blocked_by": [], "lease_until": 1797103600, "gen": 2,
@@ -402,7 +408,7 @@ class GitReadPublishTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_read_board_and_stamps_via_git(self):
-        rows, deg = worldio.read_board_git(self.root, ref="main",
+        rows, deg = worldio.read_board_git(self.root, ref="board",
                                            fetch=False)
         self.assertEqual(deg, [])
         self.assertEqual(rows[0]["id"], 7)
@@ -413,55 +419,58 @@ class GitReadPublishTest(unittest.TestCase):
         self.assertEqual(beats["bai1"]["at"], 1797100000)
         self.assertEqual(beats["bai1"]["used_pct"], 2)
 
-    def test_read_board_orphan_priority_main_fallback(self):
-        # ops#685 第一步：孤儿分支 board/ 优先、main 兜底、新者为准
-        git(self.root, "checkout", "-q", "--orphan", "board")
-        git(self.root, "rm", "-q", "-rf", ".")
+    def test_read_board_only_board_branch(self):
+        # ops#685 第三步：只读 board 分支，main 残留行不进
+        # 活板（不双读、不兜底）。
+        git(self.root, "checkout", "-q", "main")
         os.makedirs(os.path.join(self.root, "board"))
-        row = {"id": 7, "owner": "bai1", "state": "doing",
-               "blocked_by": [], "lease_until": 1797103600, "gen": 3,
-               "ref": "ops#685", "title": "孤儿新版",
-               "updated": 1797100100, "kind": "", "src": "", "due": 0,
-               "holder": "", "meta": "", "branch": "", "next": "",
-               "wo": ""}
-        with open(os.path.join(self.root, "board", "7.tsv"), "w") as f:
+        row = {"id": 9, "owner": "bai1", "state": "ready",
+               "blocked_by": [], "lease_until": 0, "gen": 9,
+               "ref": "ops#685", "title": "main残留",
+               "updated": 1797100999, "kind": "", "src": "",
+               "due": 0, "holder": "", "meta": "", "branch": "",
+               "next": "", "wo": ""}
+        with open(os.path.join(self.root, "board", "9.tsv"),
+                  "w") as f:
             f.write(teamlib.dump_row(row))
-        with open(os.path.join(self.root, "board", "8.tsv"), "w") as f:
-            f.write(teamlib.dump_row(dict(row, id=8, title="孤儿独有")))
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "main stray")
+        git(self.root, "checkout", "-q", "board")
+        with open(os.path.join(self.root, "board", "8.tsv"),
+                  "w") as f:
+            f.write(teamlib.dump_row(dict(
+                row, id=8, title="孤儿独有", gen=3,
+                state="doing")))
         git(self.root, "add", ".")
         git(self.root, "commit", "-q", "-m", "orphan board")
         git(self.root, "checkout", "-q", "main")
-        rows, deg = worldio.read_board_git(self.root, ref="main",
+        rows, deg = worldio.read_board_git(self.root, ref="board",
                                            fetch=False)
         self.assertEqual(deg, [])
         got = {r["id"]: r["title"] for r in rows}
-        self.assertEqual(got, {7: "孤儿新版", 8: "孤儿独有"})
+        self.assertEqual(got, {7: "IO 适配层", 8: "孤儿独有"})
 
     def test_read_board_archived_stale_copy_not_resurrected(self):
-        # 墓碑回归：main 旧 ready gen1 副本已归档（gen2
+        # 墓碑回归：board 面旧 ready gen1 副本已归档（gen2
         # done）不得进 world 活板；重开行（gen 高于归档
-        # 版）保留。归档版只读合并候选子集。
+        # 版）保留。归档版只读候选子集。
         base = {"id": 9, "owner": "bai11", "state": "ready",
                 "blocked_by": [], "lease_until": 0, "gen": 1,
-                "ref": "ops#685", "title": "main旧ready副本",
+                "ref": "ops#685", "title": "board面旧ready副本",
                 "updated": 1797100000, "kind": "work", "src": "",
                 "due": 0, "holder": "", "meta": "", "branch": "",
                 "next": "", "wo": ""}
+        git(self.root, "checkout", "-q", "board")
         with open(os.path.join(self.root, "board", "9.tsv"),
                   "w") as f:
             f.write(teamlib.dump_row(base))
-        git(self.root, "add", ".")
-        git(self.root, "commit", "-q", "-m", "stale main copy")
-        git(self.root, "checkout", "-q", "--orphan", "board")
-        git(self.root, "rm", "-q", "-rf", ".")
-        os.makedirs(os.path.join(self.root, "board"))
         with open(os.path.join(self.root, "board", "10.tsv"),
                   "w") as f:
             f.write(teamlib.dump_row(dict(
                 base, id=10, title="重开行", state="doing",
                 gen=3, updated=1797100300)))
         git(self.root, "add", ".")
-        git(self.root, "commit", "-q", "-m", "orphan board")
+        git(self.root, "commit", "-q", "-m", "board stale copy")
         git(self.root, "checkout", "-q", "--orphan", "archive")
         git(self.root, "rm", "-q", "-rf", ".")
         os.makedirs(os.path.join(self.root, "board-archive"))
@@ -475,7 +484,7 @@ class GitReadPublishTest(unittest.TestCase):
         git(self.root, "add", ".")
         git(self.root, "commit", "-q", "-m", "archive")
         git(self.root, "checkout", "-q", "main")
-        rows, deg = worldio.read_board_git(self.root, ref="main",
+        rows, deg = worldio.read_board_git(self.root, ref="board",
                                            fetch=False)
         self.assertEqual(deg, [])
         got = {r["id"]: r["title"] for r in rows}
@@ -538,6 +547,8 @@ class GitReadPublishTest(unittest.TestCase):
             "main")
         git(self.root, "update-ref", "refs/remotes/origin/stamps",
             "stamps")
+        git(self.root, "update-ref", "refs/remotes/origin/board",
+            "board")
         pr = {"repo": "by940528-sudo/muse-pings", "number": 257,
               "state": "closed", "head_sha": "525cdc21",
               "head_pusher": "", "head_pusher_board_row": 4650,
@@ -581,7 +592,7 @@ class GitReadPublishTest(unittest.TestCase):
             r["id"] for r in snap["board_archived"]})
 
     def snapshot(self, title="IO 适配层"):
-        rows, _ = worldio.read_board_git(self.root, ref="main",
+        rows, _ = worldio.read_board_git(self.root, ref="board",
                                          fetch=False)
         rows[0]["title"] = title
         snap = {"version": 1, "generated_at": 1797100000,

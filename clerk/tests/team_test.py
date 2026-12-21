@@ -1202,9 +1202,14 @@ class WritePathTest(unittest.TestCase):
         rgit("config", "user.email", "t@t")
         rgit("config", "user.name", "t")
         rgit("add", "board", "stamps")
+        rgit("commit", "-qm", "main")
+        # 活板正本在 board 孤儿分支（ops#685 第三步）
+        rgit("checkout", "-q", "--orphan", "board")
+        rgit("rm", "-q", "-rf", "stamps")
+        rgit("add", "board")
         rgit("commit", "-qm", "board")
         rgit("checkout", "-q", "--orphan", "archive")
-        rgit("rm", "-q", "-rf", "board", "stamps")
+        rgit("rm", "-q", "-rf", "board")
         os.makedirs(os.path.join(tmp, "board-archive"))
         with open(os.path.join(tmp, "board-archive", "2.tsv"), "w",
                   encoding="utf-8") as f:
@@ -1215,6 +1220,7 @@ class WritePathTest(unittest.TestCase):
         rgit("checkout", "-q", "main")
         rgit("remote", "add", "origin", tmp)
         rgit("fetch", "-q", "origin",
+             "+refs/heads/board:refs/remotes/origin/board",
              "+refs/heads/archive:refs/remotes/origin/archive")
 
         class R:
@@ -1229,10 +1235,8 @@ class WritePathTest(unittest.TestCase):
             if args[0] == "fetch":
                 return R()
             if args[0] == "ls-tree":
-                # 戳清单走 stamps 孤儿分支（Q2），板走 main；
-                # 活板孤儿分支未建（ops#685 第一步）ls-tree 失败
-                if args[-1] == "origin/board":
-                    return R(rc=1, stderr="not a tree object")
+                # 戳清单走 stamps 孤儿分支（Q2）；活板走 board
+                # 分支真读（boardio 直调 git，不经此 mock）
                 return R(stdout=tree_stamps if args[-1] == "origin/stamps"
                          else tree_main)
             if args[0] == "reset":

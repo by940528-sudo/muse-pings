@@ -68,7 +68,7 @@ import subprocess
 import sys
 import time
 
-import boardio  # 活板孤儿分支机器面双读（迁移第二步 2b）
+import boardio  # 活板孤儿分支机器面读板/物化/提交
 import inbox as inbox_mod  # world 分支文件读（判据层）
 import store  # world 发布单点（ops#647）
 from gh import transport
@@ -884,7 +884,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="脚本巡查（ops#261 Phase 0）")
     ap.add_argument("--mode", choices=MODES, default=None, help="覆盖开关（缺省 script）")
     ap.add_argument("--commit-board", action="store_true",
-                    help="只提交 board/ 触碰路径到写目标分支（workflow 提交步）")
+                    help="只提交 board/ 触碰路径到 board 分支（workflow 提交步）")
     ap.add_argument("--emit-row", action="store_true",
                     help="非空落池异常行、转空自动收尾（Actions 用）")
     ap.add_argument("--root", default=_DIR, help="仓根（默认脚本所在目录）")

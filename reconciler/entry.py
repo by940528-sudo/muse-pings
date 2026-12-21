@@ -21,7 +21,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import archiveio  # noqa: E402 归档分支读法（ops#658）
-import boardio  # noqa: E402 活板孤儿分支机器面双读
+import boardio  # noqa: E402 活板孤儿分支机器面读板
 import schema  # noqa: E402
 import flags  # noqa: E402 开关统一登记入口（ops#645）
 import teamlib  # noqa: E402
@@ -54,38 +54,34 @@ archive_batch_split = archiveio.archive_batch_split
 
 def _machine_board_snapshot(repo_root, board_dir, rows, arch_rows,
                             degraded):
-    """机器面双读（迁移第二步 2b）：真板且在 git 克隆内时
-    main 快照行与孤儿分支合并（gen 围栏＋归档墓碑同成员
-    面），规划与落写同吃合并行、shas 配写目标树；分支缺席
-    原样 main，unknown 由调用方 live fail-closed。"""
-    snap = {"rows": rows, "shas": {}, "write_branch": "main",
-            "main_only_ids": set(), "main_won_ids": set(), "main_shas": {},
-            "main_copy_shas": {}, "stale_copies": {}}
+    """机器面读板：真板（目录名 board 且在 git 克隆内）只读
+    board 孤儿分支（boardio.machine_snapshot，归档墓碑
+    过滤、shas 配 board 树），规划与落写同吃该行集，本地
+    board_dir 内容不作活板（main 上无 board/）；分支缺席/
+    未明 write_branch="unknown"，调用方 live fail-closed。
+    夹具板（目录名非 board 或不在克隆内）读本地目录行集、
+    shas 本地现算，写目标名义 board（回放干跑不落盘）。"""
     if os.path.basename(os.path.abspath(board_dir)) != "board" \
             or not os.path.exists(os.path.join(repo_root, ".git")):
-        return snap
-    main_shas = apply_mod.snapshot_shas(board_dir)
-    if len(main_shas) != len(rows):  # main 坏文件：fail-closed
-        snap["write_branch"] = "unknown"
-        degraded.append("main 板面有坏文件，写目标 unknown")
-        return snap
+        return {"rows": rows,
+                "shas": apply_mod.snapshot_shas(board_dir),
+                "write_branch": "board", "stale_copies": []}
     bad = []
     snap = boardio.machine_snapshot(
-        repo_root, rows, main_shas, {r["id"] for r in arch_rows}, bad,
+        repo_root, {r["id"] for r in arch_rows}, bad,
         archived_rows={r["id"]: r for r in arch_rows})
     if bad:
-        degraded.append(f"board 双读合并：{'、'.join(bad)}")
+        degraded.append(f"board 读板：{'、'.join(bad)}")
     if snap["write_branch"] == "unknown":
-        degraded.append("board 分支在/缺席未明，写目标 unknown")
+        degraded.append("board 分支缺席/未明，写目标 unknown")
     return snap
 
 
 def _board_state_stable(repo_root, board_dir, snap):
-    """落写前复核分支状态未翻转（规划期间建/删分支则放弃）。"""
+    """落写前复核 board 分支仍在（规划期间分支消失则放弃）。"""
     if os.path.basename(os.path.abspath(board_dir)) != "board" or not os.path.exists(os.path.join(repo_root, ".git")):
         return True
-    want = "present" if snap["write_branch"] == "board" else "absent"
-    return boardio.fetch_board_branch(repo_root) == want
+    return boardio.fetch_board_branch(repo_root) == "present"
 
 
 def load_stamps_branch(repo_root):
@@ -519,10 +515,9 @@ def reconcile(ev, rows, now, seen, stamps=None):
 
 
 def _sweep_stale_copies(applier, board_snap):
-    """存量清扫：双面已归档旧副本（archive 正本 gen/updated
-    不低于副本）整批删，失败下轮重算重试；规划行已墓碑
-    剔除，清扫不影响本轮动作。"""
-    applier.main_copy_shas = board_snap.get("main_copy_shas") or {}
+    """存量清扫：board 面已归档旧副本（archive 正本
+    gen/updated 不低于副本）整批删，失败下轮重算重试；
+    规划行已墓碑剔除，清扫不影响本轮动作。"""
     swept, sweep_failed = applier.sweep_stale_copies(
         board_snap.get("stale_copies"))
     if swept or sweep_failed:
@@ -719,7 +714,7 @@ def main(argv=None):
     board_snap = _machine_board_snapshot(repo_root, board_dir, rows, arch_rows, degraded)
     rows = board_snap["rows"]
     if board_snap["write_branch"] == "unknown" and mode != "dry-run":
-        log("board 分支在/缺席未明：live 整轮拒绝写板（fail-closed 防双写），下轮重试"); return 1
+        log("board 分支缺席/未明：live 整轮拒绝写板（fail-closed），下轮重试"); return 1
     ev["archived_done"] = {}
     for r in arch_rows:
         if (r.get("state") == "done" and r.get("ref")
@@ -762,20 +757,18 @@ def main(argv=None):
     from gh import transport
     repo_full = (payload.get("repository") or {}).get("full_name") or apply_mod.REPO
     _st, tree = transport.call_api("GET", repo_full, "git/trees/HEAD?recursive=1")
-    # CAS 配对：board sha 必须与规划行同源快照（main 本地现算
-    # 或孤儿树 sha），不得现取远端 HEAD 树配旧行（done 复活
-    # 实发）；transfer/ 只删文件，仍用远端树 sha。
+    # CAS 配对：board sha 必须与规划行同源快照（board 分支
+    # 树 sha 或夹具本地现算），不得现取远端 HEAD 树配旧行
+    # （done 复活实发）；transfer/ 只删文件，仍用远端树 sha。
     shas = {x["path"]: x["sha"] for x in (tree or {}).get("tree", [])
             if x.get("path", "").startswith("transfer/")}
-    # shas 配写目标树；main 独有行缺席＝写时在孤儿新建物化
-    shas.update(board_snap["shas"] if board_snap["write_branch"] == "board" else apply_mod.snapshot_shas(board_dir))
+    shas.update(board_snap["shas"])
     if not _board_state_stable(repo_root, board_dir, board_snap):
-        log("board 分支状态已翻转：整轮放弃下轮重做"); return 1
+        log("board 分支已消失：整轮放弃下轮重做"); return 1
     applier = apply_mod.ActionApplier(
         store.Store(store.GitBackend(repo_root, ident="clerk"), repo=repo_full),
         issues=store.RestBackend(), repo=repo_full, board_branch=board_snap["write_branch"])
-    applier.archived_ids = archiveio.archived_ids_branch(repo_root, fetch=True); applier.main_only_ids = board_snap["main_only_ids"]
-    applier.main_won_ids, applier.main_shas = board_snap.get("main_won_ids") or set(), board_snap.get("main_shas") or {}
+    applier.archived_ids = archiveio.archived_ids_branch(repo_root, fetch=True)
     _sweep_stale_copies(applier, board_snap)  # 存量清扫（见 helper）
     result = applier.apply(kept, rows, shas, now)
     log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "

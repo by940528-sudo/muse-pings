@@ -928,7 +928,7 @@ def handoff_pack(row, me, session, actions, tried=(), files=(),
         "packed_at_jst": _jst(packed_at),
         "packed_by": me or "",
         "session": session or "",
-        "readback": "schema 只读快照（git fetch 后读 origin/main "
+        "readback": "schema 只读快照（git fetch 后读 origin/board "
                     f"board/{row.get('id')}.tsv 分片）",
         "row": {
             "id": row.get("id"),

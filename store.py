@@ -59,22 +59,23 @@ CREATE_EXISTS_STATUS = 422
 # board 的写入者是「认领人本人＋reconciler」一个角色面：
 # 成员经 team 写自己的行，文员/巡查（reconciler 面）经
 # reconciler/apply、patrol、wholeskip 落派生行与收尾——同一
-# 角色声明、五个构造模块（boardio 承巡查物化/提交构造），
-# 名单外第六个模块写 board 即红。
-# branch=board 为迁移第二步目标分支：孤儿分支建成前写目标
-# 随分支缺席回退 main（boardio.machine_snapshot 与成员面
-# 三态同口径），建成后一切 board 写只落 board 分支；声明
-# 与机器面改投同批生效，过渡期不另设 main 声明冒充双写者。
+# 角色声明、六个构造模块（boardio 承巡查物化/提交构造、
+# reconciler/stale_copies 承已归档旧副本清扫），名单外
+# 第七个模块写 board 即红。
+# board 正本在孤儿分支：一切 board 写只落 board 分支，
+# main 上无 board/、无回退声明。
 SINGLE_WRITERS = (
-    {"category": "board", "branch": ("board", "main"),
+    {"category": "board", "branch": "board",
      "paths": ("board/",),
      "writer": "认领人本人＋reconciler",
      "modules": ("team", "reconciler/apply.py", "patrol.py",
-                 "wholeskip.py", "boardio.py")},
+                 "wholeskip.py", "boardio.py",
+                 "reconciler/stale_copies.py")},
     {"category": "archive", "branch": "archive",
      "paths": ("board-archive/",),
      "writer": "reconciler",
-     "modules": ("reconciler/apply.py",)},
+     "modules": ("reconciler/apply.py",
+                 "reconciler/stale_copies.py")},
     {"category": "stamps", "branch": "stamps",
      "paths": ("stamps/",),
      "writer": "本人门铃",
@@ -456,7 +457,7 @@ class RestBackend:
         if not os.environ.get("CLERK_GH_TOKEN"):
             return transport.call_api(method, repo, path, body)
         # 线程级切换（与 reconciler 入口同口径）：改进程环境会让
-        # 并发在飞的其它凭据请求在发出/记录时串池（ops#807）。
+        # 并发在飞的其它凭据请求在发出/记录时串池。
         old = transport.set_thread_auth("env:CLERK_GH_TOKEN")
         try:
             return transport.call_api(method, repo, path, body)

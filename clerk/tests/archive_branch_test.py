@@ -34,6 +34,13 @@ class ArchiveBranchTest(unittest.TestCase):
         self.git("init", "-q", "-b", "main", self.root)
         self.git("config", "user.email", "t@t")
         self.git("config", "user.name", "t")
+        with open(os.path.join(self.root, "README.md"), "w") as f:
+            f.write("x\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "main")
+        # board 孤儿分支：活板正本（ops#685 第三步）
+        self.git("checkout", "-q", "--orphan", "board")
+        self.git("rm", "-q", "-rf", ".")
         os.makedirs(os.path.join(self.root, "board"))
         self._write("board/9.tsv", _row(9, state="ready"))
         self.git("add", "-A")
@@ -50,6 +57,7 @@ class ArchiveBranchTest(unittest.TestCase):
         self.git("remote", "add", "origin", self.root)
         self.git("fetch", "-q", "origin",
                  "+refs/heads/main:refs/remotes/origin/main",
+                 "+refs/heads/board:refs/remotes/origin/board",
                  "+refs/heads/archive:refs/remotes/origin/archive")
 
     def tearDown(self):
@@ -99,7 +107,7 @@ class ArchiveBranchTest(unittest.TestCase):
         # 行 7 只在 archive 分支：版本一版
         versions = schema.row_versions(self.root, 7)
         self.assertEqual([r["id"] for _e, r in versions if r], [7])
-        # 行 9 只在 main 活板
+        # 行 9 只在 board 分支活板
         versions = schema.row_versions(self.root, 9)
         self.assertEqual([r["state"] for _e, r in versions if r],
                          ["ready"])

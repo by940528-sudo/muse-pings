@@ -9,13 +9,18 @@
 #
 # 腿门控保持两旧各自的触发语义，不借合并扩大任一腿：
 # - reconciler 腿：pull_request／issues closed／
-#   issue_comment／push board/**／clerk schedule／dispatch；
+#   issue_comment／clerk schedule／dispatch；
 #   repository_dispatch 与 world schedule 不跑文员全量扫描。
 # - publish 腿：pull_request／issues closed／issue_comment／
 #   repository_dispatch（门铃 stale-refresh，
-#   by940528-sudo/muse-ops#498）／world schedule／dispatch；
-#   push board/** 不触发 world 发布（防每推一板多烧一轮
-#   REST；新鲜度靠事件腿＋门铃陈旧腿＋schedule 补漏）。
+#   by940528-sudo/muse-ops#498）／world schedule／dispatch。
+# 活板正本在 board 孤儿分支，该分支树只含 board/、无
+# workflow 定义，成员写板 push 不触发本 workflow（既定
+# 事实，ops#685 第三步核销）：对账靠 clerk schedule＋
+# issue/PR 事件腿，board-only 事件（claim/progress）本就
+# 不需文员即时动作，done 归档/verdict 派生由 schedule 与
+# 评论事件覆盖，schedule 触发足够；main 上无 board/，
+# 不再留 main board/** push 触发。
 # - 两腿同轮时 publish 在 apply 之后重同步 board/stamps
 #   再 derive，world 反映本轮写板后的板面；apply
 #   失败不拦 publish（!cancelled()），与两旧独立运行同义。
@@ -35,22 +40,6 @@ on:
     types: [closed] # 单据关闭：该单全部板行 done / 板视图
   issue_comment:
     types: [created] # 斜杠命令（/verdict /ask /blocked /handoff）
-  push:
-    # 轮询底线补强（by940528-sudo/muse-ops#443 实测）：schedule
-    # 投递实测中位间隔 83 分钟（名义 30 分钟，近 30 次运行
-    # 样本，ops#443 证据帖），单靠定时扫描的跨仓感知延迟过
-    # 长。成员 team 落行/销行推 board/（成员令牌推送会触发
-    # workflow），以此事件驱动一轮对账扫描，忙时自动加密、
-    # 闲时不空转。文员/patrol 写板走 github.token
-    # （GITHUB_TOKEN 推送不触发 workflow），无自环。
-    # 活板迁孤儿分支后成员写改投 board 分支：该分支树只含
-    # board/、无 workflow 定义，push 不触发本 workflow（既定
-    # 事实），对账靠 clerk schedule＋issue/PR 事件腿补触发；
-    # board-only 事件（claim/progress）本就不需文员即时动作，
-    # done 归档/verdict 派生由 schedule 与评论事件覆盖。main
-    # 的 board/** push 触发保留给过渡期旧写者与回滚面。
-    branches: [main]
-    paths: ["board/**"]
   repository_dispatch:
     types: [cross-repo-event] # 门铃 stale-refresh（ops#498）
   schedule:
@@ -106,17 +95,15 @@ jobs:
           path: ${{ github.event_path }}
           retention-days: 14
       - name: Sync board snapshot (sync)
-        # board 已迁孤儿分支、main 上无 board/
-        # （by940528-sudo/muse-ops#685 收口删除），不再从
+        # board 正本在孤儿分支、main 上无 board/
+        # （by940528-sudo/muse-ops#685 第三步），不从
         # origin/main restore board，亦不留 ls-tree 守卫
         # （守卫是对已不存在路径的残余防御，违「切后不留
         # 残余」）：reconciler/patrol/worldio 各自显式 fetch
-        # 孤儿分支后双读合并（本地无 board/ 即 main 面为空、
-        # 合并行全取孤儿面；写目标随分支在/缺席、unknown
-        # fail-closed）。亦不从 origin/board restore 进工作
-        # 区——那会把孤儿行冒充 main 副本，污染
-        # main_only/stale_copies 判读。patrol 腿 board/ 缺席
-        # 时 materialize_board 自建目录物化（os.makedirs）。
+        # 后只读 board 分支（分支缺席/未明 fail-closed，
+        # 不退 main）。亦不从 origin/board restore 进工作
+        # 区——本地 board/ 不是活板，patrol 腿由
+        # materialize_board 自建目录物化（os.makedirs）。
         # stamps 正本在孤儿分支 stamps：运行时
         # metrics/rest-clerk.json 与事件轮时钟 last-full-scan.json
         # 一并同步 origin/main 版，作全量扫描冷却时钟（ops#563，
@@ -144,8 +131,8 @@ jobs:
           CLERK_GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN }}
         run: |
           EVENT_NAME="${{ github.event_name }}"
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$EVENT_NAME" = "push" ]; then
-            EVENT_NAME="schedule" # 手动/board 推送触发按定时扫描跑（reconciler 无 dispatch/push 事件型）
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            EVENT_NAME="schedule" # 手动触发按定时扫描跑（reconciler 无 dispatch 事件型）
           fi
           python3 -m reconciler \
             --event-name "$EVENT_NAME" \
@@ -154,22 +141,22 @@ jobs:
             --board-dir board
       # 巡查并入文员轮（by940528-sudo/muse-ops#615 板行 4352 R7
       # 收口，用户 2026-12-18 亲定）：久未更新/卡住检测随文员
-      # 定时轮（clerk schedule 及等价的 push/dispatch live 轮）
+      # 定时轮（clerk schedule 及等价的 dispatch live 轮）
       # 同轮跑 patrol.py --emit-row 落检查行；判据与文员共用
       # 判据层单点（teamgraph.stuck_findings/
       # teamlib.STALE_THRESHOLD_SEC）。事件轮与 world schedule
       # 不跑，避免高频重复巡查耗 REST。
       # 文员 live 写板走 store GitBackend，巡查前不 restore
-      # board（main 已无 board/，by940528-sudo/muse-ops#685）：
-      # patrol 内 materialize_board 自 fetch 孤儿分支双读合并
-      # 并物化，board/ 目录缺席时 os.makedirs 自建，
-      # 巡查落行后提交步只提交触碰路径到写目标分支
+      # board（main 上无 board/，by940528-sudo/muse-ops#685）：
+      # patrol 内 materialize_board 自 fetch 后只读 board
+      # 分支并物化，board/ 目录缺席时 os.makedirs 自建，
+      # 巡查落行后提交步只提交触碰路径到 board 分支
       # （github.token 推送不触发 workflow，无自环）。巡查产物
       # inbox/patrol.{json,md} 由
       # patrol.py 直接发布 world 分支
       # （by940528-sudo/muse-ops#650 第 20 条），不再提交进 main。
       - name: Run patrol (merged into reconciler round)
-        if: ${{ env.CLERK_MODE == 'live' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '4,19,34,49 * * * *')) }}
+        if: ${{ env.CLERK_MODE == 'live' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '4,19,34,49 * * * *')) }}
         env:
           TEAM_AUTH: env:CLERK_GH_TOKEN
           CLERK_GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN }}
@@ -192,12 +179,12 @@ jobs:
             *) echo "patrol failed rc=$rc" >&2; exit "$rc" ;;
           esac
       - name: Commit patrol board changes
-        # 只提交 board/*.tsv 触碰路径到写目标分支（board 孤儿
-        # 分支在→board、缺席→main、unknown 拒绝）：patrol
+        # 只提交 board/*.tsv 触碰路径到 board 孤儿分支
+        # （分支缺席/未明拒绝，不退 main）：patrol
         # --commit-board 经 store GitBackend 临时 index 以目标
         # 分支头为父、触碰路径带 expect sha，冲突整轮放弃下轮
         # 重做；不整目录 add、不在 main 上 commit 后 rebase。
-        if: ${{ env.CLERK_MODE == 'live' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '4,19,34,49 * * * *')) }}
+        if: ${{ env.CLERK_MODE == 'live' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '4,19,34,49 * * * *')) }}
         env:
           GIT_AUTHOR_NAME: "github-actions[bot]"
           GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
@@ -205,14 +192,14 @@ jobs:
           GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
         run: python3 patrol.py --commit-board
       - name: Run world publish (derive + publish)
-        # publish 腿门控：push 与 clerk schedule 不发布（见文件
-        # 头）；apply/巡查失败不拦发布（!cancelled()）。
+        # publish 腿门控：clerk schedule 不发布（见文件头）；
+        # apply/巡查失败不拦发布（!cancelled()）。
         # 发布前重同步 stamps 到 origin 最新；board 不
-        # restore（main 已无 board/，by940528-sudo/muse-ops#685），
-        # worldio read_board_git 自 fetch 孤儿分支双读合并，
+        # restore（main 上无 board/，by940528-sudo/muse-ops#685），
+        # worldio read_board_git 自 fetch 后只读 board 分支，
         # derive 读到本轮 apply/巡查写板后的板面（两旧并行时
         # world 读的是 apply 前板面、靠下一轮追平）。
-        if: ${{ !cancelled() && github.event_name != 'push' && !(github.event_name == 'schedule' && github.event.schedule == '4,19,34,49 * * * *') }}
+        if: ${{ !cancelled() && !(github.event_name == 'schedule' && github.event.schedule == '4,19,34,49 * * * *') }}
         env:
           # REST 跨仓读走 CLERK_GH_TOKEN（注册表全仓 Issues/PR 读，
           # 同文员分工）；推 world 分支走 checkout 的 github.token
