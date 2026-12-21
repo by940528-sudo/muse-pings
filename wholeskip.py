@@ -33,6 +33,7 @@ import os
 import re
 import subprocess
 
+import boardactivity  # 落行 created_at 落痕单点
 import teamlib
 
 SRC = "patrol-wholeskip"
@@ -354,7 +355,7 @@ def apply_rows(board_dir, archive_rows, detections, now,
                "scheduled_for 间隔与失败轮计数区分 coalesced／"
                "心跳未落戳，证据回帖 by940528-sudo/muse-ops#310",
                "wo": REF}
-        teamlib.with_origin_meta(row)  # ops#591 落行带入
+        teamlib.with_origin_meta(row); boardactivity.stamp_created_at(row, now)  # ops#591 落行带入
         os.makedirs(board_dir, exist_ok=True)
         path = os.path.join(board_dir, f"{row['id']}.tsv")
         if os.path.exists(path):

@@ -159,6 +159,7 @@ class ApplyRowsTest(unittest.TestCase):
             self.assertIn("恒定间隔", r["title"])
             self.assertIn("恒定", r["next"])
             meta = teamlib.parse_meta(r["meta"])
+            self.assertEqual(meta["created_at"], str(NOW))  # 板行 7329
             epochs = [h["epoch"] for h in self.det[r["owner"]]]
             self.assertEqual(
                 meta["wholeskip_hits"],

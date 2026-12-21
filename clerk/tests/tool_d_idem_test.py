@@ -144,6 +144,9 @@ class IoliveDedupDoubleWriteTest(unittest.TestCase):
         self.assertEqual(res["failed"], [])
         written = list(ft.files.values())[0]
         self.assertIn("idem=", written)
+        # 文员物化落 created_at（ops#847 板行 7329），draft 重建
+        # meta 不得冲掉
+        self.assertIn(f"created_at={NOW}", written)
         self.assertIn("clerk:dw-test-700", ft.comments[0])
 
     def test_double_write_row_failure_no_comment(self):

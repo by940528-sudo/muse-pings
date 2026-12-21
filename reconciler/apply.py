@@ -56,6 +56,7 @@ import sys
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 import archiveio  # noqa: E402 归档分支读法/分流（ops#658）
+import boardactivity  # noqa: E402 落行 created_at 落痕单点
 import store  # noqa: E402 写板单点（CAS/重试/三后端）
 import teamlib  # noqa: E402
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
@@ -761,6 +762,9 @@ class ActionApplier(StaleCopyCleanup):
         # origin 机械带入（ops#591）：文员一切落行 ref
         # 明确即存 meta origin，单点 teamlib。
         teamlib.with_origin_meta(new)
+        # created_at 机械落痕：文员派生行无出生时刻会被静默
+        # 判据回退单据时刻误报（出处见 rules.registry）。
+        boardactivity.stamp_created_at(new, ctx.now)
         new["id"] = teamlib.next_row_id(ctx.rows, self.archived_ids)
         new.setdefault("state", "ready")
         new.setdefault("blocked_by", [])

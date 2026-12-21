@@ -3,8 +3,9 @@
 
 stale_entity/stale_unblocked 静默起算与解除阻塞落痕同住一处：判据
 substantive_activity_at 只认机读落痕时刻（created_at、unblocked_at
-与 doing 行的 claimed_at/dispatched/progress_at），落痕侧 stamp_unblocked/
-gate_unblocked 写 unblocked_at，两侧口径不许分家。原住 teamlib，
+与 doing 行的 claimed_at/dispatched/progress_at），落痕侧 stamp_created_at
+写 created_at、stamp_unblocked/gate_unblocked 写 unblocked_at，
+两侧口径不许分家。原住 teamlib，
 因 teamlib 灰名单只许缩（mech-gates）移出成小模块；teamlib 的
 行解析/终结判据仍为单点，本模块只组合不复刻。
 """
@@ -25,7 +26,7 @@ def substantive_activity_at(row, by_id=None, archived_ids=()):
     单据时刻会在刚解除、刚认领时误报久未更新；同理派生/指名
     ready 行刚落行（推进义务刚有着落）时单据 updated_at 仍停在
     落行前，只看单据时刻会在新建数分钟后误报。只认机器落痕的
-    实质活动时刻——meta created_at（team add 落行时机械落、
+    实质活动时刻——meta created_at（stamp_created_at 一切落行路径机械落、
     不可被 note/lease 刷新，创建后静默满阈值照报、不掩盖真
     静默）、meta unblocked_at（回收自动解除/gate 撤空门控时
     落）、doing 行的 claimed_at/dispatched/progress_at；明确
@@ -55,6 +56,20 @@ def substantive_activity_at(row, by_id=None, archived_ids=()):
         if prog:
             cands.append(prog["at"])
     return max(cands)
+
+def stamp_created_at(row, t):
+    """新建行落 meta created_at（落行时刻）：一切落行路径同调
+    （team add/文员物化/patrol/wholeskip/派生认领物化），已有值
+    不覆盖。缺此落痕时 substantive_activity_at 无出生时刻可认，
+    静默段回退单据 updated_at——自动派生行刚出生即被判静默超
+    阈值误触发归因（实证与出处见 rules.registry
+    criterion:substantive_activity_at）。"""
+    meta = teamlib.parse_meta(row.get("meta") or "")
+    if not meta.get("created_at"):
+        meta["created_at"] = str(t)
+        row["meta"] = teamlib.fmt_meta(meta)
+    return row
+
 
 def stamp_unblocked(row, t):
     """回收自动解除阻塞时落 meta unblocked_at（done 行不落）。

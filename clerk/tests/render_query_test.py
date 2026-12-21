@@ -7,6 +7,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+import boardactivity  # noqa: E402
 import teamgraph  # noqa: E402
 import teamlib  # noqa: E402
 from rules import policy  # noqa: E402 阈值单点（ops#661）
@@ -1146,6 +1147,15 @@ class StaleEntityTest(unittest.TestCase):
         self.assertEqual(self._stale(res), [])
         self.assertNotIn("stale_unblocked",
                          [f["category"] for f in res["findings"]])
+        # 落痕单点（ops#847 板行 7329）：无值补落行时刻、
+        # 已有值不覆盖（出生时刻不可被后续触碰刷新）
+        fresh = mkrow(9, ref="ops#661")
+        boardactivity.stamp_created_at(fresh, NOW - 60)
+        self.assertEqual(teamlib.parse_meta(fresh["meta"])["created_at"],
+                         str(NOW - 60))
+        boardactivity.stamp_created_at(fresh, NOW)
+        self.assertEqual(teamlib.parse_meta(fresh["meta"])["created_at"],
+                         str(NOW - 60))
         # 创建恰满阈值未超：不报；超 1 秒：照报
         for created, expect in ((NOW - thr, []),
                                 (NOW - thr - 1, ["ops#661"])):

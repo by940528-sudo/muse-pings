@@ -170,6 +170,10 @@ class InboxBoardTest(unittest.TestCase):
         self.assertIn("inbox/patrol.md", r["title"])
         # 自动行自带点名推进义务（ops#509）
         self.assertIn("【点名推进义务】", r["title"])
+        # 落行 created_at 落痕（ops#847 板行 7329：自动派生行
+        # 无出生时刻会被静默判据回退单据时刻、出生即误报）
+        self.assertEqual(teamlib.parse_meta(r["meta"])["created_at"],
+                         str(NOW))
         # 幂等：仍非空不重落
         act2 = patrol.apply_board(self.board, teamlib.load_board_dir(self.arch), True,
                                   "b" * 64, NOW + 1800)
@@ -637,6 +641,7 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
                          ("pool", "check", "ready", "ops#563"))
         self.assertEqual(r["src"], "patrol-held-only:ops#563")
         meta = teamlib.parse_meta(r["meta"])
+        self.assertEqual(meta["created_at"], str(NOW))  # 板行 7329
         self.assertEqual(meta["held_only"], "1")
         self.assertEqual(meta["held_row_ids"], "4071")
         self.assertIn("[held 滞留检查]", r["title"])
