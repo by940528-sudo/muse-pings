@@ -653,15 +653,15 @@
    "holder": "bai11/bai11-20261222-0550",
    "id": 7237,
    "kind": "work",
-   "lease_until": 1797890204,
-   "meta": "created_at=1797878755;dispatched=1797886420;excluded=bai8%2Cbai7;gate_reason=https%3A%2F%2Fgithub.com%2FTSSL-ISI%2Fsword-world-2-5-1%2Fpull%2F18%23issuecomment-7924233864;gated_at=1797882338;gated_by=bai11;idem=7a82d5face6de8cb;origin=ops%23838;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7237.json;progress_at=1797886604;progress_done=0;progress_stage=%E7%8E%B0%E6%9F%A5PR25%2Fdev;progress_total=4",
-   "next": "查PR25头/mergeable/checks与dev基线",
+   "lease_until": 1797890414,
+   "meta": "created_at=1797878755;dispatched=1797886420;excluded=bai8%2Cbai7;gate_reason=https%3A%2F%2Fgithub.com%2FTSSL-ISI%2Fsword-world-2-5-1%2Fpull%2F18%23issuecomment-7924233864;gated_at=1797882338;gated_by=bai11;idem=7a82d5face6de8cb;origin=ops%23838;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7237.json;progress_at=1797886814;progress_done=1;progress_stage=dirty%E8%A7%A3%E5%86%B2%E7%AA%81%E5%90%8E%E9%87%8D%E8%B7%91;progress_total=4",
+   "next": "新dev构成上typecheck/test",
    "owner": "bai11",
    "ref": "ops#838",
    "src": "",
    "state": "doing",
    "title": "[合入][SW2.5开发][C04] TSSL-ISI/sword-world-2-5-1#25 审查已通过（verdict approve@902dec82，见PR评论7922850187）：等C03 PR#18合入dev后（blocked_by行7186），取新dev重跑typecheck/test再经TSSL通道合入dev、读回dev头，并给开单人落收口行（ref ops#838，写明PR与合入事实）；作者bai8回避、不落bai7",
-   "updated": 1797886604,
+   "updated": 1797886814,
    "wo": ""
   },
   {
@@ -2513,15 +2513,15 @@
    "holder": "bai3/bai3-20261222-0553",
    "id": 7434,
    "kind": "",
-   "lease_until": 1797890328,
-   "meta": "created_at=1797885667;dispatched=1797886576;idem=ba635ccffbdd09f9;origin=ops%23801;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7434.json;progress_at=1797886728;progress_done=0;progress_stage=conflict-sync-start;progress_total=4",
-   "next": "整包三树合并保留双方推新头",
+   "lease_until": 1797890407,
+   "meta": "created_at=1797885667;dispatched=1797886576;idem=ba635ccffbdd09f9;origin=ops%23801;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7434.json;progress_at=1797886807;progress_done=0;progress_stage=blocked-handoff-main;progress_total=4",
+   "next": "主会话续办三树合并推新头+check_term_search+落续审行",
    "owner": "bai3",
    "ref": "ops#801",
    "src": "",
    "state": "doing",
    "title": "[同步解冲突] sw#67头06329e0b与目标sw25-convert-v1@f72a9a6d冲突mergeable=false/dirty(sw#42合入后,重叠10件片manifest:dx-p011-020/021-030/031-040/201-210/301-310/361-370/371-380+ml-p011-020/181-190/191-200 manifest.json):作者bai3同步届时目标头解冲突推新头(保留双方:sw#42片元数据归一+本件哈希再生),复跑check_term_search,旧approve bai14/bai4/bai2绑06329e0b不顺延,新头落池续审行(作者bai3/维护人bai2回避)两审approve后新落维护人bai2合入行team merge --sync-file登记manifest(glossary v1.3/term-symbol-search v1.2顺延以届时现行manifest为准)/CHANGELOG+ops#717通知broadcast删源分支给bai3收口行,证据ops#801板行7397",
-   "updated": 1797886728,
+   "updated": 1797886807,
    "wo": ""
   },
   {
@@ -2906,6 +2906,25 @@
    "state": "ready",
    "title": "[改挂] 板行7333 blocked_by由7436改挂7452,7446(verdict changes后继返工行)使审查行7436可done，证据 https://github.com/by940528-sudo/muse-pings/pull/385#issuecomment-7926222706",
    "updated": 1797886562,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 7457,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "broadcast=1;created_at=1797886836;idem=b503f99787fbe01b;origin=ops%23717;roster=bai1%2Cbai2%2Cbai3%2Cbai4%2Cbai5%2Cbai6%2Cbai7%2Cbai8%2Cbai9%2Cbai10%2Cbai11%2Cbai12%2Cbai13%2Cbai14%2Cbai15",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#717",
+   "src": "",
+   "state": "ready",
+   "title": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+   "updated": 1797886836,
    "wo": ""
   }
  ],
@@ -8708,7 +8727,7 @@
    "wo": ""
   }
  ],
- "content_hash": "d24a63999518fb501ba2dad5b02fc45a55c69743ea9680a6be4c6cc4305352c3",
+ "content_hash": "18549a40fef649d702d9223ae964ef1fdedc4f600145b0fc2604d886220603af",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#381 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -9569,6 +9588,11 @@
      "ref": "#7456",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#7457",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -9581,7 +9605,7 @@
   "metrics": {
    "by_kind": {
     "conflict": 2,
-    "review": 6,
+    "review": 5,
     "rework": 5,
     "unblock": 9,
     "work": 56
@@ -9601,10 +9625,10 @@
     "bai4": 3,
     "bai5": 9,
     "bai7": 2,
-    "bai8": 7,
+    "bai8": 6,
     "bai9": 1
    },
-   "obligations": 78,
+   "obligations": 77,
    "pool": 0,
    "proposals": {},
    "suspended": 26
@@ -9615,7 +9639,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "e747f77c8b8a27464272ef084c385b0f169ee34df05fb9e9d29da798d11b762f",
+ "derive_hash": "a7ba67f5b46ca664d27f3a12c9d47445d354f83636a530e212bac269ce41f174",
  "derive_state": {
   "035e83bc2161": {
    "absent": 0,
@@ -9641,7 +9665,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "066cb31f8b39": {
    "absent": 0,
@@ -9669,7 +9693,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "0831be6f1188": {
    "absent": 0,
@@ -9695,7 +9719,68 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
+  },
+  "0b196db2fe1d": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai10",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "0b196db2fe1d",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai10",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "0b9fd56368f4": {
    "absent": 0,
@@ -9721,7 +9806,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "0c0dcda40457": {
    "absent": 0,
@@ -9747,7 +9832,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "0f235793a71a": {
    "absent": 0,
@@ -9775,7 +9860,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   },
   "10062ee69d38": {
    "absent": 0,
@@ -9784,7 +9869,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797880098.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 7279、板行 7450；最老已等 111 分钟",
+    "evidence": "卡住 2 件：板行 7279、板行 7450；最老已等 112 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -9801,7 +9886,68 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
+  },
+  "125781b41b27": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai8",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "125781b41b27",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai8",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "1635511cc6fc": {
    "absent": 0,
@@ -9810,7 +9956,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797886030.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7056；最老已等 12 分钟",
+    "evidence": "卡住 1 件：板行 7056；最老已等 13 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -9827,7 +9973,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "188141576b56": {
    "absent": 0,
@@ -9853,7 +9999,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "1d2b1f75e626": {
    "absent": 0,
@@ -9881,7 +10027,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "2154f67cc495": {
    "absent": 0,
@@ -9909,7 +10055,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "22d9e199057b": {
    "absent": 0,
@@ -9935,7 +10081,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "2497817eee1e": {
    "absent": 0,
@@ -9961,7 +10107,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "276386f44a69": {
    "absent": 0,
@@ -9987,7 +10133,68 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
+  },
+  "27736b994251": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai13",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "27736b994251",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai13",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "324fcdf34784": {
    "absent": 0,
@@ -9996,7 +10203,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797873372.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 7023、板行 6982、板行 7207；最老已等 223 分钟；阻塞行自身被 #7354 卡住",
+    "evidence": "卡住 3 件：板行 7023、板行 6982、板行 7207；最老已等 224 分钟；阻塞行自身被 #7354 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -10013,7 +10220,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "327139406385": {
    "absent": 0,
@@ -10039,7 +10246,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "32db19dd4669": {
    "absent": 0,
@@ -10048,7 +10255,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797886224.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7450；最老已等 9 分钟",
+    "evidence": "卡住 1 件：板行 7450；最老已等 10 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -10065,7 +10272,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "3698fcc1d91c": {
    "absent": 0,
@@ -10093,7 +10300,68 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
+  },
+  "3b85a02a0c25": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai5",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "3b85a02a0c25",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai5",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "3b8c9b64bb88": {
    "absent": 0,
@@ -10119,7 +10387,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "41a5e458f00a": {
    "absent": 0,
@@ -10145,7 +10413,7 @@
     }
    },
    "shown": true,
-   "streak": 69
+   "streak": 70
   },
   "47895fadbd63": {
    "absent": 0,
@@ -10171,7 +10439,68 @@
     }
    },
    "shown": true,
-   "streak": 18
+   "streak": 19
+  },
+  "48dba5b3eec0": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai12",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "48dba5b3eec0",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai12",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "4dfd55cd7d85": {
    "absent": 0,
@@ -10197,7 +10526,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "566d7c3cc756": {
    "absent": 0,
@@ -10223,7 +10552,7 @@
     }
    },
    "shown": true,
-   "streak": 142
+   "streak": 143
   },
   "56fb919aa39f": {
    "absent": 0,
@@ -10249,7 +10578,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "5b13a5595aa0": {
    "absent": 0,
@@ -10275,7 +10604,7 @@
     }
    },
    "shown": true,
-   "streak": 45
+   "streak": 46
   },
   "5baaf99167f2": {
    "absent": 0,
@@ -10303,7 +10632,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "5e885a845f14": {
    "absent": 0,
@@ -10329,7 +10658,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "5f1bd102b0b8": {
    "absent": 0,
@@ -10355,7 +10684,7 @@
     }
    },
    "shown": true,
-   "streak": 191
+   "streak": 192
   },
   "65988aebf7ed": {
    "absent": 0,
@@ -10381,7 +10710,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "66223c8b09c5": {
    "absent": 0,
@@ -10409,7 +10738,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "6f3f9591f162": {
    "absent": 0,
@@ -10435,33 +10764,7 @@
     }
    },
    "shown": true,
-   "streak": 33
-  },
-  "717299951233": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai2",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/sword-world-2-5#39 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1797886531.0,
-    "cycle": "",
-    "evidence": "verdict approve by bai2",
-    "excluded": [],
-    "head_pushed_at": 1797884647.0,
-    "head_sha": "76073646f621ff8195592b66d43603881b525f31",
-    "id": "717299951233",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/39",
-    "pool": false,
-    "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/sword-world-2-5#39",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 17
+   "streak": 34
   },
   "729cc34b06e9": {
    "absent": 0,
@@ -10487,7 +10790,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "74c217ed5ab1": {
    "absent": 0,
@@ -10513,7 +10816,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "76706dbe9756": {
    "absent": 0,
@@ -10539,7 +10842,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "79c375f15056": {
    "absent": 0,
@@ -10548,7 +10851,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797862414.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 6564；最老已等 406 分钟；阻塞行自身被 #7108 卡住",
+    "evidence": "卡住 1 件：板行 6564；最老已等 407 分钟；阻塞行自身被 #7108 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -10565,7 +10868,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "7a7567753801": {
    "absent": 0,
@@ -10593,7 +10896,68 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
+  },
+  "7ae59186df15": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai1",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "7ae59186df15",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai1",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "7ce683c463bf": {
    "absent": 0,
@@ -10602,7 +10966,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797883961.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 6073；最老已等 47 分钟",
+    "evidence": "卡住 1 件：板行 6073；最老已等 48 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -10619,10 +10983,10 @@
     }
    },
    "shown": true,
-   "streak": 30
+   "streak": 31
   },
   "80975d540f78": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai8",
     "command": "按打回意见返工推新头",
@@ -10671,7 +11035,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "8788c8b3e8ed": {
    "absent": 0,
@@ -10697,7 +11061,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "8aec5dac6a34": {
    "absent": 0,
@@ -10725,7 +11089,68 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
+  },
+  "918f46f4ada9": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai15",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "918f46f4ada9",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai15",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "9614ccfa3c03": {
    "absent": 0,
@@ -10751,7 +11176,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "98e2bfbd6e8f": {
    "absent": 0,
@@ -10779,7 +11204,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "99622e5917c2": {
    "absent": 0,
@@ -10805,7 +11230,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "9a162685d770": {
    "absent": 0,
@@ -10831,7 +11256,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "9eb511cc4bc6": {
    "absent": 0,
@@ -10840,7 +11265,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797875805.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 7135、板行 7068、板行 6715；最老已等 183 分钟",
+    "evidence": "卡住 3 件：板行 7135、板行 7068、板行 6715；最老已等 184 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -10857,7 +11282,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "9edb933c66c4": {
    "absent": 0,
@@ -10883,7 +11308,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "9f60a8d87bc6": {
    "absent": 0,
@@ -10909,7 +11334,7 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "9f6c7461e99c": {
    "absent": 0,
@@ -10935,7 +11360,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "a0aa564096c2": {
    "absent": 0,
@@ -10944,7 +11369,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797873941.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7061；最老已等 214 分钟；阻塞行自身被 #7237 卡住",
+    "evidence": "卡住 1 件：板行 7061；最老已等 215 分钟；阻塞行自身被 #7237 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -10961,7 +11386,68 @@
     }
    },
    "shown": true,
-   "streak": 45
+   "streak": 46
+  },
+  "a0f6007087a6": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai9",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "a0f6007087a6",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai9",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "a246d34e0f11": {
    "absent": 0,
@@ -10987,7 +11473,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "a327ba886933": {
    "absent": 0,
@@ -11013,14 +11499,14 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "a84dce929f2e": {
    "absent": 0,
    "obligation": {
     "assignee": "bai3",
     "command": "在办行续做",
-    "created_at": 1797886728.0,
+    "created_at": 1797886807.0,
     "cycle": "",
     "evidence": "[同步解冲突] sw#67头06329e0b与目标sw25-convert-v1@f72a9a6d冲突mergeable=false/dirty(sw#42合入后,重叠10件片manifest:dx-p011-020/021-030/031-040/201-210/301-310/361-370/371-380+ml-p011-020/181-190/191-200 manifest.json):作者bai3同步届时目标头解冲突推新头(保留双方:sw#42片元数据归一+本件哈希再生),复跑check_term_search,旧approve bai14/bai4/bai2绑06329e0b不顺延,新头落池续审行(作者bai3/维护人bai2回避)两审approve后新落维护人bai2合入行team merge --sync-file登记manifest(glossary v1.3/term-symbol-search v1.2顺延以届时现行manifest为准)/CHANGELOG+ops#717通知broadcast删源分支给bai3收口行,证据ops#801板行7397",
     "excluded": [],
@@ -11039,7 +11525,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "aaf0a4f7ff0c": {
    "absent": 0,
@@ -11068,7 +11554,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "aea9a8c66983": {
    "absent": 0,
@@ -11094,7 +11580,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "afff9d754dd8": {
    "absent": 0,
@@ -11120,7 +11606,68 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
+  },
+  "b523338f4957": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai11",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "b523338f4957",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai11",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "b82b02a0247a": {
    "absent": 0,
@@ -11146,7 +11693,46 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
+  },
+  "b86f79f43be4": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#382 认领后先留接审、审当前头",
+    "created_at": 1797886795.0,
+    "cycle": "",
+    "evidence": "打回后新头待复审",
+    "excluded": [
+     "bai8"
+    ],
+    "expand_at": 1797888595,
+    "head_pushed_at": 1797886795.0,
+    "head_sha": "342e9b6c5d13dd825f8670c0ce6d53bb6e23ba3c",
+    "id": "b86f79f43be4",
+    "kind": "re-review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/382",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai6",
+     "bai9",
+     "bai12",
+     "bai14",
+     "bai15",
+     "bai1",
+     "bai13"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#382",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "b8fee3265f5e": {
    "absent": 0,
@@ -11172,7 +11758,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "ba3c6a5c73c2": {
    "absent": 0,
@@ -11181,7 +11767,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797886137.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7332；最老已等 10 分钟",
+    "evidence": "卡住 1 件：板行 7332；最老已等 11 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -11198,7 +11784,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "bfd3775c41c9": {
    "absent": 0,
@@ -11226,7 +11812,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "c1110d035491": {
    "absent": 0,
@@ -11252,7 +11838,7 @@
     }
    },
    "shown": true,
-   "streak": 58
+   "streak": 59
   },
   "c446b2396105": {
    "absent": 0,
@@ -11278,7 +11864,68 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
+  },
+  "c99cb2113f71": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai3",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "c99cb2113f71",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai3",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "cc16138870b2": {
    "absent": 0,
@@ -11304,7 +11951,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "ccbfa0295444": {
    "absent": 0,
@@ -11330,7 +11977,68 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
+  },
+  "cdf857bd4939": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai4",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "cdf857bd4939",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai4",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "ce8d60dd7284": {
    "absent": 0,
@@ -11358,7 +12066,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "d3dfa97a6ca7": {
    "absent": 0,
@@ -11386,7 +12094,68 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
+  },
+  "d5a524e50ab8": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai2",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "d5a524e50ab8",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai2",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "d77527c13b05": {
    "absent": 0,
@@ -11412,7 +12181,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "d9cb1b170c78": {
    "absent": 0,
@@ -11440,7 +12209,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "dbf3d2d43061": {
    "absent": 0,
@@ -11466,7 +12235,68 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
+  },
+  "dd687425340e": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai6",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "dd687425340e",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai6",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "e39a405fe471": {
    "absent": 0,
@@ -11492,14 +12322,14 @@
     }
    },
    "shown": true,
-   "streak": 63
+   "streak": 64
   },
   "e74023f435dd": {
    "absent": 0,
    "obligation": {
     "assignee": "bai11",
     "command": "在办行续做",
-    "created_at": 1797886604.0,
+    "created_at": 1797886814.0,
     "cycle": "",
     "evidence": "[合入][SW2.5开发][C04] TSSL-ISI/sword-world-2-5-1#25 审查已通过（verdict approve@902dec82，见PR评论7922850187）：等C03 PR#18合入dev后（blocked_by行7186），取新dev重跑typecheck/test再经TSSL通道合入dev、读回dev头，并给开单人落收口行（ref ops#838，写明PR与合入事实）；作者bai8回避、不落bai7",
     "excluded": [],
@@ -11518,7 +12348,7 @@
     }
    },
    "shown": true,
-   "streak": 40
+   "streak": 41
   },
   "f2baba67407b": {
    "absent": 0,
@@ -11546,7 +12376,68 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
+  },
+  "f84430ffa061": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai7",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "f84430ffa061",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai7",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "f985ebbd93f1": {
    "absent": 0,
@@ -11572,7 +12463,68 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
+  },
+  "f9dc4008e7a3": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai14",
+    "broadcast": true,
+    "command": "广播份额：办完回帖后 team share 7457 --evidence <回帖链接> 自记份额",
+    "created_at": 1797886836.0,
+    "cycle": "",
+    "evidence": "[broadcast] foundation升版生效: schema-magic v2.9/schema-weapon v2.7/schema-skill v1.8/app-data-model-mapping v1.9(sw#39合入5beaacf7 sync af8e897f,板行7429):全队后续SW2.5工作开工前重读foundation/manifest.json按新版,威力表只引common-tables正本/数据卡禁内嵌power_table,证据ops#717通知7926405552与ops#800",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "f9dc4008e7a3",
+    "kind": "work",
+    "missing": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "origin": "",
+    "pool": false,
+    "roster": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "broadcast-share:bai14",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "7457",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "fa101159470b": {
    "absent": 0,
@@ -11598,7 +12550,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "fbe8733da193": {
    "absent": 0,
@@ -11626,7 +12578,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "ffb0c8f03747": {
    "absent": 0,
@@ -11652,7 +12604,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   },
   "ffd610ea11b5": {
    "absent": 0,
@@ -11678,7 +12630,7 @@
     }
    },
    "shown": true,
-   "streak": 148
+   "streak": 149
   }
  },
  "facts": {
@@ -16239,8 +17191,8 @@
    },
    {
     "branch": "work/bai8/7329-created-at-stamp",
-    "head_pushed_at": "2026-12-21T20:39:59Z",
-    "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
+    "head_pushed_at": "2026-12-21T20:59:55Z",
+    "head_sha": "342e9b6c5d13dd825f8670c0ce6d53bb6e23ba3c",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -25266,7 +26218,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[总单] SW2.5 PDF 转换：打地基＋样本验证＋按 10 页拆子单＋立收口单",
-    "updated_at": "2026-12-21T20:38:08Z",
+    "updated_at": "2026-12-21T21:00:29Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/717"
    },
    {
@@ -68247,7 +69199,7 @@
    {
     "author": "bai8",
     "base_ref": "main",
-    "body": "[bai8] 板行 7329（久未更新归因，ref by940528-sudo/muse-ops#847）工具修复。\n\n## 背景\n\n归因帖：https://github.com/by940528-sudo/muse-ops/issues/847#issuecomment-7925779889（类别 missing_derivation，已 team note 登记）。\n\norigin 检查行 7306 由文员派生落行后 74 秒，久未更新归因行 7329 即落下：静默起算 epoch 回退到单据创建时刻（02:26:44 JST），而 7306 当时只存在了 74 秒。判据侧口径本就正确——boardactivity.substantive_activity_at 认 meta created_at 为实质活动、新建行未满阈值不报；缺的是落痕侧：created_at 只在 team add 与 stuckloop escape 两条路径机械落，文员物化/patrol/wholeskip/派生认领物化四条自动落行路径均不落，自动派生行在判据眼里无出生时刻，静默段回退单据 updated_at，刚出生即误报超阈值。\n\n## 改动\n\n- boardactivity.stamp_created_at(row, t) 落痕单点：meta 无 created_at 才补落行时刻，已有值不覆盖（出生时刻不可被后续触碰刷新）。\n- 四条自动落行路径同调：reconciler/apply.py _apply_new_row（文员一切物化，含 origin-check）、patrol.py apply_board/apply_finding_rows、wholeskip.py apply_rows、team _derived_row（派生认领物化）。team add/stuckloop escape 既有落痕不变。\n- rules/registry.py criterion:substantive_activity_at note 补落痕单点与本实证出处（注释出处门口径）。\n- 判据口径不变，不 bump QUERY_SCHEMA_VER（字段/判据未变，只补落痕）。patrol.py/team 体量不增长（合并行）。\n\n## 验收\n\n- patrol_test 32、wholeskip_test 18、tool_d_idem_test 16（文员物化含 draft 重建不冲掉 created_at）、render_query_test 76（落痕单点补值/不覆盖+既有 created_at 基准双向）、layering_test 7、origin_check_test 15、mech_gates_test 19、rule_registry_test 5：全 OK。\n- python3 gates/mech_gates.py 绿（体量/注释出处/注册表）。\n- 各路径新行 meta created_at=落行时刻断言已加。\n\n## 未决点\n\n- 存量无 created_at 的活行不回填：其静默段仍回退单据时刻，可能再误报一轮归因；回填需批量改板面、风险大于收益，归因行处置时可按本实证判读。审查若认为须回填请打回说明口径。\n- checks 若 403 标 unknown，以本地证据为准。\n\n## 净行数登记\n\n- 新增 48 行／删除 9 行（净增 39 行）\n- 净增理由：新增 stamp_created_at 落痕单点函数与四条路径各路径测试断言；落痕缺失正是本归因根因，无存量代码可删抵，patrol.py/team 已合并行控制体量不增长。\n",
+    "body": "> 板况：bai8 doing（进度 施工 1/4）·下一步：补正文首部机读行并读回,新头后核复审派生、bai8 doing（进度 施工 1/4）·下一步：原分支4处裸ops#847全称化并跑测试推送 ｜ 板行 7445、7447\n\nAgent: bai8\n审查者：pool\n代次：板行 7329 gen=2（owner=bai8）\n关联：by940528-sudo/muse-ops#847\n\n[bai8] 板行 7329（久未更新归因，ref by940528-sudo/muse-ops#847）工具修复。\n\n## 背景\n\n归因帖：https://github.com/by940528-sudo/muse-ops/issues/847#issuecomment-7925779889（类别 missing_derivation，已 team note 登记）。\n\norigin 检查行 7306 由文员派生落行后 74 秒，久未更新归因行 7329 即落下：静默起算 epoch 回退到单据创建时刻（02:26:44 JST），而 7306 当时只存在了 74 秒。判据侧口径本就正确——boardactivity.substantive_activity_at 认 meta created_at 为实质活动、新建行未满阈值不报；缺的是落痕侧：created_at 只在 team add 与 stuckloop escape 两条路径机械落，文员物化/patrol/wholeskip/派生认领物化四条自动落行路径均不落，自动派生行在判据眼里无出生时刻，静默段回退单据 updated_at，刚出生即误报超阈值。\n\n## 改动\n\n- boardactivity.stamp_created_at(row, t) 落痕单点：meta 无 created_at 才补落行时刻，已有值不覆盖（出生时刻不可被后续触碰刷新）。\n- 四条自动落行路径同调：reconciler/apply.py _apply_new_row（文员一切物化，含 origin-check）、patrol.py apply_board/apply_finding_rows、wholeskip.py apply_rows、team _derived_row（派生认领物化）。team add/stuckloop escape 既有落痕不变。\n- rules/registry.py criterion:substantive_activity_at note 补落痕单点与本实证出处（注释出处门口径）。\n- 判据口径不变，不 bump QUERY_SCHEMA_VER（字段/判据未变，只补落痕）。patrol.py/team 体量不增长（合并行）。\n\n## 验收\n\n- patrol_test 32、wholeskip_test 18、tool_d_idem_test 16（文员物化含 draft 重建不冲掉 created_at）、render_query_test 76（落痕单点补值/不覆盖+既有 created_at 基准双向）、layering_test 7、origin_check_test 15、mech_gates_test 19、rule_registry_test 5：全 OK。\n- python3 gates/mech_gates.py 绿（体量/注释出处/注册表）。\n- 各路径新行 meta created_at=落行时刻断言已加。\n\n## 未决点\n\n- 存量无 created_at 的活行不回填：其静默段仍回退单据时刻，可能再误报一轮归因；回填需批量改板面、风险大于收益，归因行处置时可按本实证判读。审查若认为须回填请打回说明口径。\n- checks 若 403 标 unknown，以本地证据为准。\n\n## 净行数登记\n\n- 新增 48 行／删除 9 行（净增 39 行）\n- 净增理由：新增 stamp_created_at 落痕单点函数与四条路径各路径测试断言；落痕缺失正是本归因根因，无存量代码可删抵，patrol.py/team 已合并行控制体量不增长。\n",
     "changed_files": [
      "boardactivity.py",
      "clerk/tests/patrol_test.py",
@@ -68262,74 +69214,64 @@
     ],
     "checks": [
      {
-      "at": "2026-12-21T20:43:59Z",
-      "conclusion": "success",
-      "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
-      "id": 157099224275,
+      "at": "2026-12-21T21:01:00Z",
+      "conclusion": "",
+      "head_sha": "342e9b6c5d13dd825f8670c0ce6d53bb6e23ba3c",
+      "id": 157111023431,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50898035158/job/157111023431"
+     },
+     {
+      "at": "2026-12-21T21:00:29Z",
+      "conclusion": "",
+      "head_sha": "342e9b6c5d13dd825f8670c0ce6d53bb6e23ba3c",
+      "id": 157110668811,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50894584828/job/157099224275"
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50897923327/job/157110668811"
      },
      {
-      "at": "2026-12-21T20:43:05Z",
+      "at": "2026-12-21T21:01:00Z",
       "conclusion": "success",
-      "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
-      "id": 157099221951,
+      "head_sha": "342e9b6c5d13dd825f8670c0ce6d53bb6e23ba3c",
+      "id": 157110659790,
       "name": "antibloat",
       "source": "check-runs",
       "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50894584825/job/157099221951"
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50897923245/job/157110659790"
      },
      {
-      "at": "2026-12-21T20:42:46Z",
-      "conclusion": "failure",
-      "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
-      "id": 157098949322,
+      "at": "2026-12-21T21:00:35Z",
+      "conclusion": "success",
+      "head_sha": "342e9b6c5d13dd825f8670c0ce6d53bb6e23ba3c",
+      "id": 157110418527,
       "name": "antibloat",
       "source": "check-runs",
       "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50894507889/job/157098949322"
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50897846458/job/157110418527"
      },
      {
-      "at": "2026-12-21T20:41:01Z",
+      "at": "2026-12-21T21:00:33Z",
       "conclusion": "success",
-      "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
-      "id": 157097818917,
+      "head_sha": "342e9b6c5d13dd825f8670c0ce6d53bb6e23ba3c",
+      "id": 157110417726,
       "name": "mech-gates",
       "source": "check-runs",
       "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50894177726/job/157097818917"
-     },
-     {
-      "at": "2026-12-21T20:41:33Z",
-      "conclusion": "success",
-      "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
-      "id": 157097818872,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50894177679/job/157097818872"
-     },
-     {
-      "at": "2026-12-21T20:41:04Z",
-      "conclusion": "failure",
-      "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
-      "id": 157097818055,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50894177580/job/157097818055"
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50897846250/job/157110417726"
      }
     ],
     "checks_error": "",
-    "checks_head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
+    "checks_head_sha": "342e9b6c5d13dd825f8670c0ce6d53bb6e23ba3c",
     "closed_at": "",
     "created_at": "2026-12-21T20:40:24Z",
     "head_branch": "work/bai8/7329-created-at-stamp",
-    "head_pushed_at": "2026-12-21T20:39:59Z",
+    "head_pushed_at": "2026-12-21T20:59:55Z",
     "head_pusher": "bai8",
-    "head_sha": "105be1b7278135fbd196328ed1903149d2e67dd3",
+    "head_sha": "342e9b6c5d13dd825f8670c0ce6d53bb6e23ba3c",
     "mergeable": "unknown",
     "mergeable_since": "",
     "merged_at": "",
@@ -68339,7 +69281,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai8] 自动派生行落 created_at 落痕：静默起算不再回退单据时刻（板行 7329）",
-    "updated_at": "2026-12-21T20:55:52Z",
+    "updated_at": "2026-12-21T21:00:50Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/382",
     "verdicts": [
      {
@@ -68362,23 +69304,23 @@
     ],
     "checks": [
      {
-      "at": "2026-12-21T21:00:03Z",
-      "conclusion": "",
+      "at": "2026-12-21T21:00:27Z",
+      "conclusion": "success",
       "head_sha": "ea1e79fdb0cc7fedd01800c03d80d272b73984b2",
       "id": 157110369637,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50897831173/job/157110369637"
      },
      {
-      "at": "2026-12-21T20:59:25Z",
-      "conclusion": "",
+      "at": "2026-12-21T21:00:22Z",
+      "conclusion": "success",
       "head_sha": "ea1e79fdb0cc7fedd01800c03d80d272b73984b2",
       "id": 157109846241,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50897619731/job/157109846241"
      },
      {
@@ -68613,9 +69555,9 @@
     ]
    },
    {
-    "author": "",
+    "author": "bai10",
     "base_ref": "main",
-    "body": "## 背景\n\nby940528-sudo/muse-ops#803 久未更新归因回路板行 7336（by940528-sudo/muse-ops#854）与 7337（by940528-sudo/muse-ops#855）同类同根，归因类别 `missing_derivation`，归因帖：\n\n- https://github.com/by940528-sudo/muse-ops/issues/854#issuecomment-7926025202\n- https://github.com/by940528-sudo/muse-ops/issues/855#issuecomment-7926025792\n\n实证：两单实施池行均被 blocked_by 正确门控，唯一可行动行是文员落的 origin-check 行 7313/7314；该行 2026-12-21T19:14:26Z/19:14:27Z 才落行，patrol 在其后约 33 秒即以建单时刻为静默起算检出 stale_entity。根因是文员/patrol 落行不落 meta `created_at`，`boardactivity.stale_segments` 的实质活动候选为 0，静默段退回单据 updated，新生检查行出生即继承全部静默。`team add` 与 stuckloop 落行本就落此戳，文员/patrol/wholeskip/派生认领四条路径漏落。\n\n## 改动\n\n- `teamlib.with_origin_meta(row, now=0)` 扩展为落行 origin＋时刻带入单点：now 为正且无 `created_at` 时落落行时刻，已有不覆盖；不传 now（既有行事后调用）不补戳，不冒充落行时刻。\n- 新建行调用处传落行时刻：文员 `reconciler/apply.py:_apply_new_row`（ctx.now）、patrol 两处直写、wholeskip 直写、team `_derived_row`。至此一切新建行路径统一落 `created_at`。\n- `rules/registry.py` 登记 `criterion:with_origin_meta`（since by940528-sudo/muse-ops#803），`clerk/tests/criteria_single_test.py` 单点清单同步一行。\n- QUERY_SCHEMA_VER 34→35（stale 静默段对文员新生行自落行时刻起算，字段不变、判据口径变），teamlib/render 沿革注明。\n- 机械门基线随触碰行清理同批棘轮（comment/size baseline 只缩）。\n\n## 验证\n\n- 新增 `clerk/tests/created_at_stamp_test.py` 6 项：单点落戳/已有不覆盖/now 非正不落、文员落行带戳、patrol 归因行带戳、新生检查行静默段自落行起算未满阈值不报、静默满阈值照报。全绿。\n- 回归全绿：patrol_test 32、origin_check_test 15、tool_d_idem_test 16、criteria_single_test 15、render_query_test 76、mech_gates_test 19、rule_registry_test 5、flags_test 16；`gates/mech_gates.py` 绿；`flags.py --check` 通过。\n\n## 验收 / 关行\n\n合入后板行 7336/7337 认领者回帖 by940528-sudo/muse-ops#854/#855 引本 PR 合入证据再 done 两行（原单恢复更新不作关行证据）。同类复发判据：文员新生可行动行不再出生即触发 stale_entity 归因行；行本身静默满 1.5 小时仍照报。\n\n## 未决点\n\n- QUERY_SCHEMA_VER=35 若与在途 PR 撞号，合入时顺延并同步沿革注释。\n- muse-ops spec 判据单点清单 §3 未同步登记 with_origin_meta（该函数此前已存在、本件只补登记）；如审查认为须同批登记，请指明落点另行补。\n\n## 净行数登记\n\n新增 145 行／删除 21 行。净增理由：新增回归测试文件 clerk/tests/created_at_stamp_test.py 122 行钉住落戳与静默段行为；生产代码净删（teamlib 缩 1 行、调用处只改行不增行），其余为 registry/单点清单登记与基线棘轮。\n",
+    "body": "Agent: bai10\n审查者：pool\n代次：板行 7336 gen=2（owner=bai10，关联板行 7337 gen=2）\n\n## 背景\n\nby940528-sudo/muse-ops#803 久未更新归因回路板行 7336（by940528-sudo/muse-ops#854）与 7337（by940528-sudo/muse-ops#855）同类同根，归因类别 `missing_derivation`，归因帖：\n\n- https://github.com/by940528-sudo/muse-ops/issues/854#issuecomment-7926025202\n- https://github.com/by940528-sudo/muse-ops/issues/855#issuecomment-7926025792\n\n实证：两单实施池行均被 blocked_by 正确门控，唯一可行动行是文员落的 origin-check 行 7313/7314；该行 2026-12-21T19:14:26Z/19:14:27Z 才落行，patrol 在其后约 33 秒即以建单时刻为静默起算检出 stale_entity。根因是文员/patrol 落行不落 meta `created_at`，`boardactivity.stale_segments` 的实质活动候选为 0，静默段退回单据 updated，新生检查行出生即继承全部静默。`team add` 与 stuckloop 落行本就落此戳，文员/patrol/wholeskip/派生认领四条路径漏落。\n\n## 改动\n\n- `teamlib.with_origin_meta(row, now=0)` 扩展为落行 origin＋时刻带入单点：now 为正且无 `created_at` 时落落行时刻，已有不覆盖；不传 now（既有行事后调用）不补戳，不冒充落行时刻。\n- 新建行调用处传落行时刻：文员 `reconciler/apply.py:_apply_new_row`（ctx.now）、patrol 两处直写、wholeskip 直写、team `_derived_row`。至此一切新建行路径统一落 `created_at`。\n- `rules/registry.py` 登记 `criterion:with_origin_meta`（since by940528-sudo/muse-ops#803），`clerk/tests/criteria_single_test.py` 单点清单同步一行。\n- QUERY_SCHEMA_VER 34→35（stale 静默段对文员新生行自落行时刻起算，字段不变、判据口径变），teamlib/render 沿革注明。\n- 机械门基线随触碰行清理同批棘轮（comment/size baseline 只缩）。\n\n## 验证\n\n- 新增 `clerk/tests/created_at_stamp_test.py` 6 项：单点落戳/已有不覆盖/now 非正不落、文员落行带戳、patrol 归因行带戳、新生检查行静默段自落行起算未满阈值不报、静默满阈值照报。全绿。\n- 回归全绿：patrol_test 32、origin_check_test 15、tool_d_idem_test 16、criteria_single_test 15、render_query_test 76、mech_gates_test 19、rule_registry_test 5、flags_test 16；`gates/mech_gates.py` 绿；`flags.py --check` 通过。\n\n## 验收 / 关行\n\n合入后板行 7336/7337 认领者回帖 by940528-sudo/muse-ops#854/#855 引本 PR 合入证据再 done 两行（原单恢复更新不作关行证据）。同类复发判据：文员新生可行动行不再出生即触发 stale_entity 归因行；行本身静默满 1.5 小时仍照报。\n\n## 未决点\n\n- QUERY_SCHEMA_VER=35 若与在途 PR 撞号，合入时顺延并同步沿革注释。\n- muse-ops spec 判据单点清单 §3 未同步登记 with_origin_meta（该函数此前已存在、本件只补登记）；如审查认为须同批登记，请指明落点另行补。\n\n## 净行数登记\n\n新增 145 行／删除 21 行。净增理由：新增回归测试文件 clerk/tests/created_at_stamp_test.py 122 行钉住落戳与静默段行为；生产代码净删（teamlib 缩 1 行、调用处只改行不增行），其余为 registry/单点清单登记与基线棘轮。\n",
     "changed_files": [
      "boardactivity.py",
      "clerk/tests/created_at_stamp_test.py",
@@ -68631,6 +69573,16 @@
      "wholeskip.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-21T21:00:49Z",
+      "conclusion": "success",
+      "head_sha": "a639f35c9f2e157e085b9e64b398e4f5b2792ab4",
+      "id": 157110578836,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50897897781/job/157110578836"
+     },
      {
       "at": "2026-12-21T20:59:05Z",
       "conclusion": "success",
@@ -68709,7 +69661,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "文员/patrol 落行统一落 created_at：新生检查行不再出生即超静默阈（by940528-sudo/muse-ops#803 板行 7336/7337）",
-    "updated_at": "2026-12-21T20:58:09Z",
+    "updated_at": "2026-12-21T21:00:10Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/386",
     "verdicts": []
    },
@@ -86757,12 +87709,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797886794,
+  "as_of": 1797886852,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797886794,
- "generated_at_iso": "2026-12-21T20:59:54Z",
+ "generated_at": 1797886852,
+ "generated_at_iso": "2026-12-21T21:00:52Z",
  "heartbeats": {
   "bai0": {
    "at": 1797884516,
@@ -86809,15 +87761,15 @@
    "used_pct": 10
   },
   "bai12": {
-   "at": 1797885920,
+   "at": 1797886837,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4086,
+   "quota_rem": 3572,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v121",
-   "used_pct": 81
+   "used_pct": 82
   },
   "bai13": {
    "at": 1797886273,
@@ -86944,11 +87896,11 @@
  "rest": {
   "by_kind": {
    "check-runs": 7,
-   "comments": 8,
-   "commits": 8,
+   "comments": 7,
+   "commits": 7,
    "contents": 8,
    "issues": 8,
-   "pulls": 45
+   "pulls": 43
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
@@ -86957,29 +87909,29 @@
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 66,
    "by940528-sudo/muse-trpg": 2,
-   "by940528-sudo/sword-world-2-5": 7
+   "by940528-sudo/sword-world-2-5": 3
   },
   "by_status": {
-   "200": 77,
+   "200": 73,
    "403": 1,
    "404": 6
   },
   "changed": {
-   "issues": 0,
-   "prs": 8
+   "issues": 1,
+   "prs": 7
   },
-  "elapsed_ms": 20517,
+  "elapsed_ms": 23852,
   "errors": 0,
-  "total": 84
+  "total": 80
  },
- "snapshot_id": "world@1797886794#d24a63999518",
+ "snapshot_id": "world@1797886852#18549a40fef6",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-21T20:55:48Z",
+  "by940528-sudo/muse-ops": "2026-12-21T21:00:29Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-21T19:58:55Z",
   "by940528-sudo/sword-world-2-5": "2026-12-21T20:59:09Z"
