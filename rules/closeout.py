@@ -29,6 +29,11 @@ _CLOSES_RE = re.compile(
     r"(?:([\w.-]+/[\w.-]+)#(\d+)|#(\d+))", re.I)
 _ASSOC_RE = re.compile(
     r"^关联\s*[:：]\s*([\w.-]+/[\w.-]+)#(\d+)\s*$", re.M)
+# 机读行代次声明：正文首部「代次：板行 N gen=G」是结构化声明，
+# 板行 ref 即该 PR 的交付单（跨仓 PR 模板无「关联：」行时靠
+# 此派生，如 sword-world-2-5 交付 PR）。只认首部区机读行、
+# 只认板上（活板＋归档）查得到的行，正文顺带提板行号不认。
+_ROW_DECL_RE = re.compile(r"代次\s*[:：]\s*板行\s*(\d+)")
 
 
 def _index(facts):
@@ -46,13 +51,14 @@ def _issue_of(issues, ref):
     return issues.get((m.group(1), int(m.group(2)))) if m else None
 
 
-def _pr_linked_issues(pr):
+def _pr_linked_issues(pr, rows=None):
     """PR 显式关联的工单 ref 集：认 Closes/Fixes/Resolves 全称或
     同仓 #N、PR 模板「关联：owner/repo#N」整行声明，及首部锚定
     「单：」声明（正文前 4 行非空行、行首或 ｜/| 字段锚定、跳
     状态块行、只取首个；解析单点
-    teamlib.parse_head_single_declaration）。标题尾全称、正文
-    顺带提及、「清单：」子串不算关联。"""
+    teamlib.parse_head_single_declaration），及机读行「代次：
+    板行 N」经 rows（活板＋归档）查得的行 ref。标题尾全称、
+    正文顺带提及、「清单：」子串不算关联。"""
     text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
     out = set()
     for repo, num, short in _CLOSES_RE.findall(text):
@@ -74,6 +80,26 @@ def _pr_linked_issues(pr):
                 if full:
                     pr_repo = f"{teamlib.ACCOUNT_LOGIN}/{full}"
             out.add(f"{pr_repo}#{num}")
+    if rows:
+        by_id = {r.get("id"): r for r in rows}
+        for _ln, line in teamlib.head_decl_lines(
+                pr.get("body"), limit=6):
+            if line.startswith(">"):
+                continue
+            m = _ROW_DECL_RE.search(line)
+            if not m:
+                continue
+            row = by_id.get(int(m.group(1))) or {}
+            parsed = teamlib.parse_ref(row.get("ref") or "")
+            if not parsed:
+                continue
+            full = teamlib.repo_full_name(parsed[0])
+            if not full:
+                continue
+            ref = f"{teamlib.ACCOUNT_LOGIN}/{full}#{parsed[1]}"
+            if ref != f"{pr.get('repo')}#{pr.get('number')}":
+                out.add(ref)
+            break
     return out
 
 
@@ -141,7 +167,9 @@ def _merged_closeout_actions(facts, rows, archived_rows, planned):
                                          kv[0][1] or 0)):
         if not pr.get("merged_at") or num is None:
             continue
-        linked = sorted(_pr_linked_issues({**pr, "repo": repo}))
+        linked = sorted(_pr_linked_issues(
+            {**pr, "repo": repo},
+            list(rows or ()) + list(archived_rows or ())))
         if not linked:
             continue  # 无关联单不触发
         repo_short = str(repo or "").split("/")[-1]

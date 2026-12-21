@@ -41,7 +41,7 @@ RULE_LINKED_MERGED_PR = "linked-merged-pr"
 
 def _noop(text):
     return {"kind": "noop", "text": text, "writes": 0, "draft": None}
-def _open_linked_prs(prs, issue_ref):
+def _open_linked_prs(prs, issue_ref, rows=None):
     """显式关联 issue_ref 且未终结（open 未合入）的 PR 短 ref
     列表。关单 PR 维度单点：有关联 PR 未终结不直关，调用方呈现
     本列表为缺环；关联口径只认 _pr_linked_issues 显式声明，
@@ -52,7 +52,7 @@ def _open_linked_prs(prs, issue_ref):
         if pr.get("state") != "open" or pr.get("merged_at"):
             continue
         if any(teamlib.normalize_ref_key(r) == want
-               for r in _pr_linked_issues(pr)):
+               for r in _pr_linked_issues(pr, rows)):
             repo = str(pr.get("repo") or "").split("/")[-1]
             out.append(teamlib.make_ref(repo, pr.get("number"))
                        if repo and pr.get("number") is not None
@@ -80,7 +80,9 @@ def _verdicts(facts, board, archived_rows):
     for (repo, num), pr in sorted(
             prs.items(),
             key=lambda kv: (str(kv[0][0]), kv[0][1] or 0)):
-        for ref in _pr_linked_issues({**pr, "repo": repo}):
+        for ref in _pr_linked_issues(
+                {**pr, "repo": repo},
+                list(board or ()) + list(archived_rows or ())):
             linked_by_issue.setdefault(ref, []).append(
                 {**pr, "repo": repo, "number": num})
     out = {}
@@ -228,7 +230,8 @@ def _proposal_stats(records):
     return out
 
 
-def _proposals(facts, contracts, board, records):
+def _proposals(facts, contracts, board, records,
+               archived_rows=()):
     """无合同旧单 B 级提议：开放单无 close_when、显式关联 PR 已
     合入其目标分支、无活板行覆盖 -> 提议关单（不自动关）。规则
     已降 C 时不提议、只在 stats 里留数。返回 (proposals, stats)。
@@ -257,7 +260,9 @@ def _proposals(facts, contracts, board, records):
             prs.items(), key=lambda kv: (str(kv[0][0]), kv[0][1])):
         if not pr.get("merged_at"):
             continue
-        for ref in _pr_linked_issues({**pr, "repo": repo}):
+        for ref in _pr_linked_issues(
+                {**pr, "repo": repo},
+                list(board or ()) + list(archived_rows or ())):
             merged_by_issue.setdefault(ref, []).append(
                 {"repo": repo, "number": num,
                  "base_ref": pr.get("base_ref"),
@@ -667,7 +672,8 @@ def _close_when_actions(scan, facts, rows, contracts,
         if teamlib.make_ref(ops_repo, n) in live_refs:
             continue  # 有活行：交 /close 行主口径，不代关
         open_prs = _open_linked_prs(
-            (facts or {}).get("prs"), f"{owner}/{ops_repo}#{n}")
+            (facts or {}).get("prs"), f"{owner}/{ops_repo}#{n}",
+            rows)
         if open_prs:
             actions.append(_noop(
                 f"B 级采纳关单 {ops_repo}#{n} 暂缓：关联 PR 未终结"
@@ -807,7 +813,8 @@ def _board_done_actions(scan, facts, rows, verdicts, planned,
         full_ref = f"{owner}/{repo}#{n}"
         pr_evidence = []
         for pr in (facts or {}).get("prs") or []:
-            if full_ref not in _pr_linked_issues(pr):
+            if full_ref not in _pr_linked_issues(
+                    pr, list(rows) + archived):
                 continue
             pr_ref = teamlib.make_ref(
                 pr["repo"].split("/")[-1], pr["number"])
@@ -876,7 +883,8 @@ def close_rule(facts=None, board=(), contracts=(), *, now=0,
     open_linked_by_ref = {
         f"{c.get('repo')}#{c.get('number')}": _open_linked_prs(
             (facts or {}).get("prs"),
-            f"{c.get('repo')}#{c.get('number')}")
+            f"{c.get('repo')}#{c.get('number')}",
+            rows + archived)
         for c in contracts or []}
     for contract in contracts or []:
         if not contract.get("close_when"):
@@ -890,13 +898,14 @@ def close_rule(facts=None, board=(), contracts=(), *, now=0,
         contract_close[cref] = {
             "ok": ok, "unknown": unknown, "detail": detail,
             "open_linked_prs": _open_linked_prs(
-                (facts or {}).get("prs"), cref),
+                (facts or {}).get("prs"), cref, rows + archived),
             "receipt": _receipt(cref, contract, detail) if ok
                        else None}
     records = proposal_records
     if records is None and scan is not None:
         records = scan.get("records")
-    proposals, stats = _proposals(facts, contracts, rows, records)
+    proposals, stats = _proposals(
+        facts, contracts, rows, records, archived)
     actions = []
     if command is not None:
         actions = _command_actions(command, rows, now)
@@ -914,7 +923,8 @@ def close_rule(facts=None, board=(), contracts=(), *, now=0,
                                    verdicts)
                        if ref else None),
         "open_linked_prs": (_open_linked_prs(
-                                (facts or {}).get("prs"), ref)
+                                (facts or {}).get("prs"), ref,
+                                rows + archived)
                             if ref else []),
         "open_linked_by_ref": open_linked_by_ref,
     }
