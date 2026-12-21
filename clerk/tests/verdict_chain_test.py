@@ -707,6 +707,46 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertIn("冲突", rows[0]["draft"])
 
+    def test_exempt_marker_template_example_not_violation(self):
+        # 模板示例误判定位：正文围栏代码块里的形态示例与
+        # 占位符模板行不是声明，不入判读；示例加常规 verdict
+        # 链与正门痕迹齐备的合入不落 decide。不合式标记
+        # 单独出现但链齐正门时同样不构成违规。
+        example = ("```\nmerge-exempt: exempt=user-direct "
+                   "basis=<依据指针> merger=bai0 "
+                   "[head=<合入头 sha 前缀>]\n```\n"
+                   "merge-exempt: exempt=user-direct "
+                   "basis=<依据指针> merger=bai0")
+        item = self.compliant()
+        item["body"] += "\n" + example
+        self.assertEqual(self.audit(item), [])
+        item = self.compliant()
+        item["body"] += ("\nmerge-exempt: exempt=user-direct "
+                         "merger=bai0")
+        self.assertEqual(self.audit(item), [])
+        # 真标记与示例共存：示例不与真标记冲突，照常豁免。
+        from rules.mergeboard import merge_exempt_marker_line
+        item = merged_pr(body=(
+            "代次：1｜执行人：bai0｜审查者：pool｜验收人：pool\n"
+            + example + "\n"
+            + merge_exempt_marker_line("ops#807", head=HEAD)))
+        actions = self.audit(item)
+        self.assertFalse(any(a.get("row") for a in actions))
+        self.assertTrue(any("直落豁免" in a.get("text", "")
+                            for a in actions))
+        # 真不合式标记且无链：照常落 decide 并专判缺环；
+        # 只有示例、无链同样落 decide（示例不豁免）。
+        for body, needle in (
+                ("merge-exempt: exempt=user-direct merger=bai0",
+                 "缺依据指针"),
+                (example, "无 merge-trace")):
+            item = merged_pr(body=(
+                "代次：1｜执行人：bai0｜审查者：pool"
+                "｜验收人：pool\n" + body))
+            rows = [a for a in self.audit(item) if a.get("row")]
+            self.assertEqual(len(rows), 1, body)
+            self.assertIn(needle, rows[0]["draft"], body)
+
     def test_idempotent_and_pre_epoch(self):
         src = f"merge-audit-muse-ops-512-{HEAD[:8]}"
         rows = [{"id": 1, "owner": "pool", "state": "done",

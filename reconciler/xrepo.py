@@ -581,10 +581,12 @@ def _merge_audit_known_keys(rows, ev):
 
 def _merged_verdict_violations(fact, chain, trace, head, exempt_gap,
                                marker_gap=""):
-    """verdict 链缺环与 merge-trace 痕迹不符项汇总。"""
+    """verdict 链缺环与 merge-trace 痕迹不符项汇总。
+
+    marker_gap 只在链或痕迹另有缺环时并列呈现：链齐且
+    正门痕迹完整时合入本身合规，不合式的豁免标记（多为
+    正文示例残留）不单独构成违规。"""
     violations = list(chain["missing"])
-    if marker_gap:
-        violations.append(marker_gap)
     if trace is None:
         violations.append(
             "merge commit 无 merge-trace 痕迹（未经 team "
@@ -607,6 +609,8 @@ def _merged_verdict_violations(fact, chain, trace, head, exempt_gap,
                 f"merge-trace approvers "
                 f"{'、'.join(trace['approvers']) or '无'} 与现查"
                 f"链 {'、'.join(chain['approvers']) or '无'} 不符")
+    if marker_gap and violations:
+        violations.append(marker_gap)
     return violations
 
 

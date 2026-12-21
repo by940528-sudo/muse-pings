@@ -213,9 +213,32 @@ def merge_exempt_marker_line(basis, merger="bai0", head=None,
     return line
 
 
+_FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
+_PLACEHOLDER_RE = re.compile(r"<[^>]+>|\[[^\]]*=[^\]]*\]")
+
+
+def _strip_fenced_blocks(text):
+    """去掉围栏代码块：块内是形态示例，不是声明本体。"""
+    kept, fence = [], None
+    for line in (text or "").splitlines():
+        m = _FENCE_RE.match(line)
+        if fence is None and m:
+            fence = m.group(1)[0]
+            continue
+        if fence is not None:
+            if m and m.group(1)[0] == fence:
+                fence = None
+            continue
+        kept.append(line)
+    return "\n".join(kept)
+
+
 def _parse_exempt_markers(text, source):
     markers = []
-    for m in _MARKER_LINE_RE.finditer(text or ""):
+    for m in _MARKER_LINE_RE.finditer(
+            _strip_fenced_blocks(text)):
+        if _PLACEHOLDER_RE.search(m.group(1)):
+            continue  # 占位符模板行是示例，不是声明
         marker = {"source": source, "exempt": None, "basis": None,
                   "merger": None, "head": None, "malformed": ""}
         for token in m.group(1).split():
