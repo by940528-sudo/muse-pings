@@ -1,28 +1,28 @@
 {
- "generated_at": 1797862354,
+ "generated_at": 1797862641,
  "member": "bai9",
  "obligations": [
   {
    "assignee": "bai9",
-   "command": "审查通过，合入者跑 team merge by940528-sudo/sword-world-2-5#35 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-   "created_at": 1797860181.0,
+   "command": "先解阻塞行，下游在等",
+   "created_at": 1797862314.0,
    "cycle": "",
    "dissolving": false,
-   "evidence": "verdict approve by bai2",
+   "evidence": "卡住 1 件：板行 6711；最老已等 5 分钟",
    "excluded": [],
-   "head_pushed_at": 1797857014.0,
-   "head_sha": "1d437a813bd57502064af8ff866486ac791719ab",
-   "id": "1fed0c8da276",
-   "kind": "review",
-   "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/35",
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "c039707792d4",
+   "kind": "unblock",
+   "origin": "",
    "pool": false,
-   "streak": 31,
-   "subtype": "merge-ready",
+   "streak": 1,
+   "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
-    "ref": "by940528-sudo/sword-world-2-5#35",
-    "type": "pr"
+    "ref": "6709",
+    "type": "board"
    }
   },
   {
@@ -39,13 +39,42 @@
    "kind": "review",
    "origin": "https://github.com/by940528-sudo/muse-ops/pull/811",
    "pool": false,
-   "streak": 2,
+   "streak": 3,
    "subtype": "merge-ready",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "by940528-sudo/muse-ops#811",
     "type": "pr"
+   }
+  },
+  {
+   "assignee": "bai9",
+   "claimed_row": 6709,
+   "command": "裁决并回帖证据后 done 本行",
+   "created_at": 1797862631.0,
+   "cycle": "",
+   "decider": "pool",
+   "default": "",
+   "dissolving": false,
+   "due": 0.0,
+   "evidence": "已认领裁决（板行 6709）：[决断] Git监控重写未决参数定值：窗长容差(初值±300s)、缺测断线阈值(初值750s)、归因类别枚举（ops#810 设计§9，采集行开工前定）；到期 0",
+   "excluded": [
+    "bai10"
+   ],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "46cdcd3a2beb",
+   "kind": "decide",
+   "origin": "",
+   "pool": false,
+   "streak": 2,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "6709",
+    "type": "board"
    }
   }
  ]
