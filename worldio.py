@@ -318,12 +318,26 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
     degraded 出声，不冒充读到）。"""
     if now is None:
         now = int(time.time())
+    # 板先读（world facts 漏收）：活板行 ref 是 claim/derive
+    # 消费的实体全集，传 sync 作 wanted 差集回填候选——增量
+    # 漏收的实体（水位已越过、重叠窗外）靠直读自愈，不靠催
+    # 刷新。
+    board, board_deg = [], []
+    wanted = []
+    if repo_root:
+        board, board_deg = read_board_git(repo_root,
+                                          fetch=git_fetch)
+        for row in board:
+            parsed = schema.parse_ref(row.get("ref") or "")
+            if parsed:
+                wanted.append((f"{owner}/{schema.REPO_FULL[parsed[0]]}",
+                               parsed[1]))
     got = gh.Client(api).sync(prev=prev, repos=repos,
-                              owner=owner, now=now).as_dict()
+                              owner=owner, now=now,
+                              wanted=wanted).as_dict()
     degraded = list(got["degraded"])
     if repo_root:
-        board, deg = read_board_git(repo_root, fetch=git_fetch)
-        degraded += deg
+        degraded += board_deg
         # 归档子集（板行 4456）：open 单名下归档行供 derive待关判读；另带身份线索行号（板行 4682）供下方反查，已关单其余归档行不进快照，claim 面现查归档全集。
         open_refs = { schema.normalize_ref(
                 f"{i.get('repo')}#{i.get('number')}")

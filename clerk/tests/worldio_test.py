@@ -61,6 +61,12 @@ class FakeApi:
             rows = [it for it in self.items
                     if not since or it["updated_at"] >= since]
             return 200, rows
+        if base.startswith("issues/") and not base.endswith("/comments"):
+            num = int(base.split("/")[1])
+            for it in self.items:
+                if it["number"] == num:
+                    return 200, it
+            return 404, {"message": "not found"}
         if base.endswith("/files"):
             return 200, [{"filename": "team"}]
         if base.startswith("pulls/"):
@@ -211,14 +217,64 @@ class FetchFactsTest(unittest.TestCase):
                 "watermarks": first["watermarks"]}
         self.api.calls.clear()
         second = self.fetch(prev=prev)
-        # since 含水位边界重读 PR#2，但 updated_at 未变且补取已齐：
-        # 零补取、零变更、事实恒等；只剩列表 1 + CI 刷新
-        # （check-runs 1 + 写回目录 1，CI 完成不 bump updated_at）。
+        # since=水位-OVERLAP_SEC 重叠窗重读（world facts 漏收），
+        # 但 updated_at 未变且补取已齐：零补取、零变更、事实
+        # 恒等；只剩列表 1 + CI 刷新（check-runs 1 + 写回目录
+        # 1，CI 完成不 bump updated_at）。
         self.assertEqual(len(self.api.calls), 3)
-        self.assertIn("since=2026-12-13T01:00:00Z", self.api.calls[0][1])
+        self.assertIn("since=2026-12-13T00:45:00Z", self.api.calls[0][1])
         self.assertEqual(second["changed"], {"prs": 0, "issues": 0})
         self.assertEqual(second["facts"], first["facts"])
         self.assertEqual(second["rest"]["total"], 3)
+
+    def test_overlap_window_recovers_list_lag_missed_entity(self):
+        # 漏收实证：实体创建时列表短暂不可见、水位被同轮
+        # 其他实体越过其 updated_at——纯水位 since 永不重读。
+        # 重叠窗内下一轮必须补收（updated 早于水位、prev 无此
+        # 实体），且水位不回退。
+        first = self.fetch()
+        prev = {"facts": first["facts"],
+                "watermarks": first["watermarks"]}
+        self.api.items.append(pr_item(3, "2026-12-13T00:59:00Z"))
+        got = self.fetch(prev=prev)
+        self.assertEqual(
+            sorted(p["number"] for p in got["facts"]["prs"]), [2, 3])
+        self.assertEqual(got["changed"], {"prs": 1, "issues": 0})
+        self.assertEqual(got["watermarks"][REPO],
+                         "2026-12-13T01:00:00Z")
+
+    def test_wanted_backfills_entity_beyond_overlap(self):
+        # 漏收自愈面：漏收已越过重叠窗（水位远在实体
+        # updated 之后），板行 ref 差集 wanted 直读回填 PR 与
+        # issue；已在 facts 的 wanted 零直读；不存在的 wanted
+        # degraded 出声不冒充已补。
+        self.api.items = [pr_item(9, "2026-12-13T01:00:00Z"),
+                          issue_item(8, "2026-12-13T00:30:00Z")]
+        prev = {"facts": {"prs": [], "issues": [], "branches": []},
+                "watermarks": {REPO: "2026-12-20T00:00:00Z"}}
+        got = gh.fetch_facts(self.api, prev=prev, repos=[REPO],
+                             now=1797100000,
+                             wanted=[(REPO, 9), (REPO, 8)])
+        self.assertEqual([p["number"] for p in got["facts"]["prs"]],
+                         [9])
+        self.assertEqual(got["facts"]["prs"][0]["head_sha"],
+                         "abc1234def")
+        self.assertEqual(
+            [i["number"] for i in got["facts"]["issues"]], [8])
+        self.assertEqual(got["watermarks"][REPO],
+                         "2026-12-20T00:00:00Z")
+        self.assertEqual(got["degraded"], [])
+        self.api.calls.clear()
+        again = gh.fetch_facts(
+            self.api,
+            prev={"facts": got["facts"],
+                  "watermarks": got["watermarks"]},
+            repos=[REPO], now=1797100000,
+            wanted=[(REPO, 9), (REPO, 8), (REPO, 404)])
+        self.assertFalse(any(c[1] in ("issues/9", "issues/8")
+                             for c in self.api.calls))
+        self.assertTrue(any("#404" in d and "回填" in d
+                            for d in again["degraded"]))
 
     def test_changed_entity_only_resupplemented(self):
         first = self.fetch()

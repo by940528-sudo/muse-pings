@@ -6,10 +6,16 @@ fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None)
 每仓以 updated_at 水位 since 增量拉 issues 列表（含 PR），
 与 prev 快照按 repo#number 合并，只有新增/变更 PR 补 pulls
 详情/头提交/verdict 评论，未变更实体零补取；since 包含式
-边界重读靠 updated_at 去重。单仓失败保留旧实体、水位不
-推进、degraded 出声（unknown 不冒充空）；PR 补取未齐水位
-压到该实体保证下轮重试。开放 PR 每轮刷新 check-runs 并
-合并 world-ci 写回。RestMeter 只计数不改行为。
+边界重读靠 updated_at 去重。列表接口对刚创建/刚更新实体
+可能短暂不可见（实证：新 PR 创建后 3 秒的快照水位已
+越过其 updated_at 而实体不在 facts，纯水位增量永不重读、
+claim 现查连续拒绝），故 since 恒回退 OVERLAP_SEC 重叠窗
+重读、去重兜底；已越过重叠窗的漏收由 wanted（板行 ref
+差集，worldio 组装时传入）逐实体直读回填自愈。单仓失败
+保留旧实体、水位不推进、degraded 出声（unknown 不冒充
+空）；PR 补取未齐水位压到该实体保证下轮重试（水位单调
+不回退）。开放 PR 每轮刷新 check-runs 并合并 world-ci
+写回。RestMeter 只计数不改行为。
 """
 import base64
 import json
@@ -19,7 +25,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
@@ -29,6 +35,10 @@ OWNER = "by940528-sudo"
 PER_PAGE = 100
 MAX_PAGES = 50
 COMMENTS_MAX_PAGES = 20
+# 增量列表重叠窗（world facts 漏收）：since=水位-900s 重读，覆盖
+# 列表可见性延迟与分页期间实体移位造成的跳过；窗内未变更
+# 实体靠 updated_at 去重零补取，代价只是列表分页本身。
+OVERLAP_SEC = 900
 
 
 def _endpoint_kind(path):
@@ -89,6 +99,20 @@ def repo_fulls(owner=OWNER):
 
 def _iso(epoch):
     return datetime.fromtimestamp(epoch, timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+
+
+def _overlap_since(watermark):
+    """增量列表 since：水位回退 OVERLAP_SEC（world facts 漏收）。
+    水位本身不回退、只放宽重读窗；空/不可解析水位原样返回
+    （空＝全量首拉，不可解析不猜）。"""
+    if not watermark:
+        return ""
+    try:
+        dt = datetime.strptime(watermark, "%Y-%m-%dT%H:%M:%SZ")
+    except (TypeError, ValueError):
+        return watermark
+    return (dt - timedelta(seconds=OVERLAP_SEC)).strftime(
         "%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -626,7 +650,7 @@ def _list_repos(meter, repo_list, watermarks, backfill_repos,
     事实、水位不推进并 degraded 出声。"""
     def list_repo(repo):
         try:
-            since = "" if repo in backfill_repos else (
+            since = "" if repo in backfill_repos else _overlap_since(
                 watermarks.get(repo) or "")
             return repo, _list_changed(meter, repo, since), None
         except Exception as e:
@@ -644,12 +668,69 @@ def _list_repos(meter, repo_list, watermarks, backfill_repos,
     return listed
 
 
+def _backfill_wanted(meter, wanted, listed, prs, issues, jobs,
+                     decide_jobs, per_repo, degraded, changed):
+    """板行 ref 差集回填（漏收自愈面）：wanted 中不在
+    facts 的实体逐个直读 issues/{n} 补入——漏收已越过重叠窗
+    （或列表可见性延迟超窗）时纯增量永不重读，claim 现查
+    fail-closed 连续拒绝；直读不依赖列表可见性。只补本轮
+    列表成功的仓（列表失败仓已 degraded、水位不推进，下轮
+    重试）；实体不存在/读失败 degraded 出声不冒充已补，
+    下轮仍在差集内自然重试。PR 走与增量同批补取 jobs。"""
+    for repo, number in sorted({(r, n) for r, n in wanted or ()
+                                 if isinstance(n, int)}):
+        if repo not in listed or (repo, number) in prs \
+                or (repo, number) in issues:
+            continue
+        try:
+            status, item = meter("GET", repo, f"issues/{number}")
+        except Exception as e:
+            degraded.append(
+                f"{repo}#{number} 板行引用实体回填读取失败"
+                f"（{type(e).__name__}: {e}），下轮重试")
+            continue
+        if status != 200 or not isinstance(item, dict):
+            degraded.append(
+                f"{repo}#{number} 板行引用实体回填读取失败"
+                f"（status={status}），facts 仍无此实体，下轮重试")
+            continue
+        updated = item.get("updated_at") or ""
+        info = per_repo[repo]
+        if updated > info["max_updated"]:
+            info["max_updated"] = updated
+        if "pull_request" in item:
+            jobs.append((repo, _pr_fact(repo, item), None, updated))
+        else:
+            fact = _issue_fact(repo, item)
+            issues[(repo, number)] = fact
+            changed["issues"] += 1
+            if fact["state"] == "open" and "decide_default" \
+                    in (fact.get("body") or ""):
+                decide_jobs.append((repo, fact))
+
+
+def _advance_watermarks(per_repo, watermarks, now):
+    """水位收口：补取未齐压到失败实体处（含）下轮重叠窗
+    重读重试；单调不回退——重叠窗内旧实体未齐时 hold_at
+    早于 prev 水位，靠未齐强制补取重试，不拖回水位扩大
+    重读窗。无变更实体时水位取本轮时刻（若给了 now）。"""
+    for repo, info in per_repo.items():
+        if info["hold_at"]:
+            watermarks[repo] = max(info["hold_at"],
+                                   watermarks.get(repo) or "")
+        elif info["max_updated"]:
+            watermarks[repo] = info["max_updated"]
+        elif now is not None:
+            watermarks[repo] = _iso(now)
+
+
 def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
-                max_workers=8):
+                max_workers=8, wanted=None):
     """REST 增量取全仓 PR/Issue 事实：prev 为上一份快照
-    dict（读 facts/watermarks），None 全量首拉；有界并发、
-    确定性收口。返回 {facts, watermarks, degraded, rest,
-    changed}。"""
+    dict（读 facts/watermarks），None 全量首拉；wanted 为
+    [(repo_full, number)] 板行引用实体差集候选（不在 facts
+    者直读回填）；有界并发、确定性收口。返回
+    {facts, watermarks, degraded, rest, changed}。"""
     started = time.monotonic()
     meter = RestMeter(api)
     prev = prev or {}
@@ -715,6 +796,9 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
                         in (fact.get("body") or ""):
                     decide_jobs.append((repo, fact))
 
+    _backfill_wanted(meter, wanted, listed, prs, issues, jobs,
+                     decide_jobs, per_repo, degraded, changed)
+
     # 存量快照缺键强制补取一次（板行 3470 必改 2）：prev 中
     # _pr_incomplete 的开放 PR 即使本轮 since 列表未返回也补取，
     # 补齐后下轮零补取；只补缺键存量、一次收敛。
@@ -731,14 +815,7 @@ def fetch_facts(api, prev=None, repos=None, owner=OWNER, now=None,
     _converge_closed_at(issues, prs, backfill_repos & set(listed))
     _run_supplements(meter, jobs, decide_jobs, prs, branches,
                      per_repo, degraded, changed, max_workers)
-    for repo, info in per_repo.items():
-        if info["hold_at"]:
-            # 水位只推进到失败实体处（含）：下轮 since 重读它重试。
-            watermarks[repo] = info["hold_at"]
-        elif info["max_updated"]:
-            watermarks[repo] = info["max_updated"]
-        elif now is not None:
-            watermarks[repo] = _iso(now)
+    _advance_watermarks(per_repo, watermarks, now)
     ci_writeback = _refresh_ci(meter, prs, listed, repo_list,
                                degraded, max_workers)
     facts = {
