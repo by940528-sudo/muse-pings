@@ -47,6 +47,21 @@ def _prev_full_scan_at(repo_root):
     return max(vals) if vals else None
 
 
+def _doc_readings(transport):
+    """文档 readings 单桶口径：以 clerk-pat 凭据直读 /rate_limit
+    取单条 core 读数，经契约门校验后入档；无凭据或探针失败回
+    空列表并披露状态。快照包络混有另一凭据、graphql 与同池
+    不同端点族的响应头读数，整包入档会拼出双重置链，禁止
+    发射；last_* 同源本读数，无读数时回 None。探针先行，其
+    自身调用进随后快照分桶，计数不漏。"""
+    probe = None
+    if os.environ.get("CLERK_GH_TOKEN"):
+        probe = transport.probe_core_reading(
+            "clerk-pat", "clerk", auth="env:CLERK_GH_TOKEN",
+            auth_label="clerk-pat")
+    return transport.single_doc_readings(probe, "clerk-pat", "clerk")
+
+
 def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
     """REST 打点计数捎带（by940528-sudo/muse-ops#437 行 A）：计数
     在 gh.transport 收口纯本地完成（零新增 REST），本函数只读
@@ -64,26 +79,26 @@ def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
     全量（冷却跳过/全 error）不写。"""
     try:
         from gh import transport
+        readings, probe_status = _doc_readings(transport)
         snap = transport.snapshot_counts()
     except Exception as e:
         log(f"REST 打点快照读取失败（{type(e).__name__}: {e}），本轮不捎带")
         return None
+    only = readings[0] if readings else {}
     doc = {"generated_at": now, "source": "clerk", "event": ev_type,
            "mode": mode, "buckets": snap["buckets"],
-           "total": snap["total"], "last_used": snap["last_used"],
-           "last_remaining": snap["last_remaining"],
+           "total": snap["total"], "pool": "clerk-pat",
+           "last_used": only.get("used"),
+           "last_remaining": only.get("remaining"),
            # GraphQL 池单列（by940528-sudo/muse-ops#452 挪池），不进 REST total/分桶
            "graphql_total": snap.get("graphql_total", 0),
            # 增量区间（ops#488 板行 3679）：对账按区间分摊归窗，
            # 同一 generated_at 快照重复读入由对账侧幂等去重。
            "interval_start": snap.get("interval_start"),
            "interval_end": snap.get("interval_end"),
-           # 单一口径读数（ops#679）：clerk 进程两池并存，
-           # readings 按池/resource 分开并带 reset/时刻，
-           # source 补工作流；last_used 无池别只作兼容。
-           "last_reset": snap.get("last_reset"),
-           "readings": [dict(r, source="clerk") for r in
-                        (snap.get("readings") or [])],
+           "last_reset": only.get("reset"),
+           "readings": readings,
+           "readings_probe": probe_status,
            # 上次全量跨仓扫描时刻（ops#563 冷却去重时钟）：本轮
            # 真跑了全量才推进；冷却跳过轮沿用旧值，防常驻 push
            # 把全量扫描无限顺延。旧文件无此键时读侧退 generated_at。

@@ -229,6 +229,31 @@ def seed_prev(now, seed_days, repos):
             "facts": {"prs": [], "issues": [], "branches": []}}
 
 
+def _attach_rest_buckets(snapshot, transport_mod):
+    """收口分桶计数并备文档读数：先以 clerk-pat 凭据直读
+    /rate_limit 作唯一 readings（该端点不计 core 额度，探针
+    自身调用进随后分桶），再取进程内快照。快照包络 readings
+    混有同池不同端点族与 graphql 的读数，只留进程内、不随
+    快照入档（world.json 同样是档案面）；包络 last_* 裸标量
+    同样不入档，只留经契约门校验的单读数同源值。"""
+    probe = None
+    if os.environ.get("CLERK_GH_TOKEN"):
+        probe = transport_mod.probe_core_reading(
+            "clerk-pat", "worldbuild", auth="env:CLERK_GH_TOKEN",
+            auth_label="clerk-pat")
+    doc_readings, probe_status = transport_mod.single_doc_readings(
+        probe, "clerk-pat", "worldbuild")
+    buckets = transport_mod.snapshot_counts()
+    buckets.pop("readings", None)
+    only = doc_readings[0] if doc_readings else {}
+    buckets["last_used"] = only.get("used")
+    buckets["last_remaining"] = only.get("remaining")
+    buckets["last_reset"] = only.get("reset")
+    buckets["doc_readings"] = doc_readings
+    buckets["readings_probe"] = probe_status
+    snapshot["rest_buckets"] = buckets
+
+
 def run_publish(root=".", branch="world", event_name="", event_path="",
                seed_days=3, dry_run=False, api=None, now=None,
                daily_pages_fn=None):
@@ -293,8 +318,7 @@ def run_publish(root=".", branch="world", event_name="", event_path="",
     snapshot = worldio.assemble_snapshot(api, repo_root=root, prev=prev,
                                          now=now)
     if transport_mod is not None:
-        # 收口分桶计数（ops#437）：纯本地读进程内计数，零 REST。
-        snapshot["rest_buckets"] = transport_mod.snapshot_counts()
+        _attach_rest_buckets(snapshot, transport_mod)
     snapshot["degraded"] = degraded + list(snapshot.get("degraded") or [])
     event_at = inbox.event_time_from_payload(event_name, payload)
     if event_at is not None:
