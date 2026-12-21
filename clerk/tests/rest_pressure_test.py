@@ -23,6 +23,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
@@ -268,19 +269,24 @@ class WorldProbeTest(unittest.TestCase):
 class TransportGraphQLCountTest(unittest.TestCase):
     def test_graphql_count_separate_from_rest(self):
         transport._reset_counts_for_test()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = mock.patch.dict(os.environ, {
+            "TEAM_REST_COUNT_FILE": os.path.join(tmp.name, "c.json")})
+        env.start()
+        self.addCleanup(env.stop)
         transport.record_response(
             "GET", "https://api.github.com/repos/o/r/issues/1",
             {"x-ratelimit-used": "100", "x-ratelimit-remaining": "4900",
-             "x-ratelimit-reset": "1797222000"})
+             "x-ratelimit-reset": "1797222000"}, status=200)
         transport.record_response(
             "POST", "https://api.github.com/graphql",
             {"x-ratelimit-used": "5", "x-ratelimit-remaining": "4995",
-             "x-ratelimit-reset": "1797222000"})
-        snap = transport.snapshot_counts()
-        self.assertEqual(snap["graphql_total"], 1)
-        self.assertEqual(snap["total"], 1)  # REST 分桶只算 REST
-        self.assertEqual(snap["last_used"], 100)
-        self.assertEqual(snap["last_remaining"], 4900)
+             "x-ratelimit-reset": "1797222000"}, status=200)
+        snap = transport.gm_snapshot()
+        self.assertEqual(snap["segments"], {
+            "1797222000|member|issues_pulls_read": 1})
+        self.assertEqual(transport.last_response_remaining(), 4995)
 
 
 
@@ -385,10 +391,10 @@ class CooldownClockTest(unittest.TestCase):
                            "last_full_scan_at": 900}, f)
             self.assertEqual(
                 reconciler._prev_full_scan_at(root), 900)
-            doc = reconciler.emit_rest_counts(
+            doc = reconciler.emit_gm(
                 root, "schedule", "dry-run", 1200, full_scan=False)
             self.assertEqual(doc["last_full_scan_at"], 900)
-            doc = reconciler.emit_rest_counts(
+            doc = reconciler.emit_gm(
                 root, "schedule", "dry-run", 2000, full_scan=True)
             self.assertEqual(doc["last_full_scan_at"], 2000)
 
@@ -417,24 +423,28 @@ class CooldownClockTest(unittest.TestCase):
                         "w", encoding="utf-8") as f:
                     json.dump({"generated_at": 1000,
                                "last_full_scan_at": 900}, f)
-                doc = reconciler.emit_rest_counts(
+                doc = reconciler.emit_gm(
                     root, "pr-opened", "live", 2000, full_scan=True)
                 self.assertEqual(doc["last_full_scan_at"], 2000)
                 self.assertEqual([p for p, _ in puts],
-                                 ["metrics/last-full-scan.json"])
-                # 读侧取两文件较新者；rest 区间账文件未被覆盖
+                                 ["metrics/rest-clerk.json",
+                                  "metrics/last-full-scan.json"])
+                clock = json.loads(dict(puts)[
+                    "metrics/last-full-scan.json"])
+                self.assertEqual(clock, {"last_full_scan_at": 2000})
                 self.assertEqual(
                     reconciler._prev_full_scan_at(root), 2000)
                 with open(os.path.join(
                         root, "metrics", "rest-clerk.json"),
                         encoding="utf-8") as f:
-                    self.assertEqual(json.load(f)["generated_at"],
-                                     1000)
-                # 未跑全量的事件轮不写时钟
+                    doc2 = json.load(f)
+                self.assertEqual(doc2["generated_at"], 2000)
+                self.assertIn("gm", doc2)
                 puts.clear()
-                reconciler.emit_rest_counts(
+                reconciler.emit_gm(
                     root, "pr-opened", "live", 3000, full_scan=False)
-                self.assertEqual(puts, [])
+                self.assertEqual([p for p, _ in puts],
+                                 ["metrics/rest-clerk.json"])
                 self.assertEqual(
                     reconciler._prev_full_scan_at(root), 2000)
         finally:

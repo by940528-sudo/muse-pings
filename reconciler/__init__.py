@@ -51,7 +51,7 @@ from rules.predicates import (  # noqa: E402,F401
     parse_acceptor_name, src_issue_number,
 )
 from .common import (  # noqa: E402,F401
-    emit_rest_counts, noop, needs_human, board_view, board_view_action, status_block_action, _tag_round_group, emit, full_scan_succeeded, _prev_full_scan_at, double_write_action,
+    emit_gm, noop, needs_human, board_view, board_view_action, status_block_action, _tag_round_group, emit, full_scan_succeeded, _prev_full_scan_at, double_write_action,
 )
 from rules.command import (  # noqa: E402,F401 共用 guard 单点
     command_from_cli, command_from_comment, guard_command,

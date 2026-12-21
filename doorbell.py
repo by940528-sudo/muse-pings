@@ -29,7 +29,7 @@ B 形态（4A 演练结论：A 形态事件直达不成立）：定时唤醒保�
    记上次触发的 generated_at、同值 300 秒内不重发；生成侧
    worldbuild 新鲜守卫（年龄 <240 秒跳过）使多成员同窗触发只
    真正跑一轮。dispatch 经 gh.transport 收口计数，分桶
-   POST dispatches@muse-pings 随下轮心跳 rest_delta 入账。
+   POST dispatches@muse-pings 随下轮心跳 gm_segments 入账。
 
 唤醒间隔按身份恒定（板行 3384 裁定，同一安装包按身份选件）：
 bai0 恒 45 分钟、其余成员恒 15 分钟（teamlib.wake_interval_min，
@@ -476,9 +476,8 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         rest_snap, rest_lines = None, []
         try:
             from gh import transport as _transport
-            _delta, _used, _rem, rest_snap = _transport.peek_stamp_delta()
-            rest_lines = teamlib.rest_stamp_lines(_delta, rest_cum=(rest_snap or {}).get("cum_member"),
-                                                  segments=(rest_snap or {}).get("segments"))
+            _segs, _cum, rest_snap = _transport.peek_gm_delta()
+            rest_lines = teamlib.gm_stamp_lines(_segs, gm_cum=_cum)
         except Exception:
             rest_snap = None
         known_sha = _heartbeat_pre_read(member, report, transport)
@@ -491,7 +490,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         if ok and rest_snap is not None:
             try:
                 from gh import transport as _transport
-                _transport.commit_stamp_delta(rest_snap)
+                _transport.commit_gm_delta(rest_snap)
             except Exception:
                 pass
         if not ok:

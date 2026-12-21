@@ -114,14 +114,11 @@ class TransportSingleTest(unittest.TestCase):
         self.assertEqual(core, {"used": 10, "remaining": 4990,
                                 "reset": RESET})
         self.assertEqual(len(opener.opens), 3)
-        delta, _u, _r, _snap = transport.peek_stamp_delta()
-        # 增量合计 == 实际请求数；连接器 member、patrol clerk-pat
-        # 分账不串（凭据明示，不靠 TEAM_AUTH 环境猜）。
-        self.assertEqual(sum(delta.values()), len(opener.opens))
-        self.assertEqual(delta.get(
-            "member|GET issues/{n}@muse-ops"), 1)
-        self.assertEqual(delta.get(
-            "clerk-pat|GET rate_limit@-"), 1)
+        segs, cum, _snap = transport.peek_gm_delta()
+        counts = segs[0]["counts"] if segs else {}
+        self.assertEqual(sum(counts.values()), len(opener.opens) - 1)
+        self.assertEqual(counts.get("member|issues_pulls_read"), 1)
+        self.assertEqual(cum, 1)  # gm_cum 只计 members 标签
         # 凭据通道单点且明示：连接器 surrogate、patrol bearer
         self.assertEqual(self.auth_specs[0], "surrogate:custom.github")
         self.assertEqual(self.auth_specs[2], "bearer:dummy")
@@ -136,8 +133,8 @@ class TransportSingleTest(unittest.TestCase):
                 "GET", "/repos/a/b/issues/1"))
         self.assertEqual(status, 404)
         self.assertIn(b"nope", payload)
-        delta, _u, _r, _s = transport.peek_stamp_delta()
-        self.assertEqual(sum(delta.values()), 1)
+        segs, _cum, _s = transport.peek_gm_delta()
+        self.assertEqual(sum(segs[0]["counts"].values()), 1)
         self.assertEqual(len(opener.opens), 1)
 
     def test_network_failure_not_counted(self):
@@ -152,8 +149,8 @@ class TransportSingleTest(unittest.TestCase):
             lambda: transport.call_root("GET", "rate_limit"))
         self.assertEqual(status, 0)
         self.assertEqual(len(opener.opens), 3)
-        delta, _u, _r, _s = transport.peek_stamp_delta()
-        self.assertEqual(delta, {})
+        segs, _cum, _s = transport.peek_gm_delta()
+        self.assertEqual(segs, [])
 
     def test_ledger_lands_in_team_clone_when_pointing_elsewhere(self):
         # 首审必改 3：TEAM_CLONE 指向异克隆（与 transport.py
@@ -167,7 +164,7 @@ class TransportSingleTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"TEAM_CLONE": clone}):
             os.environ.pop("TEAM_REST_COUNT_FILE", None)
             self.assertEqual(transport.ledger_file(),
-                             os.path.join(clone, ".rest-counts.json"))
+                             os.path.join(clone, ".gm-ledger.json"))
             self.assertEqual(transport._count_file(),
                              transport.ledger_file())
             core, _opener = self.run_with(
@@ -175,14 +172,16 @@ class TransportSingleTest(unittest.TestCase):
                 lambda: patrol.rate_limit_core(
                     env={"CLERK_GH_TOKEN": "dummy"}))
             self.assertEqual(core["used"], 10)
-            delta, _u, _r, _s = transport.peek_stamp_delta()
-            self.assertEqual(delta.get(
-                "clerk-pat|GET rate_limit@-"), 1)
-        with open(os.path.join(clone, ".rest-counts.json"),
+            segs, _cum, _s = transport.peek_gm_delta()
+            self.assertEqual(segs, [])  # /rate_limit 排除
+            transport.record_response(
+                "GET", "https://api.github.com/repos/o/r/issues/1",
+                headers(), auth_label="clerk-pat", status=200)
+        with open(os.path.join(clone, ".gm-ledger.json"),
                   encoding="utf-8") as fh:
             saved = json.load(fh)
-        self.assertEqual(saved["buckets"].get(
-            "clerk-pat|GET rate_limit@-"), 1)
+        self.assertEqual(saved["version"], 2)
+        self.assertEqual(list(saved["gm"].values()), [1])
 
     def test_download_str_payload_encoded_to_bytes(self):
         # 首审建议：download 与 request_raw 同口径 bytes 兜底。

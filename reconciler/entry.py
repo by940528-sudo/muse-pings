@@ -39,7 +39,7 @@ from rules.predicates import (  # noqa: E402 判据单点
 from . import apply as apply_mod  # noqa: E402
 from .commands import command_actions  # noqa: E402 单条 apply 路径
 from .common import (  # noqa: E402
-    _prev_full_scan_at, board_view_action, emit, emit_rest_counts,
+    _prev_full_scan_at, board_view_action, emit, emit_gm,
     full_scan_succeeded, needs_human, noop, status_block_action,
 )
 from .misc import (  # noqa: E402
@@ -782,7 +782,7 @@ def main(argv=None):
         f"archived={result.get('archived')}")
     # 事件轮真跑全量同样推进冷却时钟（emit 写独立时钟文件，
     # ops#563 跟进）；未构建快照的轮次 full_scan=False 不推进。
-    emit_rest_counts(repo_root, ev["type"], mode, now,
+    emit_gm(repo_root, ev["type"], mode, now,
                      full_scan=locals().get(
                          "full_scan_done", [False])[0])
     # 分级退出（B 方案）：个别行失败（已重试一次）只警告退出 0，

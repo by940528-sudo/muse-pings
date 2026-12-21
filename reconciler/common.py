@@ -47,122 +47,164 @@ def _prev_full_scan_at(repo_root):
     return max(vals) if vals else None
 
 
-def _doc_readings(transport):
-    """文档 readings 单桶口径：以 clerk-pat 凭据直读 /rate_limit
-    取单条 core 读数，经契约门校验后入档；无凭据或探针失败回
-    空列表并披露状态。快照包络混有另一凭据、graphql 与同池
-    不同端点族的响应头读数，整包入档会拼出双重置链，禁止
-    发射；last_* 同源本读数，无读数时回 None。探针先行，其
-    自身调用进随后快照分桶，计数不漏。"""
-    probe = None
-    if os.environ.get("CLERK_GH_TOKEN"):
-        probe = transport.probe_core_reading(
-            "clerk-pat", "clerk", auth="env:CLERK_GH_TOKEN",
-            auth_label="clerk-pat")
-    return transport.single_doc_readings(probe, "clerk-pat", "clerk")
+def _gm_counts(value):
+    """gm 段计数表清洗：只认 {str: 非负 int}，其余丢弃不猜。"""
+    out = {}
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if isinstance(k, str) and isinstance(v, int) \
+                    and not isinstance(v, bool) and v > 0:
+                out[k] = v
+    return out
 
 
-def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
-    """REST 打点计数捎带（by940528-sudo/muse-ops#437 行 A）：计数
-    在 gh.transport 收口纯本地完成（零新增 REST），本函数只读
-    进程内快照。每轮打结构化日志行 REST_COUNTS；schedule live 轮
-    另把 metrics/rest-clerk.json 随轮写回仓（Contents API，凭据
-    走写板同路 github.token 不占共享池；事件轮不落文件防提交
-    刷屏，其计数只进日志、汇总侧记残差，PR 未决点已披露）。
-    写回自身的 GET sha＋PUT 两次调用预记进桶（actions-token
-    身份），计数不漏报。凭据身份已在桶键前缀区分（clerk-pat
-    在共享池、actions-token 不在）。任何失败只记日志，不拖垮
-    文员轮次。事件轮（PR/issues）真跑全量时另写独立时钟文件
-    metrics/last-full-scan.json 推进冷却时钟（ops#563 跟进）：
-    不覆盖 rest-clerk.json 的 schedule 区间账，下一 schedule
-    轮据 _prev_full_scan_at 取较新者跳过重复全量；事件轮未跑
-    全量（冷却跳过/全 error）不写。"""
+def _gm_cumulative(repo_root, snap):
+    """本轮账本快照 -> 真累计 segments/quarantine。
+
+    Actions 每轮 fresh checkout、.gm-ledger.json 不跨轮保留，
+    snap 只是本轮计数；workflow 已 restore 上一份
+    metrics/rest-clerk.json 到工作区，以其 gm 段为基数累加，
+    采集侧累计差分才不丢数。旧 schema（无 gm 段）/cutover 首轮
+    基数 0，历史不迁移。发射 doc 另记 ledger_segments/
+    ledger_quarantine/ledger_interval_start（本轮账本自身量）：
+    同一账本重复发射（账本跨轮保留或同轮重发）时基数=
+    上一份累计-上一份账本量，不重复累加；fresh 账本则整份
+    上一累计作基数。无 ledger_* 的旧新-schema doc：账本
+    interval_start 不晚于其 generated_at 视为同一账本已入账、
+    基数 0，否则按 fresh 累加。"""
+    prev_doc, prev_gm = {}, {}
+    try:
+        with open(os.path.join(repo_root, "metrics",
+                               "rest-clerk.json"),
+                  encoding="utf-8") as f:
+            prev_doc = json.load(f)
+        if isinstance(prev_doc, dict) \
+                and isinstance(prev_doc.get("gm"), dict):
+            prev_gm = prev_doc["gm"]
+    except Exception:
+        prev_doc, prev_gm = {}, {}
+    prev_segments = _gm_counts(prev_gm.get("segments"))
+    prev_ledger = _gm_counts(prev_gm.get("ledger_segments"))
+    prev_quarantine = prev_gm.get("quarantine")
+    prev_quarantine = prev_quarantine if isinstance(
+        prev_quarantine, int) and not isinstance(
+        prev_quarantine, bool) and prev_quarantine > 0 else 0
+    prev_ledger_q = prev_gm.get("ledger_quarantine")
+    prev_ledger_q = prev_ledger_q if isinstance(
+        prev_ledger_q, int) and not isinstance(
+        prev_ledger_q, bool) and prev_ledger_q > 0 else 0
+    snap_segments = _gm_counts(snap.get("segments"))
+    snap_quarantine = snap.get("quarantine")
+    snap_quarantine = snap_quarantine if isinstance(
+        snap_quarantine, int) and not isinstance(
+        snap_quarantine, bool) and snap_quarantine > 0 else 0
+    same_ledger = (
+        bool(prev_gm.get("ledger_id"))
+        and prev_gm.get("ledger_id") == snap.get("ledger_id")
+        and all(snap_segments.get(k, 0) >= v
+                for k, v in prev_ledger.items())
+        and snap_quarantine >= prev_ledger_q)
+    if same_ledger:
+        base = {k: v - prev_ledger.get(k, 0)
+                for k, v in prev_segments.items()
+                if v > prev_ledger.get(k, 0)}
+        base_q = max(0, prev_quarantine - prev_ledger_q)
+    elif prev_segments and "ledger_segments" not in prev_gm \
+            and snap.get("interval_start") is not None \
+            and isinstance(prev_doc.get("generated_at"), int) \
+            and snap["interval_start"] <= prev_doc["generated_at"]:
+        base, base_q = {}, 0
+    else:
+        base, base_q = prev_segments, prev_quarantine
+    segments = dict(base)
+    for k, v in snap_segments.items():
+        segments[k] = segments.get(k, 0) + v
+    interval_start = prev_gm.get("interval_start") \
+        if prev_segments else None
+    return {"segments": dict(sorted(segments.items())),
+            "quarantine": base_q + snap_quarantine,
+            "interval_start": interval_start
+            if interval_start is not None
+            else snap.get("interval_start"),
+            "ledger_segments": snap_segments,
+            "ledger_quarantine": snap_quarantine,
+            "ledger_id": snap.get("ledger_id")}
+
+
+def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
+    """文员 gm 发射（Git 监控切换裁定一/二过渡态）：同形状聚合计数
+    （actor=clerk、clerk-pat；actions-token 等未登记桶在 segments
+    内单列、采集侧隔离披露不进池）写入 metrics/rest-clerk.json
+    新 schema 的 gm 段，带区间与累计；事件轮与 schedule 轮同写。
+    累计以 restore 的上一份 gm 段为基数（_gm_cumulative），
+    Actions fresh 账本下亦为真累计。过渡态 clerk 读数同文件
+    运输（clerk_reading，probe 直读）。last-full-scan.json 只
+    保留冷却时钟键。失败只记日志。"""
     try:
         from gh import transport
-        readings, probe_status = _doc_readings(transport)
-        snap = transport.snapshot_counts()
+        probe = None
+        if os.environ.get("CLERK_GH_TOKEN"):
+            probe = transport.probe_core_reading(
+                "clerk-pat", "clerk", auth="env:CLERK_GH_TOKEN",
+                auth_label="clerk-pat")
+        snap = transport.gm_snapshot()
     except Exception as e:
-        log(f"REST 打点快照读取失败（{type(e).__name__}: {e}），本轮不捎带")
+        log(f"gm 快照读取失败（{type(e).__name__}: {e}），本轮不发射")
         return None
-    only = readings[0] if readings else {}
+    cumulative = _gm_cumulative(repo_root, snap)
+    segments = cumulative["segments"]
+    clerk_cum = sum(v for k, v in segments.items()
+                    if k.split("|")[1:2] == ["clerk-pat"])
     doc = {"generated_at": now, "source": "clerk", "event": ev_type,
-           "mode": mode, "buckets": snap["buckets"],
-           "total": snap["total"], "pool": "clerk-pat",
-           "last_used": only.get("used"),
-           "last_remaining": only.get("remaining"),
-           # GraphQL 池单列（by940528-sudo/muse-ops#452 挪池），不进 REST total/分桶
-           "graphql_total": snap.get("graphql_total", 0),
-           # 增量区间（ops#488 板行 3679）：对账按区间分摊归窗，
-           # 同一 generated_at 快照重复读入由对账侧幂等去重。
-           "interval_start": snap.get("interval_start"),
-           "interval_end": snap.get("interval_end"),
-           "last_reset": only.get("reset"),
-           "readings": readings,
-           "readings_probe": probe_status,
-           # 上次全量跨仓扫描时刻（ops#563 冷却去重时钟）：本轮
-           # 真跑了全量才推进；冷却跳过轮沿用旧值，防常驻 push
-           # 把全量扫描无限顺延。旧文件无此键时读侧退 generated_at。
-           "last_full_scan_at": now if full_scan else _prev_full_scan_at(repo_root)}
-    write_counts = ev_type == "schedule" and mode == "live"
-    write_clock = (mode == "live" and full_scan
-                   and ev_type != "schedule")
-    if write_counts or write_clock:
-        # 预记写回自身调用（每文件 GET sha＋PUT，actions-token 身份）
-        for key in ("actions-token|GET contents/{path}@muse-pings",
-                    "actions-token|PUT contents/{path}@muse-pings"):
-            doc["buckets"][key] = doc["buckets"].get(key, 0) + \
-                int(write_counts) + int(write_clock)
-        doc["total"] += 2 * (int(write_counts) + int(write_clock))
-    if write_counts:
-        text = json.dumps(doc, ensure_ascii=False, sort_keys=True) + "\n"
-        try:
-            path = os.path.join(repo_root, "metrics", "rest-clerk.json")
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(text)
-        except OSError as e:
-            log(f"REST 打点文件写入失败（{e}），本轮只留日志行")
-        try:
-            repo = os.environ.get("GITHUB_REPOSITORY",
-                                  "by940528-sudo/muse-pings")
-            store.Store(store.RestBackend(), repo=repo).write_file(
-                "metrics/rest-clerk.json", text,
-                "[clerk] rest counts schedule (ops#437)",
-                branch="main", retries=1,
-                on_retry=lambda *a: None)
-        except Exception as e:
-            log(f"REST 打点写回仓异常（{type(e).__name__}: {e}），"
-                "本轮只留日志行")
-    if write_clock:
-        # 事件轮计数随冷却时钟文件同批落仓（ops#679）：此前
-        # 事件轮只进 Actions 日志、采集侧读不到，是 clerk-pat
-        # 残差未归因大头之一；时钟文件本就要写，不新增提交。
-        # 采集侧读 last-full-scan.json 的 rest_counts 入账，
-        # 与 rest-clerk.json 同形、幂等键去重防重复读入。
-        clock_text = json.dumps(
-            {"last_full_scan_at": now, "rest_counts": doc},
-            sort_keys=True) + "\n"
+           "mode": mode,
+           "last_full_scan_at": now if full_scan
+           else _prev_full_scan_at(repo_root),
+           "gm": {"actor": "clerk", "segments": segments,
+                  "cum": clerk_cum,
+                  "quarantine": cumulative["quarantine"],
+                  "interval_start": cumulative["interval_start"],
+                  "interval_end": snap["interval_end"],
+                  "ledger_segments": cumulative["ledger_segments"],
+                  "ledger_quarantine":
+                      cumulative["ledger_quarantine"],
+                  "ledger_id": cumulative["ledger_id"]},
+           "clerk_reading": probe}
+    if mode != "live":
+        log("GM_EMIT " + json.dumps(doc, ensure_ascii=False,
+                                     sort_keys=True))
+        return doc
+    repo = os.environ.get("GITHUB_REPOSITORY",
+                          "by940528-sudo/muse-pings")
+    text = json.dumps(doc, ensure_ascii=False, sort_keys=True) + "\n"
+    try:
+        path = os.path.join(repo_root, "metrics", "rest-clerk.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        store.Store(store.RestBackend(), repo=repo).write_file(
+            "metrics/rest-clerk.json", text,
+            "[clerk] gm segments (ops#810)", branch="main",
+            retries=1, on_retry=lambda *a: None)
+    except Exception as e:
+        log(f"gm 写回仓异常（{type(e).__name__}: {e}），本轮只留日志行")
+    if full_scan and ev_type != "schedule":
+        clock_text = json.dumps({"last_full_scan_at": now},
+                                sort_keys=True) + "\n"
         try:
             path = os.path.join(repo_root, "metrics",
                                 "last-full-scan.json")
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8") as f:
                 f.write(clock_text)
-        except OSError as e:
-            log(f"冷却时钟文件写入失败（{e}），本轮只留日志行")
-        try:
-            repo = os.environ.get("GITHUB_REPOSITORY",
-                                  "by940528-sudo/muse-pings")
             store.Store(store.RestBackend(), repo=repo).write_file(
                 "metrics/last-full-scan.json", clock_text,
-                "[clerk] full scan clock (ops#563)",
-                branch="main", retries=1,
-                on_retry=lambda *a: None)
+                "[clerk] full scan clock (ops#563)", branch="main",
+                retries=1, on_retry=lambda *a: None)
         except Exception as e:
             log(f"冷却时钟写回仓异常（{type(e).__name__}: {e}），"
                 "下一轮可能重复全量")
-    log("REST_COUNTS " + json.dumps(doc, ensure_ascii=False,
-                                    sort_keys=True))
+    log("GM_EMIT " + json.dumps(doc, ensure_ascii=False,
+                                 sort_keys=True))
     return doc
 
 
