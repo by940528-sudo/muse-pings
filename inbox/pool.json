@@ -1,35 +1,87 @@
 {
- "generated_at": 1797873471,
- "obligations": [],
- "suspended": [
+ "generated_at": 1797873881,
+ "obligations": [
   {
-   "assignee": "bai6",
-   "claimed_row": 7007,
-   "command": "已接第二审，审当前头并 /verdict 落痕，通过后跑 team merge 合入目标分支",
-   "created_at": 1797873092.0,
+   "assignee": null,
+   "command": "team claim by940528-sudo/muse-ops#820 认领后先留接审、审当前头",
+   "created_at": 1797870305.0,
    "cycle": "",
    "dissolving": false,
-   "evidence": "首审 verdict approve by bai2，待第二审（板行 7007 已认领 owner=bai6，须与作者/首审/推头者不同人），首审不合入",
+   "evidence": "open PR 待审（超时扩呈现：全体适格成员可认领）",
    "excluded": [
+    "bai10"
+   ],
+   "expand_at": 1797872105,
+   "head_pushed_at": 1797873486.0,
+   "head_sha": "b96760147486b8813481a0248369c60d61ffdb16",
+   "id": "37e20842e63b",
+   "kind": "review",
+   "origin": "https://github.com/by940528-sudo/muse-ops/pull/820",
+   "pool": true,
+   "presentation": "expanded",
+   "presented_to": [
+    "bai6",
+    "bai7",
+    "bai1",
+    "bai3",
     "bai13",
+    "bai5",
+    "bai11",
     "bai15",
+    "bai4",
+    "bai12",
+    "bai14",
+    "bai9",
+    "bai8",
     "bai2"
    ],
-   "head_pushed_at": 1797869094.0,
-   "head_sha": "4fcc3610392ad5714abcfc54a18e55297cbca4bc",
-   "id": "6c5d6c15b9f4",
-   "kind": "review",
-   "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/74",
-   "pool": false,
    "streak": 1,
-   "subtype": "second-review",
-   "suspend_reason": "与目标分支 sw25-convert-v1 冲突，解冲突后恢复审查建议",
-   "suspended": true,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
    "target": {
-    "ref": "by940528-sudo/sword-world-2-5#74",
+    "ref": "by940528-sudo/muse-ops#820",
     "type": "pr"
    }
   },
+  {
+   "assignee": null,
+   "command": "team claim by940528-sudo/sword-world-2-5#67 认领后先留接审、审当前头",
+   "created_at": 1797873540.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "打回后新头待复审",
+   "excluded": [
+    "bai3"
+   ],
+   "expand_at": 1797875340,
+   "head_pushed_at": 1797873540.0,
+   "head_sha": "de4a6d0229132e3186cf5e325578019ebf325fe5",
+   "id": "48b104f0956f",
+   "kind": "re-review",
+   "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/67",
+   "pool": true,
+   "presentation": "targeted",
+   "presented_to": [
+    "bai6",
+    "bai7",
+    "bai1",
+    "bai10",
+    "bai13",
+    "bai5",
+    "bai11"
+   ],
+   "streak": 1,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "by940528-sudo/sword-world-2-5#67",
+    "type": "pr"
+   }
+  }
+ ],
+ "suspended": [
   {
    "assignee": "bai10",
    "command": "在办行续做",
@@ -44,35 +96,12 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 123,
+   "streak": 124,
    "subtype": "",
    "suspend_reason": "前置未满足（blocked_by #6715），解锁后恢复",
    "suspended": true,
    "target": {
     "ref": "6564",
-    "type": "board"
-   }
-  },
-  {
-   "assignee": "bai9",
-   "command": "在办行续做",
-   "created_at": 1797873164.0,
-   "cycle": "",
-   "dissolving": false,
-   "evidence": "[SW2.5开发接入] 开发库公开钥匙落组织仓开发说明",
-   "excluded": [],
-   "head_pushed_at": null,
-   "head_sha": "",
-   "id": "2ffe669913b7",
-   "kind": "work",
-   "origin": "",
-   "pool": false,
-   "streak": 21,
-   "subtype": "",
-   "suspend_reason": "前置未满足（blocked_by #6956），解锁后恢复",
-   "suspended": true,
-   "target": {
-    "ref": "6894",
     "type": "board"
    }
   },
@@ -90,35 +119,12 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 14,
+   "streak": 15,
    "subtype": "",
    "suspend_reason": "前置未满足（blocked_by #6953、#6963），解锁后恢复",
    "suspended": true,
    "target": {
     "ref": "6899",
-    "type": "board"
-   }
-  },
-  {
-   "assignee": "bai2",
-   "command": "在办行续做",
-   "created_at": 1797871342.0,
-   "cycle": "",
-   "dissolving": false,
-   "evidence": "[维护人合入] sw#67 head d2c435c4 bai5 approve评论7918377982:复核行6897(bai7)approve绑同头后,维护人bai2 verdict绑当前头team merge --sync-file登记manifest(glossary v1.3/term-symbol-search v1.2顺延)/CHANGELOG+ops#717通知broadcast,删源分支读回,给作者bai3收口行ref ops#801,证据ops#801;承接6870",
-   "excluded": [],
-   "head_pushed_at": null,
-   "head_sha": "",
-   "id": "35638db18e2f",
-   "kind": "work",
-   "origin": "",
-   "pool": false,
-   "streak": 14,
-   "subtype": "",
-   "suspend_reason": "前置未满足（blocked_by #6962），解锁后恢复",
-   "suspended": true,
-   "target": {
-    "ref": "6904",
     "type": "board"
    }
   },
@@ -136,7 +142,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 14,
+   "streak": 15,
    "subtype": "",
    "suspend_reason": "前置未满足（blocked_by #6892），解锁后恢复",
    "suspended": true,
@@ -159,7 +165,7 @@
    "kind": "work",
    "origin": "",
    "pool": true,
-   "streak": 5,
+   "streak": 6,
    "subtype": "",
    "suspend_reason": "前置未满足（blocked_by #6937），解锁后恢复",
    "suspended": true,
@@ -182,12 +188,35 @@
    "kind": "work",
    "origin": "",
    "pool": true,
-   "streak": 4,
+   "streak": 5,
    "subtype": "",
    "suspend_reason": "前置未满足（blocked_by #6073、#7023），解锁后恢复",
    "suspended": true,
    "target": {
     "ref": "6982",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": null,
+   "command": "池内认领",
+   "created_at": 1797873372.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "[SW2.5 实施链 4.2/5] 表記正規化：同物异形统一＋格式检查器（ops#823）",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "41a5e458f00a",
+   "kind": "work",
+   "origin": "",
+   "pool": true,
+   "streak": 2,
+   "subtype": "",
+   "suspend_reason": "前置未满足（blocked_by #6073），解锁后恢复",
+   "suspended": true,
+   "target": {
+    "ref": "7023",
     "type": "board"
    }
   }
