@@ -121,7 +121,7 @@ class StatusBlockSituationTest(unittest.TestCase):
         self.assertEqual(out3.count("板况"), 1)
 
     def test_situation_shows_wait_progress_next(self):
-        # ops#685：预期等待/进度/next 只落板行不回写单据时页面静默
+        # 预期等待/进度/next 只落板行不回写单据时页面静默
         r = row(5020, owner="bai12")
         r["meta"] = ("expected_wait_until=1797847500;"
                      "progress_stage=第三步门控观察;progress_done=4;"
@@ -144,6 +144,16 @@ class StatusBlockSituationTest(unittest.TestCase):
         self.assertIn("expected_wait_until=1797847500", snap["meta"])
         self.assertNotIn("holder", snap["meta"])
         self.assertEqual(snap["next"], "等观察期满后实施第三步")
+        # 坏值 fail-closed：超大 epoch 不崩溃、不呈现；非数字进度不拼入
+        r_bad = row(5021, owner="bai12")
+        r_bad["meta"] = ("expected_wait_until=99999999999999999;"
+                         "progress_stage=观察;progress_done=1〕evil;"
+                         "progress_total=x")
+        out_bad = bookkeep.splice_status_block(
+            "正文\n", [5021], None, rows=[r_bad])
+        self.assertIn("bai12 doing（进度 观察）", out_bad)
+        self.assertNotIn("evil", out_bad)
+        self.assertNotIn("预期等待至", out_bad)
 
     def test_no_rows_keeps_old_behavior(self):
         body = "> 交件待审 ｜ 板行 1187\n\n正文\n"

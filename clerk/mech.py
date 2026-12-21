@@ -85,13 +85,23 @@ def _row_situation(r):
     meta = r.get("_meta") or {}
     extras = []
     until = str(meta.get("expected_wait_until") or "").strip()
-    if until.isdigit() and int(until) > 0:
-        when = datetime.fromtimestamp(
-            int(until), timezone(timedelta(hours=9)))
-        extras.append("预期等待至 " + when.strftime("%m-%d %H:%M JST"))
+    # 坏值不呈现：epoch 只认合理区间（1970..2100），超界/溢出静默丢弃，
+    # 一行坏 meta 不得打断文员轮次（fail-closed）。
+    if until.isdigit() and 0 < int(until) <= 4102444800:
+        try:
+            when = datetime.fromtimestamp(
+                int(until), timezone(timedelta(hours=9)))
+        except (OverflowError, OSError, ValueError):
+            when = None
+        if when is not None:
+            extras.append("预期等待至 " + when.strftime("%m-%d %H:%M JST"))
     stage = _clean_situation(meta.get("progress_stage"), 32)
     done = str(meta.get("progress_done") or "").strip()
     total = str(meta.get("progress_total") or "").strip()
+    if not done.isdigit():
+        done = ""
+    if not total.isdigit():
+        total = ""
     if stage or done:
         count = f" {done}/{total}" if done and total else ""
         extras.append(("进度 " + stage + count).strip())
@@ -103,7 +113,7 @@ def _row_situation(r):
 
 def board_situation(rows_for_ref):
     """板行集合 -> 板况短语：未完行优先（id 升序）逐行「owner state」
-    ＋机读预期等待/进度/next（by940528-sudo/muse-ops#685：只写
+    ＋机读预期等待/进度/next（只写
     owner/state 时板面推进不回写单据、页面静默与活脱节；此处只
     呈现板面字段不作判读，静默判据仍归 boardactivity），全 done
     写「已 done」；无行返回空串。展示值由活板同一事实派生
