@@ -29,6 +29,7 @@ LAYER = {
     "worldio": 1, "bookkeep": 1, "schema": 1, "archiveio": 1,
     "boardio": 1,  # 活板孤儿分支读法
     "langrules": 1,  # 语言规矩单点（schema 转出）
+    "reststamp": 1,  # 戳尾 REST 打点行形状单点（schema 转出）
     "teamsession": 1,  # 本机稳定会话号（只依赖 flags）
     # 2 判据层：判据单点
     "teamlib": 2, "derive": 2, "predicates": 2, "scans": 2,

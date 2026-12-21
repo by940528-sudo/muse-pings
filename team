@@ -945,7 +945,7 @@ def board_at(epoch):
     取不到（无更早提交等）返回 None。只读 git 通道，与 read_state 同路。"""
     try:
         sha = git("rev-list", "-1", f"--before={epoch}",
-                  "origin/main").stdout.strip()
+                  "origin/board").stdout.strip()
         if not sha:
             return None
         rows = []
@@ -1485,7 +1485,7 @@ def cmd_next(me):
                           for ln in _blocking_lines)
         # 新鲜度自报（ops#589）：板快照/world 派生/配额三元组
         # ＋克隆/spec/stamps 一行，next 开头恒呈现、过期响亮。
-        _board_fr = teamlib.freshness(t, "git fetch origin/main 板面", t)
+        _board_fr = teamlib.freshness(t, "git fetch origin/board 板面", t)
         _quota_fr = teamlib.freshness(
             stamps.get(me), "门铃心跳戳三数", t,
             teamlib.stamp_ttl_sec(
@@ -1523,11 +1523,11 @@ def cmd_next(me):
     if not BEGIN_INFO.get("statics"):
         print("  （BRIEF 正本无静态要点段；规矩以 spec 正本为准）")
     try:
-        _h = git("log", "-1", "--format=%h %ct", "origin/main").stdout.split()
+        _h = git("log", "-1", "--format=%h %ct", "origin/board").stdout.split()
         _board_fr = teamlib.freshness(
-            int(_h[1]), f"origin/main {_h[0]} 板快照", t)
+            int(_h[1]), f"origin/board {_h[0]} 板快照", t)
     except Exception:
-        _board_fr = teamlib.freshness(None, "origin/main 板快照", t)
+        _board_fr = teamlib.freshness(None, "origin/board 板快照", t)
     print("  " + teamlib.freshness_line(
               [("板快照", _board_fr),
                ("BRIEF", teamlib.freshness(

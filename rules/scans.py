@@ -361,7 +361,8 @@ def user_mention_targets(body, members):
     return out
 
 
-_B_PROPOSAL_MARKER_RE = re.compile(r"<!-- clerk:b-proposal:([\w-]+):[0-9a-f]+ -->")
+_B_PROPOSAL_MARKER_RE = re.compile(
+    r"<!-- clerk:b-proposal:([\w-]+):([0-9a-f]+) -->")
 
 
 def _close_facts(snap):
@@ -419,7 +420,9 @@ def _close_facts(snap):
 def _proposal_records(comments_map):
     """已发 B 级提议的反馈记录（反馈回路，§5）：提议标记评论之后
     首个行首 /close＝采纳、/hold＝驳回，无回音＝pending。只认非
-    文员评论（标记评论本身含命令说明，不自证）。"""
+    文员评论（标记评论本身含命令说明，不自证）。记录带提议
+    key 与决断评论 id/url：驳回决断身份供去重键重武装，
+    统计口径不变（每提议一条 record）。"""
     records = []
     for _num, comments in (comments_map or {}).items():
         if not comments:
@@ -429,6 +432,7 @@ def _proposal_records(comments_map):
             if not m:
                 continue
             outcome, signer, verdict_url = "pending", None, ""
+            verdict_id = None
             for later in comments[idx + 1:]:
                 body = later.get("body") or ""
                 if body.startswith("[文员]") or "<!-- clerk:" in body:
@@ -437,16 +441,22 @@ def _proposal_records(comments_map):
                     outcome = "accept"
                     signer = parse_command_signer(body)
                     verdict_url = later.get("html_url") or ""
+                    verdict_id = later.get("id")
                     break
                 if find_command(body, "/hold") is not None:
                     outcome = "reject"
                     signer = parse_command_signer(body)
                     verdict_url = later.get("html_url") or ""
+                    verdict_id = later.get("id")
                     break
             records.append({"rule": m.group(1), "outcome": outcome,
                             "number": int(_num) if str(_num).isdigit()
                             else None, "signer": signer,
+                            "proposal_key": (f"b-proposal:{m.group(1)}"
+                                             f":{m.group(2)}"),
+                            "proposal_id": c.get("id"),
                             "proposal_url": c.get("html_url") or "",
+                            "verdict_id": verdict_id,
                             "verdict_url": verdict_url})
     return records
 

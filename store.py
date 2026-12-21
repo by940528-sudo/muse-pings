@@ -454,17 +454,15 @@ class RestBackend:
             {"sha": commit_sha, "force": False})
 
     def _issue_api(self, method, repo, path, body=None):
-        old = os.environ.get("TEAM_AUTH")
-        if os.environ.get("CLERK_GH_TOKEN"):
-            os.environ["TEAM_AUTH"] = "env:CLERK_GH_TOKEN"
+        if not os.environ.get("CLERK_GH_TOKEN"):
+            return transport.call_api(method, repo, path, body)
+        # 线程级切换（与 reconciler 入口同口径）：改进程环境会让
+        # 并发在飞的其它凭据请求在发出/记录时串池。
+        old = transport.set_thread_auth("env:CLERK_GH_TOKEN")
         try:
             return transport.call_api(method, repo, path, body)
         finally:
-            if os.environ.get("CLERK_GH_TOKEN"):
-                if old is None:
-                    os.environ.pop("TEAM_AUTH", None)
-                else:
-                    os.environ["TEAM_AUTH"] = old
+            transport.set_thread_auth(old)
 
     def get_issue(self, repo, number):
         return self._issue_api("GET", repo, f"issues/{number}")

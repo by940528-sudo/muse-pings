@@ -23,6 +23,7 @@ from datetime import datetime, timezone, timedelta
 from urllib.parse import quote, unquote
 import flags # 开关统一登记入口
 from langrules import REPO_LANG, repo_lang  # 语言规矩单点转出
+from reststamp import (format_rest_delta, format_rest_segments, parse_rest_delta, parse_rest_segments, rest_stamp_lines)  # noqa: F401 戳尾形状单点转出
 
 JST = timezone(timedelta(hours=9))
 
@@ -467,7 +468,7 @@ _STAMP_KEYS = ("schema_ver", "used_pct", "quota_rem", "reset_at",
                "team_ver", "brief_ver", "brief_gap", "round_gap",
                # 能力位与 REST 打点（旧戳缺位＝未报）
                "board_read", "shell", "brief_ver_verified", "quota",
-               "doorbell_ver", "template_ver", "template_src", "rest_delta", "rest_used", "rest_rem", "rest_reset", "rest_cum")
+               "doorbell_ver", "template_ver", "template_src", "rest_delta", "rest_used", "rest_rem", "rest_reset", "rest_cum", "rest_segments")
 
 def _stamp_int(v):
     try:
@@ -491,6 +492,7 @@ def parse_stamp(text):
            "brief_ver_verified": None, "quota": None,
            "doorbell_ver": None, "template_ver": None, "template_src": None,
            "rest_delta": None, "rest_used": None, "rest_rem": None, "rest_reset": None, "rest_cum": None,
+           "rest_segments": None,
            "raw": {}}
     for line in lines[1:]:
         if ":" not in line:
@@ -506,6 +508,8 @@ def parse_stamp(text):
             out[k] = _stamp_int(v)
         elif k == "rest_delta":
             out[k] = parse_rest_delta(v)
+        elif k == "rest_segments":
+            out[k] = parse_rest_segments(v)
         elif k == "reset_at":
             try:
                 out[k] = int(datetime.strptime(
@@ -732,45 +736,6 @@ def parse_time(v):
 # 合入对账回溯门时刻（2026-12-15T14:24:00Z）：此后合入的 PR 才补 verdict 链对账事实/落 decide，历史合入不回溯。事实收集
 # （gh.xrepo）与判据（derive）共用同一时刻，定义只此一处（R2）。
 MERGE_AUDIT_EPOCH = 1797344640
-
-# ---------- 戳尾 REST 打点行形状 ----------
-
-def format_rest_delta(delta):
-    """分桶增量 dict -> 戳行值：逗号分隔「<桶>=<数>」按桶序， member| 前缀省略（成员戳默认身份）；零增量写 none，与旧戳缺行（未报）区分。桶键不含逗号/等号（gh.transport 归
-    一保证），可无歧义回读。"""
-    items = []
-    for k in sorted(delta or {}):
-        v = int(delta[k])
-        if v <= 0:
-            continue
-        key = k[len("member|"):] if k.startswith("member|") else k
-        items.append(f"{key}={v}")
-    return ",".join(items) if items else "none"
-
-def parse_rest_delta(text):
-    """戳行 rest_delta 值 -> {桶: 增量}；none/空/坏项 -> {}，无身份前缀的桶补 member|（与计数文件桶键同形）。"""
-    out = {}
-    for part in str(text or "").split(","):
-        part = part.strip()
-        if not part or part == "none" or "=" not in part:
-            continue
-        k, _, v = part.rpartition("=")
-        k = k.strip()
-        if not k or not v.strip().isdigit():
-            continue
-        if "|" not in k:
-            k = "member|" + k
-        out[k] = out.get(k, 0) + int(v)
-    return out
-
-def rest_stamp_lines(delta, rest_cum=None):
-    """REST 打点戳尾两行：本人增量＋成员池本机累计（只增不减），
-    取不到写 unknown。戳只承担归因，池级 used/remaining/reset
-    裸标量不再发射（曾被拼成池总量/窗界成假象）；池总量与窗界
-    只许来自单一权威观测流（tools/reconcile 的
-    authoritative_pool_series）。旧戳三行 parse_stamp 仍认。"""
-    cum = rest_cum if isinstance(rest_cum, int) else "unknown"
-    return [f"rest_delta: {format_rest_delta(delta)}", f"rest_cum: {cum}"]
 
 # ---------- 文本事实解析（R4 下沉） ---------- 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
 # 查询面（gh.entity）与 world 增量共用同一实现，不再经 reconciler 入口上行加载。判据（是否据此落行/关单）仍在判据层。

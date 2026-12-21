@@ -138,6 +138,38 @@ class CountFileTest(unittest.TestCase):
         transport.commit_stamp_delta(snap)
         self.assertEqual(transport.peek_stamp_delta()[0], {})
 
+    def test_stamp_delta_segments_split_by_reset(self):
+        # ops#808：区间跨重置点时增量按段给出——旧窗段与新窗段
+        # 分开、各段之和等于平桶增量；commit 后段增量清零。
+        past = int(time.time()) - 10
+        for _ in range(2):
+            transport.record_response(
+                "GET", f"{API}/rate_limit", headers(4990, 10, past))
+        for _ in range(3):
+            transport.record_response(
+                "GET", f"{API}/repos/by940528-sudo/muse-ops/issues/1",
+                headers(3, 4997, past + 3600))
+        delta, _used, _rem, snap = transport.peek_stamp_delta()
+        self.assertEqual(sum(delta.values()), 5)
+        segments = snap["segments"]
+        self.assertEqual(
+            [(s["reset"], s["resource"], sum(s["buckets"].values()))
+             for s in segments],
+            [(past, "core", 2), (past + 3600, "core", 3)])
+        self.assertEqual(
+            sum(sum(s["buckets"].values()) for s in segments),
+            sum(delta.values()))
+        # 戳行往返：rest_segments 行经 parse_stamp 原样回读
+        lines = teamlib.rest_stamp_lines(
+            delta, rest_cum=snap.get("cum_member"), segments=segments)
+        self.assertEqual(len(lines), 3)
+        st = teamlib.parse_stamp("1797180000\n" + "\n".join(lines) + "\n")
+        self.assertEqual(st["rest_segments"], segments)
+        transport.commit_stamp_delta(snap)
+        delta2, _u2, _r2, snap2 = transport.peek_stamp_delta()
+        self.assertEqual(delta2, {})
+        self.assertEqual(snap2["segments"], [])
+
     def test_peek_carries_reset_and_cum(self):
         # peek 快照捎带 reset/cum；cum 只增、窗滚动不清，
         # clerk-pat 支出不进成员累计。
@@ -471,6 +503,225 @@ class BatchPublishTest(unittest.TestCase):
                 self._publish([("board-archive/9.tsv", "x")])
         self.assertEqual(cm.exception.status, 403)
         self.assertEqual(len(calls), 1)
+
+
+class RequestTimePoolBindingTest(unittest.TestCase):
+    """ops#807：读数的池标签绑定在发请求时实际施加的凭据上。
+
+    文员会话双凭据并行：请求在飞期间 ambient auth 被并发切换
+    时，响应读数不得改归另一个池；graphql 读数不得标成 core。
+    发射文档只补 source，readings 的 pool/resource 原样保留。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(os.environ, {
+            "TEAM_REST_COUNT_FILE": os.path.join(self.tmp.name, "c.json"),
+            "TEAM_AUTH": "env:GH_BOARD_TOKEN",
+            "GH_BOARD_TOKEN": "dummy-board",
+            "CLERK_GH_TOKEN": "dummy-clerk"})
+        self.env.start()
+        transport.set_thread_auth(None)
+        transport._reset_counts_for_test()
+        self.reset = int(time.time()) + 3600
+
+    def tearDown(self):
+        transport.set_thread_auth(None)
+        self.env.stop()
+        self.tmp.cleanup()
+        transport._reset_counts_for_test()
+
+    def _h(self, used, resource="core"):
+        h = headers(used, 5000 - used, self.reset)
+        h["x-ratelimit-resource"] = resource
+        h["x-ratelimit-limit"] = "5000"
+        return h
+
+    def test_dual_credential_session_readings_stay_separated(self):
+        test = self
+
+        class FakeResp:
+            def __init__(self, hdrs):
+                self.status = 200
+                self.headers = hdrs
+
+            def read(self):
+                return b'{"ok": true}'
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        class FakeOpener:
+            def open(self, request, timeout=None):
+                url = request.full_url
+                if url.endswith("/issues/1"):
+                    # 请求在飞期间 ambient 被并发切换成文员凭据：
+                    # 本响应由写板凭据产生，标签不得随之改归。
+                    os.environ["TEAM_AUTH"] = "env:CLERK_GH_TOKEN"
+                    return FakeResp(test._h(55))
+                if url.endswith("/graphql"):
+                    return FakeResp(test._h(66, "graphql"))
+                return FakeResp(test._h(351))
+
+        with mock.patch("urllib.request.build_opener",
+                        return_value=FakeOpener()):
+            status, _h, _p = transport.request_raw(
+                "GET", f"{API}/repos/o/r/issues/1")
+            self.assertEqual(status, 200)
+            os.environ["TEAM_AUTH"] = "env:GH_BOARD_TOKEN"
+            old = transport.set_thread_auth("env:CLERK_GH_TOKEN")
+            try:
+                transport.request_raw(
+                    "GET", f"{API}/repos/o/r/issues/2")
+                transport.request_raw(
+                    "POST", f"{API}/graphql",
+                    {"query": "query { viewer { login } }"})
+            finally:
+                transport.set_thread_auth(old)
+        snap = transport.snapshot_counts()
+        by_key = {(r["pool"], r["resource"]): r["used"]
+                  for r in snap["readings"]}
+        self.assertEqual(by_key, {("actions-token", "core"): 55,
+                                  ("clerk-pat", "core"): 351,
+                                  ("clerk-pat", "graphql"): 66})
+        self.assertTrue(any(k.startswith("actions-token|")
+                            for k in snap["buckets"]))
+        self.assertTrue(any(k.startswith("clerk-pat|")
+                            for k in snap["buckets"]))
+        # 发射文档不覆盖 reading 自带 pool/resource
+        import reconciler
+        with tempfile.TemporaryDirectory() as root:
+            doc = reconciler.emit_rest_counts(
+                root, "schedule", "dry-run", self.reset, full_scan=False)
+        doc_by_key = {(r["pool"], r["resource"]): r["used"]
+                      for r in doc["readings"]}
+        self.assertEqual(doc_by_key, by_key)
+        self.assertTrue(all(r["source"] == "clerk"
+                            for r in doc["readings"]))
+
+
+class OrgConnLabelTest(unittest.TestCase):
+    """组织共用连接（surrogate:custom.github-tssl）是它自己桶的
+    独立标签 tssl-org：组织令牌有独立限额桶与重置时刻，哪个进程
+    用它都记它自己的池——不许随进程主人落进 member/clerk-pat。
+    判据是连接名（凭据标识），不按仓名特判。"""
+
+    ORG = "surrogate:custom.github-tssl"
+    ORG_URL = f"{API}/repos/TSSL-ISI/sword-world-2-5/pulls/3"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.count_file = os.path.join(self.tmp.name, "c.json")
+        self.env = mock.patch.dict(os.environ, {
+            "TEAM_REST_COUNT_FILE": self.count_file,
+            "CLERK_GH_TOKEN": "dummy-clerk"})
+        self.env.start()
+        transport.set_thread_auth(None)
+        transport._reset_counts_for_test()
+        self.reset = int(time.time()) + 3600
+
+    def tearDown(self):
+        transport.set_thread_auth(None)
+        self.env.stop()
+        self.tmp.cleanup()
+        transport._reset_counts_for_test()
+
+    def _h(self, used):
+        h = headers(used, 5000 - used, self.reset)
+        h["x-ratelimit-resource"] = "core"
+        h["x-ratelimit-limit"] = "5000"
+        return h
+
+    def test_label_follows_credential_not_process(self):
+        # 显式 auth、线程 auth、环境三路都认连接名；同一组织凭据
+        # 在文员进程与成员进程里标签一致。
+        self.assertEqual(transport._auth_label(self.ORG), "tssl-org")
+        with mock.patch.dict(os.environ,
+                             {"TEAM_AUTH": "env:CLERK_GH_TOKEN"}):
+            self.assertEqual(transport._auth_label(self.ORG),
+                             "tssl-org")
+            self.assertEqual(transport._auth_label(), "clerk-pat")
+        with mock.patch.dict(os.environ,
+                             {"TEAM_AUTH": "surrogate:custom.github"}):
+            self.assertEqual(transport._auth_label(self.ORG),
+                             "tssl-org")
+            self.assertEqual(transport._auth_label(), "member")
+        with mock.patch.dict(os.environ, {"TEAM_AUTH": self.ORG}):
+            self.assertEqual(transport._auth_label(), "tssl-org")
+        old = transport.set_thread_auth(self.ORG)
+        try:
+            self.assertEqual(transport._auth_label(), "tssl-org")
+        finally:
+            transport.set_thread_auth(old)
+
+    def test_org_calls_counted_in_own_pool_under_clerk_process(self):
+        with mock.patch.dict(os.environ,
+                             {"TEAM_AUTH": "env:CLERK_GH_TOKEN"}):
+            transport.record_response(
+                "GET", self.ORG_URL, self._h(700),
+                auth_raw=self.ORG)
+            transport.record_response(
+                "GET", f"{API}/repos/by940528-sudo/muse-ops/issues/1",
+                self._h(701))
+        snap = transport.snapshot_counts()
+        self.assertIn("tssl-org|GET pulls/{n}@sword-world-2-5",
+                      snap["buckets"])
+        self.assertIn("clerk-pat|GET issues/{n}@muse-ops",
+                      snap["buckets"])
+        by_key = {(r["pool"], r["resource"]): r["used"]
+                  for r in snap["readings"]}
+        self.assertEqual(by_key[("tssl-org", "core")], 700)
+        self.assertEqual(by_key[("clerk-pat", "core")], 701)
+
+    def test_org_calls_in_member_stamp_delta_not_member(self):
+        with mock.patch.dict(os.environ,
+                             {"TEAM_AUTH": "surrogate:custom.github"}):
+            transport.record_response(
+                "GET", self.ORG_URL, self._h(50),
+                auth_raw=self.ORG)
+            transport.record_response(
+                "GET", f"{API}/repos/by940528-sudo/muse-ops/issues/1",
+                self._h(51))
+        delta, _used, _rem, _snap = transport.peek_stamp_delta()
+        self.assertEqual(
+            delta.get("tssl-org|GET pulls/{n}@sword-world-2-5"), 1)
+        self.assertEqual(
+            delta.get("member|GET issues/{n}@muse-ops"), 1)
+        # 分段同样带组织标签（段键嵌桶键），且组织调用不进成员
+        # 本机累计 cum_member（rest_cum 差分补漏只认成员本人）。
+        with open(self.count_file, encoding="utf-8") as f:
+            d = json.load(f)
+        self.assertTrue(any(
+            k.endswith("|tssl-org|GET pulls/{n}@sword-world-2-5")
+            for k in (d.get("seg_buckets") or {})), d.get("seg_buckets"))
+        self.assertEqual(d.get("cum_member"), 1)
+
+
+class StoreIssueApiAuthTest(unittest.TestCase):
+    """ops#807：RestBackend 的 issue 侧切换走线程级，不改进程
+    环境——进程环境切换会串改并发请求的凭据与读数标签。"""
+
+    def test_issue_api_thread_switch_leaves_process_env(self):
+        seen = {}
+
+        def fake_call_api(method, repo, path, body=None):
+            seen["label"] = transport._auth_label()
+            seen["env"] = os.environ.get("TEAM_AUTH")
+            return 200, {}
+
+        with mock.patch.dict(os.environ, {
+                "TEAM_AUTH": "env:GH_BOARD_TOKEN",
+                "CLERK_GH_TOKEN": "dummy-clerk"}):
+            transport.set_thread_auth(None)
+            with mock.patch.object(transport, "call_api", fake_call_api):
+                status, _ = store.RestBackend()._issue_api(
+                    "GET", "o/r", "issues/1")
+            self.assertEqual(status, 200)
+            self.assertEqual(seen, {"label": "clerk-pat",
+                                    "env": "env:GH_BOARD_TOKEN"})
+            self.assertEqual(transport._auth_label(), "actions-token")
 
 
 class PoolReadingsTest(unittest.TestCase):

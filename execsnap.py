@@ -43,7 +43,7 @@ SELFCHECK_FILES = (
     "cli.py",
     "connector_gh.py", "connector_tripwire.py",
     "derive.py", "execsnap.py", "schema.py", "flags.py",
-    "langrules.py",
+    "langrules.py", "reststamp.py",
     "gh/__init__.py", "gh/batch.py", "gh/client.py", "gh/entity.py",
     "gh/repo.py", "gh/source.py", "gh/sync.py", "gh/transport.py",
     "gh/xrepo.py", "inbox.py", "localfacts.py", "mergegate.py",
