@@ -106,9 +106,13 @@ jobs:
           path: ${{ github.event_path }}
           retention-days: 14
       - name: Sync board snapshot (sync)
-        # board 双读面：main 快照同步到工作区，孤儿分支 board
-        # 在时由 reconciler/patrol/worldio 各自显式 fetch 后
-        # 双读合并（写目标随分支在/缺席、unknown fail-closed）；
+        # board 已迁孤儿分支、main 上无 board/（ops#685 收口
+        # 384b47461c 删除），不再从 origin/main restore board：
+        # reconciler/patrol/worldio 各自显式 fetch 孤儿分支后
+        # 双读合并（本地空板即 main 面为空、合并行全取孤儿面；
+        # 写目标随分支在/缺席、unknown fail-closed）。亦不从
+        # origin/board restore 进工作区——那会把孤儿行冒充
+        # main 副本，污染 main_only/stale_copies 判读。
         # stamps 正本在孤儿分支 stamps：运行时
         # metrics/rest-clerk.json 与事件轮时钟 last-full-scan.json
         # 一并同步 origin/main 版，作全量扫描冷却时钟（ops#563，
@@ -118,7 +122,7 @@ jobs:
         # 不暂存。
         run: |
           git fetch -q origin main stamps
-          git restore -q --source=origin/main --worktree -- board metrics/rest-clerk.json
+          git restore -q --source=origin/main --worktree -- metrics/rest-clerk.json
           git restore -q --source=origin/main --worktree -- metrics/last-full-scan.json || true
           git restore -q --source=origin/stamps --worktree -- stamps
       - name: Run reconciler (derive + apply)
@@ -151,8 +155,9 @@ jobs:
       # 判据层单点（teamgraph.stuck_findings/
       # teamlib.STALE_THRESHOLD_SEC）。事件轮与 world schedule
       # 不跑，避免高频重复巡查耗 REST。
-      # 文员 live 写板走 store GitBackend，巡查前重同步 board
-      # 到 origin/main 最新（patrol 内再双读合并孤儿面并物化），
+      # 文员 live 写板走 store GitBackend，巡查前不 restore
+      # board（main 已无 board/，ops#685）：patrol 内
+      # materialize_board 自 fetch 孤儿分支双读合并并物化，
       # 巡查落行后提交步只提交触碰路径到写目标分支
       # （github.token 推送不触发 workflow，无自环）。巡查产物
       # inbox/patrol.{json,md} 由
@@ -166,7 +171,6 @@ jobs:
           TEAM_CLONE: ${{ runner.temp }}/team-clone
         run: |
           git fetch -q origin main stamps
-          git restore -q --source=origin/main --worktree -- board
           git restore -q --source=origin/stamps --worktree -- stamps
           set +e
           python3 patrol.py --emit-row | tee patrol.out
@@ -198,8 +202,10 @@ jobs:
       - name: Run world publish (derive + publish)
         # publish 腿门控：push 与 clerk schedule 不发布（见文件
         # 头）；apply/巡查失败不拦发布（!cancelled()）。
-        # 发布前重同步 board/stamps 到 origin 最新，使
-        # derive 读到本轮 apply/巡查写板后的板面（两旧并行时
+        # 发布前重同步 stamps 到 origin 最新；board 不
+        # restore（main 已无 board/，ops#685），worldio
+        # read_board_git 自 fetch 孤儿分支双读合并，derive
+        # 读到本轮 apply/巡查写板后的板面（两旧并行时
         # world 读的是 apply 前板面、靠下一轮追平）。
         if: ${{ !cancelled() && github.event_name != 'push' && !(github.event_name == 'schedule' && github.event.schedule == '4,19,34,49 * * * *') }}
         env:
@@ -211,7 +217,6 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           git fetch -q origin main stamps
-          git restore -q --source=origin/main --worktree -- board
           git restore -q --source=origin/stamps --worktree -- stamps
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
