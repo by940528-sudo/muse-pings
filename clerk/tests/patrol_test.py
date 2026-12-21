@@ -170,7 +170,7 @@ class InboxBoardTest(unittest.TestCase):
         self.assertIn("inbox/patrol.md", r["title"])
         # 自动行自带点名推进义务（ops#509）
         self.assertIn("【点名推进义务】", r["title"])
-        # 落行 created_at 落痕（ops#847 板行 7329：自动派生行
+        # 落行 created_at 落痕（by940528-sudo/muse-ops#847 板行 7329：自动派生行
         # 无出生时刻会被静默判据回退单据时刻、出生即误报）
         self.assertEqual(teamlib.parse_meta(r["meta"])["created_at"],
                          str(NOW))

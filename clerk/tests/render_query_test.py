@@ -1147,7 +1147,7 @@ class StaleEntityTest(unittest.TestCase):
         self.assertEqual(self._stale(res), [])
         self.assertNotIn("stale_unblocked",
                          [f["category"] for f in res["findings"]])
-        # 落痕单点（ops#847 板行 7329）：无值补落行时刻、
+        # 落痕单点（by940528-sudo/muse-ops#847 板行 7329）：无值补落行时刻、
         # 已有值不覆盖（出生时刻不可被后续触碰刷新）
         fresh = mkrow(9, ref="ops#661")
         boardactivity.stamp_created_at(fresh, NOW - 60)
