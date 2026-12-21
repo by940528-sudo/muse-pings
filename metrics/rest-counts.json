@@ -3,8 +3,8 @@
   "clerk-pat|GET commits/{sha}/check-runs@muse-ops": 1,
   "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 2,
   "clerk-pat|GET commits/{sha}/check-runs@sword-world-2-5": 1,
-  "clerk-pat|GET commits/{sha}@muse-ops": 1,
-  "clerk-pat|GET commits/{sha}@muse-pings": 1,
+  "clerk-pat|GET commits/{sha}@muse-pings": 2,
+  "clerk-pat|GET commits/{sha}@sword-world-2-5": 8,
   "clerk-pat|GET contents/{path}@muse-btc": 1,
   "clerk-pat|GET contents/{path}@muse-exp": 1,
   "clerk-pat|GET contents/{path}@muse-math": 1,
@@ -12,8 +12,8 @@
   "clerk-pat|GET contents/{path}@muse-pings": 1,
   "clerk-pat|GET contents/{path}@muse-trpg": 1,
   "clerk-pat|GET contents/{path}@sword-world-2-5": 1,
-  "clerk-pat|GET issues/{n}/comments@muse-ops": 1,
-  "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
+  "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
+  "clerk-pat|GET issues/{n}/comments@sword-world-2-5": 8,
   "clerk-pat|GET issues@muse-btc": 1,
   "clerk-pat|GET issues@muse-exp": 1,
   "clerk-pat|GET issues@muse-math": 1,
@@ -21,64 +21,64 @@
   "clerk-pat|GET issues@muse-pings": 1,
   "clerk-pat|GET issues@muse-trpg": 1,
   "clerk-pat|GET issues@sword-world-2-5": 1,
-  "clerk-pat|GET pulls/{n}/files@muse-ops": 1,
-  "clerk-pat|GET pulls/{n}/files@muse-pings": 30,
-  "clerk-pat|GET pulls/{n}@muse-ops": 1,
-  "clerk-pat|GET pulls/{n}@muse-pings": 1,
+  "clerk-pat|GET pulls/{n}/files@muse-pings": 31,
+  "clerk-pat|GET pulls/{n}/files@sword-world-2-5": 10,
+  "clerk-pat|GET pulls/{n}@muse-pings": 2,
+  "clerk-pat|GET pulls/{n}@sword-world-2-5": 8,
   "clerk-pat|GET rate_limit@-": 1
  },
- "generated_at": 1797868183,
- "interval_end": 1797868200.9683013,
- "interval_start": 1797868184.7887177,
- "last_remaining": 3660,
+ "generated_at": 1797868322,
+ "interval_end": 1797868339.3429048,
+ "interval_start": 1797868323.1315446,
+ "last_remaining": 3490,
  "last_reset": 1797869738,
- "last_used": 1340,
+ "last_used": 1510,
  "pool": "clerk-pat",
  "readings": [
   {
-   "at": 1797868200,
+   "at": 1797868339,
    "channel": "rate_limit",
    "limit": 5000,
    "pool": "clerk-pat",
-   "remaining": 3660,
+   "remaining": 3490,
    "reset": 1797869738,
    "resource": "core",
    "source": "worldbuild",
-   "used": 1340
+   "used": 1510
   }
  ],
  "readings_probe": "ok",
  "rest": {
   "by_kind": {
    "check-runs": 4,
-   "comments": 2,
-   "commits": 2,
+   "comments": 10,
+   "commits": 10,
    "contents": 8,
    "issues": 7,
-   "pulls": 33
+   "pulls": 51
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 8,
-   "by940528-sudo/muse-pings": 37,
+   "by940528-sudo/muse-ops": 4,
+   "by940528-sudo/muse-pings": 41,
    "by940528-sudo/muse-trpg": 2,
-   "by940528-sudo/sword-world-2-5": 3
+   "by940528-sudo/sword-world-2-5": 37
   },
   "by_status": {
-   "200": 48,
+   "200": 82,
    "403": 2,
    "404": 6
   },
   "changed": {
-   "issues": 3,
-   "prs": 2
+   "issues": 2,
+   "prs": 10
   },
-  "elapsed_ms": 15906,
+  "elapsed_ms": 15831,
   "errors": 0,
-  "total": 56
+  "total": 90
  },
  "source": "worldbuild",
- "total": 57
+ "total": 91
 }
