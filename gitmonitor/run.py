@@ -6,8 +6,11 @@ when clerk_reading_source=direct; transport otherwise, never both),
 snapshot, aggregate, gate, atomic publish, mirror the same bytes to
 world branch metrics/gitmonitor.json. Config JSON keys: data_dir,
 out_path, clone, cutover_epoch, clerk_reading_source
-(transport|direct), repos, mirror (bool). Credential values never
-appear here: members via surrogate:custom.github, clerk direct via
+(transport|direct), repos, org_repos (optional; default
+snapshot.ORG_REPOS, [] disables the org channel), mirror (bool).
+Credential values never appear here: members via
+surrogate:custom.github, org repos read-only via
+surrogate:custom.github-tssl, clerk direct via
 env:CLERK_GH_TOKEN from the host EnvironmentFile.
 """
 from __future__ import annotations
@@ -28,7 +31,8 @@ from gitmonitor.ingest import (                  # noqa: E402
     ingest_clerk_doc, ingest_member_stamp, load_state, save_state)
 from gitmonitor.model import Reading             # noqa: E402
 from gitmonitor.snapshot import (                # noqa: E402
-    default_fetcher as snapshot_fetcher, fetch_github_items)
+    ORG_REPOS, default_fetcher as snapshot_fetcher,
+    fetch_all_github_items)
 from reststamp import parse_gm_segments          # noqa: E402
 
 
@@ -55,6 +59,26 @@ def _parse_stamp(text):
         elif k == "gm_segments":
             out["gm_segments"] = parse_gm_segments(v)
     return out
+
+
+def _snapshot_items(cfg):
+    """Snapshot items for the host round, org channel included.
+
+    Goes through snapshot.fetch_all_github_items -- the same wiring
+    as the snapshot CLI -- so the org repos (default ORG_REPOS,
+    cfg["org_repos"] overrides, [] disables) are joined into the
+    repo list and routed through the org credential channel here
+    too. Calling fetch_github_items directly with cfg["repos"] is
+    the ops#810 acceptance defect (comment 7924060358): the module
+    tests passed while the deployed host round fetched no org repo.
+    Returns None when no repo is configured at all.
+    """
+    repos = cfg.get("repos") or []
+    org_repos = cfg["org_repos"] if "org_repos" in cfg else ORG_REPOS
+    if not repos and not org_repos:
+        return None
+    return fetch_all_github_items(
+        repos, org_repos=org_repos, fetcher_factory=snapshot_fetcher)
 
 
 def run_round(cfg, now=None):
@@ -105,12 +129,10 @@ def run_round(cfg, now=None):
             remaining=int(clerk_reading["remaining"]),
             used=int(clerk_reading["used"]), run_id=result.run_id))
     items = None
-    repos = cfg.get("repos") or []
-    if repos:
-        try:
-            items = fetch_github_items(snapshot_fetcher(), repos)
-        except Exception as e:
-            errors.append(f"snapshot fetch: {type(e).__name__}: {e}")
+    try:
+        items = _snapshot_items(cfg)
+    except Exception as e:
+        errors.append(f"snapshot fetch: {type(e).__name__}: {e}")
     pub = publish(cfg["data_dir"], cfg["out_path"], generated_at=now,
                   cutover_epoch=cutover, snapshot_items=items)
     mirrored = False

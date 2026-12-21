@@ -176,7 +176,12 @@ by940528-sudo/muse-ops#810 的十条终态要求设计，不参考、不沿用�
 `sw2.5` 区分），板行 ref 规范形 `sw2.5.1#号`，快照 id 仍为全名
 `owner/repo#号` 不变。拉取只读、走组织凭据通道
 （`custom.github-tssl`），按仓路由凭据（`snapshot.fetch_github_items`
-的 `fetchers_by_repo`）；每仓计数 `counts_by_repo` 是同一输出列表的
+的 `fetchers_by_repo`）；接线只许走
+`snapshot.fetch_all_github_items` 一处（把 `ORG_REPOS` 并入仓单并按仓
+路由组织凭据），snapshot CLI 与主机轮 `run.py` 共用——各入口自拼
+`fetch_github_items` 参数正是 ops#810 验收缺陷（评论 7924060358：
+模块测试绿、部署主机轮不取组织仓）的成因，主机轮配置 `org_repos`
+可覆盖、空表停用；每仓计数 `counts_by_repo` 是同一输出列表的
 过滤长度，面板列表显示短名 ref。两处与 ops#845 的冲突未在本节
 擅自定版、已落 decide 行请裁：其一，ops#845 要求 API 消耗记入
 `tssl-org` 独立桶并在额度图独立呈现，与决断行 6915「同桶归
