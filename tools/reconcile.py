@@ -496,6 +496,18 @@ def _record_categories(rec):
             float(rec.get("total") or 0)}
 
 
+def _segment_frac(lo, hi, t0, t1, untimed=False):
+    """段可能跨度 (lo, hi] 与窗的重叠比：跨度内分布未知时按
+    重叠时长比例分摊（与区间记录同一机械规则，各窗之和恒
+    等于段总量）；跨度退化为一点时该点归 (t0, t1] 的窗——
+    段内调用发生在 reset 之前，reset 点本身属左窗。"""
+    if untimed:
+        return 1.0
+    if hi > lo:
+        return max(0, min(hi, t1) - max(lo, t0)) / (hi - lo)
+    return 1.0 if t0 < hi <= t1 or hi == t0 == t1 else 0.0
+
+
 def accounted(records, t0, t1, end_inclusive=False,
               count_untimed=True):
     """窗 [t0,t1] accounted（区间分摊＋幂等去重）与披露。
@@ -510,13 +522,43 @@ def accounted(records, t0, t1, end_inclusive=False,
     不计，单窗旧口径不变）；end_inclusive=True 时 t1 点亦归
     本窗（逐窗系列仅末窗开启：内部边界点归后窗、全程 t0 点
     归首窗、t1 点归末窗，边界点恰入账一次，不静默丢弃）。
-    点记录入账量在 point_assigned 披露。"""
+    点记录入账量在 point_assigned 披露。
+    分段记录（segments）：core 段的可能跨度为记录区间与
+    （上一 core 段 reset, 本段 reset] 的交集，窗完整覆盖
+    跨度时整段入账，窗只切中跨度一部分（部分窗）时按重叠
+    时长比例分摊、入账量在 segment_apportioned 披露，不
+    整段丢弃；无 reset 的段以记录区间为跨度同法处置。
+    非 core 段属其它 resource 的桶，不进 core 窗。平桶增量
+    超出全部段合计的余量（升级前已计数未上报、无 reset 头
+    的响应等未入段部分）按记录区间分摊入账，入账量在
+    segment_remainder 披露；段合计反超平桶（余量为负）是
+    测量不一致，直接报错，不静默丢弃或钳制。记录只有
+    segments、无平桶构成时以段为权威，不做余量校验。"""
     seen, dup = set(), 0
     total = non_shared = 0.0
     by_source = {}
     by_category = {}
     non_by_bucket = {}
     untimed = point_assigned = 0.0
+    segment_apportioned = segment_remainder = 0.0
+
+    def book(rec_like, src, frac):
+        """按 frac 把一份桶构成入账，返回入账的 shared 量。"""
+        nonlocal total, non_shared
+        if not frac:
+            return 0.0
+        shared, non, non_buckets = _record_total(rec_like)
+        total += shared * frac
+        non_shared += non * frac
+        for pool, v in non_buckets.items():
+            non_by_bucket[pool] = (non_by_bucket.get(pool, 0.0)
+                                   + v * frac)
+        if shared * frac:
+            by_source[src] = by_source.get(src, 0.0) + shared * frac
+        for cat, v in _record_categories(rec_like).items():
+            by_category[cat] = by_category.get(cat, 0.0) + v * frac
+        return shared * frac
+
     for rec in records:
         _s = next((rec[k] for k in
                    ("interval_start", "prev_ts", "span_start")
@@ -524,7 +566,8 @@ def accounted(records, t0, t1, end_inclusive=False,
         _e = next((rec[k] for k in
                    ("interval_end", "ts", "sync_ts")
                    if rec.get(k) is not None), None)
-        if _s is None and _e is None:
+        is_untimed = _s is None and _e is None
+        if is_untimed:
             if not count_untimed:
                 continue
             start = end = int(t0)
@@ -534,14 +577,22 @@ def accounted(records, t0, t1, end_inclusive=False,
             start = end = int(_s)
         else:
             start, end = int(_s), int(_e)
+        src = rec.get("source") or "?"
+        if end > start:
+            interval_frac = (max(0, min(end, t1) - max(start, t0))
+                             / (end - start))
+        elif is_untimed:
+            interval_frac = 1.0  # 无时刻行按窗首计（已门控）
+        else:
+            interval_frac = 1.0 if (t0 <= end < t1
+                                    or (end_inclusive and end == t1)
+                                    or end == t1 == t0) else 0.0
         segments = rec.get("segments") or []
         if segments:
-            # 分段记录（ops#808）：段在计数时已按该桶 reset 切好，
-            # core 段整段入其 reset 所属窗（t0 < reset <= t1），
-            # 不按区间分摊、不与平桶重复计（平桶只作旧戳兼容）；
-            # 非 core 段属其它 resource 的桶，不进 core 窗。
+            flat = rec.get("buckets") or {}
             seg_key = rec.get("key") or (
                 rec.get("source"), start, end,
+                tuple(sorted(flat.items())), rec.get("total"),
                 tuple(sorted(
                     (s.get("reset"), s.get("resource"),
                      tuple(sorted((s.get("buckets") or {}).items())))
@@ -550,27 +601,58 @@ def accounted(records, t0, t1, end_inclusive=False,
                 dup += 1
                 continue
             seen.add(seg_key)
-            src = rec.get("source") or "?"
-            for seg in segments:
-                if (seg.get("resource") or "core") != "core":
-                    continue
-                seg_reset = seg.get("reset")
-                if seg_reset is None or not (t0 < int(seg_reset) <= t1):
-                    continue
-                s_shared, s_non, s_non_buckets = _record_total(
-                    {"buckets": seg.get("buckets") or {}})
-                total += s_shared
-                non_shared += s_non
-                for pool, v in s_non_buckets.items():
-                    non_by_bucket[pool] = (non_by_bucket.get(pool, 0.0)
-                                           + v)
-                if s_shared:
-                    by_source[src] = by_source.get(src, 0.0) + s_shared
-                for cat, v in _record_categories(
-                        {"buckets": seg.get("buckets") or {}}).items():
-                    by_category[cat] = by_category.get(cat, 0.0) + v
+            core = sorted(
+                (s for s in segments
+                 if (s.get("resource") or "core") == "core"),
+                key=lambda s: (s.get("reset") is None,
+                               s.get("reset") or 0))
+            prev_reset = None
+            for seg in core:
+                reset = seg.get("reset")
+                if reset is None:
+                    lo, hi = start, end
+                else:
+                    lo = max(start, prev_reset
+                             if prev_reset is not None else start)
+                    hi = min(end, int(reset))
+                    prev_reset = int(reset)
+                frac = _segment_frac(lo, hi, t0, t1,
+                                     untimed=is_untimed)
+                booked = book({"buckets": seg.get("buckets") or {}},
+                              src, frac)
+                if 0 < frac < 1:
+                    segment_apportioned += booked
+            if flat or rec.get("total") is not None:
+                seg_sum = {}
+                for seg in segments:
+                    for k, v in (seg.get("buckets") or {}).items():
+                        seg_sum[k] = seg_sum.get(k, 0.0) + v
+                if flat:
+                    remainder = {}
+                    for k in set(flat) | set(seg_sum):
+                        left = flat.get(k, 0.0) - seg_sum.get(k, 0.0)
+                        if left < -1e-9:
+                            raise ValueError(
+                                "分段合计超过平桶增量，余量为负："
+                                f"桶 {k} 平桶 {flat.get(k, 0.0)}"
+                                f" 段合计 {seg_sum.get(k, 0.0)}")
+                        if left > 0:
+                            remainder[k] = left
+                    rem_rec = {"buckets": remainder}
+                else:
+                    left = float(rec["total"]) - sum(seg_sum.values())
+                    if left < -1e-9:
+                        raise ValueError(
+                            "分段合计超过平桶增量，余量为负："
+                            f"平桶总量 {rec['total']}"
+                            f" 段合计 {sum(seg_sum.values())}")
+                    rem_rec = {"source": rec.get("source"),
+                               "category": rec.get("category"),
+                               "total": max(left, 0.0)}
+                segment_remainder += book(rem_rec, src,
+                                          interval_frac)
             continue
-        shared, non, non_buckets = _record_total(rec)
+        shared, non, _nb = _record_total(rec)
         _buckets = rec.get("buckets") or {}
         key = rec.get("key") or (rec.get("source"), start, end,
                                  shared + non,
@@ -579,35 +661,19 @@ def accounted(records, t0, t1, end_inclusive=False,
             dup += 1
             continue
         seen.add(key)
-        if end > start:
-            frac = max(0, min(end, t1) - max(start, t0)) / (end - start)
-        elif _s is None and _e is None:
-            frac = 1.0  # 无时刻行按窗首计（count_untimed 已门控）
-        else:
-            frac = 1.0 if (t0 <= end < t1
-                           or (end_inclusive and end == t1)
-                           or end == t1 == t0) else 0.0
-        if frac:
-            total += shared * frac
-            non_shared += non * frac
-            for pool, v in non_buckets.items():
-                non_by_bucket[pool] = (non_by_bucket.get(pool, 0.0)
-                                       + v * frac)
-            if _s is None and _e is None:
-                untimed += shared * frac
+        booked = book(rec, src, interval_frac)
+        if interval_frac:
+            if is_untimed:
+                untimed += booked
             elif end <= start:
-                point_assigned += shared * frac
-            src = rec.get("source") or "?"
-            if shared * frac:
-                by_source[src] = (by_source.get(src, 0.0)
-                                  + shared * frac)
-            for cat, v in _record_categories(rec).items():
-                by_category[cat] = by_category.get(cat, 0.0) + v * frac
+                point_assigned += booked
     return {"accounted": total, "non_shared": non_shared,
             "non_shared_by_bucket": non_by_bucket,
             "by_source": by_source, "by_member": dict(by_source),
             "by_category": by_category, "untimed": untimed,
             "point_assigned": point_assigned,
+            "segment_apportioned": segment_apportioned,
+            "segment_remainder": segment_remainder,
             "duplicates_dropped": dup}
 
 
@@ -698,9 +764,10 @@ def stamp_record(member, prev_epoch, epoch, delta, segments=None):
     桶键补 member 前缀与计数文件同形；已带凭据前缀的桶
     （成员戳里混入的 clerk-pat| 行，ops#677）原样保留，
     accounted 按前缀单列 non_shared，不混进成员切片。
-    segments（ops#808，戳 rest_segments 行）：区间增量按
-    (resource, reset) 预分段，accounted 按段整段入对应窗，
-    不再按区间时长分摊；无 segments 的旧戳行为不变。"""
+    segments（戳 rest_segments 行）：区间增量按
+    (resource, reset) 预分段，accounted 按段跨度入窗（部分
+    窗分摊、平桶余量单列，见 accounted）；无 segments 的
+    旧戳行为不变。"""
     buckets = {}
     for k, v in (delta or {}).items():
         buckets[k if "|" in k else f"member|{k}"] = v
@@ -1127,6 +1194,8 @@ def reconcile_series(samples, records, t0, t1, gap_max=GAP_MAX_SEC):
     totals["untimed"] = sum(w["untimed"] for w in windows)
     totals["point_assigned"] = sum(
         w["point_assigned"] for w in windows)
+    for field in ("segment_apportioned", "segment_remainder"):
+        totals[field] = sum(w.get(field, 0.0) for w in windows)
     # 去重在逐窗各报一次，totals 取最大值不求和防虚增
     totals["duplicates_dropped"] = max(
         (w["duplicates_dropped"] for w in windows), default=0)
@@ -1159,6 +1228,8 @@ def sum_windows(windows, t0, t1, expand=False):
             for k, v in w[field].items():
                 agg[k] = agg.get(k, 0.0) + v
         out[field] = agg
+    for field in ("segment_apportioned", "segment_remainder"):
+        out[field] = sum(w.get(field, 0.0) for w in sel)
     out["valid"] = bool(sel) and all(w["valid"] for w in sel)
     out["invalid_windows"] = sum(
         1 for w in sel if not w["valid"])
