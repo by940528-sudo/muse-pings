@@ -635,6 +635,78 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertIn("不符", rows[0]["draft"])
 
+    def test_direct_exempt_marker_pr_body_no_decide(self):
+        # 板行 6415 形态（pings#359）：bai0 作者、用户亲令
+        # 直落、无 verdict、无 merge-trace，PR 正文带完整
+        # merge-exempt 标记 -> 对账降知悉不落 decide。
+        from rules.mergeboard import merge_exempt_marker_line
+        basis = ("https://github.com/by940528-sudo/muse-ops"
+                 "/issues/807#issuecomment-7909904145")
+        item = merged_pr(body=(
+            "代次：1｜执行人：bai0｜审查者：pool｜验收人：pool\n"
+            + merge_exempt_marker_line(basis, head=HEAD)))
+        actions = self.audit(item)
+        self.assertFalse(any(a.get("row") for a in actions))
+        self.assertTrue(any("直落豁免" in a.get("text", "")
+                            and basis in a["text"]
+                            and "pr-body" in a["text"]
+                            for a in actions))
+
+    def test_direct_exempt_marker_merge_commit_no_decide(self):
+        # 他作者 PR 由 bai0 直落：标记写 merge commit 同认。
+        from rules.mergeboard import merge_exempt_marker_line
+        item = merged_pr(
+            title="[bai1] x",
+            body="代次：1｜执行人：bai1｜审查者：pool｜验收人：pool",
+            head_commit_message="[bai1] 返工",
+            merge_commit_message=(
+                "Merge pull request #512\n\n"
+                + merge_exempt_marker_line("ops#807")))
+        actions = self.audit(item)
+        self.assertFalse(any(a.get("row") for a in actions))
+        self.assertTrue(any("merge-commit" in a.get("text", "")
+                            for a in actions))
+
+    def test_direct_exempt_marker_invalid_still_decide(self):
+        # 标记不合式不豁免且专判缺环：缺指针/类型未知/
+        # merger 非 bai0/绑头不符/正文标记作者非 bai0/
+        # 两处冲突/字段不合式，无标记路径不变（另例覆盖）。
+        cases = [
+            ("merge-exempt: exempt=user-direct merger=bai0",
+             "bai0", "缺依据指针"),
+            ("merge-exempt: exempt=whatever basis=ops#807 "
+             "merger=bai0", "bai0", "标记类型"),
+            ("merge-exempt: exempt=user-direct basis=ops#807 "
+             "merger=bai1", "bai0", "非 bai0"),
+            ("merge-exempt: exempt=user-direct basis=ops#807 "
+             "merger=bai0 head=" + "c" * 40, "bai0", "不符"),
+            ("merge-exempt: exempt=user-direct basis=ops#807 "
+             "merger=bai0", "bai1", "作者 bai1 非 bai0"),
+            ("merge-exempt: exempt=user-direct basis=用户说的 "
+             "merger=bai0", "bai0", "缺依据指针"),
+            ("merge-exempt: exempt=user-direct basis=ops#807 "
+             "merger=bai0 extra=1", "bai0", "不合式"),
+        ]
+        for marker, author, needle in cases:
+            item = merged_pr(
+                title=f"[{author}] x",
+                body=(f"代次：1｜执行人：{author}｜审查者：pool"
+                      f"｜验收人：pool\n{marker}"),
+                head_commit_message=f"[{author}] 返工")
+            rows = [a for a in self.audit(item) if a.get("row")]
+            self.assertEqual(len(rows), 1, marker)
+            self.assertIn(needle, rows[0]["draft"], marker)
+        conflict = merged_pr(
+            body=("代次：1｜执行人：bai0｜审查者：pool"
+                  "｜验收人：pool\nmerge-exempt: "
+                  "exempt=user-direct basis=ops#807 merger=bai0"),
+            merge_commit_message=(
+                "Merge\n\nmerge-exempt: exempt=user-direct "
+                "basis=ops#999 merger=bai0"))
+        rows = [a for a in self.audit(conflict) if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertIn("冲突", rows[0]["draft"])
+
     def test_idempotent_and_pre_epoch(self):
         src = f"merge-audit-muse-ops-512-{HEAD[:8]}"
         rows = [{"id": 1, "owner": "pool", "state": "done",

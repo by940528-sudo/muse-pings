@@ -21,6 +21,7 @@ from rules.predicates import (  # noqa: E402 判据单点
     _members, thread_ref, _round_src_key, _xrepo_expected_reviewer, _xrepo_verdicts, _xrepo_row_covers, _open_rework_rows, _author_rereview_request, _rework_submitted, _rounds_skip_set, _pool_review_covers_head, _rounds_carrier, _xrepo_round_cmds, _is_clerk_auto_review_src, _iso_epoch,
 )
 from rules.close import close_rule  # noqa: E402
+from rules.mergeboard import direct_merge_exempt  # noqa: E402
 from .review import pr_decide_parties, rounds_actions  # noqa: E402
 from .common import (  # noqa: E402
     _tag_round_group, needs_human, noop, status_block_action,
@@ -578,9 +579,12 @@ def _merge_audit_known_keys(rows, ev):
     return keys
 
 
-def _merged_verdict_violations(fact, chain, trace, head, exempt_gap):
+def _merged_verdict_violations(fact, chain, trace, head, exempt_gap,
+                               marker_gap=""):
     """verdict 链缺环与 merge-trace 痕迹不符项汇总。"""
     violations = list(chain["missing"])
+    if marker_gap:
+        violations.append(marker_gap)
     if trace is None:
         violations.append(
             "merge commit 无 merge-trace 痕迹（未经 team "
@@ -685,6 +689,34 @@ def _merged_verdict_dedup_actions(ref, rows, archived_rows):
     return actions
 
 
+def _exempt_audit_action(ref, pr, fact, chain, trace, head):
+    """豁免合入知悉判读：正门痕迹豁免与直落标记豁免任一
+    完整即降知悉不落 decide，只留痕。返回 (知悉动作或
+    None, 痕迹豁免缺环, 标记豁免缺环, 标记)。"""
+    exempt_ok, exempt_gap = _derive.merge_exempt_valid(trace)
+    if exempt_ok and head.startswith(trace["head"]) \
+            and trace["approvers"] == chain["approvers"]:
+        return noop(
+            f"verdict 链对账知悉 {ref}：用户直达豁免合入"
+            f"（exempt={trace['exempt']}，依据指针 "
+            f"{trace['basis']}，合入者 {trace['merger']}，"
+            f"合入头 {head[:8]}），结构化豁免痕迹完整，"
+            "不落 decide（板行 3673 裁定）"), "", "", None
+    marker_ok, marker_gap, marker = direct_merge_exempt(
+        pr.get("body") or "", pr.get("merge_commit_message"),
+        fact["author"], head)
+    if marker_ok:
+        return noop(
+            f"verdict 链对账知悉 {ref}：bai0 直落豁免合入"
+            f"（merge-exempt 标记在 {marker['source']}，"
+            f"exempt={marker['exempt']}，依据指针 "
+            f"{marker['basis']}，合入者 {marker['merger']}，"
+            f"合入头 {head[:8]}），机读豁免标记完整，"
+            "不落 decide（板行 6415，裁定 "
+            "by940528-sudo/muse-ops#807 comment "
+            "7910390908）"), "", "", marker
+    return None, exempt_gap, marker_gap, marker
+
 def reconcile_merged_verdict_audit(repo, data, rows, ev):
     """已合入 PR verdict 链对账（板行 3554 裁定旁门/板行 3555）：
     全队共用账号，merge 接口无法对个人封死，team merge 正门可
@@ -772,23 +804,13 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
             continue
         trace = _derive.parse_merge_trace(
             pr.get("merge_commit_message"))
-        # 用户直达豁免（板行 3673 裁定，实证 trpg#410）：完整
-        # 结构化豁免痕迹（类型已知＋依据指针合式＋头相符）降
-        # 知悉不落 decide——verdict 链缺环系用户指派豁免，不
-        # 再误判违规；痕迹 approvers 与现查链不符仍判（痕迹
-        # 失真不豁免）。豁免缺指针/类型未知/无痕直合照旧落 decide（现行违规路径不变）。
-        exempt_ok, exempt_gap = _derive.merge_exempt_valid(trace)
-        if exempt_ok and head.startswith(trace["head"]) \
-                and trace["approvers"] == chain["approvers"]:
-            actions.append(noop(
-                f"verdict 链对账知悉 {ref}：用户直达豁免合入"
-                f"（exempt={trace['exempt']}，依据指针 "
-                f"{trace['basis']}，合入者 {trace['merger']}，"
-                f"合入头 {head[:8]}），结构化豁免痕迹完整，"
-                "不落 decide（板行 3673 裁定）"))
+        exempt_action, exempt_gap, marker_gap, marker = \
+            _exempt_audit_action(ref, pr, fact, chain, trace, head)
+        if exempt_action:
+            actions.append(exempt_action)
             continue
         violations = _merged_verdict_violations(
-            fact, chain, trace, head, exempt_gap)
+            fact, chain, trace, head, exempt_gap, marker_gap)
         # 机读行判据生效时点门（板行 4119，4110 裁定，实证
         # by940528-sudo/muse-pings#181）：4083 生效前合入、
         # 唯一缺环为机读行者降知悉不落 decide——violations
@@ -832,7 +854,9 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
                 + [v.get("by") for v in verdicts]
                 + chain["approvers"]
                 + (list(trace["approvers"]) + [trace["merger"]]
-                   if trace else [])))
+                   if trace else [])
+                + ([marker["merger"]] if marker
+                   and marker.get("merger") else [])))
         evidence = (
             f"{ref} 已于 {pr.get('merged_at')} 合入"
             f"（合入头 {head[:8]}，"
@@ -848,6 +872,9 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
                "by940528-sudo/muse-trpg#410 "
                "comment 7762132022" if trace
                and trace.get("exempt") else "")
+            + ("；直落豁免标记出处板行 6415 裁定 "
+               "by940528-sudo/muse-ops#807 "
+               "comment 7910390908" if marker else "")
             + "。")
         actions.append(needs_human(
             f"verdict 链对账违规落 decide 行进池：{ref}",
