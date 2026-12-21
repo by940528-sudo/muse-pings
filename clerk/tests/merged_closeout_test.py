@@ -129,6 +129,26 @@ class MergedCloseoutTriggerTest(unittest.TestCase):
         self.assertEqual(closeout_actions(run([row()], prs=[pr])),
                          [])
 
+    def test_machine_line_row_ref_derives_linked_issue(self):
+        # 跨仓交付 PR 模板无「关联：」行、正文只散文提单号时，
+        # 机读行「代次：板行 N」经板行 ref 派生关联单
+        # （by940528-sudo/muse-ops#798 复盘：sword-world-2-5
+        # 交付 PR 关联集为空、收口行永不触发）。
+        pr = merged_pr(body=(
+            "Agent: bai1\n审查者：pool\n"
+            "代次：板行 5194 gen=2\n\n"
+            "实施单 by940528-sudo/muse-ops#689，散文提及。"))
+        acts = closeout_actions(run([row()], prs=[pr]))
+        self.assertEqual(len(acts), 1)
+        self.assertEqual(acts[0]["row"]["ref"], "ops#689")
+
+    def test_machine_line_unknown_row_no_derivation(self):
+        pr = merged_pr(body=(
+            "Agent: bai1\n审查者：pool\n"
+            "代次：板行 9999 gen=2\n"))
+        self.assertEqual(
+            closeout_actions(run([row()], prs=[pr])), [])
+
     def test_author_rework_row_on_pr_ref_counts_related(self):
         rework = row(ref="pings#300")
         self.assertEqual(len(closeout_actions(run([rework]))), 1)

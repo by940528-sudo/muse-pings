@@ -106,8 +106,24 @@ class ReconcileWorkflowTest(unittest.TestCase):
         self.assertNotIn("git add inbox", t)
         self.assertNotIn("-- board inbox", t)
         self.assertIn(
-            "git restore -q --source=origin/main --worktree -- board\n",
-            t)
+            "            git restore -q --source=origin/main "
+            "--worktree -- board\n", t)
+
+    def test_board_restore_tolerates_absent_main_board(self):
+        # 活板迁孤儿分支后 main 可无 board/（残留行文件删尽）：
+        # 三处重同步（sync/巡查/world 发布）restore 前须以
+        # ls-tree 守卫，缺席只建空目录；裸 restore 以 pathspec
+        # 不匹配整步失败、文员关单扫描随之停摆
+        # （by940528-sudo/muse-ops#798 复盘）。
+        t = self.text
+        guard = ("if git ls-tree -d --name-only origin/main "
+                 "board | grep -qx board; then")
+        self.assertEqual(t.count(guard), 3)
+        self.assertEqual(t.count("mkdir -p board"), 3)
+        self.assertNotIn(
+            "\n          git restore -q --source=origin/main "
+            "--worktree -- board\n", t)
+        self.assertNotIn("-- board metrics/rest-clerk.json", t)
 
     def test_leg_gates_preserve_old_trigger_semantics(self):
         t = self.text
