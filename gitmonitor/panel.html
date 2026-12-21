@@ -1,0 +1,156 @@
+<!doctype html>
+<!-- Git monitor panel (by940528-sudo/muse-ops#810, step 4/5).
+     Reads only the published payload (default ./payload.json, or
+     ?data=<url>). The publish gate guarantees qualified data, so
+     this page renders no error state (DESIGN.md section 6). Every
+     number below is derived from that one payload exactly as
+     gitmonitor/panel.py derives it: cycles slice the window list,
+     the pie sums one dimension over the selected windows plus the
+     always-present unattributed slice, counts sum the same windows,
+     and the list/counts are the payload snapshot verbatim. -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git 监控</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 1rem; }
+  .switches { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+  .switches fieldset { border: 1px solid #ccc; border-radius: .5rem; }
+  .counts { display: flex; gap: 1.5rem; margin: 1rem 0; flex-wrap: wrap; }
+  .counts b { font-size: 1.4rem; display: block; }
+  canvas { max-width: 100%; }
+  table { border-collapse: collapse; }
+  td, th { border-bottom: 1px solid #ddd; padding: .25rem .5rem;
+           text-align: left; }
+  .badge { border: 1px solid #999; border-radius: 1rem;
+           padding: 0 .4rem; font-size: .8rem; }
+</style>
+</head>
+<body>
+<h1>Git 监控</h1>
+<div class="switches">
+  <fieldset id="pool"><legend>池子</legend>
+    <label><input type="radio" name="pool" value="members" checked>成员</label>
+    <label><input type="radio" name="pool" value="clerk">文员</label>
+  </fieldset>
+  <fieldset id="cycles"><legend>周期</legend>
+    <label><input type="radio" name="cycles" value="8" checked>8</label>
+    <label><input type="radio" name="cycles" value="1">1</label>
+  </fieldset>
+  <fieldset id="dimension"><legend>维度</legend>
+    <label><input type="radio" name="dimension" value="actor" checked>成员</label>
+    <label><input type="radio" name="dimension" value="category">类别</label>
+  </fieldset>
+</div>
+<div class="counts" id="counts"></div>
+<h2>用量曲线（每段一个重置窗）</h2>
+<canvas id="curve" width="960" height="320"></canvas>
+<h2>归因饼图（未归因单列）</h2>
+<canvas id="pie" width="360" height="360"></canvas>
+<ul id="legend"></ul>
+<h2>单子 / PR / 板面</h2>
+<div class="counts" id="list-counts"></div>
+<table><thead><tr><th>条目</th><th>标题</th><th>状态</th></tr></thead>
+<tbody id="list"></tbody></table>
+<script>
+"use strict";
+const DIM_FIELD = {actor: "by_actor", category: "by_category"};
+const CATEGORY_LABEL = {
+  issues_pulls_read: "单子/PR 读取", issues_pulls_write: "单子/PR 写入",
+  repo_read: "仓读取", repo_write: "仓写入",
+  other_read: "其他读取", other_write: "其他写入",
+  other: "其他", unclassified: "未分类（缺陷信号）",
+  unattributed: "未归因"};
+let payload = null;
+const esc = s => String(s).replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function selected(name) {
+  return document.querySelector(`input[name="${name}"]:checked`).value;
+}
+// Same derivation as gitmonitor/panel.py view(): one payload, one pass.
+function view() {
+  const pool = selected("pool"), cycles = Number(selected("cycles"));
+  const dimension = selected("dimension");
+  const all = payload.pools[pool].windows;
+  const windows = all.slice(-cycles);
+  const pie = {};
+  for (const w of windows)
+    for (const [k, v] of Object.entries(w[DIM_FIELD[dimension]]))
+      pie[k] = (pie[k] || 0) + v;
+  const unattributed = windows.reduce((s, w) => s + w.unattributed, 0);
+  pie.unattributed = unattributed;  // always present, even when 0
+  const total = windows.reduce((s, w) => s + w.total, 0);
+  return {pool, cycles, dimension, windows, pie,
+          counts: {windows: windows.length, total,
+                   attributed: total - unattributed, unattributed}};
+}
+function drawCurve(v) {
+  const c = document.getElementById("curve"), x = c.getContext("2d");
+  x.clearRect(0, 0, c.width, c.height);
+  if (!v.windows.length) return;
+  const t0 = v.windows[0].start,
+        t1 = v.windows[v.windows.length - 1].reset_at;
+  const ymax = Math.max(1, ...v.windows.map(w => w.total));
+  const px = t => (t - t0) / (t1 - t0) * (c.width - 20) + 10;
+  const py = u => c.height - 10 - u / ymax * (c.height - 20);
+  v.windows.forEach((w, i) => {
+    x.strokeStyle = `hsl(${i * 47 % 360} 70% 45%)`;
+    for (const seg of w.segments) {  // gaps stay broken: no joining
+      x.beginPath();
+      seg.forEach(([t, u], j) =>
+        j ? x.lineTo(px(t), py(u)) : x.moveTo(px(t), py(u)));
+      x.stroke();
+    }
+  });
+}
+function drawPie(v) {
+  const c = document.getElementById("pie"), x = c.getContext("2d");
+  x.clearRect(0, 0, c.width, c.height);
+  const entries = Object.entries(v.pie).sort();
+  const total = entries.reduce((s, [, n]) => s + n, 0);
+  let angle = -Math.PI / 2;
+  entries.forEach(([k, n], i) => {
+    if (total > 0 && n > 0) {
+      const sweep = n / total * 2 * Math.PI;
+      x.fillStyle = k === "unattributed" ? "#bbb"
+        : `hsl(${i * 47 % 360} 70% 55%)`;
+      x.beginPath(); x.moveTo(180, 180);
+      x.arc(180, 180, 170, angle, angle + sweep); x.fill();
+      angle += sweep;
+    }
+  });
+  document.getElementById("legend").innerHTML = entries.map(([k, n]) =>
+    `<li>${esc(CATEGORY_LABEL[k] || k)}：${n}</li>`).join("");
+}
+function render() {
+  if (!payload) return;
+  const v = view();
+  document.getElementById("counts").innerHTML =
+    [["窗数", v.counts.windows], ["总量", v.counts.total],
+     ["已归因", v.counts.attributed], ["未归因", v.counts.unattributed]]
+    .map(([k, n]) => `<div><b>${n}</b>${k}</div>`).join("");
+  drawCurve(v); drawPie(v);
+  const snap = payload.snapshot || {items: [], counts: {}};
+  document.getElementById("list-counts").innerHTML =
+    [["开放单", snap.counts.open_issues], ["开放 PR", snap.counts.open_pulls],
+     ["板行", snap.counts.board_rows], ["被阻塞", snap.counts.blocked],
+     ["久未更新", snap.counts.stale_issues],
+     ["点名 bai0", snap.counts.bai0_mentions]]
+    .map(([k, n]) => `<div><b>${n ?? 0}</b>${k}</div>`).join("");
+  document.getElementById("list").innerHTML = snap.items.map(it =>
+    `<tr><td><a href="${esc(it.url)}">${esc(it.id)}</a></td><td>${esc(it.title)}</td>` +
+    `<td>${it.blocked ? '<span class="badge">阻塞</span>' : ""}` +
+    `${it.stale ? '<span class="badge">久未更新</span>' : ""}` +
+    `${it.mentions_bai0 ? '<span class="badge">点名 bai0</span>' : ""}` +
+    `</td></tr>`).join("");
+}
+document.querySelectorAll("input[type=radio]")
+  .forEach(el => el.addEventListener("change", render));
+const dataUrl = new URLSearchParams(location.search).get("data")
+  || "payload.json";
+fetch(dataUrl).then(r => r.json()).then(p => { payload = p; render(); });
+</script>
+</body>
+</html>
