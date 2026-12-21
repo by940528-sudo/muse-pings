@@ -467,7 +467,7 @@ _STAMP_KEYS = ("schema_ver", "used_pct", "quota_rem", "reset_at",
                "team_ver", "brief_ver", "brief_gap", "round_gap",
                # 能力位与 REST 打点（旧戳缺位＝未报）
                "board_read", "shell", "brief_ver_verified", "quota",
-               "doorbell_ver", "template_ver", "template_src", "rest_delta", "rest_used", "rest_rem", "rest_reset", "rest_cum")
+               "doorbell_ver", "template_ver", "template_src", "rest_delta", "rest_used", "rest_rem", "rest_reset", "rest_cum", "rest_segments")
 
 def _stamp_int(v):
     try:
@@ -491,6 +491,7 @@ def parse_stamp(text):
            "brief_ver_verified": None, "quota": None,
            "doorbell_ver": None, "template_ver": None, "template_src": None,
            "rest_delta": None, "rest_used": None, "rest_rem": None, "rest_reset": None, "rest_cum": None,
+           "rest_segments": None,
            "raw": {}}
     for line in lines[1:]:
         if ":" not in line:
@@ -506,6 +507,8 @@ def parse_stamp(text):
             out[k] = _stamp_int(v)
         elif k == "rest_delta":
             out[k] = parse_rest_delta(v)
+        elif k == "rest_segments":
+            out[k] = parse_rest_segments(v)
         elif k == "reset_at":
             try:
                 out[k] = int(datetime.strptime(
@@ -776,14 +779,64 @@ def parse_rest_delta(text):
         out[k] = out.get(k, 0) + int(v)
     return out
 
-def rest_stamp_lines(delta, rest_cum=None):
+def format_rest_segments(segments):
+    """分段增量 -> 戳行值（ops#808）：段按 (resource, reset) 分组，
+    形如「core@<reset>:<桶>=<数>,...;search@<reset>:...」；
+    member| 前缀省略（与 rest_delta 同口径）。桶键不含
+    ,=;:（transport 归一保证），可无歧义回读。"""
+    parts = []
+    for seg in segments or []:
+        reset = seg.get("reset")
+        buckets = seg.get("buckets") or {}
+        if reset is None or not buckets:
+            continue
+        items = []
+        for k in sorted(buckets):
+            v = int(buckets[k])
+            if v <= 0:
+                continue
+            key = k[len("member|"):] if k.startswith("member|") else k
+            items.append(f"{key}={v}")
+        if items:
+            parts.append(f"{seg.get('resource') or 'core'}@{int(reset)}:"
+                         + ",".join(items))
+    return ";".join(parts)
+
+
+def parse_rest_segments(text):
+    """戳行 rest_segments 值 -> [{reset, resource, buckets}]，
+    桶键补 member| 前缀与计数文件同形；坏段跳过不崩。"""
+    out = []
+    for part in str(text or "").split(";"):
+        part = part.strip()
+        if not part or "@" not in part or ":" not in part:
+            continue
+        head, _, rest = part.partition(":")
+        resource, _, reset = head.rpartition("@")
+        try:
+            reset_i = int(reset)
+        except ValueError:
+            continue
+        buckets = parse_rest_delta(rest)
+        if buckets:
+            out.append({"reset": reset_i,
+                        "resource": resource or "core",
+                        "buckets": buckets})
+    return out
+
+
+def rest_stamp_lines(delta, rest_cum=None, segments=None):
     """REST 打点戳尾两行：本人增量＋成员池本机累计（只增不减），
     取不到写 unknown。戳只承担归因，池级 used/remaining/reset
     裸标量不再发射（曾被拼成池总量/窗界成假象）；池总量与窗界
     只许来自单一权威观测流（tools/reconcile 的
     authoritative_pool_series）。旧戳三行 parse_stamp 仍认。"""
     cum = rest_cum if isinstance(rest_cum, int) else "unknown"
-    return [f"rest_delta: {format_rest_delta(delta)}", f"rest_cum: {cum}"]
+    lines = [f"rest_delta: {format_rest_delta(delta)}", f"rest_cum: {cum}"]
+    seg_text = format_rest_segments(segments)
+    if seg_text:
+        lines.append(f"rest_segments: {seg_text}")
+    return lines
 
 # ---------- 文本事实解析（R4 下沉） ---------- 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
 # 查询面（gh.entity）与 world 增量共用同一实现，不再经 reconciler 入口上行加载。判据（是否据此落行/关单）仍在判据层。

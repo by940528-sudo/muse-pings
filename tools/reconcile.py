@@ -534,6 +534,42 @@ def accounted(records, t0, t1, end_inclusive=False,
             start = end = int(_s)
         else:
             start, end = int(_s), int(_e)
+        segments = rec.get("segments") or []
+        if segments:
+            # 分段记录（ops#808）：段在计数时已按该桶 reset 切好，
+            # core 段整段入其 reset 所属窗（t0 < reset <= t1），
+            # 不按区间分摊、不与平桶重复计（平桶只作旧戳兼容）；
+            # 非 core 段属其它 resource 的桶，不进 core 窗。
+            seg_key = rec.get("key") or (
+                rec.get("source"), start, end,
+                tuple(sorted(
+                    (s.get("reset"), s.get("resource"),
+                     tuple(sorted((s.get("buckets") or {}).items())))
+                    for s in segments)))
+            if seg_key in seen:
+                dup += 1
+                continue
+            seen.add(seg_key)
+            src = rec.get("source") or "?"
+            for seg in segments:
+                if (seg.get("resource") or "core") != "core":
+                    continue
+                seg_reset = seg.get("reset")
+                if seg_reset is None or not (t0 < int(seg_reset) <= t1):
+                    continue
+                s_shared, s_non, s_non_buckets = _record_total(
+                    {"buckets": seg.get("buckets") or {}})
+                total += s_shared
+                non_shared += s_non
+                for pool, v in s_non_buckets.items():
+                    non_by_bucket[pool] = (non_by_bucket.get(pool, 0.0)
+                                           + v)
+                if s_shared:
+                    by_source[src] = by_source.get(src, 0.0) + s_shared
+                for cat, v in _record_categories(
+                        {"buckets": seg.get("buckets") or {}}).items():
+                    by_category[cat] = by_category.get(cat, 0.0) + v
+            continue
         shared, non, non_buckets = _record_total(rec)
         _buckets = rec.get("buckets") or {}
         key = rec.get("key") or (rec.get("source"), start, end,
@@ -657,16 +693,32 @@ def snapshot_increment(prev_doc, doc):
             "buckets": diff, "total": total}
 
 
-def stamp_record(member, prev_epoch, epoch, delta):
+def stamp_record(member, prev_epoch, epoch, delta, segments=None):
     """成员戳 rest_delta -> 对账记录：区间为（上一戳, 本戳]，
     桶键补 member 前缀与计数文件同形；已带凭据前缀的桶
     （成员戳里混入的 clerk-pat| 行，ops#677）原样保留，
-    accounted 按前缀单列 non_shared，不混进成员切片。"""
+    accounted 按前缀单列 non_shared，不混进成员切片。
+    segments（ops#808，戳 rest_segments 行）：区间增量按
+    (resource, reset) 预分段，accounted 按段整段入对应窗，
+    不再按区间时长分摊；无 segments 的旧戳行为不变。"""
     buckets = {}
     for k, v in (delta or {}).items():
         buckets[k if "|" in k else f"member|{k}"] = v
-    return {"source": member, "interval_start": int(epoch if prev_epoch is None else prev_epoch),
-            "interval_end": int(epoch), "buckets": buckets}
+    rec = {"source": member, "interval_start": int(epoch if prev_epoch is None else prev_epoch),
+           "interval_end": int(epoch), "buckets": buckets}
+    if segments:
+        segs = []
+        for seg in segments:
+            seg_buckets = {}
+            for k, v in (seg.get("buckets") or {}).items():
+                seg_buckets[k if "|" in k else f"member|{k}"] = v
+            if seg.get("reset") is not None and seg_buckets:
+                segs.append({"reset": int(seg["reset"]),
+                             "resource": seg.get("resource") or "core",
+                             "buckets": seg_buckets})
+        if segs:
+            rec["segments"] = segs
+    return rec
 
 
 def reconcile_window(samples, records, t0, t1, gap_max=GAP_MAX_SEC,

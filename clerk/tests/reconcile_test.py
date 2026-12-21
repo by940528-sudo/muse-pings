@@ -239,6 +239,36 @@ class AccountedTest(unittest.TestCase):
         self.assertAlmostEqual(out["accounted"], 5)
         self.assertAlmostEqual(out["by_source"]["bai2"], 5)
 
+    def test_segmented_stamp_record_lands_exact_windows(self):
+        # ops#808 端到端：戳区间 (900,4500] 跨重置点 3600，平桶
+        # 总量 150 若按时长分摊会给首窗 112.5、次窗 37.5（错位
+        # 入窗正是单窗未归因为负的来源）；带 segments 时两段
+        # 整段入各自窗（100/50），两窗 residual 均不为负。
+        rec = reconcile.stamp_record(
+            "bai9", 900, 4500, {"GET a@muse-ops": 150},
+            segments=[
+                {"reset": 3600, "resource": "core",
+                 "buckets": {"GET a@muse-ops": 100}},
+                {"reset": 7200, "resource": "core",
+                 "buckets": {"GET a@muse-ops": 50}}])
+        self.assertAlmostEqual(
+            reconcile.accounted([rec], 0, 3600)["accounted"], 100)
+        self.assertAlmostEqual(
+            reconcile.accounted([rec], 3600, 7200)["accounted"], 50)
+        samples = [(t, t) for t in range(0, 7201, 300)]
+        w1 = reconcile.reconcile_window(samples, [rec], 0, 3600)
+        w2 = reconcile.reconcile_window(samples, [rec], 3600, 7200)
+        self.assertAlmostEqual(w1["accounted"], 100)
+        self.assertAlmostEqual(w2["accounted"], 50)
+        self.assertGreaterEqual(w1["residual"], 0)
+        self.assertGreaterEqual(w2["residual"], 0)
+        # 旧格式（无 segments）行为不变：仍按区间时长分摊
+        legacy = reconcile.stamp_record(
+            "bai9", 900, 4500, {"GET a@muse-ops": 150})
+        self.assertNotIn("segments", legacy)
+        self.assertAlmostEqual(
+            reconcile.accounted([legacy], 0, 3600)["accounted"], 112.5)
+
     def test_bucket_shared_single_point(self):
         # ops#677 分桶单点：只有 member/无前缀占共享池。
         self.assertTrue(reconcile.bucket_shared(

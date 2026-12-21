@@ -236,14 +236,15 @@ def _load_count_file():
             for k, v in (("reset", None), ("buckets", {}),
                          ("reported", {}), ("pending", {}),
                          ("last_used", None), ("last_remaining", None),
-                         ("readings", {})):
+                         ("readings", {}), ("seg_buckets", {}),
+                         ("seg_reported", {})):
                 d.setdefault(k, v)
             return d
     except (OSError, ValueError):
         pass
     return {"reset": None, "buckets": {}, "reported": {},
             "pending": {}, "last_used": None, "last_remaining": None,
-            "readings": {}}
+            "readings": {}, "seg_buckets": {}, "seg_reported": {}}
 
 
 class _CountFileLock:
@@ -423,6 +424,14 @@ def record_response(method, url, headers, auth_label=None,
             if resource == "core" and reset is not None:
                 d["reset"] = reset
             d["buckets"][bucket] = d["buckets"].get(bucket, 0) + 1
+            if reset is not None:
+                # 按 (resource, 该桶当前 reset) 分开累计（ops#808）：
+                # reset 只在响应到达的这一刻可见，戳区间跨重置点
+                # 时唯有此处能精确切分；戳写出按段给出，对账按段
+                # 整段入窗，不再按区间时长分摊。
+                seg_key = f"{resource}|{int(reset)}|{bucket}"
+                d.setdefault("seg_buckets", {})[seg_key] = \
+                    d["seg_buckets"].get(seg_key, 0) + 1
             if pool == "member":
                 # 成员池本机累计：只增不减、窗滚动不清，
                 # 随戳 rest_cum 上报，采集漏读中间戳可差分补回。
@@ -492,8 +501,25 @@ def peek_stamp_delta():
         # 测量假象来源）。快照带 pool/resource/reading_at，
         # 消费端凭池别判读；戳本身只带归因两行，不带池级字段。
         _m = (d.get("readings") or {}).get("member|core") or {}
+        # 分段增量（ops#808）：seg_buckets 按 (resource, reset)
+        # 累计、seg_reported 为已随戳上报水位；增量按段成形，
+        # 各段之和恒等于同期平桶增量（带 reset 的调用全入段）。
+        _seg_by_key = {}
+        for k, v in (d.get("seg_buckets") or {}).items():
+            left = v - (d.get("seg_reported") or {}).get(k, 0)
+            if left > 0:
+                _seg_by_key[k] = left
+        _seg_grouped = {}
+        for k in sorted(_seg_by_key):
+            _res, _rst, _bkt = k.split("|", 2)
+            _seg_grouped.setdefault((int(_rst), _res), {})[_bkt] = \
+                _seg_by_key[k]
+        segments = [{"reset": r, "resource": res, "buckets": b}
+                    for (r, res), b in sorted(_seg_grouped.items())]
         snap = {"buckets": dict(d.get("buckets") or {}),
                 "pending": dict(d.get("pending") or {}),
+                "segments": segments,
+                "seg_buckets": dict(d.get("seg_buckets") or {}),
                 "pool": "member" if _m else None,
                 "resource": "core" if _m else None,
                 "reading_at": _m.get("at"),
@@ -519,6 +545,24 @@ def commit_stamp_delta(snap):
                 if v <= (d.get("buckets") or {}).get(k, 0):
                     d["reported"][k] = max(
                         (d.get("reported") or {}).get(k, 0), v)
+            # 分段销账（ops#808）：seg_reported 推进到 peek 时的
+            # 分段累计；已全报且窗早已结束的段顺手清掉，免计数
+            # 文件随窗数无限增长。
+            for k, v in ((snap or {}).get("seg_buckets") or {}).items():
+                if v <= (d.get("seg_buckets") or {}).get(k, 0):
+                    d.setdefault("seg_reported", {})[k] = max(
+                        d["seg_reported"].get(k, 0), v)
+            _seg_cutoff = int(time.time()) - 7200
+            for k in list((d.get("seg_buckets") or {}).keys()):
+                try:
+                    _seg_reset = int(k.split("|", 2)[1])
+                except (IndexError, ValueError):
+                    continue
+                if _seg_reset < _seg_cutoff and \
+                        (d.get("seg_reported") or {}).get(k, 0) >= \
+                        d["seg_buckets"].get(k, 0):
+                    d["seg_buckets"].pop(k, None)
+                    d["seg_reported"].pop(k, None)
             _save_count_file(d)
     except Exception:
         pass
