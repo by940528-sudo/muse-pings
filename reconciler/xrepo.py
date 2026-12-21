@@ -21,7 +21,8 @@ from rules.predicates import (  # noqa: E402 判据单点
     _members, thread_ref, _round_src_key, _xrepo_expected_reviewer, _xrepo_verdicts, _xrepo_row_covers, _open_rework_rows, _author_rereview_request, _rework_submitted, _rounds_skip_set, _pool_review_covers_head, _rounds_carrier, _xrepo_round_cmds, _is_clerk_auto_review_src, _iso_epoch,
 )
 from rules.close import close_rule  # noqa: E402
-from rules.mergeboard import direct_merge_exempt  # noqa: E402
+from rules.mergeboard import (  # noqa: E402
+    direct_merge_exempt, trace_approvers_consistent)
 from .review import pr_decide_parties, rounds_actions  # noqa: E402
 from .common import (  # noqa: E402
     _tag_round_group, needs_human, noop, status_block_action,
@@ -604,7 +605,7 @@ def _merged_verdict_violations(fact, chain, trace, head, exempt_gap,
             for m in merger_chain["missing"]:
                 if m not in violations:
                     violations.append(m)
-        if trace["approvers"] != chain["approvers"]:
+        if not trace_approvers_consistent(chain, trace):
             violations.append(
                 f"merge-trace approvers "
                 f"{'、'.join(trace['approvers']) or '无'} 与现查"
@@ -699,7 +700,8 @@ def _exempt_audit_action(ref, pr, fact, chain, trace, head):
     None, 痕迹豁免缺环, 标记豁免缺环, 标记)。"""
     exempt_ok, exempt_gap = _derive.merge_exempt_valid(trace)
     if exempt_ok and head.startswith(trace["head"]) \
-            and trace["approvers"] == chain["approvers"]:
+            and trace_approvers_consistent(
+                chain, trace, require_prefix=False):
         return noop(
             f"verdict 链对账知悉 {ref}：用户直达豁免合入"
             f"（exempt={trace['exempt']}，依据指针 "

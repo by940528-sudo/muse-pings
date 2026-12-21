@@ -46,6 +46,7 @@ from schema import MERGE_AUDIT_EPOCH, parse_time  # noqa: E402,F401 事实层单
 from rules.close import close_rule, contract_version  # noqa: E402,F401 关单单函数（ops#639）
 from rules.lease import lease_verdict  # noqa: E402 租约单函数（ops#655）
 from rules.reviewhold import suspended_review_signal  # noqa: E402,F401 挂起续审判据单点（板行 4767）
+from rules.mergeboard import second_review_rows  # noqa: E402 同 PR 复核行判据单点
 
 
 def _member_sort_key(name):
@@ -599,12 +600,8 @@ def review_obligation_dissolved(pr, board=None, obligation_id=None,
     v, _why = current_verdict(pr)
     ref = f"{pr.get('repo')}#{pr.get('number')}" \
         if pr.get("repo") and pr.get("number") else ""
-    second_pending = any(
-        r.get("state") not in ("done", "archived")
-        and teamlib.normalize_ref(r.get("ref") or "")
-        == teamlib.normalize_ref(ref)
-        and teamlib.is_second_review_row(r)
-        for r in board or []) if ref else False
+    second_pending = bool(second_review_rows(board, pr)) \
+        if ref else False
     info = {"author": pr.get("author") or "",
             "head_pusher": pr.get("head_pusher") or "",
             "excluded": review_excluded(pr, approvers=approvers,
@@ -1299,11 +1296,8 @@ def _candidates(fx, board, contracts, heartbeats, now,
             # approve 不进适格 approvers，落下方普通 review 池。
             chain = verdict_chain(pr)
             approvers = chain["approvers"]
-            second_rows = [ r for r in rows
-                if r.get("state") not in ("done", "archived")
-                and teamlib.normalize_ref(r.get("ref") or "")
-                == teamlib.normalize_ref(ref)
-                and teamlib.is_second_review_row(r)]
+            second_rows = second_review_rows(
+                rows, {"repo": repo, "number": num})
             second = second_rows[0] if second_rows else None
             second_owner = (second or {}).get("owner")
             claimed_second = second_owner not in (None, "", "pool")

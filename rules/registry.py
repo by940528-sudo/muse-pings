@@ -32,6 +32,8 @@ REGISTRY = [
     {'id': 'criterion:review_excluded', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '评审涉事排除名单', 'impl': 'derive.py:review_excluded'},
     {'id': 'criterion:merge_row_excluded', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '派生 excluded 并入行 meta 名单', 'impl': 'derive.py:merge_row_excluded'},
     {'id': 'criterion:direct_merge_exempt', 'kind': 'criterion', 'params': {}, 'since': 'ops#807', 'note': 'bai0 直落合入机读豁免标记判读：PR 正文（作者 bai0）或 merge commit 的 merge-exempt 行，类型/依据指针/merger/head 合式才豁免对账决断', 'impl': 'rules/mergeboard.py:direct_merge_exempt'},
+    {'id': 'criterion:trace_approvers_consistent', 'kind': 'criterion', 'params': {}, 'since': 'ops#819', 'note': 'merge-trace approvers 对账判读：trace 为现查 verdict 链子集且覆盖必需审者、合入者在 trace 内即相符，超额 approve 不判违规；含链外名字或缺必需审者不符', 'impl': 'rules/mergeboard.py:trace_approvers_consistent'},
+    {'id': 'criterion:second_review_rows', 'kind': 'criterion', 'params': {}, 'since': 'ops#819', 'note': '同 PR 未终局第二审/复核行：ref 相等或标题含 PR 引用均认覆盖行，防复核行 ref 挂关联单致派生多余二审', 'impl': 'rules/mergeboard.py:second_review_rows'},
     {'id': 'criterion:merge_board_gate', 'kind': 'criterion', 'params': {}, 'since': 'ops#798', 'note': 'team merge 板行/登记面派生门：待复核未终局拦截、维护人型须登记维护人合入，不认 big 自报', 'impl': 'rules/mergeboard.py:merge_board_gate'},
     {'id': 'criterion:presentation_allows', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '定向呈现范围', 'impl': 'teamlib.py:presentation_allows'},
     {'id': 'criterion:confirm_review_block', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '确认复核身份约束', 'impl': 'teamlib.py:confirm_review_block'},
