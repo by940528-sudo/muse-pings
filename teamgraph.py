@@ -820,7 +820,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                 continue
             rows = rows_by_ref.get(ref) or []
             live = [r for r in rows if not teamlib.dependency_terminal(r)]
-            substantive = [r for r in rows if not teamlib.is_patrol_row(r)]
+            substantive = [r for r in rows if not teamlib.is_patrol_row(r) and not boardactivity.is_clerk_check_row(r)]
             # 非阻塞判定只看实质活行：本检测检查行本身不算
             # （审查必改 1），否则实质行全转阻塞后 finding 仍
             # 报、ready 检查行永不自动收尾。

@@ -56,6 +56,31 @@ def substantive_activity_at(row, by_id=None, archived_ids=()):
         if prog:
             cands.append(prog["at"])
     return max(cands)
+ORIGIN_CHECK_SRC_PREFIX = "origin-check:"
+
+
+def is_origin_check_row(row):
+    """文员 origin 机读头检查行：kind=check 且 src 带
+    origin-check: 前缀。机制自造催补载体，非实质工作行
+    （出处见 rules.registry）。"""
+    row = row or {}
+    return (row.get("kind") == "check"
+            and str(row.get("src") or "").startswith(
+                ORIGIN_CHECK_SRC_PREFIX))
+
+
+def is_clerk_check_row(row):
+    """文员机制检查行同种检测单点：origin 检查/B 级提议/静默/
+    无板行检出四类文员自造义务载体，已有行级生命周期（自动
+    销行/行级静默检出），不算单据实质行。stale_entity 若把
+    它们算可行动行，实质工作行全阻塞的单会被误报非阻塞
+    久未更新、再叠一张归因行（出处与实证见 rules.registry）。
+    巡查机制行另有 teamlib.is_patrol_row，不并入本判据。"""
+    return (is_origin_check_row(row)
+            or teamlib.is_b_proposal_row(row)
+            or teamlib.is_silence_row(row)
+            or teamlib.is_norow_check_row(row))
+
 
 def stamp_unblocked(row, t):
     """回收自动解除阻塞时落 meta unblocked_at（done 行不落）。

@@ -17,6 +17,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__),
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
 
+import boardactivity  # noqa: E402
 import derive  # noqa: E402
 import schema  # noqa: E402
 import teamlib  # noqa: E402
@@ -52,6 +53,8 @@ SINGLE_POINTS = {
     "is_silence_row": "teamlib.py",          # 行同种检测：静默行
     "is_b_proposal_row": "teamlib.py",       # 行同种检测：B 级提议行
     "is_norow_check_row": "teamlib.py",      # 行同种检测：无板行检出行
+    "is_origin_check_row": "boardactivity.py",     # 行同种检测：origin 检查行
+    "is_clerk_check_row": "boardactivity.py",      # 文员机制检查行同种检测
     "human_done_entries_from_meta": "teamlib.py",  # human 落痕解析
     # 文员动作判据（ops#612 R4）：文本事实解析单点 schema，
     # 动作判读单点 rules.predicates，跨仓关联提取单点 gh.source
@@ -246,6 +249,19 @@ class CloseAndSameKindBehaviorTest(unittest.TestCase):
             {"kind": "check", "src": "ops-issue-norow-611"}))
         self.assertFalse(teamlib.is_norow_check_row(
             {"kind": "work", "src": "ops-issue-norow-611"}))
+        # 文员机制检查行：origin 检查须 kind=check＋src 前缀，
+        # 标题提及不算；四类并入 is_clerk_check_row，实质行不入
+        self.assertTrue(boardactivity.is_origin_check_row(
+            {"kind": "check", "src": "origin-check:muse-ops#842"}))
+        self.assertFalse(boardactivity.is_origin_check_row(
+            {"kind": "work", "src": "origin-check:muse-ops#842"}))
+        for r in ({"kind": "check", "src": "origin-check:muse-ops#842"},
+                  {"kind": "check", "src": "b-proposal-611"},
+                  {"kind": "silence", "src": ""},
+                  {"kind": "check", "src": "ops-issue-norow-611"}):
+            self.assertTrue(boardactivity.is_clerk_check_row(r), r)
+        self.assertFalse(boardactivity.is_clerk_check_row(
+            {"kind": "work", "src": "", "title": "origin 检查修复"}))
 
     def test_human_done_parse(self):
         meta = {"human_done": '[{"who": "user"}, 1, "x"]'}
