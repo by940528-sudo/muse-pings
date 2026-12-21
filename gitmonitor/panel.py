@@ -8,8 +8,8 @@ one pass, and the page's script mirrors this same derivation, so no
 two places on the page can disagree (requirement 7).
 
 Switches, three groups in one row (requirement 3): pool
-(members/clerk; the org pool is published in the payload but never
-mixed into either view), cycles (8/1, a slice of the window list,
+(members/clerk; org is reserved/disabled per decide row 6915, is
+not in the payload, and never enters either view), cycles (8/1, a slice of the window list,
 default 8), dimension (actor/category, two cuts of the same stamps).
 The unattributed residual is always its own pie slice and legend
 entry, even when zero (requirement 5).
@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 import sys
 
-PAGE_POOLS = ("members", "clerk")  # org never enters a page view
+PAGE_POOLS = ("members", "clerk")  # org reserved: no payload, no view
 CYCLES = (8, 1)
 DIMENSIONS = ("actor", "category")
 _DIM_FIELD = {"actor": "by_actor", "category": "by_category"}

@@ -47,18 +47,23 @@ _WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 # request time (gh.transport._auth_label); a new bucket must be
 # registered here before its calls enter any pool. Anything else
 # (e.g. actions-token) is unregistered and quarantined, not guessed.
+# Decide row 6915: tssl-org is the same bucket as members (same
+# account, readings identical), so its calls bind to members -- the
+# pool of the bucket actually consumed -- with actor/category
+# unchanged. Independent org metering is reserved/disabled.
 DEFAULT_POOL_BY_LABEL = {
     "member": "members",
     "clerk-pat": "clerk",
-    "tssl-org": "org",
+    "tssl-org": "members",
 }
 
-# One fixed credential per pool for the authoritative /rate_limit read
-# (DESIGN.md sections 2 and 5), named by auth spec only.
+# One fixed credential per enabled pool for the authoritative
+# /rate_limit read (DESIGN.md sections 2 and 5), named by auth spec
+# only. No org entry: the collector never direct-reads an org
+# credential and never produces an org reading (decide row 6915).
 FIXED_CREDENTIALS = {
     "members": "surrogate:custom.github",
     "clerk": "env:CLERK_GH_TOKEN",
-    "org": "surrogate:custom.github-tssl",
 }
 
 

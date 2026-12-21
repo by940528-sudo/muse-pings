@@ -126,7 +126,10 @@ class CollectTest(unittest.TestCase):
         base.update(kw)
         return record_call(self.store, **base)
 
-    def test_three_pools_fixed_credentials_append_readings(self):
+    def test_enabled_pools_fixed_credentials_append_readings(self):
+        # Decide row 6915: org is reserved/disabled -- the tssl
+        # credential is never direct-read and no org reading is
+        # produced (ALL_OK would answer it if asked).
         seen_auth = []
 
         def fetch(auth):
@@ -136,16 +139,37 @@ class CollectTest(unittest.TestCase):
         result = self.collector.collect(fetch, run_id="run-1", now=NOW)
         self.assertTrue(result.ok, result.errors)
         self.assertEqual(seen_auth, [
-            "surrogate:custom.github", "env:CLERK_GH_TOKEN",
-            "surrogate:custom.github-tssl"])
+            "surrogate:custom.github", "env:CLERK_GH_TOKEN"])
         readings = self.store.load_readings()
         self.assertEqual(
             [(r.pool, r.used, r.run_id) for r in readings],
-            [("members", 10, "run-1"), ("clerk", 20, "run-1"),
-             ("org", 30, "run-1")])
+            [("members", 10, "run-1"), ("clerk", 20, "run-1")])
         # Append-only: a second round adds, never rewrites.
         self.collector.collect(ALL_OK, run_id="run-2", now=NOW + 300)
-        self.assertEqual(len(self.store.load_readings()), 6)
+        self.assertEqual(len(self.store.load_readings()), 4)
+
+    def test_reserved_org_pool_produces_no_reading(self):
+        seen_auth = []
+
+        def fetch(auth):
+            seen_auth.append(auth)
+            return ALL_OK(auth)
+
+        result = self.collector.collect(
+            fetch, now=NOW, pools=("org",))
+        self.assertFalse(result.ok)
+        self.assertEqual(seen_auth, [])
+        self.assertEqual(result.readings, [])
+        self.assertEqual(self.store.load_readings(), [])
+        # Nor can org be re-enabled by configuration alone: mapping a
+        # label or a fixed credential to the reserved pool is refused
+        # until the DESIGN section 1 enablement gate changes POOLS.
+        with self.assertRaises(ValueError):
+            Collector(self.store,
+                      pool_by_label={"tssl-org": "org"})
+        with self.assertRaises(ValueError):
+            Collector(self.store, fixed_credentials={
+                "org": "surrogate:custom.github-tssl"})
 
     def test_failed_pool_writes_no_sample_others_collect(self):
         fetch = fetcher_by_auth({
@@ -156,8 +180,8 @@ class CollectTest(unittest.TestCase):
         result = self.collector.collect(fetch, now=NOW)
         self.assertFalse(result.ok)
         self.assertEqual([r.pool for r in result.readings],
-                         ["members", "org"])
-        self.assertEqual(len(self.store.load_readings()), 2)
+                         ["members"])
+        self.assertEqual(len(self.store.load_readings()), 1)
 
     def test_malformed_or_stale_reading_rejected(self):
         for payload in ({"resources": {"core": {"used": "x"}}},
@@ -180,11 +204,15 @@ class CollectTest(unittest.TestCase):
         result = self.collector.collect(ALL_OK, now=NOW)
         self.assertTrue(result.ok, result.errors)
         stamps = self.store.load_stamps()
+        # tssl-org is the same bucket as members (decide row 6915):
+        # both labels bind to members, actor/category unchanged, and
+        # the stamp is not quarantined.
         self.assertEqual(
             [(s.pool, s.actor, s.category) for s in stamps],
             [("members", "bai10", "issues_pulls_read"),
              ("clerk", "clerk", "issues_pulls_write"),
-             ("org", "org", "repo_read")])
+             ("members", "org", "repo_read")])
+        self.assertEqual(self.store.load_quarantine(), [])
 
     def test_unregistered_bucket_quarantined_and_reported(self):
         self.emit(credential_label="actions-token", actor="ci")
