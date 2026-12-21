@@ -421,8 +421,7 @@ def _proposal_records(comments_map):
     """已发 B 级提议的反馈记录（反馈回路，§5）：提议标记评论之后
     首个行首 /close＝采纳、/hold＝驳回，无回音＝pending。只认非
     文员评论（标记评论本身含命令说明，不自证）。记录带提议
-    key 与决断评论 id/url：驳回决断身份供去重键重武装
-    （by940528-sudo/muse-ops#798 关单复盘、板行 6328），
+    key 与决断评论 id/url：驳回决断身份供去重键重武装，
     统计口径不变（每提议一条 record）。"""
     records = []
     for _num, comments in (comments_map or {}).items():

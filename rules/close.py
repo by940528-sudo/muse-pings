@@ -1,25 +1,14 @@
 #!/usr/bin/env python3
-"""关单判据与动作规划单点（工具重构二轮终稿第 15 条；
-出处见 rules.registry）。
-
-原四套入口——文员 close_when 自动关单/B 级提议、板行全终结直关、
-/close 斜杠命令、derive 待关判读——并为本文件一个函数
-close_rule：输入事实＋板面＋合同，输出关单动作＋证据。旧入口
-同批删除、不留兼容层；调用方只做输入组装（快照->事实面、命令
-文本解析、合同解析）与执行（reconciler.apply 投递、义务去抖、claim 硬拒
-文案），判读不在调用方另写一份。
-
-待关判据原样保留现行口径：实质
-板行（活板＋归档）至少一行且全部终结，且无未合显式关联 PR，
-才算待关；常驻/总单/档案形态与常设锚点豁免。面板（world
-pending_close 字段）、文员直关、work 派生抑制、claim 硬拒共用
-同一份 verdicts 推导，不许两边各算。
-
-纯函数零 IO。close_when 谓词求值不在本文件重写：调用方注入
-evaluate(preds, ctx) -> (ok, unknown, detail)（正本
-derive.eval_all，gate_pr_evidence 由注入方按原调用口径带上）；
-合同带 close_when 而未注入 evaluate 时响亮抛错，不静默跳过。
-"""
+"""关单判据与动作规划单点（出处见 rules.registry）。原四套入口
+——文员 close_when 自动关单/B 级提议、板行全终结直关、/close
+斜杠命令、derive 待关判读——并为 close_rule 一个函数：输入事实
+＋板面＋合同，输出关单动作＋证据；旧入口同批删除、不留兼容层，
+调用方只做输入组装与执行，判读不在调用方另写一份。待关判据：
+实质板行（活板＋归档）至少一行且全部终结、无未合显式关联 PR
+才算待关，常驻/总单/档案形态与常设锚点豁免；面板、文员直关、
+work 派生抑制、claim 硬拒共用同一份 verdicts。纯函数零 IO；
+close_when 谓词求值由调用方注入 evaluate，合同带 close_when
+而未注入时响亮抛错，不静默跳过。"""
 import hashlib
 import json
 import os
@@ -392,25 +381,20 @@ def _fact_link(kind, ref):
 
 
 def _latest_rejection(records, number, rule):
-    """同单同规则最近一次驳回决断 record（无则 None）。
-
-    records 按评论序产出（rules.scans._proposal_records），同单
-    同规则取最后一条 outcome=reject：重提议 pending 期间最近
-    驳回仍是武装它的那次，key 恒定不重复催；重提议再被
-    /hold 后最近驳回换代，恰再武装一次。"""
+    """同单同规则最近一次驳回决断（无则 None）：records 按评论
+    序产出，取最后一条 reject——pending 期间仍是武装它的那
+    次（key 恒定），再被 /hold 后换代恰再武装一次。"""
     latest = None
     for rec in records or []:
-        if rec.get("number") == number \
-                and rec.get("rule") == rule \
-                and rec.get("outcome") == "reject":
+        if (rec.get("number"), rec.get("rule"),
+                rec.get("outcome")) == (number, rule, "reject"):
             latest = rec
     return latest
 
 
 def _rejection_identity(rec):
-    """驳回决断的稳定身份：决断评论 id 优先，次 url；两者皆
-    缺（事实面降级）退提议 key＋署名——提议 key 每代不同，
-    仍保证每次驳回恰换一次 key，不因身份缺失永久吞没。"""
+    """驳回决断稳定身份：评论 id 优先、次 url、皆缺退提议
+    key＋署名（提议 key 每代不同，每次驳回恰换一次 key）。"""
     if rec.get("verdict_id") is not None:
         return f"comment:{rec['verdict_id']}"
     if rec.get("verdict_url"):
@@ -420,17 +404,11 @@ def _rejection_identity(rec):
 
 
 def _proposal_body(proposal, rejection=None):
-    """B 级提议评论正文＋幂等 key：采纳回署名 /close（或直接
-    关单），驳回回署名 /hold <原因>；反馈计入驳回率。
-
-    去重键材料：无驳回记录时只含证据（与存量 key 一致，存量
-    去重不破）；有最近驳回决断时并入该决断身份
-    （by940528-sudo/muse-ops#798 关单复盘、板行 6328）——
-    /hold 后同证据 key 换代，条件再成立时恰重提议一次，
-    pending 期间 key 恒定不重复催，再次 /hold 再换代。"""
+    """B 级提议正文＋幂等 key。无驳回时 key 材料只含证据（与
+    存量一致）；有最近驳回时并入决断身份，/hold 后同证据
+    key 换代、条件再成立恰重提议一次，pending 不重复催。"""
     if rejection is None:
-        material = proposal["evidence"]
-        rearm = ""
+        material, rearm = proposal["evidence"], ""
     else:
         material = json.dumps(
             [proposal["evidence"], _rejection_identity(rejection)],
@@ -449,7 +427,6 @@ def _proposal_body(proposal, rejection=None):
             "采纳/驳回计入本规则驳回率，超 30%（样本≥10）自动降 C。"
             f"\n<!-- clerk:{key} -->")
     return body, key
-
 
 def _command_actions(command, board, now):
     """/close [理由]：销署名者本线程行；无他人未 done 行时关单。
@@ -537,19 +514,12 @@ def _command_actions(command, board, now):
 def _scan_actions(scan, facts, board, contracts, contract_close,
                   proposals, stats, verdicts, planned,
                   archived_rows):
-    """文员定时扫描的关单动作：close_when A 级自动关单＋无合同
-    旧单 B 级提议回路＋板行全终结直关，同函数内按原序产出，
-    直关抑制同轮 B 级提议、斜杠 /close 已办的同轮去重。
-
-    scan 为调用方组装的快照事实 {owner, ops_repo, ops_ok,
-    board_done_ok, ops_open_numbers, closed_numbers,
-    open_truncated, comments_map, records, board_done_issues}：
-    ops_ok=False（工单正本仓快照缺失/error）时 A/B 段不判；
-    board_done_ok=False（任一仓快照 error 或 open 列表不完整，
-    PR 一维未知）时直关段不判——读不到不当无 PR。planned 为本
-    轮先行计划动作（斜杠扫描等）：同单已计划关单不重复、本轮
-    新落实质行的单本轮不直关、/close 已销行/关单的提议收口
-    不重复。"""
+    """文员定时扫描关单动作：A 级自动关单＋B 级提议回路＋板行
+    全终结直关按原序产出，直关抑制同轮提议、/close 同轮去重。
+    scan 为快照事实：ops_ok=False 时 A/B 段不判；board_done_ok
+    =False（快照 error/open 列表不完整，PR 一维未知）时直关段
+    不判，读不到不当无 PR。planned 为本轮先行计划：同单已计划
+    关单不重复、本轮新落实质行的单本轮不直关。"""
     owner = scan["owner"]
     ops_repo = scan["ops_repo"]
     rows = list(board or ())
@@ -744,19 +714,13 @@ class _ProposalSync:
 
 def _close_when_actions(scan, facts, rows, contracts,
                         contract_close, proposals, stats):
-    """close_when A 级＋B 级提议回路（扫描段）。
-
-    A 级：合同 close_when 全真＋无活板行覆盖 -> 当轮关单＋逐项
-    回执，不等下一轮扫描。谓词 unknown/false、活行覆盖、显式
-    关联 PR 未终结：一律不关（缺环 noop 呈现）。活行覆盖不含
-    文员自建待判行（b-proposal 提议行、未认领 norow 检出行；
-    norow 已认领照常挡）。B 级：无 close_when 旧单显式关联 PR
-    已合入＋无活行 -> 提议评论＋pool 提议行同动作双写（先落行
-    后发帖）；反馈驳回率超阈值规则自动降 C、不再提议，统计每
-    轮 noop 出数。采纳执行：提议后首个署名 /close 且仍无活行、
-    无未合关联 PR 时关单。提议行自收口：单已关／已 /close 或
-    /hold 决断／规则降 C 时 done 并留证据链接；存量 pending
-    提议无行时回填一行。"""
+    """close_when A 级＋B 级提议回路（扫描段）。A 级：合同全真
+    ＋无活板行覆盖当轮关单＋回执；unknown/false、活行、关联 PR
+    未终结一律不关（活行不含文员自建待判行，norow 已认领照常
+    挡）。B 级：无合同旧单关联 PR 已合入＋无活行，提议评论与
+    pool 提议行同动作双写；驳回率超阈值降 C 不再提议，统计每轮
+    出数；署名 /close 采纳且无活行/未合关联 PR 时关单；提议行
+    在单已关/已决断/降 C 时自收口，存量 pending 无行回填。"""
     owner = scan["owner"]
     ops_repo = scan["ops_repo"]
     comments_map = scan.get("comments_map") or {}
@@ -849,12 +813,8 @@ def _close_when_actions(scan, facts, rows, contracts,
         comments = comments_map.get(str(n))
         if comments is None:
             continue
-        # 去重键纳入最近驳回决断：/hold 后条件再成立恰重提议
-        # 一次并经 sync.append 回填提议行（板行 6328）；无驳回
-        # 时 key 与存量一致，同证据已提议过不重复催。
-        body, key = _proposal_body(
-            proposal, _latest_rejection(records, n,
-                                        proposal["rule"]))
+        body, key = _proposal_body(proposal, _latest_rejection(
+            records, n, proposal["rule"]))  # 驳回换代重武装
         if any(f"<!-- clerk:{key} -->" in (c.get("body") or "")
                for c in comments):
             continue  # 同证据＋同决断已提议过，不重复催
@@ -977,28 +937,14 @@ def close_rule(facts=None, board=(), contracts=(), *, now=0,
                archived_rows=(), command=None, scan=None,
                planned=(), ref=None, proposal_records=None,
                evaluate=None):
-    """关单单函数：输入事实＋板面＋合同，输出关单动作＋证据。
-
-    facts：{prs, issues} 规范化事实面（repo 全称）；board：活板
-    行；archived_rows：归档行（待关判据必要一半）；contracts：
-    合同列表（repo 全称/number/close_when）；evaluate(preds, ctx)
-    为 close_when 谓词求值注入（合同带 close_when 时必填）。
-
-    可选输入决定动作面（判读同源，不另设入口）：
-    - command：/close 命令事实 -> actions 为销行/关单动作；
-    - scan：文员扫描快照事实 -> actions 为 A 级/B 级/直关动作；
-    - ref：单目标 ref -> work_block 与 open_linked_prs（短称）。
-    两者皆无时 actions 为空，只出判读面（面板/派生/claim 用）。
-
-    返回 {actions, verdicts, contract_close, proposals,
-    proposal_stats, work_block, open_linked_prs}：
-    - verdicts：待关判据全集（面板与文员共用同一推导）；
-    - contract_close：{全称 ref: {ok, unknown, detail,
-      open_linked_prs, receipt}}，close_when 求值＋PR 一维；
-    - proposals/proposal_stats：B 级提议与反馈统计；
-    - work_block：ref 的已关/待关阻断（无 ref 时 None）；
-    - open_linked_by_ref：合同 ref -> 未合显式关联 PR 短称列表
-      （work 派生抑制与 close 判读同源，不另算一份）。"""
+    """关单单函数：facts{prs,issues}＋board 活板行＋archived_rows
+    归档行＋contracts 合同，evaluate 为 close_when 谓词求值注入
+    （合同带 close_when 时必填）。可选输入决定动作面：command
+    出销行/关单动作、scan 出 A 级/B 级/直关动作、ref 出
+    work_block 与 open_linked_prs；皆无时 actions 为空只出判读
+    面。返回 {actions, verdicts 待关判据全集, contract_close
+    求值＋PR 一维, proposals/proposal_stats, work_block,
+    open_linked_by_ref 未合关联 PR 短称}，判读同源不另算。"""
     rows = list(board or ())
     archived = list(archived_rows or ())
     verdicts = _verdicts(facts, rows, archived)
