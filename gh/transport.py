@@ -626,6 +626,10 @@ def request_raw(method, path, body=None, headers=None, auth=None,
         req_headers["Content-Type"] = "application/json"
     request = urllib.request.Request(url, data=data, method=method,
                                      headers=req_headers)
+    # 池标签在发请求时按实际施加的凭据一次绑定：响应到达时
+    # 进程/线程的 ambient auth 可能已被并发切换（文员双凭据
+    # 会话），记录时再推断会把读数归到另一把凭据的池（ops#807）。
+    bound_label = auth_label or _auth_label(auth)
     _apply_auth(request, auth)
     try:
         with _opener(redirect).open(request, timeout=timeout) as resp:
@@ -633,7 +637,7 @@ def request_raw(method, path, body=None, headers=None, auth=None,
             if isinstance(payload, str):
                 payload = payload.encode()
             record_response(method, url, getattr(resp, "headers", None),
-                            auth_label=auth_label, status=resp.status,
+                            auth_label=bound_label, status=resp.status,
                             auth_raw=auth,
                             message=response_message(payload))
             out_headers = dict(getattr(resp, "headers", None) or {})
@@ -650,7 +654,7 @@ def request_raw(method, path, body=None, headers=None, auth=None,
         if isinstance(payload, str):
             payload = payload.encode()
         record_response(method, url, getattr(e, "headers", None),
-                        auth_label=auth_label, status=e.code, auth_raw=auth,
+                        auth_label=bound_label, status=e.code, auth_raw=auth,
                         message=response_message(payload))
         if e.code == 304 and cached:
             return cached[1], dict(cached[2]), cached[3]

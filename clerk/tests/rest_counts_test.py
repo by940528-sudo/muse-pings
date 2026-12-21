@@ -473,6 +473,128 @@ class BatchPublishTest(unittest.TestCase):
         self.assertEqual(len(calls), 1)
 
 
+class RequestTimePoolBindingTest(unittest.TestCase):
+    """ops#807：读数的池标签绑定在发请求时实际施加的凭据上。
+
+    文员会话双凭据并行：请求在飞期间 ambient auth 被并发切换
+    时，响应读数不得改归另一个池；graphql 读数不得标成 core。
+    发射文档只补 source，readings 的 pool/resource 原样保留。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(os.environ, {
+            "TEAM_REST_COUNT_FILE": os.path.join(self.tmp.name, "c.json"),
+            "TEAM_AUTH": "env:GH_BOARD_TOKEN",
+            "GH_BOARD_TOKEN": "dummy-board",
+            "CLERK_GH_TOKEN": "dummy-clerk"})
+        self.env.start()
+        transport.set_thread_auth(None)
+        transport._reset_counts_for_test()
+        self.reset = int(time.time()) + 3600
+
+    def tearDown(self):
+        transport.set_thread_auth(None)
+        self.env.stop()
+        self.tmp.cleanup()
+        transport._reset_counts_for_test()
+
+    def _h(self, used, resource="core"):
+        h = headers(used, 5000 - used, self.reset)
+        h["x-ratelimit-resource"] = resource
+        h["x-ratelimit-limit"] = "5000"
+        return h
+
+    def test_dual_credential_session_readings_stay_separated(self):
+        test = self
+
+        class FakeResp:
+            def __init__(self, hdrs):
+                self.status = 200
+                self.headers = hdrs
+
+            def read(self):
+                return b'{"ok": true}'
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        class FakeOpener:
+            def open(self, request, timeout=None):
+                url = request.full_url
+                if url.endswith("/issues/1"):
+                    # 请求在飞期间 ambient 被并发切换成文员凭据：
+                    # 本响应由写板凭据产生，标签不得随之改归。
+                    os.environ["TEAM_AUTH"] = "env:CLERK_GH_TOKEN"
+                    return FakeResp(test._h(55))
+                if url.endswith("/graphql"):
+                    return FakeResp(test._h(66, "graphql"))
+                return FakeResp(test._h(351))
+
+        with mock.patch("urllib.request.build_opener",
+                        return_value=FakeOpener()):
+            status, _h, _p = transport.request_raw(
+                "GET", f"{API}/repos/o/r/issues/1")
+            self.assertEqual(status, 200)
+            os.environ["TEAM_AUTH"] = "env:GH_BOARD_TOKEN"
+            old = transport.set_thread_auth("env:CLERK_GH_TOKEN")
+            try:
+                transport.request_raw(
+                    "GET", f"{API}/repos/o/r/issues/2")
+                transport.request_raw(
+                    "POST", f"{API}/graphql",
+                    {"query": "query { viewer { login } }"})
+            finally:
+                transport.set_thread_auth(old)
+        snap = transport.snapshot_counts()
+        by_key = {(r["pool"], r["resource"]): r["used"]
+                  for r in snap["readings"]}
+        self.assertEqual(by_key, {("actions-token", "core"): 55,
+                                  ("clerk-pat", "core"): 351,
+                                  ("clerk-pat", "graphql"): 66})
+        self.assertTrue(any(k.startswith("actions-token|")
+                            for k in snap["buckets"]))
+        self.assertTrue(any(k.startswith("clerk-pat|")
+                            for k in snap["buckets"]))
+        # 发射文档不覆盖 reading 自带 pool/resource
+        import reconciler
+        with tempfile.TemporaryDirectory() as root:
+            doc = reconciler.emit_rest_counts(
+                root, "schedule", "dry-run", self.reset, full_scan=False)
+        doc_by_key = {(r["pool"], r["resource"]): r["used"]
+                      for r in doc["readings"]}
+        self.assertEqual(doc_by_key, by_key)
+        self.assertTrue(all(r["source"] == "clerk"
+                            for r in doc["readings"]))
+
+
+class StoreIssueApiAuthTest(unittest.TestCase):
+    """ops#807：RestBackend 的 issue 侧切换走线程级，不改进程
+    环境——进程环境切换会串改并发请求的凭据与读数标签。"""
+
+    def test_issue_api_thread_switch_leaves_process_env(self):
+        seen = {}
+
+        def fake_call_api(method, repo, path, body=None):
+            seen["label"] = transport._auth_label()
+            seen["env"] = os.environ.get("TEAM_AUTH")
+            return 200, {}
+
+        with mock.patch.dict(os.environ, {
+                "TEAM_AUTH": "env:GH_BOARD_TOKEN",
+                "CLERK_GH_TOKEN": "dummy-clerk"}):
+            transport.set_thread_auth(None)
+            with mock.patch.object(transport, "call_api", fake_call_api):
+                status, _ = store.RestBackend()._issue_api(
+                    "GET", "o/r", "issues/1")
+            self.assertEqual(status, 200)
+            self.assertEqual(seen, {"label": "clerk-pat",
+                                    "env": "env:GH_BOARD_TOKEN"})
+            self.assertEqual(transport._auth_label(), "actions-token")
+
+
 class PoolReadingsTest(unittest.TestCase):
     """ops#679：读数按凭据池/resource 分开，窗内包络单调。"""
 
