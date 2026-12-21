@@ -461,6 +461,25 @@ class ReworkB5ScanTest(unittest.TestCase):
                             first2["patch_body"]["number"])
 
 
+    def test_stale_issue_patched_before_rotation_queue(self):
+        # ops#799 复盘（板行 6134）：超 stale 阈值的单状态块优先补，
+        # 不被轮转+上限排到队尾。12 候选、队尾一张最旧，须入选。
+        import datetime
+        rows = [row(1000 + i, owner="bai6", ref=f"ops#{100 + i}",
+                    kind="work") for i in range(12)]
+        def iso(epoch):
+            return datetime.datetime.fromtimestamp(
+                epoch, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        issues = [{"number": 100 + i, "title": "t", "body": "正文\n",
+                   "updated_at": iso(NOW - 60)} for i in range(12)]
+        issues[-1]["updated_at"] = iso(NOW - 3 * 3600)
+        snap = {"muse-ops": {"open_prs": [], "open_issues": issues}}
+        acts = clerk_mod.reconcile_bookkeep_scan(self._ev(snap), rows, NOW)
+        patches = [a for a in acts if a["kind"] == "status-block"]
+        self.assertEqual(len(patches), clerk_mod.BOOKKEEP_PER_RUN)
+        self.assertEqual(patches[0]["patch_body"]["number"], 111)
+
+
 class ReworkSuggestionsTest(unittest.TestCase):
     """S1 影子按仓分文件；S2 PR 开出不预估行号指针。"""
 

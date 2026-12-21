@@ -74,15 +74,38 @@ def light_verdict_body(repo, number, sampled):
 _BOARD_SITUATION_RE = re.compile(r"\s*〔板况：[^〕]*〕\s*$")
 
 
+def _situation_clean(text, limit=48):
+    """板况段内嵌文本清洗：去会破状态块解析的分隔符并截断。"""
+    t = re.sub(r"[\s｜|〕]+", " ", str(text or "")).strip()
+    return t[:limit] + ("…" if len(t) > limit else "")
+
+
 def board_situation(rows_for_ref):
-    """板行集合 -> 板况短语：未完行优先（id 升序）逐行「owner state」，
-    全 done 写「已 done」；无行返回空串。展示值由活板同一事实派生
-    （EXP-0012），不抄人工叙事。"""
+    """板行集合 -> 板况短语：未完行优先（id 升序）逐行
+    「owner state[·等#前置][·下一步：…]」，全 done 写「已 done」；
+    无行返回空串。展示值由活板同一事实派生（EXP-0012），不抄人工
+    叙事。等谁与下一步必须上单面（ops#799 复盘，板行 6134）：只写
+    owner/state 时，被 blocked_by 卡住的 pool ready 与可认领行在单
+    面无区别、doing 的进度/next 也不回写，单面静默被误读为停滞；
+    下一步只取首个未完行有值者，防多行拼接爆长。"""
     rows = sorted(rows_for_ref or [], key=lambda r: r["id"])
     live = [r for r in rows if r.get("state") != "done"]
     if live:
-        return "、".join(f"{r.get('owner') or '?'} {r.get('state') or '?'}"
-                         for r in live)
+        parts = []
+        for r in live:
+            part = f"{r.get('owner') or '?'} {r.get('state') or '?'}"
+            waits = []
+            for b in r.get("blocked_by") or []:
+                waits.append(f"#{b}" if str(b).isdigit()
+                             else _situation_clean(b, 24))
+            if waits:
+                part += "·等" + ",".join(waits)
+            parts.append(part)
+        nxt = next((_situation_clean(r.get("next")) for r in live
+                    if _situation_clean(r.get("next"))), "")
+        if nxt:
+            parts[0] += f"·下一步：{nxt}"
+        return "、".join(parts)
     return "已 done" if rows else ""
 
 
