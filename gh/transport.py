@@ -10,6 +10,7 @@ env:<变量名>，后两形态以 Bearer 发送。
 download(url) -> bytes（签名地址、无凭据不入账）；call/call_api/
 call_root/call_graphql -> (status, data)；get_sha/put_contents/
 delete_contents；ledger_file/ensure_ledger_file/snapshot_counts/
+probe_core_reading/single_doc_readings/
 peek_stamp_delta/commit_stamp_delta/last_rate_signal/
 last_response_remaining/route_bucket/record_response/set_thread_auth。
 HTTP 错误照常返回并入账，网络层失败抛异常（_request 形态回
@@ -485,12 +486,68 @@ def snapshot_counts():
                 # 按池/resource 分开的读数包络（ops#679），每条
                 # 带 pool/resource/used/remaining/reset/limit/at；
                 # 发射端补 source 即成单一口径读数序列。
+                # 包络只作进程内观测：同池同 resource 的响应头
+                # 仍可来自不同端点族、报不同 used/reset，整包
+                # 不是单一桶序列，禁止整包写进机器文档；文档
+                # readings 只许 probe_core_reading 的单条读数。
                 "readings": [dict(v) for _k, v in sorted(
                     (_PROC.get("readings") or {}).items())],
                 # 增量所属区间（ops#488 板行 3679）：采集侧按区间
                 # 分摊归窗，不按落戳/快照时刻整段归窗。
                 "interval_start": _PROC.get("first_at"),
                 "interval_end": _PROC.get("last_at")}
+
+
+def probe_core_reading(pool, source, auth=None, auth_label=None):
+    """机器文档的唯一读数通道：以文档 pool 对应凭据直读
+    GET /rate_limit 一次（该端点不计 core 额度），只取 core
+    段，返回单条 reading dict；失败或形态不合回 None，发射端
+    据此发空 readings，不许回退响应头包络。
+
+    为什么不用响应头包络：同一凭据、同一 resource=core 的
+    响应头按端点族分成两套 used/reset（实测 pulls/contents/
+    commits 一套、issues/comments/git/trees 另一套），包络按
+    (pool, resource) 合并后天然是双重置链，与 /rate_limit
+    直读的单链不一致。固定凭据＋固定观测通道才是一个桶的
+    读数。pool/source/auth 由发射端明示，不靠环境推断。"""
+    try:
+        status, _headers, payload = request_raw(
+            "GET", "/rate_limit", auth=auth,
+            auth_label=auth_label or pool, timeout=30)
+        if status != 200:
+            return None
+        data = json.loads(payload.decode())
+        core = (data.get("resources") or {}).get("core") or {}
+        vals = (core.get("used"), core.get("remaining"),
+                core.get("reset"), core.get("limit"))
+        if not all(isinstance(v, int) and not isinstance(v, bool)
+                   for v in vals):
+            return None
+        used, rem, reset, limit = vals
+        return {"pool": pool, "resource": "core", "used": used,
+                "remaining": rem, "reset": reset, "limit": limit,
+                "at": int(time.time()), "source": source,
+                "channel": "rate_limit"}
+    except Exception:
+        return None
+
+
+def single_doc_readings(probe, pool, source):
+    """文档 readings 契约门：只许 probe 单读数入档，且 pool/
+    resource/source/channel 须与文档声明一致；不合或无 probe
+    一律回空列表（集合只许变小，不回退包络）。
+    返回 (readings, probe_status)。"""
+    if not isinstance(probe, dict):
+        return [], "missing"
+    if (probe.get("pool") != pool
+            or probe.get("resource") != "core"
+            or probe.get("source") != source
+            or probe.get("channel") != "rate_limit"
+            or probe.get("used") is None
+            or probe.get("reset") is None
+            or probe.get("at") is None):
+        return [], "rejected"
+    return [dict(probe)], "ok"
 
 
 def peek_stamp_delta():
