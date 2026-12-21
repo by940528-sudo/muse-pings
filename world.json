@@ -222,18 +222,18 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "bai1/bai1-20261221-1353",
+   "holder": "",
    "id": 6107,
    "kind": "review",
-   "lease_until": 1797833168,
+   "lease_until": 0,
    "meta": "claimed_at=1797828886;dispatched=1797829009;obligation=feba6b4f205f;obligation_head=476e7a801eb188a49beea376a13eeff68a217859;origin=sw%2312;presentation=expanded;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F6107.json;progress_at=1797829568;progress_done=4;progress_stage=%E6%94%B6%E5%B0%BE;progress_total=4",
    "next": "verdict已发维护人行6115已落，done收口",
    "owner": "bai1",
    "ref": "sw#12",
    "src": "derive-review-sw-12",
-   "state": "doing",
+   "state": "done",
    "title": "[审] sw#12 派生评审认领",
-   "updated": 1797829568,
+   "updated": 1797829578,
    "wo": ""
   },
   {
@@ -244,15 +244,15 @@
    "holder": "bai7/bai7-20261221-1259",
    "id": 6108,
    "kind": "review",
-   "lease_until": 1797833015,
-   "meta": "created_at=1797828893;dispatched=1797829250;excluded=bai13;idem=a025f3522670fec8;origin=sw%2312;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F6108.json;progress_at=1797829415;progress_done=0;progress_stage=%E6%8E%A5%E5%AE%A1;progress_total=4",
-   "next": "留接审帖后整包比对新头两边承接",
+   "lease_until": 1797833226,
+   "meta": "created_at=1797828893;dispatched=1797829250;excluded=bai13;idem=a025f3522670fec8;origin=sw%2312;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F6108.json;progress_at=1797829626;progress_done=3;progress_stage=%E5%AE%A1%E6%9F%A5;progress_total=4",
+   "next": "发verdict后done，合入归维护人行6109",
    "owner": "bai7",
    "ref": "sw#12",
    "src": "",
    "state": "doing",
    "title": "[复核][SW2.5链1/5] sw#12冲突解消新头cb4fd915：mapping v1.2两边承接（v1.1 org props/id/alias/威力表＋枚举闭合/机读段/三态约束，旧verdict@d5abd869失效）ops#798",
-   "updated": 1797829415,
+   "updated": 1797829626,
    "wo": ""
   },
   {
@@ -1592,10 +1592,9 @@
    "wo": ""
   }
  ],
- "content_hash": "bd72d9a9ce47d1d2a0d8a238c513f920d840cadf3cc108b31a6fd0dbf6200c85",
+ "content_hash": "3544feb7fcef8e6d2603ebec090619289d52090e79865341a85454422fa27d54",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#346 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -1703,11 +1702,6 @@
      "type": "board"
     },
     {
-     "ref": "#6107",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#6108",
      "state": "doing",
      "type": "board"
@@ -1747,8 +1741,8 @@
   },
   "metrics": {
    "by_kind": {
+    "re-review": 1,
     "review": 1,
-    "rework": 1,
     "unblock": 2,
     "work": 12
    },
@@ -1761,10 +1755,10 @@
     "bai12": 2,
     "bai13": 2,
     "bai3": 1,
-    "bai7": 1
+    "bai7": 2
    },
    "obligations": 16,
-   "pool": 0,
+   "pool": 1,
    "proposals": {},
    "suspended": 4
   },
@@ -1774,7 +1768,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "a037713be48f9e495bf7fd7016062175cc8d53f23fe09098e4ed4d4690864026",
+ "derive_hash": "1694d03eeeb69b0fcc862936c7fe610ed78a0827f84833cec1f5a44ac2d5da31",
  "derive_state": {
   "1111bf0d85a5": {
    "absent": 0,
@@ -1800,7 +1794,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "24d0fcca17cc": {
    "absent": 0,
@@ -1826,33 +1820,7 @@
     }
    },
    "shown": true,
-   "streak": 27
-  },
-  "3971099fafea": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai3",
-    "command": "按打回意见返工推新头",
-    "created_at": 1797828423.0,
-    "cycle": "",
-    "evidence": "verdict changes by bai15",
-    "excluded": [],
-    "head_pushed_at": 1797827915.0,
-    "head_sha": "0119618eeee3fc35cf0a367f4992d337d8961bf5",
-    "id": "3971099fafea",
-    "kind": "rework",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/346",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#346",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 7
+   "streak": 28
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -1878,7 +1846,7 @@
     }
    },
    "shown": true,
-   "streak": 502
+   "streak": 503
   },
   "6a51ee3d9e06": {
    "absent": 0,
@@ -1904,7 +1872,7 @@
     }
    },
    "shown": true,
-   "streak": 41
+   "streak": 42
   },
   "729cc34b06e9": {
    "absent": 0,
@@ -1930,7 +1898,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "7bb7bbf57187": {
    "absent": 0,
@@ -1978,7 +1946,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "7fec2a923d03": {
    "absent": 0,
@@ -2004,7 +1972,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "82036f47011b": {
    "absent": 0,
@@ -2030,7 +1998,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "92fbc9ff45c6": {
    "absent": 0,
@@ -2078,7 +2046,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "934ba04cee1f": {
    "absent": 0,
@@ -2109,8 +2077,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "abba412178e6": {
    "absent": 0,
@@ -2136,36 +2104,7 @@
     }
    },
    "shown": true,
-   "streak": 109
-  },
-  "ad32233f1348": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai1",
-    "claimed_row": 6107,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1797825807.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 6107，owner=bai1），已撤池",
-    "excluded": [
-     "bai13"
-    ],
-    "head_pushed_at": 1797828764.0,
-    "head_sha": "cb4fd915002b1016f1f75cce884bd09c3be802e0",
-    "id": "ad32233f1348",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/12",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/sword-world-2-5#12",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 2
+   "streak": 110
   },
   "c0dac815ba4a": {
    "absent": 0,
@@ -2191,7 +2130,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "c207d998c58c": {
    "absent": 0,
@@ -2217,7 +2156,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "cd29c6f19389": {
    "absent": 0,
@@ -2243,7 +2182,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "ed6d84a03ad3": {
    "absent": 0,
@@ -2265,13 +2204,13 @@
     "pool": true,
     "presentation": "targeted",
     "presented_to": [
+     "bai1",
      "bai4",
      "bai5",
      "bai6",
      "bai8",
      "bai9",
-     "bai11",
-     "bai14"
+     "bai11"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -2281,8 +2220,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "eec4522b123e": {
    "absent": 0,
@@ -2291,7 +2230,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797828909.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 6109、板行 6115；最老已等 10 分钟",
+    "evidence": "卡住 2 件：板行 6109、板行 6115；最老已等 11 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2308,7 +2247,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "facts": {
@@ -55256,6 +55195,16 @@
     ],
     "checks": [
      {
+      "at": "2026-12-21T05:06:35Z",
+      "conclusion": "",
+      "head_sha": "f59b478cfbb9dc5bb06d7060a39aa318f05f8657",
+      "id": 156550057365,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50732585212/job/156550057365"
+     },
+     {
       "at": "2026-12-21T05:06:04Z",
       "conclusion": "success",
       "head_sha": "f59b478cfbb9dc5bb06d7060a39aa318f05f8657",
@@ -55266,13 +55215,13 @@
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50732585198/job/156549679183"
      },
      {
-      "at": "2026-12-21T05:05:20Z",
-      "conclusion": "",
+      "at": "2026-12-21T05:06:29Z",
+      "conclusion": "success",
       "head_sha": "f59b478cfbb9dc5bb06d7060a39aa318f05f8657",
       "id": 156549567552,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/50732530630/job/156549567552"
      },
      {
@@ -55304,7 +55253,7 @@
     "head_pushed_at": "2026-12-21T05:04:55Z",
     "head_pusher": "bai3",
     "head_sha": "f59b478cfbb9dc5bb06d7060a39aa318f05f8657",
-    "mergeable": "unknown",
+    "mergeable": "unstable",
     "mergeable_since": "2026-12-21T05:05:25Z",
     "merged_at": "",
     "number": 346,
@@ -67988,12 +67937,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797829563,
+  "as_of": 1797829613,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797829563,
- "generated_at_iso": "2026-12-21T05:06:03Z",
+ "generated_at": 1797829613,
+ "generated_at_iso": "2026-12-21T05:06:53Z",
  "heartbeats": {
   "bai0": {
    "at": 1797827814,
@@ -68073,11 +68022,11 @@
    "used_pct": 27
   },
   "bai15": {
-   "at": 1797828684,
+   "at": 1797829585,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4251,
+   "quota_rem": 3998,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v118",
@@ -68175,11 +68124,11 @@
  "rest": {
   "by_kind": {
    "check-runs": 2,
-   "comments": 3,
-   "commits": 3,
+   "comments": 2,
+   "commits": 2,
    "contents": 8,
    "issues": 7,
-   "pulls": 35
+   "pulls": 33
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
@@ -68188,27 +68137,26 @@
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 40,
    "by940528-sudo/muse-trpg": 2,
-   "by940528-sudo/sword-world-2-5": 7
+   "by940528-sudo/sword-world-2-5": 3
   },
   "by_status": {
-   "200": 51,
+   "200": 47,
    "403": 1,
    "404": 6
   },
   "changed": {
    "issues": 0,
-   "prs": 3
+   "prs": 2
   },
-  "elapsed_ms": 19647,
+  "elapsed_ms": 21860,
   "errors": 0,
-  "total": 58
+  "total": 54
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
    "clerk-pat|GET commits/{sha}/check-runs@sword-world-2-5": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 2,
-   "clerk-pat|GET commits/{sha}@sword-world-2-5": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
@@ -68217,7 +68165,6 @@
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@sword-world-2-5": 1,
    "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
-   "clerk-pat|GET issues/{n}/comments@sword-world-2-5": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
@@ -68226,31 +68173,29 @@
    "clerk-pat|GET issues@muse-trpg": 1,
    "clerk-pat|GET issues@sword-world-2-5": 1,
    "clerk-pat|GET pulls/{n}/files@muse-pings": 31,
-   "clerk-pat|GET pulls/{n}/files@sword-world-2-5": 1,
-   "clerk-pat|GET pulls/{n}@muse-pings": 2,
-   "clerk-pat|GET pulls/{n}@sword-world-2-5": 1
+   "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797829583.379614,
-  "interval_start": 1797829564.1640732,
-  "last_remaining": 4269,
+  "interval_end": 1797829635.225034,
+  "interval_start": 1797829613.8137364,
+  "last_remaining": 4255,
   "last_reset": 1797830114,
-  "last_used": 731,
+  "last_used": 745,
   "readings": [
    {
-    "at": 1797829583,
-    "dropped_low": 15,
+    "at": 1797829634,
+    "dropped_low": 13,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 3999,
+    "remaining": 3951,
     "reset": 1797830999,
     "resource": "core",
-    "used": 1001
+    "used": 1049
    }
   ],
-  "total": 58
+  "total": 54
  },
- "snapshot_id": "world@1797829563#bd72d9a9ce47",
+ "snapshot_id": "world@1797829613#3544feb7fcef",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
