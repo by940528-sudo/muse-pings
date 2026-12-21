@@ -436,6 +436,7 @@ def cli_command(me, argv, vals, is_pr, read_state, store_obj,
     applier.main_only_ids = {r["id"] for r in rows if branch == "board"
                              and f"board/{r['id']}.tsv" not in shas}
     applier.main_won_ids, applier.main_shas = set(main_won), dict(main_shas)
+    applier.main_copy_shas = dict(main_shas)  # schema 面 main_shas 为全量（5981）
     actions, result = apply_command(cmd, rows, shas, now_ts, stamps,
                                     applier=applier)
     for a in actions:

@@ -59,7 +59,8 @@ def _machine_board_snapshot(repo_root, board_dir, rows, arch_rows,
     面），规划与落写同吃合并行、shas 配写目标树；分支缺席
     原样 main，unknown 由调用方 live fail-closed。"""
     snap = {"rows": rows, "shas": {}, "write_branch": "main",
-            "main_only_ids": set(), "main_won_ids": set(), "main_shas": {}}
+            "main_only_ids": set(), "main_won_ids": set(), "main_shas": {},
+            "main_copy_shas": {}, "stale_copies": {}}
     if os.path.basename(os.path.abspath(board_dir)) != "board" \
             or not os.path.exists(os.path.join(repo_root, ".git")):
         return snap
@@ -764,6 +765,15 @@ def main(argv=None):
         board_branch=board_snap["write_branch"])
     applier.archived_ids = archiveio.archived_ids_branch(repo_root, fetch=True); applier.main_only_ids = board_snap["main_only_ids"]
     applier.main_won_ids, applier.main_shas = board_snap.get("main_won_ids") or set(), board_snap.get("main_shas") or {}
+    applier.main_copy_shas = board_snap.get("main_copy_shas") or {}
+    # 存量清扫（5981）：双面已归档旧副本（archive 正本
+    # gen/updated 不低于副本）整批删，失败下轮重算重试；
+    # 规划行已墓碑剔除，清扫不影响本轮动作。
+    swept, sweep_failed = applier.sweep_stale_copies(
+        board_snap.get("stale_copies"))
+    if swept or sweep_failed:
+        log(f"已归档旧副本清扫：deleted={swept} "
+            f"failed={sweep_failed}")
     result = applier.apply(kept, rows, shas, now)
     log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "
         f"failed={result['failed']} "

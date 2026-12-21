@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """活板迁孤儿分支第二步 2b 机器面断言：写目标随 board 分支
 在/缺席、unknown fail-closed、main 独有行物化/归档、巡查
-提交只碰触碰路径、FakeBackend 分支维度。断言钉行为不钉
+提交只碰触碰路径、FakeBackend 分支维度；5981 已归档旧
+副本双面清扫与归档同批删 main 副本。断言钉行为不钉
 形状。"""
 import os
 import subprocess
@@ -318,3 +319,101 @@ class FakeBackendBranchTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class StaleArchiveCopiesTest(unittest.TestCase):
+    """5981（5978 裁定）：已归档行旧副本物理清理判据与
+    归档同批删双面、存量清扫。"""
+
+    def test_stale_copies_judgement(self):
+        arch = {1: row(1, state="done", gen=2, updated=200),
+                2: row(2, state="done", gen=2, updated=200),
+                3: row(3, state="done", gen=2, updated=200),
+                4: row(4, state="done", gen=2, updated=200)}
+        face = [row(1, state="ready", gen=1, updated=100),   # gen 倒挂
+                row(2, state="done", gen=2, updated=200),    # 同 gen 同刻
+                row(3, state="doing", gen=3, updated=300),   # 重开保留
+                row(4, state="done", gen=3, updated=300),    # 新于正本保留
+                row(5, state="ready", gen=1, updated=100)]   # 未归档保留
+        shas = {f"board/{i}.tsv": f"sha{i}" for i in range(1, 6)}
+        got = boardio.stale_archive_copies(face, shas, arch)
+        self.assertEqual([i for i, _p, _s in got], [1, 2])
+        # 无 sha 不列（CAS 无据不删）
+        self.assertEqual(
+            boardio.stale_archive_copies(face, {}, arch), [])
+
+    def test_machine_snapshot_stale_copies_both_faces(self):
+        tmp = make_repo()
+        main_rows = schema.load_board_dir(os.path.join(tmp, "board"))
+        main_shas = {f"board/{r['id']}.tsv": store.blob_sha(
+            schema.dump_row(r)) for r in main_rows}
+        arch = {1: row(1, state="done", gen=2, updated=200),
+                2: row(2, state="done", gen=2, updated=200)}
+        snap = boardio.machine_snapshot(
+            tmp, main_rows, main_shas, {1, 2}, [],
+            archived_rows=arch)
+        self.assertEqual(
+            [i for i, _p, _s in snap["stale_copies"]["main"]],
+            [1, 2])
+        self.assertEqual(
+            [i for i, _p, _s in snap["stale_copies"]["board"]],
+            [1])
+        self.assertEqual(set(snap["main_copy_shas"]),
+                         {"board/1.tsv", "board/2.tsv"})
+        self.assertEqual([r["id"] for r in snap["rows"]], [3])  # 墓碑剔除不复活
+
+    def test_archive_batch_deletes_main_copy_same_round(self):
+        done = row(2, state="done", gen=2, updated=200)
+        stale_main = schema.dump_row(row(2, state="ready", gen=1))
+        backend = store.FakeBackend(files={
+            "board/2.tsv": stale_main,
+            "board:board/2.tsv": schema.dump_row(done)})
+        ap = apply_mod.ActionApplier(store.Store(backend),
+                                     board_branch="board")
+        ap.main_copy_shas = {"board/2.tsv": store.blob_sha(stale_main)}
+        shas = {"board/2.tsv": store.blob_sha(schema.dump_row(done))}
+        result = ap.apply([{"writes": True, "archive": 2}],
+                          [done], shas, now=100)
+        self.assertEqual(result["archived"], [2], result)
+        self.assertIn("archive:board-archive/2.tsv", backend.files)
+        self.assertNotIn("board:board/2.tsv", backend.files)
+        self.assertNotIn("board/2.tsv", backend.files)  # main 同批删
+
+    def test_archive_main_only_deletes_main_original(self):
+        done = row(2, state="done", gen=2, updated=200)
+        backend = store.FakeBackend(files={
+            "board/2.tsv": schema.dump_row(done)})
+        ap = apply_mod.ActionApplier(store.Store(backend),
+                                     board_branch="board")
+        ap.main_only_ids = {2}
+        ap.main_copy_shas = {"board/2.tsv": store.blob_sha(
+            schema.dump_row(done))}
+        result = ap.apply([{"writes": True, "archive": 2}],
+                          [done], {}, now=100)
+        self.assertEqual(result["archived"], [2], result)
+        self.assertIn("archive:board-archive/2.tsv", backend.files)
+        self.assertNotIn("board/2.tsv", backend.files)
+
+    def test_sweep_deletes_both_faces_cas_guarded(self):
+        backend = store.FakeBackend(files={
+            "board/1.tsv": "old-main",
+            "board:board/1.tsv": "old-board",
+            "board/9.tsv": "live"})
+        ap = apply_mod.ActionApplier(store.Store(backend),
+                                     board_branch="board")
+        stale = {"main": [(1, "board/1.tsv",
+                           store.blob_sha("old-main"))],
+                 "board": [(1, "board/1.tsv",
+                            store.blob_sha("old-board"))]}
+        deleted, failed = ap.sweep_stale_copies(stale)
+        self.assertEqual(sorted(deleted),
+                         [("board", 1), ("main", 1)])
+        self.assertEqual(failed, [])
+        self.assertNotIn("board/1.tsv", backend.files)
+        self.assertNotIn("board:board/1.tsv", backend.files)
+        self.assertIn("board/9.tsv", backend.files)
+        # CAS 不符：不删、失败披露（下轮重算重试）
+        deleted, failed = ap.sweep_stale_copies(
+            {"main": [(9, "board/9.tsv", "wrong-sha")]})
+        self.assertEqual(deleted, [])
+        self.assertEqual(failed, [(9, "stale-copy-cleanup-failed")])
+        self.assertIn("board/9.tsv", backend.files)

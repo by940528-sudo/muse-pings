@@ -232,6 +232,7 @@ class ActionApplier:
         # 写目标必须明示 board/main（缺省 unknown fail-closed）
         self.board_branch, self.main_only_ids = board_branch, set()
         self.main_won_ids, self.main_shas = set(), {}  # main CAS 面
+        self.main_copy_shas = {}  # main 面全部 board 文件 sha（5981 归档删 main 副本）
         self.simulate_file_deletes = False  # 影子模式置 True：delete_file 只记账不真删
 
     @property
@@ -307,6 +308,63 @@ class ActionApplier:
             failed_detail.extend((i, "archive-copy-cleanup-failed")
                                  for i in copy_ids)
 
+    def _delete_face_copies(self, branch, items, msg):
+        """整批删一面旧副本 items=[(id, path, sha)]，expect
+        sha CAS 一次 publish。返回失败 [(id, 原因)]，成功
+        空表。删除失败不回滚已归档正本：存量清扫下轮凭
+        boardio.stale_archive_copies 重算重试（可重入，
+        EXP-0013 批外幂等尾步）。"""
+        items = list(dict.fromkeys(items))
+        if not items:
+            return []
+        entries = [(path, None) for _i, path, _sha in items]
+        expect = {path: sha for _i, path, sha in items}
+        try:
+            self.store.publish(
+                lambda: (entries, expect, [i for i, _p, _s in items]),
+                msg, branch=branch, retries=2,
+                on_retry=lambda *a: None)
+            return []
+        except store.WriteError:
+            return [(i, "stale-copy-cleanup-failed")
+                    for i, _p, _s in items]
+
+    def sweep_stale_copies(self, stale_copies, msg=None):
+        """存量清扫（5981）：删双面已归档旧副本（清单由
+        boardio.machine_snapshot 按 archive 正本 gen/updated
+        不低于副本算出）。返回 (已删 [(branch,id)], 失败
+        [(id,原因)])；逐面整批一次 publish，不逐文件。"""
+        deleted, failed = [], []
+        for branch in sorted(stale_copies or {}):
+            items = stale_copies[branch]
+            if not items:
+                continue
+            bad = self._delete_face_copies(
+                branch, items,
+                msg or f"{COMMIT_PREFIX} sweep archived stale copies")
+            bad_ids = {i for i, _r in bad}
+            deleted.extend((branch, i) for i, _p, _s in items
+                           if i not in bad_ids)
+            failed.extend(bad)
+        return deleted, failed
+
+    def _delete_main_copies(self, ids, msg):
+        """归档同批删 main 面副本（5981）：写目标为 board
+        时 board 删除只落 board 面，main 旧副本须同批删，
+        不再靠墓碑过滤长期留存；main_only 行同理（此前只
+        落 archive 副本、main 原件永留）。无 main 副本 sha
+        的行跳过（存量清扫兜底）。"""
+        if self.board_branch != "board":
+            return []
+        items = [(i, f"{self.board_dir_name}/{i}.tsv",
+                  self.main_copy_shas[f"{self.board_dir_name}/{i}.tsv"])
+                 for i in ids
+                 if self.main_copy_shas.get(
+                     f"{self.board_dir_name}/{i}.tsv")]
+        return [(i, "archive-main-copy-cleanup-failed")
+                for i, _r in self._delete_face_copies(
+                    "main", items, msg)]
+
     def _archive_batch(self, batch_rows, shas):
         """整批归档（板行 3354）：经 store.publish 整批一次落盘，
         entries 以快照行内容＋snapshot sha 核对；撞 409 时 plan
@@ -319,7 +377,7 @@ class ActionApplier:
             sha = shas.get(f"{self.board_dir_name}/{r['id']}.tsv")
             if not sha and r["id"] not in self.main_only_ids:
                 failed_detail.append((r["id"], "archive-no-snapshot-sha"))
-            else:  # main 独有行只落副本，main 原件靠墓碑过滤
+            else:  # main 独有行落副本，main 原件同批删（5981）
                 pending.append((r, sha, r["id"] in self.main_only_ids))
         pending = [x for x in pending if self._main_cas_ok(x[0]["id"]) or
                    failed_detail.append((x[0]["id"], "archive-main-cas-mismatch"))]
@@ -383,6 +441,10 @@ class ActionApplier:
             else:
                 cleanup_stale()
             return [], failed_detail
+        # board 面删除已落地：同批删 main 面旧副本（5981），
+        # 失败只出声进 failed_detail，存量清扫下轮重试，
+        # 不报全批失败、不回滚 archive 正本。
+        failed_detail.extend(self._delete_main_copies(ok_ids, msg))
         # 删除已落地：终同步失败只出声，不报全批失败。
         sync = [(f"{self.archive_dir_name}/{r['id']}.tsv", teamlib.dump_row(r))
                 for r, _s, _m in state["pending"]]
@@ -445,7 +507,13 @@ class ActionApplier:
             self.store.transact(
                 plan, f"{COMMIT_PREFIX} archive #{row['id']}",
                 retries=2, on_retry=lambda *a: None)
-            return True, None
+            # 同批删 main 面旧副本（5981，含 main_only 原件）；
+            # 失败不推翻已归档，原因随成功返回由调用方披露，
+            # 存量清扫下轮重试。
+            bad = self._delete_main_copies(
+                [row["id"]],
+                f"{COMMIT_PREFIX} archive #{row['id']}")
+            return True, (bad[0][1] if bad else None)
         except store.WriteError as e:
             if e.detail == "archive-reread-failed":
                 return False, e.detail  # 可能已并发归档，副本不清
@@ -705,6 +773,8 @@ class ActionApplier:
             ctx.failed.append(a["archive"])
             return
         ok, fail_st = self._archive_one(row, ctx.shas)
+        if ok and fail_st is not None:
+            ctx.failed_detail.append((row["id"], fail_st))
         if ok:
             ctx.rows.remove(row)
             del ctx.by_id[row["id"]]

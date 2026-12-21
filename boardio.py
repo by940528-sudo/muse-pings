@@ -58,6 +58,33 @@ def _archived_candidate_rows(clone, main_rows, orphan_rows,
         clone, ids=cand)}
 
 
+def stale_archive_copies(face_rows, face_shas, archived_rows):
+    """一面（main/board）上可物理删除的已归档旧副本
+    [(id, path, sha)]（板行 5981，5978 裁定治根面）。
+
+    判据：archive 正本存在且终结态、(gen, updated) 不低于
+    副本（gen 倒挂 archive>副本与同 gen 同刻皆含），且副本
+    按墓碑判据不进活板。重开行（非终结且新于归档版）与
+    新于归档版的副本（待再归档）一律保留——删前正本在
+    archive 且不旧于副本，删除不丢唯一件。无 sha 不列
+    （CAS 无据不删）。"""
+    out = []
+    for r in face_rows or ():
+        arch = (archived_rows or {}).get(r["id"])
+        if arch is None or arch.get("state") != "done":
+            continue
+        if (arch.get("gen") or 0, arch.get("updated") or 0) < \
+                (r.get("gen") or 0, r.get("updated") or 0):
+            continue
+        if not _is_tombstoned(r, {r["id"]}, archived_rows):
+            continue
+        path = f"board/{r['id']}.tsv"
+        sha = (face_shas or {}).get(path)
+        if sha:
+            out.append((r["id"], path, sha))
+    return sorted(out)
+
+
 def merge_board_rows(main_rows, orphan_rows, archived_ids=(),
                      conflicts=None, archived_rows=None):
     """双读合并：孤儿优先、main 兜底。同一行先比 gen（owner/
@@ -203,7 +230,12 @@ def machine_snapshot(clone, main_rows, main_shas, archived_ids,
     write_branch, main_only_ids)。main_rows/main_shas 为调用方
     同源 main 快照（rows 与 sha 同一快照，CAS 配对不破）；
     分支在则合并行＋shas 配孤儿树、main 独有行 id 单列
-    （写时在孤儿新建物化、归档只落副本不删孤儿原件）；
+    （写时在孤儿新建物化）；stale_copies 为双面已归档旧
+    副本物理删除清单 {branch: [(id, path, sha)]}（5981：
+    归档同批删双面＋文员每轮清扫存量，判据
+    stale_archive_copies）；main_copy_shas 为 main 面全部
+    board 文件 sha（归档同批删 main 副本 CAS 用，不限 main
+    胜出行；main_shas 仍只 main 胜出行供巡查提交核对）；
     缺席原样 main；unknown 原样返回 main 面行但 write_branch
     ="unknown"，调用方必须拒绝写板防双写。archived_rows
     为调用方已载归档行 {id: row}（复用免重读）；未给则按
@@ -213,11 +245,13 @@ def machine_snapshot(clone, main_rows, main_shas, archived_ids,
     if state == "absent":
         return {"rows": main_rows, "shas": main_shas,
                 "write_branch": "main", "main_only_ids": set(),
-                "main_won_ids": set(), "main_shas": {}}
+                "main_won_ids": set(), "main_shas": {},
+                "stale_copies": {}, "main_copy_shas": {}}
     if state == "unknown":
         return {"rows": main_rows, "shas": main_shas,
                 "write_branch": "unknown", "main_only_ids": set(),
-                "main_won_ids": set(), "main_shas": {}}
+                "main_won_ids": set(), "main_shas": {},
+                "stale_copies": {}, "main_copy_shas": {}}
     bad_before = len(bad_files)
     orphan_rows, orphan_shas, present = orphan_board_snapshot(
         clone, bad_files)
@@ -226,7 +260,8 @@ def machine_snapshot(clone, main_rows, main_shas, archived_ids,
         # 行号，整轮 fail-closed（unknown 口径）。
         return {"rows": main_rows, "shas": main_shas,
                 "write_branch": "unknown", "main_only_ids": set(),
-                "main_won_ids": set(), "main_shas": {}}
+                "main_won_ids": set(), "main_shas": {},
+                "stale_copies": {}, "main_copy_shas": {}}
     try:
         arch_rows = archived_rows if archived_rows is not None \
             else _archived_candidate_rows(
@@ -237,7 +272,8 @@ def machine_snapshot(clone, main_rows, main_shas, archived_ids,
         # 重开行。
         return {"rows": main_rows, "shas": main_shas,
                 "write_branch": "unknown", "main_only_ids": set(),
-                "main_won_ids": set(), "main_shas": {}}
+                "main_won_ids": set(), "main_shas": {},
+                "stale_copies": {}, "main_copy_shas": {}}
     rows = merge_board_rows(main_rows, orphan_rows, archived_ids,
                             conflicts=bad_files,
                             archived_rows=arch_rows)
@@ -258,7 +294,15 @@ def machine_snapshot(clone, main_rows, main_shas, archived_ids,
             "main_shas": {k: v for k, v in main_shas.items()
                           if k.startswith("board/")
                           and k[6:-4].isdigit()
-                          and int(k[6:-4]) in main_won}}
+                          and int(k[6:-4]) in main_won},
+            "main_copy_shas": {k: v for k, v in main_shas.items()
+                               if k.startswith("board/")
+                               and k[6:-4].isdigit()},
+            "stale_copies": {
+                "main": stale_archive_copies(
+                    main_rows, main_shas, arch_rows),
+                schema.BOARD_BRANCH: stale_archive_copies(
+                    orphan_rows, orphan_shas, arch_rows)}}
 
 def _manifest_path(root):
     git_dir = os.path.join(root, ".git")
