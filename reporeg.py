@@ -4,8 +4,8 @@
 团队仓与组织仓分开登记：组织仓只进 ref 解析与合入正门
 （凭据按仓路由、base 只许注册 base，main 一 push 自动部署
 生产为红线）；不进 REPO_NAMES，故不进 world 快照/xrepo
-对账/巡查面——文员凭据读不到组织仓，硬塞会每轮 unknown/
-degraded 并污染对账（同 langrules 语言条目独立登记口径）。
+对账/巡查面——文员凭据读不到组织仓，硬塞会每轮读不到
+并污染对账（同 langrules 语言条目独立登记口径）。
 短名 tssl 避开仓名点号形态。schema 转出本模块名字，消费点
 签名不变（同 langrules/reststamp 先例）。
 """
