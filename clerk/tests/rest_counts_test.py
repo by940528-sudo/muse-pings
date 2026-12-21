@@ -550,6 +550,68 @@ class SingleBucketDocTest(unittest.TestCase):
         for old in ("buckets", "total", "readings", "last_used"):
             self.assertNotIn(old, doc)
 
+    def test_emit_gm_cumulative_across_fresh_ledgers(self):
+        # Actions 每轮 fresh checkout、账本不跨轮：发射须以
+        # restore 的上一份 gm 段为基数累加，第二轮计数小于
+        # 首轮也不丢。旧 schema 首轮
+        # 基数 0；同一账本重发不重复累加。
+        import reconciler
+        key = f"{self.reset}|clerk-pat|issues_pulls_read"
+        other = f"{self.reset}|actions-token|issues_pulls_read"
+
+        def rec(label):
+            transport.record_response(
+                "GET", f"{API}/repos/o/r/issues",
+                headers(100, 4900, self.reset), auth_label=label,
+                status=200)
+
+        def fresh_ledger():
+            count_file = os.environ["TEAM_REST_COUNT_FILE"]
+            if os.path.exists(count_file):
+                os.remove(count_file)
+            transport._reset_counts_for_test()
+
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "metrics"))
+            path = os.path.join(root, "metrics", "rest-clerk.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"generated_at": 1000,
+                           "buckets": {"clerk-pat|GET x": 9},
+                           "total": 9}, f)
+            with mock.patch.object(
+                    transport, "probe_core_reading",
+                    return_value=None):
+                rec("clerk-pat"); rec("clerk-pat")
+                rec("actions-token")
+                doc = reconciler.emit_gm(
+                    root, "schedule", "dry-run", 2000,
+                    full_scan=False)
+                self.assertEqual(doc["gm"]["segments"],
+                                 {key: 2, other: 1})
+                self.assertEqual(doc["gm"]["cum"], 2)
+                for now, want in ((3000, 3), (4000, 4)):
+                    with open(path, "w", encoding="utf-8") as f:
+                        json.dump(doc, f)
+                    fresh_ledger()
+                    rec("clerk-pat")
+                    doc = reconciler.emit_gm(
+                        root, "schedule", "dry-run", now,
+                        full_scan=False)
+                    self.assertEqual(doc["gm"]["segments"][key],
+                                     want)
+                    self.assertEqual(doc["gm"]["segments"][other],
+                                     1)
+                    self.assertEqual(doc["gm"]["cum"], want)
+                # 同一账本再记一笔重发：基数扣回账本量，不翻倍。
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(doc, f)
+                rec("clerk-pat")
+                doc = reconciler.emit_gm(
+                    root, "schedule", "dry-run", 5000,
+                    full_scan=False)
+                self.assertEqual(doc["gm"]["segments"][key], 5)
+                self.assertEqual(doc["gm"]["cum"], 5)
+
     def test_clerk_doc_reading_none_when_probe_fails(self):
         transport.record_response(
             "GET", f"{API}/repos/o/r/issues",

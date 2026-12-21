@@ -6,6 +6,10 @@ metrics/rest-clerk.json (cumulative). Both expand to
 AttributionStamp(count=N); dedupe is by (actor, gm_cum) for members
 and by cumulative segment diff for clerk. Unregistered credential
 labels are quarantined, never pooled. Pre-cutover data is skipped.
+Crash replay (append done, save_state not yet) re-ingests the same
+stamp/doc with state rolled back: event_id binds the cumulative
+endpoint (member gm_cum / clerk segment cum) so the replay expands
+to identical event_ids and Store.append_* dedupes by event_id.
 """
 from __future__ import annotations
 
@@ -49,31 +53,40 @@ def _ts(flush_ts, reset):
 
 def _expand(store, result, *, actor, flush_ts, segments, cutover,
             pool_by_label):
-    """segments: [(reset, label, category, count)] -> stamps."""
-    for reset, label, category, count in segments:
+    """segments: [(reset, label, category, count, cum)] -> stamps.
+
+    cum is the cumulative endpoint this increment ends at; binding
+    it into event_id makes a crash replay reproduce the same id
+    (Store dedupes) while a later increment of the same size at
+    the same flush_ts still gets a fresh id."""
+    for reset, label, category, count, cum in segments:
         if count <= 0 or reset - WINDOW_SECONDS < cutover \
                 and flush_ts < cutover:
             continue
         pool = pool_by_label.get(label)
         event_id = hashlib.sha256(
-            f"{actor}|{reset}|{label}|{category}|{flush_ts}|{count}"
-            .encode()).hexdigest()
+            f"{actor}|{reset}|{label}|{category}|{flush_ts}"
+            f"|{count}|{cum}".encode()).hexdigest()
         if pool is None or category not in CATEGORIES:
-            store.append_quarantine({
-                "event_id": event_id,
-                "reason": "unregistered_credential" if pool is None
-                else "unknown_category",
-                "actor": actor, "label": label,
-                "category": category, "count": count})
+            if not store.append_quarantine({
+                    "event_id": event_id,
+                    "reason": "unregistered_credential"
+                    if pool is None else "unknown_category",
+                    "actor": actor, "label": label,
+                    "category": category, "count": count}):
+                result["duplicate"] = True
+                continue
             result["quarantined"] += count
             result["errors"].append(
                 f"{actor}: label {label!r} category {category!r} "
                 f"quarantined x{count}")
             continue
-        store.append_stamp(AttributionStamp(
-            ts=_ts(flush_ts, reset), pool=pool, actor=actor,
-            category=category, count=count, event_id=event_id,
-            credential_label=label))
+        if not store.append_stamp(AttributionStamp(
+                ts=_ts(flush_ts, reset), pool=pool, actor=actor,
+                category=category, count=count, event_id=event_id,
+                credential_label=label)):
+            result["duplicate"] = True
+            continue
         result["stamps"] += count
 
 
@@ -97,7 +110,7 @@ def ingest_member_stamp(store, state, *, actor, epoch, gm_cum,
         for key, count in (seg.get("counts") or {}).items():
             label, _, category = key.partition("|")
             segments.append((int(seg["reset"]), label, category,
-                             int(count)))
+                             int(count), gm_cum))
             total += int(count)
     if gm_cum - seen > total:
         # Missed intermediate stamps: disclose, never fabricate the
@@ -132,7 +145,7 @@ def ingest_clerk_doc(store, state, doc, *, cutover_epoch=0,
         prev = int(state["clerk_segments"].get(key) or 0)
         if int(cum) > prev:
             segments.append((int(reset_s), label, category,
-                             int(cum) - prev))
+                             int(cum) - prev, int(cum)))
         new_state[key] = max(prev, int(cum))
     _expand(store, result, actor="clerk", flush_ts=flush_ts,
             segments=segments, cutover=cutover_epoch,

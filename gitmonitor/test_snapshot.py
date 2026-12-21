@@ -14,10 +14,12 @@ from .aggregate import publish
 from .collector import Store
 from .model import Reading
 from .snapshot import (
+    ORG_REPOS,
     build_snapshot,
     fetch_github_items,
     github_issue_item,
     mentions_bai0,
+    repo_ref,
 )
 
 NOW = 1_800_000_000
@@ -197,6 +199,74 @@ class FetchAndPublish(unittest.TestCase):
                              ["snapshot_unknown_blocker"])
             with open(out, "rb") as f:
                 self.assertEqual(f.read(), before)
+
+
+class OrgRepo(unittest.TestCase):
+    """ops#845: org repo sw2.5.1 read-only via its own channel."""
+
+    def _raw(self, n, pull=False):
+        raw = {"number": n, "title": "t", "body": "", "state": "open",
+               "updated_at": "2026-12-21T00:00:00Z",
+               "html_url": "", "user": {"login": "x"}}
+        if pull:
+            raw["pull_request"] = {"url": "x"}
+        return raw
+
+    def test_short_name_ref_distinct_from_personal_repo(self):
+        self.assertEqual(
+            repo_ref("TSSL-ISI/sword-world-2-5-1", 7), "sw2.5.1#7")
+        self.assertEqual(
+            repo_ref("by940528-sudo/sword-world-2-5", 7), "sw2.5#7")
+        it = github_issue_item(ORG_REPOS[0], self._raw(7, pull=True))
+        self.assertEqual(it["id"], "TSSL-ISI/sword-world-2-5-1#7")
+        self.assertEqual(it["ref"], "sw2.5.1#7")
+        self.assertEqual(it["kind"], "pull")
+
+    def test_fetch_routes_org_repo_to_its_own_fetcher(self):
+        seen = []
+
+        def make(tag, raws):
+            def fetch(path):
+                seen.append((tag, path))
+                return 200, raws
+            return fetch
+
+        items = fetch_github_items(
+            make("default", [self._raw(1)]),
+            ["by940528-sudo/muse-ops", ORG_REPOS[0],
+             "by940528-sudo/muse-pings"],
+            fetchers_by_repo={ORG_REPOS[0]: make(
+                "org", [self._raw(2, pull=True)])})
+        self.assertEqual(
+            [(tag, path.split("/")[2]) for tag, path in seen],
+            [("default", "by940528-sudo"),
+             ("org", "TSSL-ISI"),
+             ("default", "by940528-sudo")])
+        self.assertEqual([x["ref"] for x in items],
+                         ["by940528-sudo/muse-ops#1", "sw2.5.1#2",
+                          "by940528-sudo/muse-pings#1"])
+
+    def test_counts_by_repo_partition_the_one_list(self):
+        org = ORG_REPOS[0]
+        items = [
+            item(f"{org}#1", repo=org, number=1),
+            item(f"{org}#2", kind="pull", repo=org, number=2),
+            item("by940528-sudo/muse-ops#3", number=3),
+            item("board:10", kind="board", repo="", number=10),
+        ]
+        snap, violations = build_snapshot(items, NOW)
+        self.assertEqual(violations, [])
+        self.assertEqual(snap["counts_by_repo"][org], {
+            "repo_short": "sw2.5.1",
+            "open_issues": 1, "open_pulls": 1})
+        self.assertEqual(
+            sum(c["open_issues"] + c["open_pulls"]
+                for c in snap["counts_by_repo"].values()),
+            snap["counts"]["open_issues"]
+            + snap["counts"]["open_pulls"])
+        row = {x["id"]: x for x in snap["items"]}[f"{org}#2"]
+        self.assertEqual(row["ref"], "sw2.5.1#2")
+        self.assertEqual(row["repo_short"], "sw2.5.1")
 
 
 if __name__ == "__main__":

@@ -130,6 +130,7 @@ class Store:
     def __init__(self, data_dir):
         self.data_dir = data_dir
         os.makedirs(data_dir, exist_ok=True)
+        self._ids_cache = {}  # name -> (file_size, {event_id})
 
     def _path(self, name):
         return os.path.join(self.data_dir, name)
@@ -161,11 +162,38 @@ class Store:
     def append_reading(self, reading):
         self._append("readings.jsonl", asdict(reading))
 
+    def _event_ids(self, name):
+        """event_id set of a JSONL file, cached by file size so an
+        external append (size change) forces a reload."""
+        path = self._path(name)
+        size = os.path.getsize(path) if os.path.exists(path) else 0
+        cached = self._ids_cache.get(name)
+        if cached is not None and cached[0] == size:
+            return cached[1]
+        ids = {r.get("event_id") for r in self._load(name)
+               if isinstance(r, dict) and r.get("event_id")}
+        self._ids_cache[name] = (size, ids)
+        return ids
+
+    def _append_deduped(self, name, record):
+        """Append unless event_id already present (crash replay of
+        ingest before save_state must not double-count). Empty event_id always appends. Returns appended."""
+        event_id = record.get("event_id")
+        if event_id and event_id in self._event_ids(name):
+            return False
+        self._append(name, record)
+        if event_id:
+            ids = self._event_ids(name)
+            ids.add(event_id)
+            self._ids_cache[name] = (
+                os.path.getsize(self._path(name)), ids)
+        return True
+
     def append_stamp(self, stamp):
-        self._append("stamps.jsonl", asdict(stamp))
+        return self._append_deduped("stamps.jsonl", asdict(stamp))
 
     def append_quarantine(self, record):
-        self._append("quarantine.jsonl", record)
+        return self._append_deduped("quarantine.jsonl", record)
 
     def append_inbox(self, event):
         self._append("inbox.jsonl", event)
@@ -356,10 +384,10 @@ class Collector:
         self.store.save_inbox_offset(new_offset)
 
     def _quarantine(self, event, reason, result, alarm_only=False):
-        self.store.append_quarantine({
-            "event_id": event.get("event_id"), "reason": reason,
-            "alarm_only": alarm_only, "event": event})
-        result.quarantined += 1
+        if self.store.append_quarantine({
+                "event_id": event.get("event_id"), "reason": reason,
+                "alarm_only": alarm_only, "event": event}):
+            result.quarantined += 1
 
     def _gather_one(self, event, windows, seen, result):
         event_id = event.get("event_id")

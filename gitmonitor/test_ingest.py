@@ -1,3 +1,4 @@
+import copy
 import os
 import sys
 import tempfile
@@ -65,6 +66,53 @@ class IngestTest(unittest.TestCase):
         r2, reading2 = ingest_clerk_doc(self.store, self.state, doc)
         self.assertEqual(r2["stamps"], 0)
         self.assertIsNone(reading2)
+
+    def test_crash_replay_idempotent(self):
+        # Append done, save_state not yet: replay the same member
+        # stamp and clerk doc with rolled-back state and a fresh
+        # Store (new process). event_id dedupe must keep totals.
+        segs = [{"reset": RESET,
+                 "counts": {"member|repo_read": 3,
+                            "actions-token|repo_read": 2}}]
+        doc = {"generated_at": RESET - 100,
+               "gm": {"actor": "clerk", "cum": 5, "segments": {
+                   f"{RESET}|clerk-pat|issues_pulls_read": 5,
+                   f"{RESET}|actions-token|repo_write": 2}},
+               "clerk_reading": {"at": RESET - 100, "reset": RESET,
+                                 "used": 5, "remaining": 4995,
+                                 "limit": 5000}}
+        before = copy.deepcopy(self.state)
+        r = ingest_member_stamp(
+            self.store, self.state, actor="bai11",
+            epoch=RESET - 100, gm_cum=5, gm_segments=segs)
+        self.assertEqual((r["stamps"], r["quarantined"]), (3, 2))
+        r, _ = ingest_clerk_doc(self.store, self.state, doc)
+        self.assertEqual((r["stamps"], r["quarantined"]), (5, 2))
+        stamps_before = self.store.load_stamps()
+        quarantine_before = self.store.load_quarantine()
+        replay_state = copy.deepcopy(before)
+        store2 = Store(self.dir)
+        r = ingest_member_stamp(
+            store2, replay_state, actor="bai11",
+            epoch=RESET - 100, gm_cum=5, gm_segments=segs)
+        self.assertEqual((r["stamps"], r["quarantined"]), (0, 0))
+        self.assertTrue(r["duplicate"])
+        r, _ = ingest_clerk_doc(store2, replay_state, doc)
+        self.assertEqual((r["stamps"], r["quarantined"]), (0, 0))
+        self.assertTrue(r["duplicate"])
+        self.assertEqual(store2.load_stamps(), stamps_before)
+        self.assertEqual(store2.load_quarantine(), quarantine_before)
+        self.assertEqual(
+            sum(s.count for s in store2.load_stamps()), 8)
+        # A later increment of the same size ending at a higher
+        # cumulative endpoint is not a replay: it must land.
+        doc2 = copy.deepcopy(doc)
+        doc2["gm"]["segments"][
+            f"{RESET}|clerk-pat|issues_pulls_read"] = 10
+        r, _ = ingest_clerk_doc(store2, replay_state, doc2)
+        self.assertEqual(r["stamps"], 5)
+        self.assertEqual(
+            sum(s.count for s in store2.load_stamps()), 13)
 
     def test_pre_cutover_skipped(self):
         r = ingest_member_stamp(

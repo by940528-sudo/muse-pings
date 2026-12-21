@@ -47,13 +47,99 @@ def _prev_full_scan_at(repo_root):
     return max(vals) if vals else None
 
 
+def _gm_counts(value):
+    """gm 段计数表清洗：只认 {str: 非负 int}，其余丢弃不猜。"""
+    out = {}
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if isinstance(k, str) and isinstance(v, int) \
+                    and not isinstance(v, bool) and v > 0:
+                out[k] = v
+    return out
+
+
+def _gm_cumulative(repo_root, snap):
+    """本轮账本快照 -> 真累计 segments/quarantine。
+
+    Actions 每轮 fresh checkout、.gm-ledger.json 不跨轮保留，
+    snap 只是本轮计数；workflow 已 restore 上一份
+    metrics/rest-clerk.json 到工作区，以其 gm 段为基数累加，
+    采集侧累计差分才不丢数。旧 schema（无 gm 段）/cutover 首轮
+    基数 0，历史不迁移。发射 doc 另记 ledger_segments/
+    ledger_quarantine/ledger_interval_start（本轮账本自身量）：
+    同一账本重复发射（账本跨轮保留或同轮重发）时基数=
+    上一份累计-上一份账本量，不重复累加；fresh 账本则整份
+    上一累计作基数。无 ledger_* 的旧新-schema doc：账本
+    interval_start 不晚于其 generated_at 视为同一账本已入账、
+    基数 0，否则按 fresh 累加。"""
+    prev_doc, prev_gm = {}, {}
+    try:
+        with open(os.path.join(repo_root, "metrics",
+                               "rest-clerk.json"),
+                  encoding="utf-8") as f:
+            prev_doc = json.load(f)
+        if isinstance(prev_doc, dict) \
+                and isinstance(prev_doc.get("gm"), dict):
+            prev_gm = prev_doc["gm"]
+    except Exception:
+        prev_doc, prev_gm = {}, {}
+    prev_segments = _gm_counts(prev_gm.get("segments"))
+    prev_ledger = _gm_counts(prev_gm.get("ledger_segments"))
+    prev_quarantine = prev_gm.get("quarantine")
+    prev_quarantine = prev_quarantine if isinstance(
+        prev_quarantine, int) and not isinstance(
+        prev_quarantine, bool) and prev_quarantine > 0 else 0
+    prev_ledger_q = prev_gm.get("ledger_quarantine")
+    prev_ledger_q = prev_ledger_q if isinstance(
+        prev_ledger_q, int) and not isinstance(
+        prev_ledger_q, bool) and prev_ledger_q > 0 else 0
+    snap_segments = _gm_counts(snap.get("segments"))
+    snap_quarantine = snap.get("quarantine")
+    snap_quarantine = snap_quarantine if isinstance(
+        snap_quarantine, int) and not isinstance(
+        snap_quarantine, bool) and snap_quarantine > 0 else 0
+    same_ledger = (
+        bool(prev_gm.get("ledger_id"))
+        and prev_gm.get("ledger_id") == snap.get("ledger_id")
+        and all(snap_segments.get(k, 0) >= v
+                for k, v in prev_ledger.items())
+        and snap_quarantine >= prev_ledger_q)
+    if same_ledger:
+        base = {k: v - prev_ledger.get(k, 0)
+                for k, v in prev_segments.items()
+                if v > prev_ledger.get(k, 0)}
+        base_q = max(0, prev_quarantine - prev_ledger_q)
+    elif prev_segments and "ledger_segments" not in prev_gm \
+            and snap.get("interval_start") is not None \
+            and isinstance(prev_doc.get("generated_at"), int) \
+            and snap["interval_start"] <= prev_doc["generated_at"]:
+        base, base_q = {}, 0
+    else:
+        base, base_q = prev_segments, prev_quarantine
+    segments = dict(base)
+    for k, v in snap_segments.items():
+        segments[k] = segments.get(k, 0) + v
+    interval_start = prev_gm.get("interval_start") \
+        if prev_segments else None
+    return {"segments": dict(sorted(segments.items())),
+            "quarantine": base_q + snap_quarantine,
+            "interval_start": interval_start
+            if interval_start is not None
+            else snap.get("interval_start"),
+            "ledger_segments": snap_segments,
+            "ledger_quarantine": snap_quarantine,
+            "ledger_id": snap.get("ledger_id")}
+
+
 def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
     """文员 gm 发射（Git 监控切换裁定一/二过渡态）：同形状聚合计数
     （actor=clerk、clerk-pat；actions-token 等未登记桶在 segments
     内单列、采集侧隔离披露不进池）写入 metrics/rest-clerk.json
     新 schema 的 gm 段，带区间与累计；事件轮与 schedule 轮同写。
-    过渡态 clerk 读数同文件运输（clerk_reading，probe 直读）。
-    last-full-scan.json 只保留冷却时钟键。失败只记日志。"""
+    累计以 restore 的上一份 gm 段为基数（_gm_cumulative），
+    Actions fresh 账本下亦为真累计。过渡态 clerk 读数同文件
+    运输（clerk_reading，probe 直读）。last-full-scan.json 只
+    保留冷却时钟键。失败只记日志。"""
     try:
         from gh import transport
         probe = None
@@ -65,7 +151,8 @@ def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
     except Exception as e:
         log(f"gm 快照读取失败（{type(e).__name__}: {e}），本轮不发射")
         return None
-    segments = snap["segments"]
+    cumulative = _gm_cumulative(repo_root, snap)
+    segments = cumulative["segments"]
     clerk_cum = sum(v for k, v in segments.items()
                     if k.split("|")[1:2] == ["clerk-pat"])
     doc = {"generated_at": now, "source": "clerk", "event": ev_type,
@@ -74,9 +161,13 @@ def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
            else _prev_full_scan_at(repo_root),
            "gm": {"actor": "clerk", "segments": segments,
                   "cum": clerk_cum,
-                  "quarantine": snap["quarantine"],
-                  "interval_start": snap["interval_start"],
-                  "interval_end": snap["interval_end"]},
+                  "quarantine": cumulative["quarantine"],
+                  "interval_start": cumulative["interval_start"],
+                  "interval_end": snap["interval_end"],
+                  "ledger_segments": cumulative["ledger_segments"],
+                  "ledger_quarantine":
+                      cumulative["ledger_quarantine"],
+                  "ledger_id": cumulative["ledger_id"]},
            "clerk_reading": probe}
     if mode != "live":
         log("GM_EMIT " + json.dumps(doc, ensure_ascii=False,

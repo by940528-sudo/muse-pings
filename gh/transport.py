@@ -31,6 +31,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 import flags  # 开关统一登记入口（ops#645）
 
@@ -196,9 +197,13 @@ def ensure_ledger_file():
 
 
 def _gm_fresh():
+    # ledger_id 标识一份账本的生命期：fresh checkout 新账本必
+    # 换 id，文员发射靠它区分「同一账本重发」与「新账本累加」
+    # （first_at 秒级粒度同秒两轮会撞，不作判据）。
     return {"version": GM_LEDGER_VERSION, "gm": {}, "gm_reported": {},
             "gm_cum": 0, "gm_quarantine": 0,
-            "first_at": None, "last_at": None}
+            "first_at": None, "last_at": None,
+            "ledger_id": uuid.uuid4().hex}
 
 
 def _load_count_file():
@@ -206,8 +211,18 @@ def _load_count_file():
         with open(_count_file(), encoding="utf-8") as f:
             d = json.load(f)
         if isinstance(d, dict) and d.get("version") == GM_LEDGER_VERSION:
+            had_id = isinstance(d.get("ledger_id"), str) \
+                and bool(d["ledger_id"])
             for k, v in _gm_fresh().items():
                 d.setdefault(k, v)
+            if not had_id:
+                # 旧账本补 id 并落盘，否则每次 load 换 id、
+                # 同一账本会被误判 fresh 重复累加。调用方均
+                # 持计数锁。
+                if not isinstance(d.get("ledger_id"), str) \
+                        or not d["ledger_id"]:
+                    d["ledger_id"] = uuid.uuid4().hex
+                _save_count_file(d)
             return d
     except (OSError, ValueError):
         pass
@@ -365,7 +380,8 @@ def gm_snapshot():
                 "cum": int(d.get("gm_cum") or 0),
                 "quarantine": int(d.get("gm_quarantine") or 0),
                 "interval_start": d.get("first_at"),
-                "interval_end": d.get("last_at")}
+                "interval_end": d.get("last_at"),
+                "ledger_id": d.get("ledger_id")}
 
 
 def probe_core_reading(pool, source, auth=None, auth_label=None):
