@@ -429,6 +429,94 @@ class ProposalRowSyncTest(unittest.TestCase):
         self.assertIn("降 C", done[0]["draft"])
         self.assertNotIn("b-proposal-row", kinds(a))
 
+    def test_hold_rearms_exactly_one_reproposal_same_evidence(self):
+        # by940528-sudo/muse-ops#798 关单复盘（板行 6328）：同证据
+        # 提议被 /hold 后，障碍（活板行）消除、条件再成立时须恰
+        # 重提议一次并回填提议行；pending 不重复；再次 /hold 再
+        # 武装一次。无驳回记录时 key 与存量口径（证据哈希）一致。
+        import hashlib
+        import re as _re
+
+        def key_of(body):
+            m = _re.search(r"<!-- clerk:(b-proposal:[^ ]+) -->", body)
+            self.assertIsNotNone(m, body)
+            return m.group(1)
+
+        def event(comments):
+            return ev([issue(780, body="旧单。")],
+                      comments={"780": comments},
+                      merged={"muse-pings": [merged_pr(
+                          n=50, base_ref="main",
+                          body="Closes by940528-sudo/muse-ops#780")]})
+
+        def cmt(cid, body):
+            return {"id": cid, "body": body,
+                    "created_at": iso(NOW - 3600),
+                    "html_url": f"https://example/c{cid}"}
+
+        a1 = self.plan(event([]))
+        self.assertEqual(kinds(a1), ["b-proposal"])
+        body1 = a1[0]["comment"]["body"]
+        evidence = (f"显式关联 PR by940528-sudo/muse-pings#50 "
+                    f"已合入 main（{iso(NOW - 7200)}），"
+                    "本单无 close_when 合同")
+        stock_key = ("b-proposal:linked-merged-pr:"
+                     + hashlib.sha256(evidence.encode())
+                     .hexdigest()[:12])
+        self.assertEqual(key_of(body1), stock_key)
+
+        hold1 = cmt(102, "[bai3] /hold 名下尚有未终结板行")
+        comments = [cmt(101, body1), hold1]
+        # 障碍未消除（实质活行在板）：不提前催，提议行自收口。
+        obstacle = {"id": 91, "owner": "bai3", "state": "doing",
+                    "ref": "ops#780", "blocked_by": []}
+        a_blocked = self.plan(event(comments),
+                              rows=[prop_row(780), obstacle])
+        self.assertNotIn("b-proposal", kinds(a_blocked))
+        self.assertEqual([x["done"] for x in a_blocked
+                          if x["kind"] == "row-done"], [90])
+
+        # 障碍消除、条件再成立：恰重提议一次＋回填 pool 提议行。
+        a2 = self.plan(event(comments), rows=[])
+        props2 = [x for x in a2 if x["kind"] == "b-proposal"]
+        self.assertEqual(len(props2), 1, kinds(a2))
+        body2 = props2[0]["comment"]["body"]
+        self.assertNotEqual(key_of(body2), key_of(body1))
+        self.assertEqual(props2[0]["row"]["src"], "b-proposal-780")
+        self.assertEqual(props2[0]["row"]["owner"], "pool")
+
+        # 重提议 pending：同决断下不二次提议、行不自收口。
+        comments2 = comments + [cmt(103, body2)]
+        a3 = self.plan(event(comments2),
+                       rows=[prop_row(780, rid=92)])
+        self.assertNotIn("b-proposal", kinds(a3))
+        self.assertNotIn("row-done", kinds(a3))
+
+        # 再次 /hold：再武装恰一次，新 key 与前两代均不同，
+        # 旧提议行自收口、新提议行同动作回填。
+        comments3 = comments2 + [cmt(104, "[bai3] /hold 仍有障碍")]
+        a4 = self.plan(event(comments3),
+                       rows=[prop_row(780, rid=92)])
+        props4 = [x for x in a4 if x["kind"] == "b-proposal"]
+        self.assertEqual(len(props4), 1, kinds(a4))
+        body4 = props4[0]["comment"]["body"]
+        self.assertNotIn(key_of(body4),
+                         (key_of(body1), key_of(body2)))
+        self.assertEqual(props4[0]["row"]["src"], "b-proposal-780")
+        self.assertEqual([x["done"] for x in a4
+                          if x["kind"] == "row-done"], [92])
+
+        # 第三代 pending 同样不重复；统计口径不变（每提议一条
+        # record：2 驳回＋1 待反馈）。
+        comments4 = comments3 + [cmt(105, body4)]
+        inputs = reconciler._close_scan_inputs(event(comments4), NOW)
+        inputs["scan"]["board_done_ok"] = False
+        out = close_rule(board=[prop_row(780, rid=93)], **inputs)
+        self.assertNotIn("b-proposal", kinds(out["actions"]))
+        st = out["proposal_stats"]["linked-merged-pr"]
+        self.assertEqual((st["proposed"], st["rejected"],
+                          st["pending"]), (3, 2, 1))
+
     def test_pending_row_kept_and_unreadable_comments_untouched(self):
         a = self.plan(self._proposed(767), rows=[prop_row(767)])
         self.assertNotIn("row-done", kinds(a))

@@ -391,14 +391,59 @@ def _fact_link(kind, ref):
             f"{'pull' if kind == 'pr' else 'issues'}/{m.group(2)}")
 
 
-def _proposal_body(proposal):
+def _latest_rejection(records, number, rule):
+    """同单同规则最近一次驳回决断 record（无则 None）。
+
+    records 按评论序产出（rules.scans._proposal_records），同单
+    同规则取最后一条 outcome=reject：重提议 pending 期间最近
+    驳回仍是武装它的那次，key 恒定不重复催；重提议再被
+    /hold 后最近驳回换代，恰再武装一次。"""
+    latest = None
+    for rec in records or []:
+        if rec.get("number") == number \
+                and rec.get("rule") == rule \
+                and rec.get("outcome") == "reject":
+            latest = rec
+    return latest
+
+
+def _rejection_identity(rec):
+    """驳回决断的稳定身份：决断评论 id 优先，次 url；两者皆
+    缺（事实面降级）退提议 key＋署名——提议 key 每代不同，
+    仍保证每次驳回恰换一次 key，不因身份缺失永久吞没。"""
+    if rec.get("verdict_id") is not None:
+        return f"comment:{rec['verdict_id']}"
+    if rec.get("verdict_url"):
+        return f"url:{rec['verdict_url']}"
+    return (f"proposal:{rec.get('proposal_key') or ''}"
+            f":{rec.get('signer') or ''}")
+
+
+def _proposal_body(proposal, rejection=None):
     """B 级提议评论正文＋幂等 key：采纳回署名 /close（或直接
-    关单），驳回回署名 /hold <原因>；反馈计入驳回率。"""
+    关单），驳回回署名 /hold <原因>；反馈计入驳回率。
+
+    去重键材料：无驳回记录时只含证据（与存量 key 一致，存量
+    去重不破）；有最近驳回决断时并入该决断身份
+    （by940528-sudo/muse-ops#798 关单复盘、板行 6328）——
+    /hold 后同证据 key 换代，条件再成立时恰重提议一次，
+    pending 期间 key 恒定不重复催，再次 /hold 再换代。"""
+    if rejection is None:
+        material = proposal["evidence"]
+        rearm = ""
+    else:
+        material = json.dumps(
+            [proposal["evidence"], _rejection_identity(rejection)],
+            ensure_ascii=False)
+        rearm = ("此前同证据提议已被 /hold 驳回"
+                 + (f"（{rejection['verdict_url']}）"
+                    if rejection.get("verdict_url") else "")
+                 + "，提议条件再成立，重提议判读。\n")
     key = (f"b-proposal:{proposal['rule']}:"
-           + hashlib.sha256(proposal["evidence"].encode())
-           .hexdigest()[:12])
+           + hashlib.sha256(material.encode()).hexdigest()[:12])
     body = (f"[文员] B 级提议关单（规则 `{proposal['rule']}`）："
             f"{proposal['evidence']}。{proposal.get('link') or ''}\n"
+            f"{rearm}"
             "采纳：回 `[代号] /close` 或直接关单；"
             "驳回：回 `[代号] /hold <原因>`。"
             "采纳/驳回计入本规则驳回率，超 30%（样本≥10）自动降 C。"
@@ -804,10 +849,15 @@ def _close_when_actions(scan, facts, rows, contracts,
         comments = comments_map.get(str(n))
         if comments is None:
             continue
-        body, key = _proposal_body(proposal)
+        # 去重键纳入最近驳回决断：/hold 后条件再成立恰重提议
+        # 一次并经 sync.append 回填提议行（板行 6328）；无驳回
+        # 时 key 与存量一致，同证据已提议过不重复催。
+        body, key = _proposal_body(
+            proposal, _latest_rejection(records, n,
+                                        proposal["rule"]))
         if any(f"<!-- clerk:{key} -->" in (c.get("body") or "")
                for c in comments):
-            continue  # 同证据已提议过，不重复催
+            continue  # 同证据＋同决断已提议过，不重复催
         sync.append(
             n, f"B 级提议关单 {ops_repo}#{n}（规则 "
                f"{proposal['rule']}：{proposal['evidence']}）",
