@@ -24,6 +24,10 @@ from urllib.parse import quote, unquote
 import flags # 开关统一登记入口
 from langrules import REPO_LANG, repo_lang  # 语言规矩单点转出
 from reststamp import (format_gm_segments, gm_stamp_lines, parse_gm_segments)  # noqa: F401 戳尾形状单点转出
+from reporeg import (ACCOUNT_LOGIN, ORG_REPO_REGISTRY, REPO_AUTH, REPO_BASE, REPO_FULL,  # noqa: F401 仓注册表单点转出
+                     REPO_NAMES, REPO_OWNER, REPO_REGISTRY, REPO_SHORT, is_org_repo, repo_auth,
+                     repo_full_name, repo_full_target, repo_owner, repo_ref_alt, repo_token_map,
+                     _LEGACY_PREFIX, _REPO_TOKEN, _URL_REPO, _repo_name_of)
 
 JST = timezone(timedelta(hours=9))
 
@@ -36,8 +40,6 @@ VALID_OWNERS = MEMBERS + ("pool",)
 
 # 代号形状唯一口径：署名/成员识别一律「bai+数字」，不写死编号段，新人自动可认（team CLI 署名识别、clerk 署名正则同此口径，引用本常量， 不许各处再写一份编号段）。
 MEMBER_SHAPE = r"bai\d+"
-
-ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
 # 身份识别唯一正本（裁定四）：全队共用 GitHub 账号，login 分不出成员，
 # 禁止回退 login 冒充身份。顺序：首 [baiX] 署名 -> Agent: baiN 机读行 -> 板行号反查 owner ->
@@ -329,90 +331,6 @@ def next_row_id(rows, archived_ids=()):
     ids = [r["id"] for r in rows] + [int(x) for x in archived_ids or ()]
     return max(ids, default=0) + 1
 
-REPO_REGISTRY = ( ("muse-ops", "ops", "main"),
-    ("muse-trpg", "trpg", "dev"),
-    ("muse-btc", "btc", "dev"),
-    ("muse-exp", "exp", "main"),
-    ("muse-math", "math", "main"),
-    ("muse-pings", "pings", "main"),
-    ("sword-world-2-5", "sw", "sw25-convert-v1"),
-)
-
-REPO_NAMES = tuple(name for name, _short, _base in REPO_REGISTRY)
-
-# 组织仓注册表（板行 7540）：owner/auth 维度与团队仓分开登记。
-# 只进 ref 解析与 team merge 正门（凭据按仓路由、base 只许
-# dev，main 一 push 自动部署生产为红线）；不进 REPO_NAMES，
-# 故不进 world 快照/xrepo 对账/clerk 巡查面——文员凭据读不到
-# 组织仓，硬塞会每轮 unknown/degraded 并污染对账（同
-# langrules 语言条目独立登记的既有口径）。短名 tssl 避开
-# 仓名点号形态（sw2.5.1 不合 ref 文法）。
-ORG_REPO_REGISTRY = (("TSSL-ISI", "sword-world-2-5-1", "tssl",
-                      "dev", "surrogate:custom.github-tssl"),)
-
-REPO_SHORT = {name: short for name, short, _base in REPO_REGISTRY}
-REPO_SHORT.update({name: short for _o, name, short, _b, _a
-                   in ORG_REPO_REGISTRY})
-
-REPO_FULL = {short: name for name, short, _base in REPO_REGISTRY}
-REPO_FULL.update({short: name for _o, name, short, _b, _a
-                  in ORG_REPO_REGISTRY})
-
-REPO_BASE = {name: base for name, _short, base in REPO_REGISTRY}
-REPO_BASE.update({name: base for _o, name, _s, base, _a
-                  in ORG_REPO_REGISTRY})
-
-REPO_OWNER = {name: ACCOUNT_LOGIN
-              for name, _short, _base in REPO_REGISTRY}
-REPO_OWNER.update({name: owner for owner, name, _s, _b, _a
-                   in ORG_REPO_REGISTRY})
-
-# 仓 -> 非缺省凭据规格；团队仓缺省 TEAM_AUTH（成员令牌），
-# 不在此表。值只是连接名，不是令牌本身。
-REPO_AUTH = {name: auth for _o, name, _s, _b, auth
-             in ORG_REPO_REGISTRY}
-
-
-def _repo_name_of(token):
-    """仓 token（短名/仓名/owner/仓名）-> 注册仓名或 None；
-    带 owner 时 owner 须与注册 owner 相符（大小写不敏感），
-    同名异 owner 不认。"""
-    text = str(token or "").strip()
-    if "/" in text:
-        owner, _, name = text.rpartition("/")
-        short = _REPO_TOKEN.get(name.lower())
-        full = REPO_FULL.get(short) if short else None
-        if full and REPO_OWNER[full].lower() == owner.lower():
-            return full
-        return None
-    short = _REPO_TOKEN.get(text.lower())
-    return REPO_FULL.get(short) if short else None
-
-
-def repo_owner(token):
-    """仓 token -> 注册 owner 或 None。"""
-    name = _repo_name_of(token)
-    return REPO_OWNER.get(name) if name else None
-
-
-def repo_auth(token):
-    """仓 token -> 非缺省凭据规格或 None（团队仓走缺省）。"""
-    name = _repo_name_of(token)
-    return REPO_AUTH.get(name) if name else None
-
-
-def is_org_repo(token):
-    """仓 token 是否组织仓（非团队账号名下注册仓）。"""
-    name = _repo_name_of(token)
-    return bool(name) and name in REPO_AUTH
-
-
-def repo_full_target(token):
-    """仓 token -> owner/仓名全称或 None（owner 维度单点，
-    调用方不许再硬拼 ACCOUNT_LOGIN 前缀）。"""
-    name = _repo_name_of(token)
-    return f"{REPO_OWNER[name]}/{name}" if name else None
-
 def merge_commit_text(repo, norm, base_ref, me, exempt=False):
     """team merge 合并提交 (标题, 注记) 模板单点：ja 仓日语，
     其余仓既有英文标题与中文注记逐字不变。"""
@@ -427,38 +345,13 @@ def merge_commit_text(repo, norm, base_ref, me, exempt=False):
                 "（用户直达豁免，板行 3673）" if exempt
                 else "（verdict 链机械核通过，板行 3555）"))
 
-def repo_token_map():
-    """仓 token（全名/短名/旧别名，小写）-> 短名映射副本，供标题引用识别等判据拼正则（注册表派生，单点）。"""
-    return dict(_REPO_TOKEN)
-
-def repo_ref_alt():
-    """仓全名正则交替串（长名优先），供引用识别正则拼装。"""
-    return "|".join(re.escape(n) for n in
-                    sorted(REPO_SHORT, key=len, reverse=True))
-
-_LEGACY_PREFIX = {**{k.lower(): v for k, v in REPO_SHORT.items()},
-                  **{short.lower(): short for short in REPO_FULL}}
-
-# 旧仓名别名（同类）：TRPG-muse 与 muse-trpg、sw-2.5.1 与 sword-world-2-5 均仓改名同仓，存量新旧 ref 并存；不认别名时 make_ref/normalize_ref 异判、文员对账认不出同 PR 覆盖行。别名只进 ref 判读（含 URL 仓段 _URL_REPO，短名不进表不猜），不进注册表。
-_REPO_ALIAS = {"trpg-muse": "trpg", "sw-2.5.1": "sw"}
-_URL_REPO = {**{n.lower(): sh for n, sh in REPO_SHORT.items()},
-             **_REPO_ALIAS}
-
-_REPO_TOKEN = {**{name.lower(): short for name, short, _b in REPO_REGISTRY},
-               **{short.lower(): short
-                  for short in REPO_FULL},
-               **{n.lower(): sh for n, sh in REPO_SHORT.items()},
-               **_REPO_ALIAS}
-
 _CANON_RE = re.compile(r"^(?:([^/\s]+)/)?([A-Za-z0-9_-]+)#(\d+)$")
 _LEGACY_RE = re.compile(r"^(?:([A-Za-z0-9_-]+)-)?(pr|issue)-(\d+)$")
 # 完整 URL 形态（裁定）：整串链接贴进 --ref 曾静默进板（存量 4883/4889）且判读面全认不出；读侧增认归一、写侧 cmd_add 硬拒认不出者，双边覆盖整类。
 _URL_RE = re.compile(r"^https://github\.com/([^/\s]+)/([^/\s]+)/(?:issues|pull)/(\d+)/?$", re.IGNORECASE)
 
 def make_ref(repo, number):
-    """仓（全名/短名/owner/仓名）+ 号 -> 规范 ref，如
-    make_ref('muse-ops', 27)='ops#27'、
-    make_ref('TSSL-ISI/sword-world-2-5-1', 36)='tssl#36'；
+    """仓（全名/短名/owner/仓名）+ 号 -> 规范 ref（短名加号）；
     owner 与注册不符原样保留不猜。"""
     name = _repo_name_of(repo)
     token = REPO_SHORT[name] if name else repo
@@ -497,12 +390,6 @@ HEAD_DECL_LINES = 4  # 首部区：前 4 行非空行（机读行/状态块/声�
 
 _HEAD_SINGLE_RE = re.compile( r"(?:^|[｜|])\s*单\s*[:：]\s*"
     r"(?:(?P<repo>[\w.-]+(?:/[\w.-]+)?)#|#)?(?P<num>\d+)\b")
-
-def repo_full_name(token):
-    """仓全名/短名/旧别名/owner/仓名 -> 仓名（muse-ops）；
-    注册表外或 owner 不符返回 None。只要仓名、不要 owner
-    时用本函数；拼全称走 repo_full_target。"""
-    return _repo_name_of(token)
 
 def head_decl_lines(body, limit=HEAD_DECL_LINES):
     """正文首部区非空行 -> [(原行号, 行文本)]，至多 limit 行。"""

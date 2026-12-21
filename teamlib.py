@@ -27,8 +27,8 @@ from schema import (  # noqa: F401
     author_identity, author_prefix, checked_owner, clean_field,
     derive_members, dump_row, fetch_args, fetch_refspec, fmt_meta,
     freshness, head_decl_lines, identity_candidates, identity_clues,
-    identity_rows, load_board_dir,
-    load_stamps_dir, make_ref, member_chinese_name, member_sort_key,
+    identity_rows, load_board_dir, load_stamps_dir, make_ref,
+    member_chinese_name, member_sort_key,
     next_row_id, normalize_ref, parse_board, parse_board_checked,
     parse_head_single_declaration, parse_meta, parse_ref, parse_stamp,
     is_org_repo, merge_commit_text, refspec_covers, repo_auth, repo_full_name, repo_full_target, repo_lang, repo_owner, repo_ref_alt, resolve_board_candidates, resolve_identity,
@@ -469,14 +469,11 @@ def _title_ref_re():
     if _TITLE_REF_RE is None:
         tokens = sorted(schema.repo_token_map(), key=len, reverse=True)
         alt = "|".join(re.escape(t) for t in tokens)
-        owners = "|".join(re.escape(o) for o in
-                          sorted(set(REPO_OWNER.values()),
-                                 key=len, reverse=True))
+        owners = "|".join(re.escape(o) for o in sorted(
+            set(REPO_OWNER.values()), key=len, reverse=True))
         _TITLE_REF_RE = re.compile(
-            r"(?<![A-Za-z0-9_-])(?:(?:" + owners + r")/)?("
-            + alt + r")"
-            r"(?:\s*PR)?\s*#(\d+)"
-            r"|(?<![A-Za-z0-9_-])PR\s*#(\d+)",
+            r"(?<![A-Za-z0-9_-])(?:(" + owners + r")/)?(" + alt + r")"
+            r"(?:\s*PR)?\s*#(\d+)|(?<![A-Za-z0-9_-])PR\s*#(\d+)",
             re.IGNORECASE)
     return _TITLE_REF_RE
 
@@ -492,21 +489,23 @@ def review_ref_title_mismatch(kind, ref, title):
     want_short, want_num = parsed
     found = []          # (仓短名或 None, 号, 原文)
     for m in _title_ref_re().finditer(title or ""):
-        if m.group(1):
-            short = schema.repo_token_map().get(m.group(1).lower())
-            found.append((short, int(m.group(2)), m.group(0)))
+        if m.group(2):
+            short = schema.repo_token_map().get(m.group(2).lower())
+            # owner 与仓 token 须配对，异 owner 全称不认作该仓引用
+            if m.group(1) and REPO_OWNER[REPO_FULL[short]].lower() \
+                    != m.group(1).lower():
+                continue
+            found.append((short, int(m.group(3)), m.group(0)))
         else:
-            found.append((None, int(m.group(3)), m.group(0)))
+            found.append((None, int(m.group(4)), m.group(0)))
     if not found:
         return None
     for short, num, _raw in found:
         if num == want_num and short in (None, want_short):
             return None
     shown = "、".join(raw for _s, _n, raw in found)
-    return (f"审查行 ref {normalize_ref(ref)} 与标题内 PR 号不一致"
-            f"（标题引用：{shown}），落板后 claim 按 ref 现查必硬拒"
-            "成死行；请核对后改 --ref 或标题使两处号码一致再落"
-            "（板行 3611）")
+    return (f"审查行 ref {normalize_ref(ref)} 与标题内 PR 号不一致（标题引用：{shown}），"
+            "落板后 claim 按 ref 现查必硬拒成死行；请核对后改 --ref 或标题使两处号码一致再落（板行 3611）")
 
 
 def live_first_review_rows(rows, ref, exclude_ids=()):
@@ -517,8 +516,7 @@ def live_first_review_rows(rows, ref, exclude_ids=()):
     want = normalize_ref(ref)
     if not want:
         return []
-    return [r for r in rows
-            if r.get("state") != "done"
+    return [r for r in rows if r.get("state") != "done"
             and r.get("id") not in exclude_ids
             and normalize_ref(r.get("ref") or "") == want
             and is_first_review_row(r)]
@@ -2266,17 +2264,14 @@ def pr_ready_verdict(facts, chain=None, now=None, org=False):
     facts = facts or {}
     now = int(now if now is not None else time.time())
     ref = facts.get("ref") or "PR"
-    base = {"head_sha": facts.get("head_sha") or "", "as_of": now,
-            "source": "pulls 详情＋check-runs＋verdict 评论现查"}
-    if facts.get("merged_at"):
-        return {**base, "kind": "merged", "blockers": [],
-                "unknowns": [], "notes": [], "queue_reason": "",
-                "summary": f"{ref} 已合入（{facts['merged_at']}），"
-                           "无需再判就绪"}
-    if facts.get("state") != "open":
-        return {**base, "kind": "closed", "blockers": [],
-                "unknowns": [], "notes": [], "queue_reason": "",
-                "summary": f"{ref} 已关闭未合入，不可合入"}
+    base = {"head_sha": facts.get("head_sha") or "", "as_of": now, "source": "pulls 详情＋check-runs＋verdict 评论现查"}
+    done = (("merged", f"{ref} 已合入（{facts['merged_at']}），无需再判就绪")
+            if facts.get("merged_at") else
+            ("closed", f"{ref} 已关闭未合入，不可合入")
+            if facts.get("state") != "open" else None)
+    if done:
+        return {**base, "kind": done[0], "blockers": [], "unknowns": [],
+                "notes": [], "queue_reason": "", "summary": done[1]}
     blockers, unknowns, notes = [], [], []
     queue = ""
     if facts.get("draft"):
@@ -2284,40 +2279,31 @@ def pr_ready_verdict(facts, chain=None, now=None, org=False):
         queue = queue or "draft"
     ms = str(facts.get("mergeable_state") or "").lower()
     if ms in ("dirty", "conflicting") or facts.get("mergeable") is False:
-        blockers.append(
-            f"与目标分支 {facts.get('base_ref') or 'main'} 冲突"
-            "（mergeable_state=dirty），作者解冲突推新头")
+        blockers.append(f"与目标分支 {facts.get('base_ref') or 'main'} 冲突"
+                        "（mergeable_state=dirty），作者解冲突推新头")
         queue = queue or "冲突挂起"
     elif ms == "blocked":
-        blockers.append("mergeable_state=blocked"
-                        "（分支保护/必需检查未满足）")
+        blockers.append("mergeable_state=blocked（分支保护/必需检查未满足）")
         queue = queue or "分支保护未满足"
     elif ms == "unstable" and org:
-        # 组织仓（板行 7540）：合入判据与快照路径同口径只认
-        # verdict 链，checks 为披露项——组织令牌无 Checks
-        # 读权限、预览检查失败属已知基础设施项，审查者须在
-        # verdict 中明示 checks 现状；unstable 本身不拦，
-        # 但 checks 可读且红灯/未完成仍在下方拦。
-        notes.append("mergeable_state=unstable（组织仓 checks "
-                     "披露项，见 verdict 明示）")
+        # 组织仓与快照路径同口径只认 verdict 链，checks 为披露
+        # 项（审查者须明示现状）；可读且红灯/未完成仍在下方拦。
+        notes.append("mergeable_state=unstable（组织仓 checks 披露项，见 verdict 明示）")
     elif ms == "unstable":
         blockers.append("mergeable_state=unstable（检查未全过）")
         queue = queue or "检查未全过"
     elif ms in ("clean", "has_hooks") or facts.get("mergeable") is True:
         notes.append("无冲突")
     else:
-        unknowns.append("mergeable 未算完/未取到（GitHub 异步计算中，"
-                        "稍后重查）")
+        unknowns.append("mergeable 未算完/未取到（GitHub 异步计算中，稍后重查）")
     checks = facts.get("checks")
     if checks is None and org:
-        notes.append(
-            "checks 未核实（组织令牌 check-runs 读不到："
-            f"{facts.get('checks_error') or '原因未知'}；"
-            "组织仓以 verdict 明示为准，不假绿）")
+        notes.append("checks 未核实（组织令牌 check-runs 读不到："
+                     f"{facts.get('checks_error') or '原因未知'}；"
+                     "组织仓以 verdict 明示为准，不假绿）")
     elif checks is None:
-        unknowns.append(
-            "checks 未核实（check-runs 读不到："
-            f"{facts.get('checks_error') or '原因未知'}，不假绿）")
+        unknowns.append("checks 未核实（check-runs 读不到："
+                        f"{facts.get('checks_error') or '原因未知'}，不假绿）")
     elif not checks:
         notes.append("无 checks 运行（不作绿灯证据）")
     else:
@@ -2347,8 +2333,7 @@ def pr_ready_verdict(facts, chain=None, now=None, org=False):
     if chain is None:
         unknowns.append("verdict 链未核实（事实未取到）")
     elif chain.get("ok"):
-        notes.append("verdict 链齐（approver："
-                     + "、".join(chain.get("approvers") or [])
+        notes.append("verdict 链齐（approver：" + "、".join(chain.get("approvers") or [])
                      + "），合入走 team merge 正门")
     else:
         for m in chain.get("missing") or ["verdict 链缺环"]:
@@ -2361,8 +2346,7 @@ def pr_ready_verdict(facts, chain=None, now=None, org=False):
             summary += "；另未核实：" + "；".join(unknowns)
     elif unknowns:
         kind = "unknown"
-        summary = (f"{ref} 就绪未核实：" + "；".join(unknowns)
-                   + "；未核实项清掉前不报可合入")
+        summary = f"{ref} 就绪未核实：" + "；".join(unknowns) + "；未核实项清掉前不报可合入"
         queue = queue or "未核实"
     else:
         kind = "ready"

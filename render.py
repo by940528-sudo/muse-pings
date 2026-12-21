@@ -573,9 +573,8 @@ def ready_result(ref, facts, chain, now):
     chain 由调用方经 derive.verdict_chain 备好；文本与 --json
     同一 dict 格式化（EXP-0012）。facts 为 None/not_pr 时由
     调用方先行处置，不进本函数。"""
-    verdict = teamlib.pr_ready_verdict(
-        facts, chain=chain, now=now,
-        org=teamlib.is_org_repo(facts.get("repo") or ""))
+    org = teamlib.is_org_repo(facts.get("repo") or "")
+    verdict = teamlib.pr_ready_verdict(facts, chain=chain, now=now, org=org)
     return {"schema": teamlib.QUERY_SCHEMA_VER, "kind": "ready",
             "generated_at": now, "ref": facts.get("ref") or ref,
             "url": facts.get("url") or "",
@@ -908,8 +907,8 @@ def handoff_pack(row, me, session, actions, tried=(), files=(),
     if parsed:
         short, num = parsed
         target = teamlib.repo_full_target(short)
-        ref_full = f"{target}#{num}"
-        ref_url = f"https://github.com/{target}/issues/{num}"
+        ref_full, ref_url = (f"{target}#{num}",
+                             f"https://github.com/{target}/issues/{num}")
     else:
         ref_full, ref_url = ref, ""
     redactions = 0

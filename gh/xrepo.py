@@ -22,7 +22,7 @@ OWNER = "by940528-sudo"
 import schema  # noqa: E402  仓注册表单一正本（schema.REPO_REGISTRY）
 # 对账范围：注册表全仓（含 muse-pings 本仓，理由见模块头注；
 # muse-math 2026-12-12 补入，by940528-sudo/muse-ops#271）。
-XREPO_REPOS = schema.REPO_NAMES  # 团队仓 only：组织仓不进对账面（板行 7540）
+XREPO_REPOS = schema.REPO_NAMES  # 团队仓 only：组织仓不进对账面
 MERGED_WINDOW_SEC = 7 * 86400  # 已合入 PR 回看窗：覆盖文员长停机；关单
 # 幂等靠单据状态＋评论标记，窗口放宽不产生重复动作。
 PER_PAGE = 100

@@ -329,7 +329,7 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
                                           fetch=git_fetch)
         for row in board:
             parsed = schema.parse_ref(row.get("ref") or "")
-            # 组织仓不进 world 快照 wanted 回填（板行 7540）
+            # 组织仓不进 world 快照 wanted 回填
             if parsed and not schema.is_org_repo(parsed[0]):
                 wanted.append((schema.repo_full_target(parsed[0]),
                                parsed[1]))

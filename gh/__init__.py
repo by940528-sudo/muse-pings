@@ -22,7 +22,7 @@ from .repo import comments_view, issue_view, pr_view, repo_read
 from .source import (GhSource, close_when_pr_refs, linked_issue_numbers,
                      ops_linked_numbers)
 from .sync import OWNER, RestMeter, fetch_facts, repo_fulls
-from .transport import (call, call_api, call_graphql, call_root,
+from .transport import (auth_scope, call, call_api, call_graphql, call_root,
                         commit_gm_delta, delete_contents, download,
                         ensure_ledger_file, get_sha, last_rate_signal,
                         last_response_remaining, ledger_file,
@@ -43,7 +43,7 @@ __all__ = [
     "comments_view", "issue_view", "pr_view", "repo_read",
     "GhSource", "close_when_pr_refs", "linked_issue_numbers",
     "ops_linked_numbers", "RestMeter", "fetch_facts", "repo_fulls",
-    "call", "call_api", "call_graphql", "call_root",
+    "auth_scope", "call", "call_api", "call_graphql", "call_root",
     "commit_gm_delta", "delete_contents", "download",
     "ensure_ledger_file", "get_sha", "last_rate_signal",
     "last_response_remaining", "ledger_file", "peek_gm_delta",

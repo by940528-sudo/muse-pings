@@ -237,5 +237,36 @@ class MergegateAuthTest(unittest.TestCase):
         self.assertFalse(gate["ok"])  # 登记面取不到 fail-closed
 
 
+class ReworkNonBlockingTest(unittest.TestCase):
+    def test_issue_fact_org_auth_routed(self):
+        seen = []
+
+        def fake_api(method, repo, path, body=None):
+            seen.append((repo, transport._auth_mode()))
+            return 200, {"state": "open", "title": "t",
+                         "body": "b"}
+
+        fact, err = gh.Client(api=fake_api).issue_fact("tssl#36")
+        self.assertIsNone(err)
+        self.assertEqual(fact["repo"], ORG)
+        self.assertEqual(seen, [(ORG, ("surrogate",
+                                       "custom.github-tssl"))])
+        self.assertNotEqual(transport._auth_mode()[1],
+                            "custom.github-tssl")
+
+    def test_title_ref_owner_must_pair_with_repo(self):
+        # 异 owner 全称不认作该仓引用：标题无可比对引用不拒
+        self.assertIsNone(teamlib.review_ref_title_mismatch(
+            "review", "ops#841",
+            "[审查] TSSL-ISI/muse-ops#999 某 PR"))
+        # 配对全称仍认：号码不一致照拒
+        self.assertIsNotNone(teamlib.review_ref_title_mismatch(
+            "review", "ops#841",
+            "[审查] by940528-sudo/muse-ops#999 某 PR"))
+        self.assertIsNone(teamlib.review_ref_title_mismatch(
+            "review", "tssl#36",
+            "[审查] TSSL-ISI/sword-world-2-5-1#36 某 PR"))
+
+
 if __name__ == "__main__":
     unittest.main()
