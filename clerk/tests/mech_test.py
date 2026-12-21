@@ -130,13 +130,13 @@ class StatusBlockSituationTest(unittest.TestCase):
         out = bookkeep.splice_status_block("正文\n", [5020], None,
                                            rows=[r])
         self.assertIn("bai12 doing（预期等待至 12-21 19:05 JST；"
-                      "进度 第三步门控观察 4/5；"
-                      "next 等观察期满后实施第三步）", out)
+                      "进度 第三步门控观察 4/5）"
+                      "·下一步：等观察期满后实施第三步", out)
         self.assertIsNone(bookkeep.splice_status_block(
             out, [5020], None, rows=[r]))
         r2 = dict(r, next="观察期满，实施第三步")
         out2 = bookkeep.splice_status_block(out, [5020], None, rows=[r2])
-        self.assertIn("next 观察期满，实施第三步", out2)
+        self.assertIn("·下一步：观察期满，实施第三步", out2)
         self.assertEqual(out2.count("板况"), 1)
         # planner 快照只带呈现所需 meta 子集，不带整段 meta
         act = clerk_mod.status_block_action("muse-ops", 685, "正文\n", [r])
@@ -144,6 +144,13 @@ class StatusBlockSituationTest(unittest.TestCase):
         self.assertIn("expected_wait_until=1797847500", snap["meta"])
         self.assertNotIn("holder", snap["meta"])
         self.assertEqual(snap["next"], "等观察期满后实施第三步")
+        self.assertEqual(snap["blocked_by"], [])
+        r3 = dict(r, blocked_by=[6068])
+        out3 = bookkeep.splice_status_block("正文\n", [5020], None,
+                                            rows=[r3])
+        self.assertIn("bai12 doing·等#6068（预期等待至 12-21 19:05 JST；"
+                      "进度 第三步门控观察 4/5）"
+                      "·下一步：等观察期满后实施第三步", out3)
         # 坏值 fail-closed：超大 epoch 不崩溃、不呈现；非数字进度不拼入
         r_bad = row(5021, owner="bai12")
         r_bad["meta"] = ("expected_wait_until=99999999999999999;"
@@ -154,6 +161,22 @@ class StatusBlockSituationTest(unittest.TestCase):
         self.assertIn("bai12 doing（进度 观察）", out_bad)
         self.assertNotIn("evil", out_bad)
         self.assertNotIn("预期等待至", out_bad)
+
+    def test_situation_shows_blocked_by_and_next(self):
+        # ops#799 复盘（板行 6134）：blocked 的 pool ready 与可认领行
+        # 单面须可区分，doing 的下一步须回写；且幂等不叠加。
+        r = row(6071, owner="pool", state="ready")
+        r["blocked_by"] = [6068]
+        out = bookkeep.splice_status_block("正文\n", [6071], None, rows=[r])
+        self.assertIn("> 板况：pool ready·等#6068 ｜ 板行 6071", out)
+        r2 = row(6071, owner="bai13", state="doing")
+        r2["next"] = "等审查6131+decide6132裁定后合入"
+        out2 = bookkeep.splice_status_block(out, [6071], None, rows=[r2])
+        self.assertIn("bai13 doing·下一步：等审查6131+decide6132裁定后合入",
+                      out2)
+        self.assertEqual(out2.count("板况"), 1)
+        self.assertIsNone(bookkeep.splice_status_block(
+            out2, [6071], None, rows=[r2]))
 
     def test_no_rows_keeps_old_behavior(self):
         body = "> 交件待审 ｜ 板行 1187\n\n正文\n"
