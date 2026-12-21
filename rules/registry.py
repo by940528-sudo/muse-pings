@@ -47,6 +47,8 @@ REGISTRY = [
     {'id': 'criterion:is_silence_row', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '行同种检测：静默行', 'impl': 'teamlib.py:is_silence_row'},
     {'id': 'criterion:is_b_proposal_row', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '行同种检测：B 级提议行', 'impl': 'teamlib.py:is_b_proposal_row'},
     {'id': 'criterion:is_norow_check_row', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '行同种检测：无板行检出行', 'impl': 'teamlib.py:is_norow_check_row'},
+    {'id': 'criterion:is_origin_check_row', 'kind': 'criterion', 'params': {}, 'since': 'ops#842', 'note': '行同种检测：origin 机读头检查行（文员机制行，非实质行）', 'impl': 'boardactivity.py:is_origin_check_row'},
+    {'id': 'criterion:is_clerk_check_row', 'kind': 'criterion', 'params': {}, 'since': 'ops#842', 'note': '文员机制检查行同种检测（origin/b-proposal/静默/无板行检出）：stale_entity 实质行排除，防全阻塞单误报非阻塞叠归因行', 'impl': 'boardactivity.py:is_clerk_check_row'},
     {'id': 'criterion:human_done_entries_from_meta', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': 'human 落痕解析', 'impl': 'teamlib.py:human_done_entries_from_meta'},
     {'id': 'criterion:clean_body', 'kind': 'criterion', 'params': {}, 'since': 'ops#612', 'note': 'clean_body', 'impl': 'schema.py:clean_body'},
     {'id': 'criterion:find_command', 'kind': 'criterion', 'params': {}, 'since': 'ops#612', 'note': 'find_command', 'impl': 'schema.py:find_command'},

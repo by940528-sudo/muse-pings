@@ -857,6 +857,35 @@ class StaleEntityTest(unittest.TestCase):
         self.assertEqual([f["ref"] for f in self._stale(res)],
                          ["ops#22"])
 
+    def test_clerk_check_row_not_actionable_when_work_blocked(self):
+        # 实证 ops#842 等六单：实质工作行 blocked_by 未解，文员
+        # origin 检查行刚落（无 created_at 存量形态）即被算可
+        # 行动行，单被误报非阻塞久未更新、归因行随即叠落。
+        # 机制检查行不算实质行后全阻塞抑制；工作行可行动时
+        # 照报且静默行只列工作行、不列机制行。
+        rows = [mkrow(2, owner="pool", state="ready", ref="ops#842",
+                      blocked_by=[3], updated=NOW - 5 * 3600),
+                mkrow(3, owner="pool", state="ready", ref="ops#841",
+                      updated=NOW - 5 * 3600),
+                mkrow(4, owner="pool", state="ready", ref="ops#842",
+                      kind="check", src="origin-check:muse-ops#842",
+                      updated=NOW - 60)]
+        # 前置行 3 自身可行动会触发行级 stale_unblocked 并按
+        # ref 去重 ops#841；断言只看 ops#842 不报 stale_entity。
+        res = self._res(rows, issues=[self._issue(842, 5)])
+        self.assertEqual(self._stale(res), [])
+        # 工作行转 doing 久未动（ready 会走行级 stale_unblocked
+        # 去重）：实体级照报，静默行只列工作行
+        rows[0] = mkrow(2, owner="bai1", state="doing", ref="ops#842",
+                        lease_until=NOW + 3600,
+                        updated=NOW - 5 * 3600,
+                        meta=teamlib.fmt_meta(
+                            {"claimed_at": NOW - 5 * 3600}))
+        res = self._res(rows, issues=[self._issue(842, 5)])
+        stale = self._stale(res)
+        self.assertEqual([f["ref"] for f in stale], ["ops#842"])
+        self.assertEqual(stale[0]["stale_row_ids"], [2])
+
     def test_norow_row_and_cooldown_suppress_then_retrigger(self):
         rows = [mkrow(1, owner="pool", state="ready", ref="ops#30",
                       kind="check", src="ops-issue-norow-30",
