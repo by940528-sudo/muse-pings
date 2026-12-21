@@ -13,6 +13,7 @@ reconciler，写入在 apply（既有 row/comment 载荷，幂等键同口径）
 """
 import hashlib
 import re
+from datetime import datetime, timedelta, timezone
 
 # 轻单交件标记：执行人自审后在单内交件评论写明「轻单交件」一行，
 # 文员轮询判读后回判定评论（抽中与否以文员判定为准）；判定评论
@@ -80,32 +81,58 @@ def _situation_clean(text, limit=48):
     return t[:limit] + ("…" if len(t) > limit else "")
 
 
+def _row_situation(r):
+    part = f"{r.get('owner') or '?'} {r.get('state') or '?'}"
+    waits = []
+    for b in r.get("blocked_by") or []:
+        waits.append(f"#{b}" if str(b).isdigit()
+                     else _situation_clean(b, 24))
+    if waits:
+        part += "·等" + ",".join(waits)
+    meta = r.get("_meta") or {}
+    extras = []
+    until = str(meta.get("expected_wait_until") or "").strip()
+    # 坏值不呈现：epoch 只认合理区间（1970..2100），超界/溢出静默丢弃，
+    # 一行坏 meta 不得打断文员轮次（fail-closed）。
+    if until.isdigit() and 0 < int(until) <= 4102444800:
+        try:
+            when = datetime.fromtimestamp(
+                int(until), timezone(timedelta(hours=9)))
+        except (OverflowError, OSError, ValueError):
+            when = None
+        if when is not None:
+            extras.append("预期等待至 " + when.strftime("%m-%d %H:%M JST"))
+    stage = _situation_clean(meta.get("progress_stage"), 32)
+    done = str(meta.get("progress_done") or "").strip()
+    total = str(meta.get("progress_total") or "").strip()
+    if not done.isdigit():
+        done = ""
+    if not total.isdigit():
+        total = ""
+    if stage or done:
+        count = f" {done}/{total}" if done and total else ""
+        extras.append(("进度 " + stage + count).strip())
+    if extras:
+        part += f"（{'；'.join(extras)}）"
+    nxt = _situation_clean(r.get("next"))
+    if nxt:
+        part += f"·下一步：{nxt}"
+    return part
+
+
 def board_situation(rows_for_ref):
     """板行集合 -> 板况短语：未完行优先（id 升序）逐行
-    「owner state[·等#前置][·下一步：…]」，全 done 写「已 done」；
-    无行返回空串。展示值由活板同一事实派生（EXP-0012），不抄人工
-    叙事。等谁与下一步必须上单面：只写
-    owner/state 时，被 blocked_by 卡住的 pool ready 与可认领行在单
-    面无区别、doing 的进度/next 也不回写，单面静默被误读为停滞；
-    下一步只取首个未完行有值者，防多行拼接爆长。"""
+    「owner state[·等#前置][（预期等待至…；进度…）][·下一步：…]」，
+    全 done 写「已 done」；无行返回空串。展示值由活板同一事实派生
+    （EXP-0012），不抄人工叙事。等谁、预期等待、进度与下一步必须上
+    单面：只写 owner/state 时，被 blocked_by 卡住的 pool ready 与可
+    认领行在单面无区别、doing 的进度/next 也不回写，单面静默被误读
+    为停滞；此处只呈现板面字段不作判读，静默判据仍归
+    boardactivity。"""
     rows = sorted(rows_for_ref or [], key=lambda r: r["id"])
     live = [r for r in rows if r.get("state") != "done"]
     if live:
-        parts = []
-        for r in live:
-            part = f"{r.get('owner') or '?'} {r.get('state') or '?'}"
-            waits = []
-            for b in r.get("blocked_by") or []:
-                waits.append(f"#{b}" if str(b).isdigit()
-                             else _situation_clean(b, 24))
-            if waits:
-                part += "·等" + ",".join(waits)
-            parts.append(part)
-        nxt = next((_situation_clean(r.get("next")) for r in live
-                    if _situation_clean(r.get("next"))), "")
-        if nxt:
-            parts[0] += f"·下一步：{nxt}"
-        return "、".join(parts)
+        return "、".join(_row_situation(r) for r in live)
     return "已 done" if rows else ""
 
 
