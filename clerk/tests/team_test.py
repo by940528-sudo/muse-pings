@@ -639,6 +639,20 @@ class BroadcastRosterTest(unittest.TestCase):
         self.assertEqual(teamlib.parse_meta(row["meta"]).get(
             "cancelled_reason"), "https://example.com/dup")
 
+    def test_default_roster_excludes_bai0(self):
+        # 板行 6671（ops#717 评论 7914051349）：缺省名册恒剔
+        # bai0/pool，落行者本人（含 bai0 落行）不回加；显式
+        # --roster 点名集合原样冻结（真需 bai0 动作的正路）。
+        rows = [mkrow(id=1, owner="bai0"), mkrow(id=2, owner="bai2"),
+                mkrow(id=3, owner="pool")]
+        stamps = {"bai0": T, "bai1": T, "bai10": T}
+        self.assertEqual(
+            teamlib.default_broadcast_roster(rows, stamps, "bai9"),
+            ["bai1", "bai2", "bai9", "bai10"])
+        self.assertEqual(
+            teamlib.default_broadcast_roster(rows, stamps, "bai0"),
+            ["bai1", "bai2", "bai10"])
+
     def test_legacy_no_roster_old_path(self):
         row = mkrow(id=3596, owner="pool", title="[全队] 旧行",
                     meta="broadcast=1")

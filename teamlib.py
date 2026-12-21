@@ -891,19 +891,21 @@ def _member_list(value):
     return sorted(out, key=member_sort_key)
 
 
+def default_broadcast_roster(rows, stamps, me):
+    """广播缺省名册：现算成员含本人，恒剔 bai0/pool；显式点名不经此函数。"""
+    members = (set(derive_members(rows, stamps)) | {me}) - {"bai0", "pool"}
+    return sorted((m for m in members if re.fullmatch(MEMBER_SHAPE, m)),
+                  key=member_sort_key)
+
+
 def broadcast_roster(row):
-    """广播行名册快照（板行 3831，ops#379 方案 A）：落行时
-    meta roster=baiN,... 冻结应办份额集合，后入队者不在名册
-    内不被追溯义务、离队/缺席走豁免留痕。存量无 roster 行
-    返回 []（旧口径，不凭现算成员追溯造义务防死锁）。"""
+    """广播名册快照：meta roster 冻结份额集合；存量无 roster 行返回 []。"""
     return _member_list(parse_meta(
         (row or {}).get("meta") or "").get("roster", ""))
 
 
 def broadcast_shares_done(row):
-    """已机读登记的份额（meta shares_done，team share 自记）与
-    已豁免份额（meta shares_waived，team share --waive 带理由
-    链接留痕）合并集；只认名册内成员，名册外残留不算齐。"""
+    """已登记与已豁免份额合并集；只认名册内成员。"""
     meta = parse_meta((row or {}).get("meta") or "")
     roster = set(broadcast_roster(row))
     done = set(_member_list(meta.get("shares_done", "")))
@@ -920,13 +922,7 @@ def broadcast_missing(row):
 
 
 def broadcast_claim_block(row, close_broadcast=False):
-    """广播行 claim 硬拒判据（板行 3597＋3831）：广播行按设计
-    不认领，默认 claim 硬拒并明示份额登记路径；带
-    --close-broadcast 时，带名册行须名册份额全登记/豁免
-    （broadcast_missing 为空）才放行关行，未齐硬拒并列缺席
-    名单——关行不再靠回帖人工对账。存量无名册行维持旧口径
-    （显式 flag 即放行），不追溯锁死。team claim 板行号与
-    claim <ref> 认领既有广播行共用。非广播行返回 None。"""
+    """广播行 claim 硬拒判据：份额未齐硬拒，齐或存量无名册带 flag 放行；非广播行返回 None。"""
     if not is_broadcast(row):
         return None
     rid = (row or {}).get("id")
