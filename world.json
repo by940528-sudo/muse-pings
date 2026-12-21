@@ -27,15 +27,15 @@
    "holder": "bai2/bai2-20261221-1115",
    "id": 5674,
    "kind": "work",
-   "lease_until": 1797823344,
-   "meta": "created_at=1797791175;dispatched=1797819468;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F791%23issuecomment-7898007502;gated_at=1797814646;gated_by=bai2;idem=0fc73f18632d9145;origin=ops%23791;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5674.json;progress_at=1797819744;progress_done=1;progress_stage=%E5%9B%9E%E7%82%89%E6%B8%85%E5%AE%8C%E9%87%8D%E8%B7%91%E5%85%AB%E9%A1%B9%E7%94%9F%E6%88%90%E6%88%90%E5%93%81%E5%B1%82;progress_total=4;unblocked_at=1797818273",
-   "next": "生成器产出product并校验八项后整树提交",
+   "lease_until": 1797823584,
+   "meta": "created_at=1797791175;dispatched=1797819468;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F791%23issuecomment-7898007502;gated_at=1797814646;gated_by=bai2;idem=0fc73f18632d9145;origin=ops%23791;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F5674.json;progress_at=1797819984;progress_done=2;progress_stage=%E5%85%AB%E9%A1%B9%E6%A0%B8%E5%AF%B9%E5%85%A8%E8%BF%87%E6%88%90%E5%93%81%E5%B1%82%E7%94%9F%E6%88%90%E5%AE%8C%E6%AF%95%E5%BE%85%E6%95%B4%E6%A0%91%E6%8F%90%E4%BA%A4;progress_total=4;unblocked_at=1797818273",
+   "next": "整树提交product后读回交件落bai0行done",
    "owner": "bai2",
    "ref": "ops#791",
    "src": "",
    "state": "doing",
    "title": "[SW2.5转换] 收口（71 片汇总＋成品层生成）",
-   "updated": 1797819744,
+   "updated": 1797819984,
    "wo": "ops#791"
   },
   {
@@ -1865,10 +1865,9 @@
    "wo": ""
   }
  ],
- "content_hash": "efa5122901784fff2b6e28c2f7859e328b50bb32e0e8c7f0825aaa27f6e6c17c",
+ "content_hash": "5b1fd35aae5d626f8557413dd9008f48ac3d5c4295f80d0add5c84f88855eebb",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#345 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x",
   "by940528-sudo/muse-pings#345 推头者身份未知 degraded：只有引用板行（非署名语境/非本 PR 审查行），不排除"
  ],
@@ -1916,7 +1915,6 @@
    "graph_unsatisfied": 0,
    "inbox": {
     "bai0": 1,
-    "bai10": 1,
     "bai12": 2,
     "bai2": 1
    },
@@ -1955,14 +1953,53 @@
   ],
   "version": 1
  },
- "derive_hash": "d6384152096fee11e4ca1cd3404b34f1ba0eb0320fea67bd960bb712dcf0ca24",
+ "derive_hash": "805b720fd0a22fe90806cb87495a8ca3f764ee0088f109b8092e98a8be909804",
  "derive_state": {
+  "271609d08d0e": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#345 认领后先留接审、审当前头",
+    "created_at": 1797819985.0,
+    "cycle": "changes@1797818267",
+    "evidence": "打回后作者 bai10 返工完成回执（头未变）待复审",
+    "excluded": [
+     "bai10"
+    ],
+    "expand_at": 1797821785,
+    "head_pushed_at": 1797817848.0,
+    "head_sha": "5f3d2fe2e5c29e7274adde8aca581999ba5dd227",
+    "id": "271609d08d0e",
+    "kind": "re-review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/345",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7",
+     "bai8"
+    ],
+    "subtype": "rework-done",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#345",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
   "27cf9bf55363": {
    "absent": 0,
    "obligation": {
     "assignee": "bai2",
     "command": "在办行续做",
-    "created_at": 1797819744.0,
+    "created_at": 1797819984.0,
     "cycle": "",
     "evidence": "[SW2.5转换] 收口（71 片汇总＋成品层生成）",
     "excluded": [],
@@ -1981,7 +2018,7 @@
     }
    },
    "shown": true,
-   "streak": 140
+   "streak": 141
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -2007,7 +2044,7 @@
     }
    },
    "shown": true,
-   "streak": 463
+   "streak": 464
   },
   "6a51ee3d9e06": {
    "absent": 0,
@@ -2033,10 +2070,10 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "8d3ec89a7996": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai10",
     "command": "按打回意见返工推新头",
@@ -2085,7 +2122,7 @@
     }
    },
    "shown": true,
-   "streak": 70
+   "streak": 71
   }
  },
  "facts": {
@@ -54962,16 +54999,21 @@
     "head_pushed_at": "2026-12-21T01:50:48Z",
     "head_pusher": "",
     "head_sha": "5f3d2fe2e5c29e7274adde8aca581999ba5dd227",
-    "mergeable": "unknown",
-    "mergeable_since": "2026-12-21T02:24:27Z",
+    "mergeable": "clean",
+    "mergeable_since": "2026-12-21T02:26:25Z",
     "merged_at": "",
     "number": 345,
     "repo": "by940528-sudo/muse-pings",
-    "rework_done": [],
+    "rework_done": [
+     {
+      "at": "2026-12-21T02:26:25Z",
+      "by": "bai10"
+     }
+    ],
     "state": "open",
     "suspended_reviews": [],
     "title": "reconcile 保守门按真实分布重定＋文员包络证据不被剥 (by940528-sudo/muse-ops#795 板行6052)",
-    "updated_at": "2026-12-21T02:24:27Z",
+    "updated_at": "2026-12-21T02:26:25Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/345",
     "verdicts": [
      {
@@ -67409,12 +67451,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797819953,
+  "as_of": 1797820012,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797819953,
- "generated_at_iso": "2026-12-21T02:25:53Z",
+ "generated_at": 1797820012,
+ "generated_at_iso": "2026-12-21T02:26:52Z",
  "heartbeats": {
   "bai0": {
    "at": 1797819716,
@@ -67549,11 +67591,11 @@
    "used_pct": 94
   },
   "bai6": {
-   "at": 1797819084,
+   "at": 1797819985,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4097,
+   "quota_rem": 3740,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v118",
@@ -67596,37 +67638,37 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 3,
-   "commits": 3,
+   "comments": 2,
+   "commits": 2,
    "contents": 8,
    "issues": 7,
-   "pulls": 35
+   "pulls": 33
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 44,
+   "by940528-sudo/muse-pings": 40,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 51,
+   "200": 47,
    "404": 6
   },
   "changed": {
-   "issues": 1,
-   "prs": 3
+   "issues": 0,
+   "prs": 2
   },
-  "elapsed_ms": 18451,
+  "elapsed_ms": 17333,
   "errors": 0,
-  "total": 57
+  "total": 53
  },
  "rest_buckets": {
   "buckets": {
    "clerk-pat|GET commits/{sha}/check-runs@muse-pings": 1,
-   "clerk-pat|GET commits/{sha}@muse-pings": 3,
+   "clerk-pat|GET commits/{sha}@muse-pings": 2,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
@@ -67634,7 +67676,7 @@
    "clerk-pat|GET contents/{path}@muse-pings": 1,
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@sword-world-2-5": 1,
-   "clerk-pat|GET issues/{n}/comments@muse-pings": 3,
+   "clerk-pat|GET issues/{n}/comments@muse-pings": 2,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
@@ -67642,30 +67684,30 @@
    "clerk-pat|GET issues@muse-pings": 1,
    "clerk-pat|GET issues@muse-trpg": 1,
    "clerk-pat|GET issues@sword-world-2-5": 1,
-   "clerk-pat|GET pulls/{n}/files@muse-pings": 32,
-   "clerk-pat|GET pulls/{n}@muse-pings": 3
+   "clerk-pat|GET pulls/{n}/files@muse-pings": 31,
+   "clerk-pat|GET pulls/{n}@muse-pings": 2
   },
   "graphql_total": 0,
-  "interval_end": 1797819972.7300446,
-  "interval_start": 1797819954.6490576,
-  "last_remaining": 4869,
-  "last_reset": 1797822907,
-  "last_used": 131,
+  "interval_end": 1797820030.2745852,
+  "interval_start": 1797820013.3199852,
+  "last_remaining": 3694,
+  "last_reset": 1797820112,
+  "last_used": 1306,
   "readings": [
    {
-    "at": 1797819972,
-    "dropped_low": 44,
+    "at": 1797820030,
+    "dropped_low": 40,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4869,
+    "remaining": 4848,
     "reset": 1797822907,
     "resource": "core",
-    "used": 131
+    "used": 152
    }
   ],
-  "total": 57
+  "total": 53
  },
- "snapshot_id": "world@1797819953#efa512290178",
+ "snapshot_id": "world@1797820012#5b1fd35aae5d",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
