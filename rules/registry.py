@@ -77,6 +77,7 @@ REGISTRY = [
     {'id': 'criterion:command_from_cli', 'kind': 'criterion', 'params': {}, 'since': 'ops#657', 'note': '命令 CLI 入口归一', 'impl': 'rules/command.py:command_from_cli'},
     {'id': 'threshold:schema.py:FAST_TIMEOUT_SEC', 'kind': 'threshold', 'params': {'FAST_TIMEOUT_SEC': 120}, 'since': '未考', 'note': 'FAST_TIMEOUT_SEC 阈值单点于 schema.py', 'impl': 'schema.py:FAST_TIMEOUT_SEC'},
     {'id': 'threshold:clerk/bookkeep.py:ROUND_LIMIT', 'kind': 'threshold', 'params': {'ROUND_LIMIT': 3}, 'since': '未考', 'note': 'ROUND_LIMIT 阈值单点于 clerk/bookkeep.py', 'impl': 'clerk/bookkeep.py:ROUND_LIMIT'},
+    {'id': 'threshold:gh/sync.py:OVERLAP_SEC', 'kind': 'threshold', 'params': {'OVERLAP_SEC': 900}, 'since': 'ops#801', 'note': 'world facts 增量列表重叠窗：since 恒回退 900 秒重读，防列表短暂不可见时水位越过新实体致永久漏收（板行 6719）', 'impl': 'gh/sync.py:OVERLAP_SEC'},
     {'id': 'threshold:gh/xrepo.py:MERGED_WINDOW_SEC', 'kind': 'threshold', 'params': {'MERGED_WINDOW_SEC': 604800}, 'since': '未考', 'note': 'MERGED_WINDOW_SEC 阈值单点于 gh/xrepo.py', 'impl': 'gh/xrepo.py:MERGED_WINDOW_SEC'},
     {'id': 'threshold:doorbell.py:WORLD_REFRESH_RETRY_SEC', 'kind': 'threshold', 'params': {'WORLD_REFRESH_RETRY_SEC': 300}, 'since': '未考', 'note': 'WORLD_REFRESH_RETRY_SEC 阈值单点于 doorbell.py', 'impl': 'doorbell.py:WORLD_REFRESH_RETRY_SEC'},
     {'id': 'threshold:doorbell.py:WORLD_REFRESH_STALE_SEC', 'kind': 'threshold', 'params': {'WORLD_REFRESH_STALE_SEC': 300}, 'since': 'ops#498', 'note': 'WORLD_REFRESH_STALE_SEC 阈值单点于 doorbell.py', 'impl': 'doorbell.py:WORLD_REFRESH_STALE_SEC'},
