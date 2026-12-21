@@ -67,7 +67,15 @@ import reconcile 实算，不再另写一套。
    实质重置以来峰值之半、或其后 12 条/900 秒内爬回峰值）
    是交错读数噪声，不切界、不记不可观测段，按普通段净额
    计入（ops#690）；实质回落（跌破半峰且坐实）或低段带
-   reset_epoch 真重置证据者才切界。已知局限：首个重置后
+   reset_epoch 真重置证据者才切界。无 reset_epoch 真证据
+   的回落段另加保守门（by940528-sudo/muse-ops#795）：
+   相邻样本间隔 ≤360 秒且 used 回落幅度 ≥1000（等价于
+   remaining 升幅 ≥1000）才认重置，无回落、间隔超限或
+   回落幅度不足者一律不切界——成员池样本只有 (ts, used)、
+   16 人交错含陈旧读数时，累积浅回落跌破半峰即可打出
+   碎片窗，保守门把这类无证据回落留在窗内按普通段净额
+   计；带 reset_epoch 真证据的段不受保守门限制，证据
+   定界优先。已知局限：首个重置后
    读数已爬回半峰之上（或已爬过段首）且无 reset_epoch
    时重置不可见；清洗层至多隔 3 读数爬回峰值者无条件
    判噪声、与时间无关，真重置在 3 读数内爬回亦不可见。
@@ -95,6 +103,11 @@ import reconcile 实算，不再另写一套。
 import statistics
 
 GAP_MAX_SEC = 900  # 采样间隔超 15 分钟的窗不可观测，不计入连续窗
+# 无 reset_epoch 真证据时认重置的保守门（ops#795）：相邻
+# 样本间隔与 used 回落幅度（remaining 升幅等价量）双门槛，
+# 任一不满足不切界；带真证据的段不经此门。
+NO_EVIDENCE_MAX_INTERVAL_SEC = 360
+NO_EVIDENCE_MIN_DROP = 1000
 # 占成员共享池的凭据桶前缀白名单（ops#677）：只有 member
 # 桶占共享池；clerk-pat（自成一池）、actions-token、
 # collector 及任何未登记的未知凭据前缀一律 non_shared。
@@ -186,7 +199,11 @@ def _reset_segments(pts):
     ub 跌破自上次实质重置以来峰值之半且坐实（其后 12 条
     且 900 秒内无读数爬回峰值；envelope_series 坐实窗
     1800 秒会把重置后快速爬升误杀为噪声，故取半窗）。
-    浅回落/爬回峰值者是交错噪声，不切界。"""
+    浅回落/爬回峰值者是交错噪声，不切界。无 reset_epoch
+    真证据的回落段另须过保守门（ops#795）：相邻间隔
+    ≤NO_EVIDENCE_MAX_INTERVAL_SEC 且回落幅度 ua-ub
+    ≥NO_EVIDENCE_MIN_DROP；无回落段（ub>=ua）永不切界，
+    带真证据的段不受保守门限制。"""
     out, peak = set(), 0.0
     for idx, ((ta, ua, _ra), (tb, ub, rb)) in enumerate(
             zip(pts, pts[1:])):
@@ -196,6 +213,9 @@ def _reset_segments(pts):
         seg_lo = pts[idx - 1][0] if idx else ta
         exact = rb is not None and seg_lo < rb <= tb
         if not exact:
+            if (tb - ta > NO_EVIDENCE_MAX_INTERVAL_SEC
+                    or ua - ub < NO_EVIDENCE_MIN_DROP):
+                continue
             if ub > peak / 2:
                 continue
             ahead = [u for t, u, _r in pts[idx + 2:idx + 14]
