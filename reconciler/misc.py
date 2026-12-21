@@ -272,7 +272,7 @@ def reconcile_bookkeep_scan(ev, rows, now):
             if sb is not None:
                 candidates.append((_iso_epoch(it.get("updated_at")), sb))
     if candidates:
-        # 久未更新单优先（ops#799 复盘，板行 6134）：状态块是单面
+        # 久未更新单优先：状态块是单面
         # 唯一机械回写，单面静默越久越先补，免得轮转+上限把已超
         # stale 阈值的单继续排在队尾、单面与活板脱节被误读停滞。
         # 无 stale 候选时保留原轮转（持续失败前排不堵后排，S3）；

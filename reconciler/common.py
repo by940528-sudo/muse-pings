@@ -229,8 +229,8 @@ def status_block_action(repo, number, body, rows_for_ref, used=None):
     ids = bookkeep.pointer_ids(rows_for_ref)
     if not ids:
         return None  # 板上无行则指针无所指，不编造（建行归其他机制）
-    # blocked_by/next 一并入快照：板况段要显等谁与下一步（ops#799
-    # 复盘），apply 重拼只吃快照，漏带则单面永远只有 owner/state。
+    # blocked_by/next 一并入快照：板况段要显等谁与下一步，
+    # apply 重拼只吃快照，漏带则单面永远只有 owner/state。
     rows_snap = [{"id": r["id"], "owner": r.get("owner"),
                   "state": r.get("state"),
                   "blocked_by": list(r.get("blocked_by") or []),
