@@ -853,5 +853,68 @@ class SeriesTest(unittest.TestCase):
             [0, 3600, 4200])
 
 
+class GroupedResetTest(unittest.TestCase):
+    """ops#796：多组 rest_reset 计数器交错时按 reset epoch
+    分组分离定界。合成真值速率 0.1/秒：组 A 窗 [0,3600]
+    used=0.1t，组 B 窗 [1800,5400] used=0.1(t-1800)，两组
+    读数交错合流并混入交错低读数；合流旧口径逐窗可为负，
+    分组口径逐窗非负、valid、总量回收真值。"""
+
+    def grouped_samples(self):
+        samples = []
+        for t in range(0, 3601, 300):
+            samples.append((t, 0.1 * t, 3600))
+        for t in range(1800, 5401, 300):
+            samples.append((t, 0.1 * (t - 1800), 5400))
+        # 交错低读数（同组陈旧读数）：包络抑制不污染
+        samples.append((3300, 5, 3600))
+        samples.append((5100, 7, 5400))
+        return samples
+
+    def test_grouped_boundaries_and_total(self):
+        samples = self.grouped_samples()
+        self.assertEqual(
+            reconcile.window_boundaries(samples, 0, 5400),
+            [0, 3600, 5400])
+        out = reconcile.reconcile_series(samples, [], 0, 5400)
+        self.assertTrue(out["totals"]["valid"])
+        for w in out["windows"]:
+            self.assertGreaterEqual(w["pool_total"], 0)
+            self.assertTrue(w["valid"])
+        # 真值 0.1*5400=540；各组是重叠估计不求和（求和
+        # 会得约 720），中位数合成回收真值
+        self.assertAlmostEqual(
+            out["totals"]["pool_total"], 540, places=6)
+        pt = reconcile.pool_total(samples, 0, 5400)
+        self.assertEqual(pt["reset_groups"], 2)
+        self.assertEqual(pt["suppressed_low"], 2)
+        self.assertAlmostEqual(pt["pool_total"], 540, places=6)
+
+    def test_cluster_and_legacy_suppression(self):
+        # reset 相差 30 秒是同组时钟抖动，聚类合并为一组
+        samples = [(t, 0.1 * t, 3600) for t in range(0, 3601, 600)]
+        samples += [(t, 0.1 * t, 3630)
+                    for t in range(300, 3601, 600)]
+        pt = reconcile.pool_total(samples, 0, 3600)
+        self.assertEqual(pt["reset_groups"], 1)
+        # 覆盖起点后的无 reset 旧样本抑制披露、不双计：
+        # 混入一条高读数旧样本，总量不变
+        samples2 = self.grouped_samples() + [(4000, 9999)]
+        pt2 = reconcile.pool_total(samples2, 0, 5400)
+        # 含组端点读数（t==reset 不进分组）一并抑制披露
+        self.assertGreaterEqual(pt2["legacy_suppressed"], 1)
+        self.assertAlmostEqual(pt2["pool_total"], 540, places=6)
+
+    def test_legacy_negative_floored_with_disclosure(self):
+        # 旧路净额为负（交错噪声）：下限 0、差额进误差界
+        # 并披露 floored_negative，不静默钳制
+        out = reconcile.pool_total(
+            [(0, 500), (300, 450), (600, 400)], 0, 600)
+        self.assertEqual(out["pool_total"], 0.0)
+        self.assertGreater(out["floored_negative"], 0)
+        self.assertGreaterEqual(
+            out["error_bound"], out["floored_negative"])
+
+
 if __name__ == "__main__":
     unittest.main()

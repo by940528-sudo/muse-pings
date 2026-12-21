@@ -105,6 +105,25 @@ import reconcile 实算，不再另写一套。
    实际 vs 归因出残差（成员零星支出单列 member_stray），
    pool_dataface 产出与成员池镜像同构的数据面供空间消费。
    采集器 import 本模块实算，不另写一套。
+7. 多组计数器分组定界（by940528-sudo/muse-ops#796）：成员戳
+   rest_reset 是下次重置时刻（未来值），同一时刻戳面可并存
+   多组不同 reset epoch——多组互相偏移的计数器读数合流成
+   一条序列时，组间跳变污染 pool_total（逐窗可为负、valid
+   塌陷）。样本带未来 reset（tuple 第三元或 dict reset，
+   t<reset≤t+3660）者按 reset epoch 聚类分组（60 秒内合并，
+   同组时钟抖动如 1797827323/24），组窗 [reset-3600, reset]，
+   组内取单调包络（交错低读数抑制并披露）；各组是对同一池
+   消耗的重叠估计而非分片（实测分组求和超额约 2.8 倍），
+   组间不求和：目标窗按各组窗界切子段，每子段取覆盖组
+   速率估计的中位数合成，组间离散（max-min）进 error_bound。
+   分组时代的窗边界为各组 reset 的并集（界后有样本才切），
+   与旧时代以分组覆盖起点分界；覆盖起点之后的无 reset
+   旧样本抑制并披露计数（legacy_suppressed），防与分组估计
+   双计。reset 为过去时刻者维持第 5 条证据语义（重置时刻），
+   不进分组。池消耗不可为负：旧路估计为负时下限取 0，
+   差额全额进 error_bound 并以 floored_negative 披露，
+   不静默钳制。分组估计与旧路估计均非负，逐窗 pool_total
+   恒非负。
 """
 import statistics
 
@@ -130,6 +149,14 @@ NON_SHARED_PREFIX = "actions-token|"  # 旧名兼容，勿再单独判读
 # 无桶构成时整份属外池的来源（worldbuild/clerk 计数归
 # clerk-pat 桶，collector 归其自身桶）。
 NON_SHARED_SOURCES = frozenset({"worldbuild", "clerk", "collector"})
+# 多组计数器分组（ops#796）：未来 reset 样本按 reset epoch
+# 聚类，60 秒内视为同组时钟抖动；组窗长 3600 秒（core
+# 限额窗），reset 距样本超 3660 秒者不是 core 窗下次重置
+# （如周配额 reset_at 混入），不进分组、走旧路披露。
+GROUP_RESET_CLUSTER_SEC = 60
+GROUP_WINDOW_SEC = 3600
+GROUP_MAX_AHEAD_SEC = 3660
+GROUP_USED_CAP = 5000  # core 限额上限，包络钳制防误报钉死
 
 
 def bucket_shared(bucket):
@@ -311,8 +338,206 @@ def _reset_segments(pts):
     return out
 
 
+def _split_grouped(samples):
+    """样本分流 -> (legacy 样本原样列表, groups)。
+
+    groups: {代表 reset epoch: [(t, used), ...]}，只收未来
+    reset 样本（t<reset≤t+GROUP_MAX_AHEAD_SEC；tuple 第三元
+    或 dict reset/reset_epoch）。reset 为过去时刻者是第 5 条
+    的重置证据语义、留在 legacy；无 reset 者同。reset 值
+    60 秒内聚类合并、代表取最大值（同组时钟抖动不拆组）。"""
+    legacy, grouped = [], []
+    for s in samples or []:
+        if isinstance(s, dict):
+            t = s.get("at", s.get("epoch", s.get("t")))
+            if t is None or s.get("used") is None:
+                legacy.append(s)
+                continue
+            reset = s.get("reset")
+            if reset is None:
+                reset = s.get("reset_epoch")
+            t, used = int(t), float(s["used"])
+        else:
+            t, used = int(s[0]), float(s[1])
+            reset = s[2] if len(s) > 2 else None
+        if (reset is not None
+                and t < int(reset) <= t + GROUP_MAX_AHEAD_SEC):
+            grouped.append((t, used, int(reset)))
+        else:
+            legacy.append(s)
+    reps, cluster_min = {}, None
+    for reset in sorted({r for _t, _u, r in grouped}):
+        # 簇直径受限（非单链相邻差）：链式合并会把相位
+        # 相差数百秒的异组并成一簇（独立批评必改）
+        if (cluster_min is not None
+                and reset - cluster_min
+                <= GROUP_RESET_CLUSTER_SEC):
+            rep = reps[cluster_min]
+        else:
+            rep, cluster_min = reset, reset
+        reps[reset] = rep
+    # 代表取聚类最大值：后到的大值成为代表，旧代表改指它
+    groups = {}
+    for t, used, reset in grouped:
+        rep = reps[reset]
+        # 同聚类内代表统一为聚类最大值
+        rep = max(r for r, rp in reps.items() if rp == rep)
+        groups.setdefault(rep, []).append((t, used))
+    return legacy, groups
+
+
+def _group_coverage_start(groups, t0, t1):
+    """分组时代起点：与 [t0,t1] 相交的组窗左端最小值；
+    无相交组时 None。"""
+    starts = [ge - GROUP_WINDOW_SEC for ge in groups
+              if ge > t0 and ge - GROUP_WINDOW_SEC < t1]
+    return min(starts) if starts else None
+
+
+def _group_envelope(ge, pts):
+    """一组读数 -> (V, env, suppressed_low)：env 为单调包络
+    点列，V(t) 为组窗 [ge-3600, ge] 内累计消耗估计——首样本
+    前自 (窗首, 0) 线性插值（used 是窗内累计，首读数之前的
+    消耗已含在首读数里），样本间线性插值，末样本后按末段
+    包络速率外推（单点组按首读数/已历时长）。包络之下被
+    抑制的交错低读数计数披露。"""
+    gs = ge - GROUP_WINDOW_SEC
+    env, suppressed, peak = [], 0, 0.0
+    for t, used in sorted(pts):
+        t = min(max(t, gs), ge)
+        used = min(used, GROUP_USED_CAP)
+        if used < peak:
+            suppressed += 1
+        peak = max(peak, used)
+        if env and env[-1][0] == t:
+            env[-1] = (t, peak)
+        else:
+            env.append((t, peak))
+
+    def value(t):
+        if t <= gs:
+            return 0.0
+        if t < env[0][0]:
+            return (env[0][1] * (t - gs)
+                    / max(1, env[0][0] - gs))
+        for (ta, ua), (tb, ub) in zip(env, env[1:]):
+            if ta <= t <= tb:
+                return ua + (ub - ua) * (t - ta) / max(1, tb - ta)
+        if len(env) >= 2 and env[-1][0] > env[-2][0]:
+            rate = ((env[-1][1] - env[-2][1])
+                    / (env[-1][0] - env[-2][0]))
+        else:
+            rate = env[-1][1] / max(1, env[-1][0] - gs)
+        return env[-1][1] + rate * (t - env[-1][0])
+
+    return value, env, suppressed
+
+
+def _grouped_pool(groups, t0, t1, gap_max):
+    """分组时代窗 [t0,t1] 池消耗：按各组窗界切子段，每子段
+    取完整覆盖该子段的各组速率估计中位数合成（各组是重叠
+    估计、不求和）；无组覆盖的子段估计 0 且 valid=False。
+    返回披露 dict（字段与 pool_total 同形）。"""
+    crit = {int(t0), int(t1)}
+    for ge in groups:
+        for b in (ge - GROUP_WINDOW_SEC, ge):
+            if t0 < b < t1:
+                crit.add(int(b))
+    points = sorted(crit)
+    envs = {ge: _group_envelope(ge, pts)
+            for ge, pts in groups.items()}
+    total = correction = error = 0.0
+    uncovered = 0
+    for a, b in zip(points, points[1:]):
+        if b <= a:
+            continue
+        rates, extrap_fracs = [], []
+        for ge, (value, env, _sup) in envs.items():
+            # 单样本组不投票：一点连线外推整窗不可信
+            if (len(env) >= 2
+                    and ge - GROUP_WINDOW_SEC <= a and ge >= b):
+                rates.append((value(b) - value(a)) / (b - a))
+                # 子段落在该组样本跨度之外的比例（外推份额）
+                outside = (max(0, min(b, env[0][0]) - a)
+                           + max(0, b - max(a, env[-1][0])))
+                extrap_fracs.append(outside / (b - a))
+        if not rates:
+            uncovered += b - a
+            continue
+        med = statistics.median(rates)
+        est = med * (b - a)
+        total += est
+        # 组间离散全额进误差界：中位数估计的不确定性不掩盖
+        error += (max(rates) - min(rates)) * (b - a)
+        corr = est * statistics.median(extrap_fracs)
+        correction += corr
+        error += corr
+    # 覆盖间隔：分组样本时刻（含窗界外样本对窗内的夹逼）
+    times = sorted(t for pts in groups.values() for t, _u in pts)
+    max_gap, head, tail = 0, 0, 0
+    if times:
+        before = [t for t in times if t <= t0]
+        inside = [t for t in times if t0 < t < t1]
+        after = [t for t in times if t >= t1]
+        seq = ([before[-1]] if before else []) + inside \
+            + ([after[0]] if after else [])
+        for ta, tb in zip(seq, seq[1:]):
+            max_gap = max(max_gap, min(tb, t1) - max(ta, t0))
+        head = 0 if before else (inside[0] - t0 if inside
+                                 else t1 - t0)
+        tail = 0 if after else (t1 - inside[-1] if inside
+                                else t1 - t0)
+        max_gap = max(max_gap, head, tail)
+    else:
+        max_gap = head = t1 - t0
+    return {"pool_total": total,
+            "raw_positive": total - correction,
+            "correction": correction, "error_bound": error,
+            "resets": sum(1 for ge in groups if t0 < ge <= t1),
+            "max_gap_sec": max_gap, "head_gap_sec": head,
+            "tail_gap_sec": tail,
+            "valid": bool(times) and not uncovered
+            and max_gap <= gap_max,
+            "reset_groups": len(groups),
+            "suppressed_low": sum(s for _v, _e, s in envs.values()),
+            "uncovered_sec": uncovered}
+
+
 def _boundary_details(samples, t0, t1):
-    """重置界明细 [(界, 不确定带左端)]：界的唯一推导处。"""
+    """重置界明细 [(界, 不确定带左端)]：界的唯一推导处。
+    分组时代（ops#796）界为各组 reset 并集＋覆盖起点，
+    旧时代界走旧判据且只取覆盖起点之前者。"""
+    legacy, groups = _split_grouped(samples)
+    cover = _group_coverage_start(groups, t0, t1)
+    if cover is not None:
+        legacy = [s for s in legacy
+                  if _coerce_samples([s])
+                  and _coerce_samples([s])[0][0] < cover]
+        out = []
+        if t0 < cover < t1 and legacy:
+            out.append((int(cover), None))
+        grouped_times = [t for pts in groups.values()
+                         for t, _u in pts]
+        for ge in sorted(groups):
+            if not (t0 < ge < t1):
+                continue
+            # 界后无样本的尾窗不可观测：不切（与旧路同口径）
+            if not any(ge < t <= t1 for t in grouped_times):
+                continue
+            if ge != cover:
+                out.append((int(ge), None))
+        legacy_details = _legacy_boundary_details(legacy, t0, t1)
+        out = [d for d in legacy_details if d[0] < cover] + out
+        out.sort()
+        dedup = []
+        for d in out:
+            if not dedup or dedup[-1][0] < d[0]:
+                dedup.append(d)
+        return dedup
+    return _legacy_boundary_details(samples, t0, t1)
+
+
+def _legacy_boundary_details(samples, t0, t1):
     pts = _clean_samples(samples)
     resets = _reset_segments(pts)
     out = []
@@ -385,7 +610,52 @@ def _segments(samples, t0, t1):
 
 
 def pool_total(samples, t0, t1, gap_max=GAP_MAX_SEC):
-    """窗 [t0,t1] 池总消耗校正值与披露。samples=[(epoch, used)]。"""
+    """窗 [t0,t1] 池总消耗校正值与披露。samples=[(epoch, used)]，
+    或带未来 reset 的分组样本（ops#796，见模块 docstring 第
+    7 条）：分组时代走分组估计，旧时代走旧路，两段在覆盖
+    起点分界相加、覆盖起点后的旧样本抑制披露不双计。"""
+    legacy, groups = _split_grouped(samples)
+    cover = _group_coverage_start(groups, t0, t1)
+    if cover is None:
+        out = _pool_total_legacy(samples, t0, t1, gap_max)
+        out.update({"reset_groups": 0, "legacy_suppressed": 0,
+                    "suppressed_low": 0, "uncovered_sec": 0})
+        return out
+    kept, suppressed = [], 0
+    for s in legacy:
+        coerced = _coerce_samples([s])
+        if coerced and coerced[0][0] >= cover:
+            if t0 <= coerced[0][0] <= t1:
+                suppressed += 1
+        else:
+            kept.append(s)
+    parts = []
+    if kept and t0 < cover:
+        parts.append(_pool_total_legacy(
+            kept, t0, min(t1, cover), gap_max))
+    grouped = _grouped_pool(groups, max(t0, cover), t1, gap_max)
+    parts.append(grouped)
+    out = {
+        "pool_total": sum(p["pool_total"] for p in parts),
+        "raw_positive": sum(p["raw_positive"] for p in parts),
+        "correction": sum(p["correction"] for p in parts),
+        "error_bound": sum(p["error_bound"] for p in parts),
+        "resets": sum(p["resets"] for p in parts),
+        "max_gap_sec": max(p["max_gap_sec"] for p in parts),
+        "head_gap_sec": parts[0]["head_gap_sec"],
+        "tail_gap_sec": parts[-1]["tail_gap_sec"],
+        "valid": all(p["valid"] for p in parts),
+        "reset_groups": grouped["reset_groups"],
+        "legacy_suppressed": suppressed,
+        "suppressed_low": grouped["suppressed_low"],
+        "uncovered_sec": grouped["uncovered_sec"],
+        "floored_negative": sum(
+            p.get("floored_negative", 0.0) for p in parts),
+    }
+    return out
+
+
+def _pool_total_legacy(samples, t0, t1, gap_max=GAP_MAX_SEC):
     segs, resets, max_gap, head, tail = _segments(samples, t0, t1)
     rates = [(fb - fa) / (b - a)
              for i, (a, b, fa, fb) in enumerate(segs)
@@ -416,10 +686,18 @@ def pool_total(samples, t0, t1, gap_max=GAP_MAX_SEC):
     edge = head_rate * head + tail_rate * tail
     correction += edge
     error += edge
-    return {"pool_total": raw + correction, "raw_positive": raw,
+    total = raw + correction
+    # 池消耗不可为负（ops#796）：交错噪声使净额估计为负时
+    # 下限取 0，差额全额进误差界并披露，不静默钳制。
+    floored = -total if total < 0 else 0.0
+    if floored:
+        error += floored
+        total = 0.0
+    return {"pool_total": total, "raw_positive": raw,
             "correction": correction, "error_bound": error,
             "resets": resets, "max_gap_sec": max_gap,
             "head_gap_sec": head, "tail_gap_sec": tail,
+            "floored_negative": floored,
             "valid": bool(segs) and max_gap <= gap_max
             and (bool(rates) or resets == 0)}
 
