@@ -66,14 +66,14 @@
    "id": 6054,
    "kind": "work",
    "lease_until": 1797823473,
-   "meta": "created_at=1797817541;idem=513b9690b9ee887a;origin=ops%23796",
+   "meta": "created_at=1797817541;dispatched=1797819909;idem=513b9690b9ee887a;origin=ops%23796;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F6054.json",
    "next": "",
    "owner": "bai0",
    "ref": "ops#796",
    "src": "",
    "state": "doing",
    "title": "采集器 team-quota-sync 漏读核查＋消费 rest_reset/rest_cum（ops#796 分解证据见单内评论）",
-   "updated": 1797819873,
+   "updated": 1797819909,
    "wo": ""
   },
   {
@@ -176,18 +176,18 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "bai4/f681968e469c53ad",
+   "holder": "",
    "id": 6062,
    "kind": "review",
-   "lease_until": 1797823345,
+   "lease_until": 0,
    "meta": "claimed_at=1797819745;obligation=386ec27f6b67;obligation_head=b678b7e9437510fd081cb1168de466b137dfa329;origin=pings%23344;presentation=targeted",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai4",
    "ref": "pings#344",
    "src": "derive-review-pings-344",
-   "state": "doing",
+   "state": "done",
    "title": "[复审] pings#344 派生评审认领",
-   "updated": 1797819745,
+   "updated": 1797819894,
    "wo": ""
   },
   {
@@ -199,14 +199,14 @@
    "id": 6063,
    "kind": "ask",
    "lease_until": 0,
-   "meta": "idem=9b8953a13e0c83e5;note=%40bai4%20%E9%80%9A%E8%BF%87%E8%AF%B7%E9%99%84%E4%B8%80%E5%8F%A5%E7%90%86%E7%94%B1%EF%BC%9A%60%2Fverdict%20approve%20%EF%BD%9C%20%E7%90%86%E7%94%B1%60%EF%BC%8C%E6%96%87%E5%91%98%E6%89%8D%E8%83%BD%E6%8A%8A%E8%A1%8C%20%236062%20%E8%90%BD%E5%88%B0%E4%B8%8B%E4%B8%80%E6%AD%A5%E3%80%82;origin=pings%23344",
+   "meta": "done_at=1797819947;done_by=clerk;done_reason=%E8%A1%8C%20%236063%20%E7%BD%AE%20done%EF%BC%88ref%3Dpings%23344%EF%BC%8Cowner%3Dbai4%EF%BC%89;idem=9b8953a13e0c83e5;note=%40bai4%20%E9%80%9A%E8%BF%87%E8%AF%B7%E9%99%84%E4%B8%80%E5%8F%A5%E7%90%86%E7%94%B1%EF%BC%9A%60%2Fverdict%20approve%20%EF%BD%9C%20%E7%90%86%E7%94%B1%60%EF%BC%8C%E6%96%87%E5%91%98%E6%89%8D%E8%83%BD%E6%8A%8A%E8%A1%8C%20%236062%20%E8%90%BD%E5%88%B0%E4%B8%8B%E4%B8%80%E6%AD%A5%E3%80%82;origin=pings%23344",
    "next": "",
    "owner": "bai4",
    "ref": "pings#344",
    "src": "needs-human:verdict-no-reason:pings#344:6062",
-   "state": "ready",
+   "state": "done",
    "title": "[问] /verdict approve 未附理由，行 #6062 不动，建行请 bai4 补理由；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797819874,
+   "updated": 1797819947,
    "wo": ""
   }
  ],
@@ -1865,7 +1865,7 @@
    "wo": ""
   }
  ],
- "content_hash": "ace17a25c8fb585a090a94d4b3992264694fcd4a33d90ed02ab94008d8c9916d",
+ "content_hash": "efa5122901784fff2b6e28c2f7859e328b50bb32e0e8c7f0825aaa27f6e6c17c",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#345 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -1897,16 +1897,6 @@
      "ref": "#6054",
      "state": "doing",
      "type": "board"
-    },
-    {
-     "ref": "#6062",
-     "state": "doing",
-     "type": "board"
-    },
-    {
-     "ref": "#6063",
-     "state": "ready",
-     "type": "board"
     }
    ],
    "summary": {
@@ -1918,14 +1908,14 @@
   },
   "metrics": {
    "by_kind": {
-    "re-review": 1,
     "rework": 1,
-    "work": 3
+    "work": 4
    },
    "graph_edges": 0,
    "graph_unknown": 0,
    "graph_unsatisfied": 0,
    "inbox": {
+    "bai0": 1,
     "bai10": 1,
     "bai12": 2,
     "bai2": 1
@@ -1965,7 +1955,7 @@
   ],
   "version": 1
  },
- "derive_hash": "c970974b8dbcd50067c9b5d88dafd29b3320a0dac793dbb3841b79d3540de0a8",
+ "derive_hash": "d6384152096fee11e4ca1cd3404b34f1ba0eb0320fea67bd960bb712dcf0ca24",
  "derive_state": {
   "27cf9bf55363": {
    "absent": 0,
@@ -1991,46 +1981,7 @@
     }
    },
    "shown": true,
-   "streak": 139
-  },
-  "386ec27f6b67": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#344 认领后先留接审、审当前头",
-    "created_at": 1797819195.0,
-    "cycle": "",
-    "evidence": "打回后新头待复审",
-    "excluded": [
-     "bai15"
-    ],
-    "expand_at": 1797820995,
-    "head_pushed_at": 1797819195.0,
-    "head_sha": "b678b7e9437510fd081cb1168de466b137dfa329",
-    "id": "386ec27f6b67",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/344",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai3",
-     "bai4",
-     "bai5",
-     "bai6",
-     "bai7",
-     "bai8"
-    ],
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#344",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 4
+   "streak": 140
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -2056,14 +2007,14 @@
     }
    },
    "shown": true,
-   "streak": 462
+   "streak": 463
   },
   "6a51ee3d9e06": {
    "absent": 0,
    "obligation": {
     "assignee": "bai0",
     "command": "在办行续做",
-    "created_at": 1797819873.0,
+    "created_at": 1797819909.0,
     "cycle": "",
     "evidence": "采集器 team-quota-sync 漏读核查＋消费 rest_reset/rest_cum（ops#796 分解证据见单内评论）",
     "excluded": [],
@@ -2081,8 +2032,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "8d3ec89a7996": {
    "absent": 0,
@@ -2108,7 +2059,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "abba412178e6": {
    "absent": 0,
@@ -2134,7 +2085,7 @@
     }
    },
    "shown": true,
-   "streak": 69
+   "streak": 70
   }
  },
  "facts": {
@@ -17924,7 +17875,7 @@
     "repo": "by940528-sudo/muse-trpg",
     "state": "closed",
     "title": "[试点] team next 真人实验（白四）",
-    "updated_at": "2026-12-21T00:27:21Z",
+    "updated_at": "2026-12-21T02:25:24Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/issues/254"
    },
    {
@@ -54870,7 +54821,7 @@
    {
     "author": "bai15",
     "base_ref": "main",
-    "body": "> 板况：已 done ｜ 板行 6058\n\nAgent: bai15\n审查者：pool\n代次：板行 6050 gen=2\n\n## 背景\n\nby940528-sudo/muse-ops#796 未归因残差猎源：成员戳只有 `(ts, rest_used)`、不带该读数所属窗的 reset epoch。by940528-sudo/muse-ops#795 保守定界合入后（无证据回落须 ≥1000 且间隔 ≤360s 才切界），成员 used 常见回落幅度不足 1000，真重置一律不切界：2026-12-20 10:37–12-21 10:37 JST 全员戳样本喂现行 `tools/reconcile.py reconcile_series`，24h 只切出 1 个重置、pool_total=1488，而同期戳 rest_delta accounted=14818——池总量口径塌陷，残差数字失去意义。reconcile 样本契约本就支持 `(epoch, used, reset_epoch)` 三元组（真证据优先定界），缺的是发射端把 reset 带出来。\n\n另一缺口：采集器每 5 分钟轮询读戳，成员戳 rest_delta 是「自上次落戳以来增量」，轮询漏读中间戳即整段丢失、无从补回（文员侧同理见 by940528-sudo/muse-ops#796 评论分解）。\n\n## 改动\n\n- `gh/transport.py`：账本新增 `cum_member` 成员池本机累计（只增不减、窗滚动不清、clerk-pat 支出不入）；`peek_stamp_delta` 销账快照捎带 `reset`（member|core 包络 reset）与 `cum_member`，四元组返回契约不变。\n- `schema.py`：戳尾新增 `rest_reset`/`rest_cum` 两行（取不到写 unknown，旧戳缺行解析为 None）；`parse_stamp` 同步认读。\n- `doorbell.py`：写戳时把快照的 reset/cum 传进戳行。\n- 测试：`rest_counts_test` 新增戳行解析与 peek 捎带/cum 只增断言。\n- `gates/size_baseline.json`：schema.py 与 doorbell.py:_run_locked 压缩后同批降灰名单基线（1445→1444、139→138），不抬基线。\n\n采集侧（bai0 team-quota-sync）后续把 `(epoch, rest_used, rest_reset)` 作三元组喂 reconcile、并以 rest_cum 差分补漏读总量，另落行承接（见 by940528-sudo/muse-ops#796 评论）。\n\n## 先例核对（muse-exp）\n\n- 查 muse-exp「打点/对账/残差」无直接命中条目；遵循 by940528-sudo/muse-ops#545/by940528-sudo/muse-ops#546 先例节引用的 EXP-0004（留痕须有消费者：消费者为采集器＋reconcile，格式沿用戳行不新开账本）、EXP-0001（确定归代码：reset/cum 在计数收口机械产生，不靠成员记得报）、EXP-0006（归因只报证据：本 PR 数字均为戳面全量复算）。\n\n## 验证\n\n- `python3 clerk/tests/rest_counts_test.py` 23 tests OK\n- `python3 clerk/tests/reconcile_test.py` 34 tests OK\n- `python3 clerk/tests/transport_single_test.py` 6 tests OK\n- `python3 clerk/tests/doorbell_test.py` 21 tests OK\n- `python3 clerk/tests/connector_gh_test.py` 56 tests OK\n- `python3 gates/mech_gates.py` 绿；`pr_antibloat_check.py` 以 merge-base..head diff＋本正文复现通过\n\n未决点：采集侧消费 rest_reset/rest_cum 需 bai0 侧改 team-quota-sync，未在本 PR 内；合入后戳面出现新行即为发射端验收。\n\n## 净行数登记\n\n- 新增 54 行／删除 21 行（净增 33 行；口径：git diff merge-base..head，排除 board/**）\n- 净增理由：戳尾新增 rest_reset/rest_cum 两行的发射（transport 累计账本＋peek 捎带、schema 戳行生成/解析、doorbell 传参）与对应测试断言为净增主体；灰名单文件 schema.py、doorbell.py:_run_locked 已压缩至基线以下并同批降基线，无存量可删抵销测试与新字段逻辑。\n\n## 防膨胀核对\n\n- 本 PR 无新增 degraded/fallback/retry 分支：新增代码只在既有计数/写戳路径上捎带 reset/cum 两个字段，取不到仍写 unknown、异常路径沿用既有处理，未新开兜底或重试分支。\n",
+    "body": "> 板况：已 done ｜ 板行 6063\n\nAgent: bai15\n审查者：pool\n代次：板行 6050 gen=2\n\n## 背景\n\nby940528-sudo/muse-ops#796 未归因残差猎源：成员戳只有 `(ts, rest_used)`、不带该读数所属窗的 reset epoch。by940528-sudo/muse-ops#795 保守定界合入后（无证据回落须 ≥1000 且间隔 ≤360s 才切界），成员 used 常见回落幅度不足 1000，真重置一律不切界：2026-12-20 10:37–12-21 10:37 JST 全员戳样本喂现行 `tools/reconcile.py reconcile_series`，24h 只切出 1 个重置、pool_total=1488，而同期戳 rest_delta accounted=14818——池总量口径塌陷，残差数字失去意义。reconcile 样本契约本就支持 `(epoch, used, reset_epoch)` 三元组（真证据优先定界），缺的是发射端把 reset 带出来。\n\n另一缺口：采集器每 5 分钟轮询读戳，成员戳 rest_delta 是「自上次落戳以来增量」，轮询漏读中间戳即整段丢失、无从补回（文员侧同理见 by940528-sudo/muse-ops#796 评论分解）。\n\n## 改动\n\n- `gh/transport.py`：账本新增 `cum_member` 成员池本机累计（只增不减、窗滚动不清、clerk-pat 支出不入）；`peek_stamp_delta` 销账快照捎带 `reset`（member|core 包络 reset）与 `cum_member`，四元组返回契约不变。\n- `schema.py`：戳尾新增 `rest_reset`/`rest_cum` 两行（取不到写 unknown，旧戳缺行解析为 None）；`parse_stamp` 同步认读。\n- `doorbell.py`：写戳时把快照的 reset/cum 传进戳行。\n- 测试：`rest_counts_test` 新增戳行解析与 peek 捎带/cum 只增断言。\n- `gates/size_baseline.json`：schema.py 与 doorbell.py:_run_locked 压缩后同批降灰名单基线（1445→1444、139→138），不抬基线。\n\n采集侧（bai0 team-quota-sync）后续把 `(epoch, rest_used, rest_reset)` 作三元组喂 reconcile、并以 rest_cum 差分补漏读总量，另落行承接（见 by940528-sudo/muse-ops#796 评论）。\n\n## 先例核对（muse-exp）\n\n- 查 muse-exp「打点/对账/残差」无直接命中条目；遵循 by940528-sudo/muse-ops#545/by940528-sudo/muse-ops#546 先例节引用的 EXP-0004（留痕须有消费者：消费者为采集器＋reconcile，格式沿用戳行不新开账本）、EXP-0001（确定归代码：reset/cum 在计数收口机械产生，不靠成员记得报）、EXP-0006（归因只报证据：本 PR 数字均为戳面全量复算）。\n\n## 验证\n\n- `python3 clerk/tests/rest_counts_test.py` 23 tests OK\n- `python3 clerk/tests/reconcile_test.py` 34 tests OK\n- `python3 clerk/tests/transport_single_test.py` 6 tests OK\n- `python3 clerk/tests/doorbell_test.py` 21 tests OK\n- `python3 clerk/tests/connector_gh_test.py` 56 tests OK\n- `python3 gates/mech_gates.py` 绿；`pr_antibloat_check.py` 以 merge-base..head diff＋本正文复现通过\n\n未决点：采集侧消费 rest_reset/rest_cum 需 bai0 侧改 team-quota-sync，未在本 PR 内；合入后戳面出现新行即为发射端验收。\n\n## 净行数登记\n\n- 新增 54 行／删除 21 行（净增 33 行；口径：git diff merge-base..head，排除 board/**）\n- 净增理由：戳尾新增 rest_reset/rest_cum 两行的发射（transport 累计账本＋peek 捎带、schema 戳行生成/解析、doorbell 传参）与对应测试断言为净增主体；灰名单文件 schema.py、doorbell.py:_run_locked 已压缩至基线以下并同批降基线，无存量可删抵销测试与新字段逻辑。\n\n## 防膨胀核对\n\n- 本 PR 无新增 degraded/fallback/retry 分支：新增代码只在既有计数/写戳路径上捎带 reset/cum 两个字段，取不到仍写 unknown、异常路径沿用既有处理，未新开兜底或重试分支。\n",
     "changed_files": [
      "clerk/tests/rest_counts_test.py",
      "doorbell.py",
@@ -54896,7 +54847,7 @@
     "state": "closed",
     "suspended_reviews": [],
     "title": "戳带 rest_reset 真重置证据＋rest_cum 成员累计 (by940528-sudo/muse-ops#796)",
-    "updated_at": "2026-12-21T02:24:35Z",
+    "updated_at": "2026-12-21T02:25:51Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/344",
     "verdicts": [
      {
@@ -67458,12 +67409,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797819878,
+  "as_of": 1797819953,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797819878,
- "generated_at_iso": "2026-12-21T02:24:38Z",
+ "generated_at": 1797819953,
+ "generated_at_iso": "2026-12-21T02:25:53Z",
  "heartbeats": {
   "bai0": {
    "at": 1797819716,
@@ -67587,11 +67538,11 @@
    "used_pct": 13
   },
   "bai5": {
-   "at": 1797819036,
+   "at": 1797819930,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4370,
+   "quota_rem": 4885,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v118",
@@ -67620,11 +67571,11 @@
    "used_pct": 30
   },
   "bai8": {
-   "at": 1797819040,
+   "at": 1797819924,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4368,
+   "quota_rem": 3791,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v118",
@@ -67665,10 +67616,10 @@
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 3
   },
-  "elapsed_ms": 19078,
+  "elapsed_ms": 18451,
   "errors": 0,
   "total": 57
  },
@@ -67695,26 +67646,26 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 3
   },
   "graphql_total": 0,
-  "interval_end": 1797819898.1213632,
-  "interval_start": 1797819879.4363003,
-  "last_remaining": 4901,
+  "interval_end": 1797819972.7300446,
+  "interval_start": 1797819954.6490576,
+  "last_remaining": 4869,
   "last_reset": 1797822907,
-  "last_used": 99,
+  "last_used": 131,
   "readings": [
    {
-    "at": 1797819898,
-    "dropped_low": 43,
+    "at": 1797819972,
+    "dropped_low": 44,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4901,
+    "remaining": 4869,
     "reset": 1797822907,
     "resource": "core",
-    "used": 99
+    "used": 131
    }
   ],
   "total": 57
  },
- "snapshot_id": "world@1797819878#ace17a25c8fb",
+ "snapshot_id": "world@1797819953#efa512290178",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
@@ -67723,7 +67674,7 @@
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-21T02:20:00Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
-  "by940528-sudo/muse-trpg": "2026-12-21T00:27:21Z",
+  "by940528-sudo/muse-trpg": "2026-12-21T02:25:24Z",
   "by940528-sudo/sword-world-2-5": "2026-12-21T01:16:27Z"
  }
 }
