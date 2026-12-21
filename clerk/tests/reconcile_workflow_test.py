@@ -60,8 +60,10 @@ class ReconcileWorkflowTest(unittest.TestCase):
             "reopened, edited, closed]", t)
         self.assertIn("issues:\n    types: [closed]", t)
         self.assertIn("issue_comment:\n    types: [created]", t)
-        # clerk 独有：push board/** + 文员 schedule
-        self.assertIn('paths: ["board/**"]', t)
+        # clerk 独有：文员 schedule；main 上无 board/，
+        # 不再有 main board/** push 触发（board 分支 push
+        # 无 workflow 定义，靠 schedule＋事件腿，ops#685）
+        self.assertNotIn('paths: ["board/**"]', t)
         self.assertIn(f'cron: "{CLERK_CRON}"', t)
         # world 独有：repository_dispatch + world schedule
         self.assertIn(
@@ -99,22 +101,23 @@ class ReconcileWorkflowTest(unittest.TestCase):
         # 或把产物带回 main）。
         t = self.text
         self.assertIn("Commit patrol board changes", t)
-        # 迁移第二步 2b：提交步只提交触碰路径到写目标分支，
-        # 不再整目录 git add board 后在 main commit/rebase。
+        # 提交步只提交触碰路径到 board 分支，不再整目录
+        # git add board 后在 main commit/rebase。
         self.assertIn("python3 patrol.py --commit-board", t)
         self.assertNotIn("git add board", t)
         self.assertNotIn("git add inbox", t)
         self.assertNotIn("-- board inbox", t)
 
     def test_no_board_restore_from_main(self):
-        # 活板迁孤儿分支后 main 无 board/（by940528-sudo/
+        # 活板正本在孤儿分支、main 无 board/（by940528-sudo/
         # muse-ops#685「切后不留残余」）：三处重同步（sync/
         # 巡查/world 发布）不得再 restore board、不得留
         # ls-tree 守卫或 mkdir 兜底——守卫是对已不存在路径的
         # 残余防御。下游 reconciler/patrol/worldio 各自显式
-        # fetch 孤儿分支双读合并；patrol 腿 board/ 缺席时
+        # fetch 后只读 board 分支；patrol 腿 board/ 缺席时
         # materialize_board 以 os.makedirs 自建目录物化。
         t = self.text
+        self.assertNotIn("双读", t)
         self.assertNotIn("--worktree -- board", t)
         self.assertNotIn("ls-tree -d --name-only origin/main", t)
         self.assertNotIn("mkdir -p board", t)
@@ -130,11 +133,12 @@ class ReconcileWorkflowTest(unittest.TestCase):
             "github.event_name != 'repository_dispatch'", t)
         self.assertIn(
             f"github.event.schedule == '{WORLD_CRON}'", t)
-        # publish 腿：push 与 clerk schedule 不发布，apply
-        # 失败不拦发布
+        # publish 腿：clerk schedule 不发布，apply 失败不拦
+        # 发布；无 push 触发（board 分支 push 无 workflow）
         self.assertIn("!cancelled()", t)
-        self.assertIn("github.event_name != 'push'", t)
-        # 巡查只随文员 schedule（非 world schedule）/push/dispatch
+        self.assertNotIn("github.event_name == 'push'", t)
+        self.assertNotIn("github.event_name != 'push'", t)
+        # 巡查只随文员 schedule（非 world schedule）/dispatch
         self.assertIn(
             f"github.event.schedule == '{CLERK_CRON}'", t)
         patrol_if = re.search(

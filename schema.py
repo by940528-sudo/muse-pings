@@ -197,7 +197,7 @@ BOARD_HDR = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\ttitle"
 ROW_KINDS = ("work", "review", "ask", "veto", "silence", "check", "decide")
 
 ARCHIVE_BRANCH = "archive" # 归档行所在孤儿分支
-BOARD_BRANCH = "board"  # 活板孤儿分支（迁移第二步：分支在则写改投此分支，缺席写 main）
+BOARD_BRANCH = "board"  # 活板孤儿分支（活板正本，读/写只此分支，main 无 board/）
 ARCHIVE_DIR = "board-archive"  # 归档分支内路径前缀
 
 def fetch_refspec(branch):
@@ -641,13 +641,16 @@ def read_board_state(clone):
         raise RuntimeError(
             f"fetch main/archive 失败：{_f.stderr.strip()[:200]}")
     _git(clone, *fetch_args(STAMPS_BRANCH), check=False)
-    # 活板孤儿分支单独 fetch：未建时失败不连累其余 fetch，
-    # 远端明确无此 ref 判缺席（不读本地残留旧引用）；其余
-    # 失败（离线等）仍读本地 origin/board，与 stamps 同口径。
+    # 活板孤儿分支单独 fetch：远端明确无此 ref 即正本缺席，
+    # fail-closed 抛错（不读本地残留旧引用、不退 main，
+    # main 上无 board/）；其余失败（离线等）仍读本地
+    # origin/board，CAS expect 兜底陈旧。
     _bf = _git(clone, *fetch_args(BOARD_BRANCH), check=False)
-    board_branch_absent = (_bf.returncode != 0
-                           and "couldn't find remote ref"
-                           in (_bf.stderr or ""))
+    if _bf.returncode != 0 and "couldn't find remote ref" \
+            in (_bf.stderr or ""):
+        raise RuntimeError(
+            f"活板孤儿分支 {BOARD_BRANCH} 不存在，拒绝读板"
+            "（fail-closed，不退 main）")
     _t1 = time.time()
     tree = _git(clone, "ls-tree", "-r", "origin/main").stdout.splitlines()
     _t2 = time.time()
@@ -656,9 +659,10 @@ def read_board_state(clone):
         meta, path = line.split("\t", 1)
         parts = meta.split()
         if len(parts) >= 3 and parts[1] == "blob":
-            shas[path] = parts[2]
             paths.append(path)
-    rows, stamps, stamp_meta = [], {}, {}
+            if not path.startswith("board/"):
+                shas[path] = parts[2]
+    stamps, stamp_meta = {}, {}
     # 戳读 stamps 孤儿分支：ls-tree origin/stamps 取戳路径清单；分支尚不存在（迁移前）时回退 main 树的 stamps/ 条目（仅 迁移过渡，分支建成后此回退永不触发）。
     stamp_paths, stamp_ref = [], "origin/stamps"
     _st = _git(clone, "ls-tree", "-r", "origin/stamps", check=False)
@@ -673,40 +677,22 @@ def read_board_state(clone):
                        if p.startswith("stamps/") and p.endswith(".txt")]
     import archiveio
     archived_ids = archiveio.archived_ids_branch(clone)
-    # 读路：fetch 后 reset --hard 到 origin/main 直接读盘（旧路
-    # per-file git show 约 44ms/文件、340 个板+戳文件约 15 秒/次）；
-    # reset 失败才回退 git show。
+    # 克隆工作区对齐 origin/main（代码正本面；活板不在 main
+    # 工作区里，下方直读 board 分支树）。
     disk_ok = _git(clone, "reset", "--hard", "-q", "origin/main",
                    check=False).returncode == 0
-
-    def _read(path):
-        if disk_ok:
-            try:
-                with open(os.path.join(clone, path),
-                          encoding="utf-8") as f:
-                    return f.read()
-            except OSError:
-                pass
-        return _git(clone, "show", f"origin/main:{path}",
-                    check=False).stdout
-
-    for path in paths:
-        if path.startswith("board/") and path.endswith(".tsv"):
-            got, bad = parse_board_checked(_read(path))
-            rows.extend(got)
-            if bad:
-                bad_files.append(path)  # 坏文件跳过并记录，不炸全板
-    # 双读合并＋写目标（第二步）：孤儿在则写 board、明确缺席写
-    # main、在/缺席未明 unknown 写 fail-closed；shas 配写目标树。
-    board_src = "main"
-    board_write_branch = "unknown" if _bf.returncode != 0 and not board_branch_absent else "main"
-    main_rows = list(rows); main_shas = {k: v for k, v in shas.items() if k.startswith("board/")}
-    if not board_branch_absent:
-        import boardio
-        rows, shas, _wb, board_src = boardio.apply_orphan_snapshot(
-            clone, rows, shas, archived_ids, bad_files)
-        board_write_branch = _wb if _wb == BOARD_BRANCH else board_write_branch
-    merged = {r["id"]: r for r in rows}; main_won_ids = {r["id"] for r in main_rows if merged.get(r["id"]) == r} if board_write_branch == BOARD_BRANCH else set()
+    # 读板只读 board 孤儿分支（归档墓碑过滤在 boardio）；
+    # 本地引用亦不可读即 fail-closed 抛错，不拿空板冒充
+    # 活板（空板会双落 claim）。board shas 配 board 树，
+    # 与上方 main 非 board 路径 shas 并集供 CAS。
+    import boardio
+    rows, board_shas, present = boardio.read_board_branch(
+        clone, archived_ids, bad_files)
+    if not present:
+        raise RuntimeError(
+            f"活板孤儿分支 {BOARD_BRANCH} 不可读，拒绝读板"
+            "（fail-closed，不退 main）")
+    shas.update(board_shas)
     # 戳文件只有个位数：直接 git show 自 stamps 分支读（reset--hard 只对 main 工作区，戳不在 main 工作区里）。
     for path in stamp_paths:
         text = _git(clone, "show", f"{stamp_ref}:{path}",
@@ -718,8 +704,9 @@ def read_board_state(clone):
             stamp_meta[who] = st["raw"]
     rows.sort(key=lambda r: r["id"])
     return {"rows": rows, "stamps": stamps, "shas": shas,
-            "board_src": board_src, "board_write_branch": board_write_branch,
-            "main_shas": main_shas, "main_won_ids": main_won_ids, "stamp_meta": stamp_meta, "bad_files": bad_files,
+            "board_src": BOARD_BRANCH,
+            "board_write_branch": BOARD_BRANCH,
+            "stamp_meta": stamp_meta, "bad_files": bad_files,
             "archived_ids": archived_ids,
             "timings": {"fetch": int((_t1 - _t0) * 1000),
                         "tree": int((_t2 - _t1) * 1000),

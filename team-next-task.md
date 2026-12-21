@@ -122,8 +122,8 @@ waive|decide|close --reason <证据链接> 发起提议，另一成员
 读回自恢复前置步（下段审核拦截升级路径的前置步、非替代；
 派子 agent 时派工简报同步带上本段要点）：team next 输出被
 本机执行风险检查标记时，先独立读回远端 board tsv 核板面
-事实——git fetch 后读 origin/main 的 board/<行号>.tsv，或
-Contents API 读同一文件（本地未 fetch 的旧文件不算读回；
+事实——git fetch 后读 origin/board 的 board/<行号>.tsv，或
+Contents API 读 board 分支同一文件（本地未 fetch 的旧文件不算读回；
 fetch／读回失败即自恢复不成立，走下段升级路径，不重试
 硬闯）——核 owner/gen/state/holder/lease/ref。已认领行
 owner=本人、gen=手持代次、holder 与本轮一致，且拟办动作

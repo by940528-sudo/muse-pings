@@ -67,7 +67,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v119" # v119＝merge 板行/登记面派生门；沿革在 git 历史
+TEAM_VER = "v120" # v120＝活板只读 board 分支（删双读/兜底/合并）；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -234,7 +234,7 @@ def stamp_epoch_meta(text):
 LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
 ARCHIVED_IDS = set()  # archive 分支归档行 id（read_state 填）：不复用，blocked_by 指向视为已解
 STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自适应判读（teamlib.stamp_ttl_sec）取数处
-BOARD_WRITE_BRANCH, MAIN_BOARD_SHAS, MAIN_WON_IDS = ["main"], {}, set()  # read_state 填
+BOARD_WRITE_BRANCH = ["board"]  # 唯一写分支；read_state 填，读不到即抛错
 
 
 def read_state():
@@ -247,7 +247,7 @@ def read_state():
     ARCHIVED_IDS.update(state["archived_ids"])
     STAMP_META.clear()
     STAMP_META.update(state["stamp_meta"])
-    BOARD_WRITE_BRANCH[0] = state.get("board_write_branch") or "main"; MAIN_BOARD_SHAS.clear(); MAIN_BOARD_SHAS.update(state.get("main_shas") or {}); MAIN_WON_IDS.clear(); MAIN_WON_IDS.update(state.get("main_won_ids") or ())
+    BOARD_WRITE_BRANCH[0] = state.get("board_write_branch") or "unknown"
     _t = state["timings"]
     log_rest(f"read_state files={len(state['shas'])} fetch={_t['fetch']}ms "
              f"tree={_t['tree']}ms read={_t['read']}ms "
@@ -289,7 +289,7 @@ def transact_rows(fn, message, retries=5):
         rows, stamps, shas, _meta = read_state()
         write_branch = BOARD_WRITE_BRANCH[0]
         if write_branch == "unknown":
-            raise BusinessError("活板孤儿分支在/缺席未明（fetch 非缺席失败），拒绝写板防双写；稍后重试")
+            raise BusinessError("活板孤儿分支缺席/未明，拒绝写板；稍后重试")
         writes, result = fn(rows, stamps, shas)
         store_writes = []
         for row, expect in writes:
@@ -5190,7 +5190,7 @@ def _run_command(ctx):
             "--reason": "", "--pr-head": ""}
     from reconciler.commands import cli_command
     return cli_command(me, args, vals, "--pr" in args, read_state, STORE, ARCHIVED_IDS, now(),
-                       board_target=lambda: (BOARD_WRITE_BRANCH[0], dict(MAIN_BOARD_SHAS), set(MAIN_WON_IDS)))
+                       board_target=lambda: BOARD_WRITE_BRANCH[0])
 
 
 def _run_done(ctx):

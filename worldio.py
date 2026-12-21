@@ -3,8 +3,8 @@
 
 GitHub 事实读只走 gh.Client.sync（Facts 增量读模型，since
 水位/缓存/unknown 口径在 gh 包）；本模块只剩 git 读板与戳
-（board/ 孤儿分支优先＋main 兜底双读迁移第二步、
-stamps/ 孤儿分支，fetch+ls-tree+cat-file
+（活板只读 board 孤儿分支、stamps/ 孤儿分支，
+fetch+ls-tree+cat-file
 批量读零 REST，解析复用 facts 单点）、快照组装（verdict
 身份线索反查补齐、内容哈希去重）与发布。输出快照形状与
 derive.py 文件头接口一致。
@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import boardio  # noqa: E402  活板孤儿分支双读合并
+import boardio  # noqa: E402  活板墓碑过滤（board 分支正本）
 import schema  # noqa: E402  板/戳解析唯一正本
 import gh  # noqa: E402  GitHub 读单点
 
@@ -105,16 +105,14 @@ def _rows_from_files(files, degraded, label):
     return rows
 
 
-def _archived_tombstone(run, arch_ref, rows, orows, fetch,
-                        degraded):
+def _archived_tombstone(run, arch_ref, rows, fetch, degraded):
     """归档墓碑集＋候选归档版行 -> (archived_ids, {id: row})。"""
     # 归档墓碑集：archive 分支文件名即 id（与
-    # archiveio.archived_ids_branch 同口径，ref
-    # 形态随 orphan_ref）；读不到 degraded 出声，
-    # 不冒充已剔除。重开判据须归档版行：只按合并候选 id 子集 cat-file
-    # 批量读 blob，不读归档全集；候选 blob 读
-    # 失败 degraded 出声且该 id 无归档版证据，
-    # 合并 fail-closed 剔除不放行复活。
+    # archiveio.archived_ids_branch 同口径）；读不到
+    # degraded 出声，不冒充已剔除。重开判据须归档版行：
+    # 只按候选 id 子集 cat-file 批量读 blob，不读归档
+    # 全集；候选 blob 读失败 degraded 出声且该 id 无归档
+    # 版证据，墓碑 fail-closed 剔除不放行复活。
     arc, aout = run(["ls-tree", "-r",
                      arch_ref, "--", "board-archive/"])
     arch_rows = {}
@@ -133,8 +131,7 @@ def _archived_tombstone(run, arch_ref, rows, orows, fetch,
                 arch_shas[int(stem)] = parts[2]
         archived = set(arch_shas)
         cand = sorted(
-            {r["id"] for r in rows + orows}
-            & archived)
+            {r["id"] for r in rows} & archived)
         if cand:
             crc, cout = run(
                 ["cat-file", "--batch"],
@@ -179,20 +176,19 @@ def _archived_tombstone(run, arch_ref, rows, orows, fetch,
         archived = ()
         if fetch:
             degraded.append(
-                "归档墓碑集不可读，合并未剔除已归档行")
+                "归档墓碑集不可读，未剔除已归档行")
     return archived, arch_rows
 
 
-def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
-    """git 读活板：fetch 后批量读 board/*.tsv，facts 解析。
-    返回 (rows, degraded)；坏行进 degraded 不炸全板。
-
-    双读（迁移第二步）：ref 为 main 面时再读活板孤儿分支
-    board/ 并 boardio.merge_board_rows 合并（孤儿优先、main
-    兜底、gen 优先再 updated、归档墓碑剔除）；孤儿分支
-    未建（远端明确无 ref，与 schema 缺席判据收敛）静默只
-    读 main、不进 degraded，其余 fetch 失败 degraded 出声。
-    ref 已是孤儿分支本身时不重复双读。"""
+def read_board_git(repo_root, ref="origin/board", fetch=True,
+                   runner=None):
+    """git 读活板：fetch 后批量读 board 分支 board/*.tsv，
+    facts 解析。返回 (rows, degraded)；坏行进 degraded
+    不炸全板。活板正本只在 board 孤儿分支（缺省 ref 即
+    origin/board），不读 main、不双读合并；行经归档墓碑
+    过滤（boardio.live_rows，已归档旧副本不复活、重开行
+    保留）。fetch 失败 degraded 出声并按本地引用读，本地
+    亦无引用时行集为空且 degraded 明示，不冒充空板。"""
     run = runner or _git_runner(repo_root)
     degraded = []
     branch = ref.split("/", 1)[1] if "/" in ref else ref
@@ -203,46 +199,12 @@ def read_board_git(repo_root, ref="origin/main", fetch=True, runner=None):
                             f"按本地 {ref} 读")
     files = _read_tree_files(run, ref, "board/", degraded, "活板")
     rows = _rows_from_files(files, degraded, "活板")
-    if branch != schema.BOARD_BRANCH:
-        orphan_ref = (f"origin/{schema.BOARD_BRANCH}"
-                      if "/" in ref else schema.BOARD_BRANCH)
-        absent = False
-        fetch_failed = False
-        if fetch:
-            rc, out = run(schema.fetch_args(schema.BOARD_BRANCH))
-            absent = (rc != 0 and b"couldn't find remote ref"
-                      in (out or b""))
-            fetch_failed = rc != 0 and not absent
-        if not absent:
-            rc, _ = run(["ls-tree", "-r", "-z", orphan_ref,
-                         "--", "board/"])
-            if rc == 0:
-                if fetch_failed:
-                    degraded.append(
-                        f"活板孤儿分支 fetch 失败，按本地 {orphan_ref} 读")
-                ofiles = _read_tree_files(run, orphan_ref, "board/",
-                                          degraded, "活板孤儿分支")
-                orows = _rows_from_files(ofiles, degraded,
-                                         "活板孤儿分支")
-                arch_ref = ("origin/archive" if "/" in ref
-                            else "archive")
-                archived, arch_rows = _archived_tombstone(
-                    run, arch_ref, rows, orows, fetch, degraded)
-                rows = boardio.merge_board_rows(
-                    rows, orows, archived, conflicts=degraded,
-                    archived_rows=arch_rows)
-            elif fetch_failed or not fetch:
-                # fetch 非缺席失败且本地无引用、或未 fetch 且
-                # 本地无引用：孤儿面状态未知，出声不冒充只有
-                # main（fetch=False 的本地夹具无 board 分支
-                # 时由调用方 ref 形态决定，见测试口径）。
-                if fetch_failed:
-                    degraded.append(
-                        "活板孤儿分支 fetch 失败且本地无引用，"
-                        "按 main 读")
+    arch_ref = "origin/archive" if "/" in ref else "archive"
+    archived, arch_rows = _archived_tombstone(
+        run, arch_ref, rows, fetch, degraded)
+    rows = boardio.live_rows(rows, archived, arch_rows)
     rows.sort(key=lambda r: r["id"])
     return rows, degraded
-
 
 def read_archived_board_git(repo_root, open_refs, ref="origin/archive",
                             runner=None, extra_ids=()):

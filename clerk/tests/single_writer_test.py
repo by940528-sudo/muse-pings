@@ -204,11 +204,11 @@ class DeclarationTest(unittest.TestCase):
             store.writer_for_path("metrics/latency.json",
                                   "world")["category"], "world")
         self.assertIsNone(store.writer_for_path("README.md"))
-        # board 过渡期双分支声明：board/main 均机械可判
+        # board 正本只在孤儿分支：main 面 board/ 无写入者声明
         self.assertEqual(store.writer_for_path(
             "board/1.tsv", "board")["category"], "board")
-        self.assertEqual(store.writer_for_path(
-            "board/1.tsv", "main")["category"], "board")
+        self.assertIsNone(store.writer_for_path(
+            "board/1.tsv", "main"))
 
 
 class LintFixtureTest(unittest.TestCase):
