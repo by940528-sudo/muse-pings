@@ -105,9 +105,23 @@ class ReconcileWorkflowTest(unittest.TestCase):
         self.assertNotIn("git add board", t)
         self.assertNotIn("git add inbox", t)
         self.assertNotIn("-- board inbox", t)
-        self.assertIn(
-            "git restore -q --source=origin/main --worktree -- board\n",
-            t)
+
+    def test_no_board_restore_from_main(self):
+        # 活板迁孤儿分支后 main 无 board/（by940528-sudo/
+        # muse-ops#685「切后不留残余」）：三处重同步（sync/
+        # 巡查/world 发布）不得再 restore board、不得留
+        # ls-tree 守卫或 mkdir 兜底——守卫是对已不存在路径的
+        # 残余防御。下游 reconciler/patrol/worldio 各自显式
+        # fetch 孤儿分支双读合并；patrol 腿 board/ 缺席时
+        # materialize_board 以 os.makedirs 自建目录物化。
+        t = self.text
+        self.assertNotIn("--worktree -- board", t)
+        self.assertNotIn("ls-tree -d --name-only origin/main", t)
+        self.assertNotIn("mkdir -p board", t)
+        self.assertNotIn("-- board metrics/rest-clerk.json", t)
+        # 非 board 的同步面不动：metrics 与 stamps restore 在位。
+        self.assertIn("--worktree -- metrics/rest-clerk.json", t)
+        self.assertIn("--worktree -- stamps", t)
 
     def test_leg_gates_preserve_old_trigger_semantics(self):
         t = self.text
