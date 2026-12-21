@@ -1,14 +1,16 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 18:34 JST（epoch 1797845693）
+- 生成：2026-12-21 19:28 JST（epoch 1797848887）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：14（used 168→182，remaining 4818）
-- 卡住 1 项（held_only_issue×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：9（used 356→365，remaining 4635）
+- 卡住 2 项（closed_issue_open_rows×1、expected_wait_expired×1）
 
-## 卡住 1 项
+## 卡住 2 项
 
-- [held_only_issue] 板行 6155 （ops#796）ops#796 实质行已有 10 行终结、剩余活行 #6155 全为 /hold 暂停且超 1.5 小时，单仍 open 无人被提醒「[打点缺口·续] 未归因残差猎源堵口：两池占比降到 <10% 才关单」（owner pool）
-  - 建议：认领处置：核关闭条件与关联 PR 合入证据，证据齐即关单并把 held 复测行 done/取消（复测独立成行/成单、坏了走事故落单重开，关单不许挂未来时间窗，ops#526 禁等待期）；确等事件（非日历）就 gate 挂 blocked_by 写明等谁与到期动作并 /ready 解除 hold；禁止续 /hold 无限挂起销账（by940528-sudo/muse-ops#571）
+- [expected_wait_expired] 板行 5020 （ops#685）#5020（owner bai12）预期等待到期（until=1797847500）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/685（owner bai12）
+  - 建议：非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避
+- [closed_issue_open_rows] 板行 6259 （ops#800）ops#800 已 closed 但名下仍有 4 行 open（#6259、#6272、#6273、#6274）「[SW2.5 实施链 3/5] 首轮全量扫描：盲读＋app 消费测试＋脚本＋样本」（owner pool）
+  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 

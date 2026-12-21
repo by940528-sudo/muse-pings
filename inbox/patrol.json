@@ -1,27 +1,42 @@
 {
  "schema": 1,
- "generated_at": 1797845693,
- "generated_jst": "2026-12-21 18:34",
+ "generated_at": 1797848887,
+ "generated_jst": "2026-12-21 19:28",
  "wake": true,
  "reasons": [
-  "卡住 1 项（held_only_issue×1）"
+  "卡住 2 项（closed_issue_open_rows×1、expected_wait_expired×1）"
  ],
- "hash": "47d0569c65073188",
- "count": 1,
+ "hash": "b0c9809f0443ea47",
+ "count": 2,
  "findings": [
   {
-   "category": "held_only_issue",
-   "row_id": 6155,
+   "category": "expected_wait_expired",
+   "row_id": 5020,
+   "owner": "bai12",
+   "ref": "ops#685",
+   "waiting_on": "#5020（owner bai12）预期等待到期（until=1797847500）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/685",
+   "since": 1797847500,
+   "action": "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避",
+   "expected_wait_until": 1797847500,
+   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/685"
+  },
+  {
+   "category": "closed_issue_open_rows",
+   "row_id": 6259,
    "row_ids": [
-    6155
+    6259,
+    6272,
+    6273,
+    6274
    ],
    "owner": "pool",
-   "ref": "ops#796",
-   "entity_title": "[打点缺口·续] 未归因残差猎源堵口：两池占比降到 <10% 才关单",
-   "hold_since": 1797837167,
-   "waiting_on": "ops#796 实质行已有 10 行终结、剩余活行 #6155 全为 /hold 暂停且超 1.5 小时，单仍 open 无人被提醒「[打点缺口·续] 未归因残差猎源堵口：两池占比降到 <10% 才关单」",
-   "since": 1797837167,
-   "action": "认领处置：核关闭条件与关联 PR 合入证据，证据齐即关单并把 held 复测行 done/取消（复测独立成行/成单、坏了走事故落单重开，关单不许挂未来时间窗，ops#526 禁等待期）；确等事件（非日历）就 gate 挂 blocked_by 写明等谁与到期动作并 /ready 解除 hold；禁止续 /hold 无限挂起销账（by940528-sudo/muse-ops#571）"
+   "ref": "ops#800",
+   "entity_title": "[SW2.5 实施链 3/5] 首轮全量扫描：盲读＋app 消费测试＋脚本＋样本田对账",
+   "closed_at": 1797847079,
+   "closed_at_unknown": false,
+   "waiting_on": "ops#800 已 closed 但名下仍有 4 行 open（#6259、#6272、#6273、#6274）「[SW2.5 实施链 3/5] 首轮全量扫描：盲读＋app 消费测试＋脚本＋样本」",
+   "since": 1797847079,
+   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
   }
  ],
  "expected_waiting": [],
@@ -32,15 +47,15 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.7
+  "elapsed_sec": 27.8
  },
  "error": null,
  "rest": {
-  "delta": 14,
-  "used_before": 168,
-  "used_after": 182,
-  "remaining_after": 4818,
-  "reset": 1797848124
+  "delta": 9,
+  "used_before": 356,
+  "used_after": 365,
+  "remaining_after": 4635,
+  "reset": 1797851726
  },
  "whole_skip": {
   "members": {
