@@ -1,5 +1,5 @@
 {
- "generated_at": 1797857371,
+ "generated_at": 1797857435,
  "member": "bai8",
  "obligations": [
   {
@@ -8,7 +8,7 @@
    "created_at": 1797823322.0,
    "cycle": "",
    "dissolving": false,
-   "evidence": "卡住 1 件：板行 6074；最老已等 567 分钟；阻塞行自身被 #6300、#6302、#6304、#6305、#6306、#6308、#6309、#6310、#6312、#6313、#6314、#6315、#6316、#6317、#6318、#6319、#6320、#6322、#6323、#6324、#6325、#6327、#6329、#6330、#6331、#6262、#6272、#6273、#6274、#6277、#6278、#6279、#6280、#6284、#6360 卡住",
+   "evidence": "卡住 1 件：板行 6074；最老已等 568 分钟；阻塞行自身被 #6300、#6302、#6304、#6305、#6306、#6308、#6309、#6310、#6312、#6313、#6314、#6315、#6316、#6317、#6318、#6319、#6320、#6322、#6323、#6324、#6325、#6327、#6329、#6330、#6331、#6262、#6272、#6273、#6274、#6277、#6278、#6279、#6280、#6284、#6360 卡住",
    "excluded": [],
    "head_pushed_at": null,
    "head_sha": "",
@@ -16,12 +16,35 @@
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 58,
+   "streak": 59,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "6073",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai8",
+   "command": "先解阻塞行，下游在等",
+   "created_at": 1797850628.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "卡住 1 件：板行 6073；最老已等 113 分钟",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "fe48a155e814",
+   "kind": "unblock",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "6302",
     "type": "board"
    }
   },
@@ -39,13 +62,62 @@
    "kind": "conflict",
    "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/39",
    "pool": false,
-   "streak": 10,
+   "streak": 11,
    "subtype": "merge-conflict",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "by940528-sudo/sword-world-2-5#39",
     "type": "pr"
+   }
+  },
+  {
+   "assignee": "bai8",
+   "claimed_row": 6570,
+   "command": "已接审，审当前头并 /verdict 落痕",
+   "created_at": 1797857014.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "已认领审查（板行 6570，owner=bai8），已撤池",
+   "excluded": [
+    "bai4"
+   ],
+   "head_pushed_at": 1797857014.0,
+   "head_sha": "1d437a813bd57502064af8ff866486ac791719ab",
+   "id": "ff6347e5e09f",
+   "kind": "re-review",
+   "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/35",
+   "pool": false,
+   "streak": 6,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "by940528-sudo/sword-world-2-5#35",
+    "type": "pr"
+   }
+  },
+  {
+   "assignee": "bai8",
+   "command": "在办行续做",
+   "created_at": 1797857444.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "[SW2.5链4拆分] item/armor/demon/fellow/race-arrange类schema外字段全类应用:按收编总案回填片层+成品再生+机检复跑；基线problem-set(sw25-convert-v1@176fb7dc,ops#800汇总7907832141)，通用解法+不依赖对方数据的发现机制+全类应用(两书,含ML全书/DX263后无覆盖区推广运行)，集合只许变小逐条销账，标准变更foundation升版+CHANGELOG+通知，整树push开PR进池审(修复者≠复核者)，证据回ops#801",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "193f5d8e25b2",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 57,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "6302",
+    "type": "board"
    }
   }
  ]
