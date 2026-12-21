@@ -1,141 +1,44 @@
 {
  "schema": 1,
- "generated_at": 1797809821,
- "generated_jst": "2026-12-21 08:37",
+ "generated_at": 1797812889,
+ "generated_jst": "2026-12-21 09:28",
  "wake": true,
  "reasons": [
-  "卡住 10 项（closed_issue_open_rows×3、ready_unclaimed×5、stale_unblocked×2）"
+  "卡住 1 项（progress_stalled×1）"
  ],
- "hash": "fa5304cc5fe1994f",
- "count": 10,
+ "hash": "ea24e5737c09e57d",
+ "count": 1,
  "findings": [
   {
-   "category": "stale_unblocked",
-   "row_id": 5891,
-   "owner": "bai11",
-   "ref": "ops#717",
-   "waiting_on": "#5891（owner bai11）无未满足前置，静默起算=1797803495（max(updated=1797803495, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797803495,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
-  },
-  {
-   "category": "stale_unblocked",
-   "row_id": 5895,
-   "owner": "bai0",
-   "ref": "ops#717",
-   "waiting_on": "#5895（owner bai0）无未满足前置，静默起算=1797803685（max(updated=1797803685, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797803685,
-   "action": "认领推进或指派接手人并落行；确在等前置就 gate 挂blocked_by 写明等谁、到期动作（任务不许设等待期，by940528-sudo/muse-ops#526）；结论登记 by940528-sudo/muse-ops#379。禁止为销账自动评论/刷 updated（用户 2026-12-13 23:45 亲令：治阻塞不治形式）"
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 5919,
-   "owner": "pool",
-   "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai15）",
-   "since": 1797807722,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 5922,
-   "owner": "pool",
-   "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai15）",
-   "since": 1797807735,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 5924,
-   "owner": "pool",
-   "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai15）",
-   "since": 1797807749,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 5925,
-   "owner": "pool",
-   "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai15）",
-   "since": 1797807763,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 5928,
-   "owner": "pool",
-   "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai15）",
-   "since": 1797809124,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  },
-  {
-   "category": "closed_issue_open_rows",
-   "row_id": 5866,
-   "row_ids": [
-    5866
-   ],
-   "owner": "pool",
-   "ref": "ops#745",
-   "entity_title": "[SW2.5转换] dx-p251-260（PDF p251–p260）",
-   "closed_at": 1797807532,
-   "closed_at_unknown": false,
-   "waiting_on": "ops#745 已 closed 但名下仍有 1 行 open（#5866）「[SW2.5转换] dx-p251-260（PDF p251–p260）」",
-   "since": 1797807532,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
-  },
-  {
-   "category": "closed_issue_open_rows",
-   "row_id": 5887,
-   "row_ids": [
-    5887
-   ],
-   "owner": "pool",
-   "ref": "ops#759",
-   "entity_title": "[SW2.5转换] dx-p391-400（PDF p391–p400）",
-   "closed_at": 1797807534,
-   "closed_at_unknown": false,
-   "waiting_on": "ops#759 已 closed 但名下仍有 1 行 open（#5887）「[SW2.5转换] dx-p391-400（PDF p391–p400）」",
-   "since": 1797807534,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
-  },
-  {
-   "category": "closed_issue_open_rows",
-   "row_id": 5884,
-   "row_ids": [
-    5884,
-    5888
-   ],
-   "owner": "pool",
-   "ref": "ops#770",
-   "entity_title": "[SW2.5转换] ml-p051-060（PDF p51–p60）",
-   "closed_at": 1797807536,
-   "closed_at_unknown": false,
-   "waiting_on": "ops#770 已 closed 但名下仍有 2 行 open（#5884、#5888）「[SW2.5转换] ml-p051-060（PDF p51–p60）」",
-   "since": 1797807536,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
+   "category": "progress_stalled",
+   "row_id": 5971,
+   "owner": "bai12",
+   "ref": "sw#4",
+   "waiting_on": "#5971（owner bai12）进度停滞：最后进度 1797810391（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/5971.json",
+   "since": 1797810391,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/5971.json",
+   "progress_at": 1797810391,
+   "progress_stage": "",
+   "progress_done": null,
+   "progress_total": null
   }
  ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [
-   "local:ages"
-  ],
+  "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.8
+  "elapsed_sec": 23.7
  },
  "error": null,
  "rest": {
-  "delta": 4,
-  "used_before": 246,
-  "used_after": 250,
-  "remaining_after": 4750,
-  "reset": 1797812100
+  "delta": 7,
+  "used_before": 245,
+  "used_after": 252,
+  "remaining_after": 4748,
+  "reset": 1797815704
  },
  "whole_skip": {
   "members": {
