@@ -39,6 +39,7 @@ from .model import (
     DEFAULT_GAP_SECONDS,
     DEFAULT_WINDOW_TOLERANCE,
     POOLS,
+    RESERVED_POOLS,
     WINDOW_SECONDS,
     Window,
 )
@@ -61,9 +62,13 @@ def build_windows(readings, stamps, cutover_epoch=0):
         if r.observed_at < cutover_epoch:
             continue
         if r.pool not in POOLS:
+            # Includes reserved org (decide row 6915): a same-bucket
+            # org reading must never publish as a second total.
             violations.append(Violation(
                 "unknown_pool", r.pool, r.reset_at,
-                f"reading for unregistered pool {r.pool!r}"))
+                f"reading for unregistered/reserved pool {r.pool!r}"
+                + (" (reserved, decide row 6915)"
+                   if r.pool in RESERVED_POOLS else "")))
             continue
         key = (r.pool, r.reset_at)
         if key not in by_key:
@@ -75,7 +80,7 @@ def build_windows(readings, stamps, cutover_epoch=0):
         if s.pool not in POOLS:
             violations.append(Violation(
                 "unknown_pool", s.pool, None,
-                f"stamp for unregistered pool {s.pool!r}"))
+                f"stamp for unregistered/reserved pool {s.pool!r}"))
             continue
         # Window interval is [reset_at-3600, reset_at); the only
         # candidate key for ts is the smallest reset_at > ts on the

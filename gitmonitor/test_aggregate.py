@@ -65,16 +65,33 @@ class Aggregation(unittest.TestCase):
                          {"repo_read": 20, "repo_write": 15})
         self.assertEqual(w.unattributed, 20)  # residual, not clamped
         self.assertEqual(windows["clerk"], [])
-        self.assertEqual(windows["org"], [])
+        # Reserved org (decide row 6915) is absent, not an empty pool.
+        self.assertNotIn("org", windows)
 
     def test_pools_never_mix(self):
         windows, violations = build_windows(
-            good_readings("members") + good_readings("org"),
-            good_stamps("members") + good_stamps("org"))
+            good_readings("members") + good_readings("clerk"),
+            good_stamps("members") + good_stamps("clerk"))
         self.assertEqual(violations, [])
         self.assertEqual(gate(windows), [])
         self.assertEqual(windows["members"][0].total, 55)
-        self.assertEqual(windows["org"][0].total, 55)
+        self.assertEqual(windows["clerk"][0].total, 55)
+
+    def test_reserved_org_data_refused_no_double_total(self):
+        # Same-bucket org readings/stamps (decide row 6915) must not
+        # publish as a second copy of the members total.
+        windows, violations = build_windows(
+            good_readings("members") + good_readings("org"),
+            good_stamps("members") + good_stamps("org"))
+        self.assertEqual([v.code for v in violations],
+                         ["unknown_pool"] * 5)
+        self.assertTrue(gate(windows, violations))
+        self.assertNotIn("org", windows)
+        payload = build_payload(windows, generated_at=RESET + 100)
+        self.assertEqual(set(payload["pools"]), {"members", "clerk"})
+        totals = [w["total"] for pool in payload["pools"].values()
+                  for w in pool["windows"]]
+        self.assertEqual(totals, [55])  # counted once, never twice
 
     def test_stamp_outside_known_window_refused_not_dropped(self):
         windows, violations = build_windows(
@@ -127,6 +144,7 @@ class Payload(unittest.TestCase):
                 self.assertEqual(last_point[1], entry["total"])
         self.assertEqual(payload["pools"]["clerk"]["windows"], [])
         self.assertIsNone(payload["pools"]["clerk"]["last_reading_at"])
+        self.assertNotIn("org", payload["pools"])
 
     def test_missing_window_absent_not_fabricated(self):
         # k=2 interval (one whole window missing) publishes; the
@@ -157,8 +175,7 @@ class PublishGate(unittest.TestCase):
         result = publish(self.data_dir, self.out,
                          generated_at=RESET + 100)
         self.assertTrue(result.published)
-        self.assertEqual(result.windows,
-                         {"members": 1, "clerk": 0, "org": 0})
+        self.assertEqual(result.windows, {"members": 1, "clerk": 0})
         with open(self.out, encoding="utf-8") as f:
             payload = json.load(f)
         entry = payload["pools"]["members"]["windows"][0]
@@ -195,6 +212,18 @@ class PublishGate(unittest.TestCase):
         self.assertFalse(result.published)
         self.assertIn("unknown_category",
                       [v.code for v in result.violations])
+        self.assertFalse(os.path.exists(self.out))
+
+    def test_reserved_org_reading_never_publishes(self):
+        seed_store(self.data_dir,
+                   good_readings() + good_readings("org"),
+                   good_stamps())
+        result = publish(self.data_dir, self.out,
+                         generated_at=RESET + 100)
+        self.assertFalse(result.published)
+        self.assertIn("unknown_pool",
+                      [v.code for v in result.violations])
+        self.assertNotIn("org", result.windows)
         self.assertFalse(os.path.exists(self.out))
 
     def test_attribution_over_total_never_publishes(self):

@@ -17,7 +17,14 @@ DEFAULT_WINDOW_TOLERANCE = 300
 # being joined (2.5x the ~5 minute collection period).
 DEFAULT_GAP_SECONDS = 750
 
-POOLS = ("members", "clerk", "org")
+# Enabled pools only (decide row 6915, ops#810 comment 7918821499):
+# the org credential is the same bucket as members, so independent
+# org metering is disabled -- no org readings, windows or totals are
+# produced, not even as an empty/zero pool. "org" is reserved until
+# an independently proven bucket passes the enablement gate in
+# DESIGN.md section 1; data labelled org is refused by the gate.
+POOLS = ("members", "clerk")
+RESERVED_POOLS = ("org",)
 
 # Category enum, fixed by decide row 6709 (DESIGN.md section 9). The
 # emission side (collector) and the publish gate (invariants) share

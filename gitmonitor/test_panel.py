@@ -131,6 +131,9 @@ class PanelAlignment(unittest.TestCase):
         self.assertTrue(check_alignment(bad2))
 
     def test_org_pool_is_not_a_page_pool(self):
+        # Reserved/disabled (decide row 6915): org is neither in the
+        # payload nor a page pool.
+        self.assertNotIn("org", self.payload["pools"])
         with self.assertRaises(ValueError):
             view(self.payload, "org", 8, "actor")
 
