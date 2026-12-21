@@ -138,6 +138,38 @@ class CountFileTest(unittest.TestCase):
         transport.commit_stamp_delta(snap)
         self.assertEqual(transport.peek_stamp_delta()[0], {})
 
+    def test_stamp_delta_segments_split_by_reset(self):
+        # ops#808：区间跨重置点时增量按段给出——旧窗段与新窗段
+        # 分开、各段之和等于平桶增量；commit 后段增量清零。
+        past = int(time.time()) - 10
+        for _ in range(2):
+            transport.record_response(
+                "GET", f"{API}/rate_limit", headers(4990, 10, past))
+        for _ in range(3):
+            transport.record_response(
+                "GET", f"{API}/repos/by940528-sudo/muse-ops/issues/1",
+                headers(3, 4997, past + 3600))
+        delta, _used, _rem, snap = transport.peek_stamp_delta()
+        self.assertEqual(sum(delta.values()), 5)
+        segments = snap["segments"]
+        self.assertEqual(
+            [(s["reset"], s["resource"], sum(s["buckets"].values()))
+             for s in segments],
+            [(past, "core", 2), (past + 3600, "core", 3)])
+        self.assertEqual(
+            sum(sum(s["buckets"].values()) for s in segments),
+            sum(delta.values()))
+        # 戳行往返：rest_segments 行经 parse_stamp 原样回读
+        lines = teamlib.rest_stamp_lines(
+            delta, rest_cum=snap.get("cum_member"), segments=segments)
+        self.assertEqual(len(lines), 3)
+        st = teamlib.parse_stamp("1797180000\n" + "\n".join(lines) + "\n")
+        self.assertEqual(st["rest_segments"], segments)
+        transport.commit_stamp_delta(snap)
+        delta2, _u2, _r2, snap2 = transport.peek_stamp_delta()
+        self.assertEqual(delta2, {})
+        self.assertEqual(snap2["segments"], [])
+
     def test_peek_carries_reset_and_cum(self):
         # peek 快照捎带 reset/cum；cum 只增、窗滚动不清，
         # clerk-pat 支出不进成员累计。
