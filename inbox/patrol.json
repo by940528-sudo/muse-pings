@@ -1,28 +1,14 @@
 {
  "schema": 1,
- "generated_at": 1797880499,
- "generated_jst": "2026-12-22 04:14",
+ "generated_at": 1797882985,
+ "generated_jst": "2026-12-22 04:56",
  "wake": true,
  "reasons": [
-  "卡住 19 项（progress_stalled×3、stale_entity×16）"
+  "卡住 10 项（board_gh_conflict×1、progress_stalled×3、ready_unclaimed×1、stale_entity×5）"
  ],
- "hash": "5e5aec8eb16571ea",
- "count": 19,
+ "hash": "9823877f0071874b",
+ "count": 10,
  "findings": [
-  {
-   "category": "progress_stalled",
-   "row_id": 6715,
-   "owner": "bai11",
-   "ref": "ops#810",
-   "waiting_on": "#6715（owner bai11）进度停滞：最后进度 1797877753（epoch）、阶段「rework-delivered」、已完成 4/5，指针 /home/hatch/workspace/team-next/progress/6715.json",
-   "since": 1797877753,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/6715.json",
-   "progress_at": 1797877753,
-   "progress_stage": "rework-delivered",
-   "progress_done": 4,
-   "progress_total": 5
-  },
   {
    "category": "progress_stalled",
    "row_id": 6886,
@@ -39,224 +25,58 @@
   },
   {
    "category": "progress_stalled",
-   "row_id": 7056,
-   "owner": "bai8",
-   "ref": "ops#838",
-   "waiting_on": "#7056（owner bai8）进度停滞：最后进度 1797878095（epoch）、阶段「交件待审」、已完成 4/4，指针 /home/hatch/workspace/team-next/progress/7056.json",
-   "since": 1797878095,
+   "row_id": 7251,
+   "owner": "bai7",
+   "ref": "sw#69",
+   "waiting_on": "#7251（owner bai7）进度停滞：最后进度 1797880584（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/7251.json",
+   "since": 1797880584,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/7056.json",
-   "progress_at": 1797878095,
-   "progress_stage": "交件待审",
-   "progress_done": 4,
-   "progress_total": 4
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/7251.json",
+   "progress_at": 1797880584,
+   "progress_stage": "",
+   "progress_done": null,
+   "progress_total": null
   },
   {
-   "category": "stale_entity",
-   "row_id": 7061,
-   "row_ids": [
-    7061,
-    7300
-   ],
-   "owner": "pool",
-   "ref": "ops#841",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797873938,
-   "board_activity_at": null,
-   "entity_title": "[SW2.5开发][C05] C05 data 与 ports：型/事件/命令/内存版实现（ops#822 子单）",
-   "waiting_on": "ops#841（单）非阻塞静默超 1.5 小时（起算=1797873938，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5开发][C05] C05 data 与 ports：型/事件/命令/」，静默可行动行 #7300",
-   "since": 1797873938,
-   "stale_row_ids": [
-    7300
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
+   "category": "progress_stalled",
+   "row_id": 7256,
+   "owner": "bai8",
+   "ref": "ops#800",
+   "waiting_on": "#7256（owner bai8）进度停滞：最后进度 1797881073（epoch）、阶段「awaiting-pool-review-7351」、已完成 6/6，指针 /home/hatch/workspace/team-next/progress/7256.json",
+   "since": 1797881073,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/7256.json",
+   "progress_at": 1797881073,
+   "progress_stage": "awaiting-pool-review-7351",
+   "progress_done": 6,
+   "progress_total": 6
   },
   {
-   "category": "stale_entity",
-   "row_id": 7062,
-   "row_ids": [
-    7062,
-    7302
-   ],
+   "category": "ready_unclaimed",
+   "row_id": 7371,
    "owner": "pool",
-   "ref": "ops#842",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797873952,
-   "board_activity_at": null,
-   "entity_title": "[SW2.5开发][C06] C06 rules-core 收尾：aggregate 与效果执行框（ops#822 子单）",
-   "waiting_on": "ops#842（单）非阻塞静默超 1.5 小时（起算=1797873952，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5开发][C06] C06 rules-core 收尾：aggrega」，静默可行动行 #7302",
-   "since": 1797873952,
-   "stale_row_ids": [
-    7302
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
+   "ref": "ops#717",
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai3、bai4、bai5、bai6、bai7、bai8、bai9、bai10、bai11、bai12、bai14）",
+   "since": 1797882958,
+   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   },
   {
-   "category": "stale_entity",
-   "row_id": 7063,
-   "row_ids": [
-    7063,
-    7303
-   ],
-   "owner": "pool",
-   "ref": "ops#843",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797873964,
-   "board_activity_at": null,
-   "entity_title": "[SW2.5开发][C05B] C05b 补齐：缺表结构设计+DB 测试（开发库）（ops#822 子单）",
-   "waiting_on": "ops#843（单）非阻塞静默超 1.5 小时（起算=1797873964，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5开发][C05B] C05b 补齐：缺表结构设计+DB 测试（开发库」，静默可行动行 #7303",
-   "since": 1797873964,
-   "stale_row_ids": [
-    7303
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 7064,
-   "row_ids": [
-    7064,
-    7304
-   ],
-   "owner": "pool",
-   "ref": "ops#844",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797873978,
-   "board_activity_at": null,
-   "entity_title": "[SW2.5开发][C05C] C05c packages/db：ports 的 Supabase 实现（ops#822 子单）",
-   "waiting_on": "ops#844（单）非阻塞静默超 1.5 小时（起算=1797873978，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5开发][C05C] C05c packages/db：ports 的」，静默可行动行 #7304",
-   "since": 1797873978,
-   "stale_row_ids": [
-    7304
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 7066,
-   "row_ids": [
-    7066,
-    7305
-   ],
-   "owner": "pool",
-   "ref": "ops#846",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797873991,
-   "board_activity_at": null,
-   "entity_title": "[SW2.5开发][C07] C07 命令处理：handleCommand/defineCommand 首命令（ops#822 子单）",
-   "waiting_on": "ops#846（单）非阻塞静默超 1.5 小时（起算=1797873991，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5开发][C07] C07 命令处理：handleCommand/de」，静默可行动行 #7305",
-   "since": 1797873991,
-   "stale_row_ids": [
-    7305
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 7067,
-   "row_ids": [
-    7067,
-    7306
-   ],
-   "owner": "pool",
-   "ref": "ops#847",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797874004,
-   "board_activity_at": 1797880022,
-   "entity_title": "[SW2.5开发][C08] C08 web shell 收敛：runtime/路由/边界/错误表示（ops#822 子单）",
-   "waiting_on": "ops#847（单）非阻塞静默超 1.5 小时（起算=1797874004，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5开发][C08] C08 web shell 收敛：runtime/」，静默可行动行 #7306",
-   "since": 1797874004,
-   "stale_row_ids": [
-    7306
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 7069,
-   "row_ids": [
-    7069,
-    7307
-   ],
-   "owner": "pool",
-   "ref": "ops#848",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797874016,
-   "board_activity_at": null,
-   "entity_title": "[SW2.5开发][C07B] C07b Edge 境界收敛：createHandler 与 game-command（ops#822 子单）",
-   "waiting_on": "ops#848（单）非阻塞静默超 1.5 小时（起算=1797874016，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5开发][C07B] C07b Edge 境界收敛：createHan」，静默可行动行 #7307",
-   "since": 1797874016,
-   "stale_row_ids": [
-    7307
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 7070,
-   "row_ids": [
-    7070,
-    7308
-   ],
-   "owner": "pool",
-   "ref": "ops#849",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797874029,
-   "board_activity_at": null,
-   "entity_title": "[SW2.5开发][C08B] C08b web api 收敛：sendCommand/useStream/ephemeral/Discord（ops#822 子单）",
-   "waiting_on": "ops#849（单）非阻塞静默超 1.5 小时（起算=1797874029，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5开发][C08B] C08b web api 收敛：sendComm」，静默可行动行 #7308",
-   "since": 1797874029,
-   "stale_row_ids": [
-    7308
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 7071,
-   "row_ids": [
-    7071,
-    7309
-   ],
-   "owner": "pool",
-   "ref": "ops#850",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797874041,
-   "board_activity_at": null,
-   "entity_title": "[SW2.5开发][C10] C10 probes 与诊断收尾：S12/CLI/旧件清理（ops#822 子单）",
-   "waiting_on": "ops#850（单）非阻塞静默超 1.5 小时（起算=1797874041，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5开发][C10] C10 probes 与诊断收尾：S12/CLI/」，静默可行动行 #7309",
-   "since": 1797874041,
-   "stale_row_ids": [
-    7309
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 7072,
-   "row_ids": [
-    7072,
-    7310
-   ],
-   "owner": "pool",
-   "ref": "ops#851",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797874053,
-   "board_activity_at": null,
-   "entity_title": "[SW2.5开发][F01] F01 登录收尾：Discord→Supabase 全路径验证（ops#822 子单）",
-   "waiting_on": "ops#851（单）非阻塞静默超 1.5 小时（起算=1797874053，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5开发][F01] F01 登录收尾：Discord→Supabase」，静默可行动行 #7310",
-   "since": 1797874053,
-   "stale_row_ids": [
-    7310
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
+   "category": "board_gh_conflict",
+   "row_id": 7251,
+   "owner": "bai7",
+   "ref": "sw#69",
+   "closed_at_unknown": false,
+   "waiting_on": "sw#69 已合入但行 #7251 未 done",
+   "since": 1797882267,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
   },
   {
    "category": "stale_entity",
    "row_id": 7073,
    "row_ids": [
     7073,
-    7311
+    7311,
+    7334
    ],
    "owner": "pool",
    "ref": "ops#852",
@@ -273,30 +93,11 @@
   },
   {
    "category": "stale_entity",
-   "row_id": 7074,
-   "row_ids": [
-    7074,
-    7312
-   ],
-   "owner": "pool",
-   "ref": "ops#853",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797874078,
-   "board_activity_at": 1797879658,
-   "entity_title": "[SW2.5开发][F03] F03 ルール参照 S06 收敛：検索/詳細/原文リンク（ops#822 子单）",
-   "waiting_on": "ops#853（单）非阻塞静默超 1.5 小时（起算=1797874078，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5开发][F03] F03 ルール参照 S06 收敛：検索/詳細/原文」，静默可行动行 #7312",
-   "since": 1797874078,
-   "stale_row_ids": [
-    7312
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
-  },
-  {
-   "category": "stale_entity",
    "row_id": 7075,
    "row_ids": [
     7075,
-    7313
+    7313,
+    7336
    ],
    "owner": "pool",
    "ref": "ops#854",
@@ -316,7 +117,8 @@
    "row_id": 7076,
    "row_ids": [
     7076,
-    7314
+    7314,
+    7337
    ],
    "owner": "pool",
    "ref": "ops#855",
@@ -336,7 +138,8 @@
    "row_id": 7077,
    "row_ids": [
     7077,
-    7316
+    7316,
+    7338
    ],
    "owner": "pool",
    "ref": "ops#856",
@@ -353,21 +156,21 @@
   },
   {
    "category": "stale_entity",
-   "row_id": 7080,
+   "row_id": 7079,
    "row_ids": [
-    7080,
-    7318
+    7079,
+    7317
    ],
    "owner": "pool",
-   "ref": "ops#858",
+   "ref": "ops#857",
    "entity_kind": "issue",
-   "entity_updated_at": 1797874163,
+   "entity_updated_at": 1797877558,
    "board_activity_at": null,
-   "entity_title": "[SW2.5开发][G3] 設計確定 G3：F14–F17 任务书细化与仕上げ順序（ops#822 子单）",
-   "waiting_on": "ops#858（单）非阻塞静默超 1.5 小时（起算=1797874163，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5开发][G3] 設計確定 G3：F14–F17 任务书细化与仕上げ順」，静默可行动行 #7318",
-   "since": 1797874163,
+   "entity_title": "[SW2.5开发][G2] 設計確定 G2：U5/U7 效果DSL与战斗 + F09–F13 任务书细化（ops#822 子单）",
+   "waiting_on": "ops#857（单）非阻塞静默超 1.5 小时（起算=1797877558，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5开发][G2] 設計確定 G2：U5/U7 效果DSL与战斗 + F」，静默可行动行 #7317",
+   "since": 1797877558,
    "stale_row_ids": [
-    7318
+    7317
    ],
    "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
   }
@@ -384,18 +187,18 @@
  },
  "error": null,
  "rest": {
-  "delta": 31,
-  "used_before": 2329,
-  "used_after": 2360,
-  "remaining_after": 2640,
-  "reset": 1797880543
+  "delta": 7,
+  "used_before": 1132,
+  "used_after": 1139,
+  "remaining_after": 3861,
+  "reset": 1797884146
  },
  "whole_skip": {
   "members": {
    "bai10": {
     "count_24h": 1,
-    "detected_24h": 4,
-    "verified_24h": 3,
+    "detected_24h": 3,
+    "verified_24h": 2,
     "last_epoch": 1797876685,
     "last_gap_min": 29.0,
     "last_multiple": 2,
@@ -414,21 +217,10 @@
     "last_verified_row_id": 7201,
     "open_row_id": null
    },
-   "bai13": {
-    "count_24h": 2,
-    "detected_24h": 3,
-    "verified_24h": 1,
-    "last_epoch": 1797801753,
-    "last_gap_min": 46.6,
-    "last_multiple": 3,
-    "last_interval_min": 15,
-    "last_verified_row_id": 5713,
-    "open_row_id": null
-   },
    "bai2": {
     "count_24h": 2,
-    "detected_24h": 5,
-    "verified_24h": 3,
+    "detected_24h": 4,
+    "verified_24h": 2,
     "last_epoch": 1797859116,
     "last_gap_min": 30.6,
     "last_multiple": 2,
@@ -438,8 +230,8 @@
    },
    "bai7": {
     "count_24h": 0,
-    "detected_24h": 4,
-    "verified_24h": 4,
+    "detected_24h": 3,
+    "verified_24h": 3,
     "last_epoch": 1797841853,
     "last_gap_min": 31.1,
     "last_multiple": 2,
