@@ -569,9 +569,12 @@ class SeriesTest(unittest.TestCase):
         self.assertGreaterEqual(out1["totals"]["residual"], 0)
 
         rate = 14015 / 21600
+        # 采样间隔 300 秒：无 reset_epoch 证据时重置段须过
+        # 保守门（间隔 ≤360 秒、回落 ≥1000，ops#795），
+        # 900 秒间隔的无证据回落不认重置、不切界。
         samples6 = [(t, rate * t if t < 10800
                      else rate * (t - 10800))
-                    for t in range(0, 21601, 900)]
+                    for t in range(0, 21601, 300)]
         rec6 = {"source": "bai1", "prev_ts": -21600, "ts": 21600,
                 "total": 16372}
         self.assertEqual(14015 - 16372, -2357)  # 旧口径复现
@@ -587,7 +590,9 @@ class SeriesTest(unittest.TestCase):
 
     def test_critic_regressions(self):
         # reset_epoch 段外值不得推迟边界、不得吞第二重置
-        samples = [(0, 3000), (300, 100, 5000), (600, 400),
+        # （第二重置无证据，须过保守门：回落 2350、间隔
+        # 300 秒，ops#795）
+        samples = [(0, 3000), (300, 100, 5000), (600, 2400),
                    (900, 50), (1200, 350)]
         self.assertEqual(
             reconcile.window_boundaries(samples, 0, 7200),
@@ -714,6 +719,62 @@ class SeriesTest(unittest.TestCase):
         self.assertAlmostEqual(out["windows"][0]["accounted"], 0)
         self.assertAlmostEqual(out["windows"][1]["accounted"], 10)
         self.assertAlmostEqual(out["totals"]["accounted"], 10)
+
+    def test_no_evidence_conservative_boundaries(self):
+        # ops#795：无 reset_epoch 真证据时保守定界——相邻
+        # 间隔 ≤360 秒且 used 回落 ≥1000（remaining 升幅
+        # 等价量）才认重置；带真证据的段不受保守门限制。
+        wb = reconcile.window_boundaries
+        # 无回落不切界：单调上升（含小幅上升）零边界
+        self.assertEqual(
+            wb([(0, 0), (60, 500), (120, 900), (180, 2000)],
+               0, 180),
+            [0, 180])
+        # 间隔 >360 秒不认：回落再大也只是缺测两侧的读数，
+        # 不切界、不补造样本，窗以 valid=False 披露缺口
+        gap = [(0, 0), (300, 3000), (2400, 100), (2700, 400)]
+        self.assertEqual(wb(gap, 0, 2700), [0, 2700])
+        pt = reconcile.pool_total(gap, 0, 2700)
+        self.assertEqual(pt["resets"], 0)
+        self.assertFalse(pt["valid"])
+        self.assertGreater(pt["max_gap_sec"],
+                           reconcile.GAP_MAX_SEC)
+        # 回落 <1000 不认：跌破半峰且坐实（ops#690 旧判据
+        # 会切）仍不切界，累积浅回落碎片窗由此消除
+        self.assertEqual(
+            wb([(0, 0), (300, 1500), (600, 600), (900, 700),
+                (1200, 800)], 0, 1200),
+            [0, 1200])
+        # 累积浅回落：每步回落 <1000、累计跌破半峰不切界
+        self.assertEqual(
+            wb([(0, 0), (60, 2400), (120, 1800), (180, 1200),
+                (240, 600), (300, 700), (360, 800)], 0, 360),
+            [0, 360])
+        # 双门槛恰达标认重置：间隔恰 360 秒、回落恰 1000
+        self.assertEqual(
+            wb([(0, 2000), (360, 1000), (720, 1100)], 0, 720),
+            [0, 360, 720])
+        # 真证据池不回退：回落 <1000 带 reset_epoch 照切，
+        # 间隔 >360 秒带 reset_epoch 按证据时刻定界
+        self.assertEqual(
+            wb([(0, 400), (300, 50, 300), (600, 150)], 0, 600),
+            [0, 300, 600])
+        self.assertEqual(
+            wb([(0, 4000), (1800, 100, 900), (2100, 300)],
+               0, 2100),
+            [0, 900, 2100])
+        # 文员池包络口径不变：reset 变新即切段、同窗交错
+        # 低读数抑制（envelope_series 不经保守门）
+        env = reconcile.envelope_series([
+            {"at": 0, "used": 100, "reset": 3600},
+            {"at": 300, "used": 50, "reset": 3600},
+            {"at": 600, "used": 200, "reset": 3600},
+            {"at": 3900, "used": 10, "reset": 7200},
+            {"at": 4200, "used": 80, "reset": 7200}])
+        self.assertEqual(env["resets"], 1)
+        self.assertEqual(env["suppressed_low"], 1)
+        self.assertEqual(
+            [s["segment"] for s in env["samples"]], [0, 0, 1, 1])
 
 
 if __name__ == "__main__":
