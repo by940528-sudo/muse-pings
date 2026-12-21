@@ -1162,11 +1162,11 @@ def row_origin(row):
 
 
 def with_origin_meta(row, now=0):
-    """落行 origin＋时刻机械带入单点（出处见 rules.registry）：无 origin 按 row_origin 补存（design 优先、否则 ref，真缺失不造假）；now 为正且无 created_at 时落落行时刻（已有不覆盖，只许新建行传 now，既有行补戳会冒充落行时刻；静默起算认此戳，文员/patrol 落行缺戳曾使新生检查行出生即超阈误报归因行）。原地改 row 并返回。"""
+    """落行 origin＋时刻机械带入单点（出处见 rules.registry）：无 origin 按 row_origin 补存（design 优先、否则 ref，真缺失不造假）；now 为正且无有效 created_at 时落落行时刻（已有有效值不覆盖、坏值按缺失补，只许新建行传 now，既有行补戳会冒充落行时刻；静默起算认此戳，文员/patrol 落行缺戳曾使新生检查行出生即超阈误报归因行）。原地改 row 并返回。"""
     meta = parse_meta(row.get("meta") or "")
     if not meta.get("origin") and row_origin(row):
         meta["origin"] = row_origin(row)
-    if now and int(now) > 0 and not meta.get("created_at"):
+    if now and int(now) > 0 and not str(meta.get("created_at") or "").isdigit():
         meta["created_at"] = str(int(now))
     if fmt_meta(meta) != (row.get("meta") or ""):
         row["meta"] = fmt_meta(meta)

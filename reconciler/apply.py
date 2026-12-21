@@ -449,7 +449,7 @@ class ActionApplier(StaleCopyCleanup):
                 new["meta"] = _note_meta(
                     new.get("meta"),
                     draft.replace("{row_id}", str(new["id"])))
-                teamlib.with_origin_meta(new)
+                teamlib.with_origin_meta(new, new.get("updated") or 0)
             return store.Write(f"{self.board_dir_name}/{new['id']}.tsv",
                 teamlib.dump_row(new), None, bump=bump, branch=self.board_branch,
                 message=f"{COMMIT_PREFIX} add #{new['id']} ({new.get('kind') or 'work'})")

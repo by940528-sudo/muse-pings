@@ -2109,7 +2109,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                "branch": "", "next": "", "wo": ""}
         # origin 机械带入（ops#591）：design 优先、否则 ref
         # （广播行 origin 即 ref 单），单点 teamlib.with_origin_meta。
-        teamlib.with_origin_meta(row)
+        teamlib.with_origin_meta(row, t)
         olds, rewired = apply_supersedes(
             rows, row, list(supersedes), me, t,
             cross_ref_reason=supersedes_cross_ref_reason)

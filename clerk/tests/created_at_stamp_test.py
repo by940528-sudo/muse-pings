@@ -44,6 +44,12 @@ class WithCreatedAtMetaTest(unittest.TestCase):
         self.assertEqual(teamlib.parse_meta(row["meta"])["created_at"],
                          str(NOW))  # 已有值不覆盖
 
+    def test_bad_created_at_repaired_at_new_row_point(self):
+        row = {"meta": "created_at=garbage"}
+        teamlib.with_origin_meta(row, NOW)
+        self.assertEqual(teamlib.parse_meta(row["meta"])["created_at"],
+                         str(NOW))
+
     def test_nonpositive_now_no_stamp(self):
         row = {"meta": ""}
         teamlib.with_origin_meta(row, 0)

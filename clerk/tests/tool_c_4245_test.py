@@ -249,7 +249,7 @@ class Rework228Test(unittest.TestCase):
         for name in ("patrol.py", "wholeskip.py"):
             with open(os.path.join(ROOT, name)) as fh:
                 src = fh.read()
-            self.assertIn("teamlib.with_origin_meta(row)", src, name)
+            self.assertIn("teamlib.with_origin_meta(row, now)", src, name)
 
 
 if __name__ == "__main__":

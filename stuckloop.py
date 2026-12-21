@@ -295,7 +295,7 @@ def _escape_waive(rows, r, meta, me, t, pmember, preason, error,
                  "已走 escape 豁免，本行是唯一承接行，"
                  "不再另落指名/检查行"),
         "wo": r.get("wo") or ""}
-    teamlib.with_origin_meta(new_row)
+    teamlib.with_origin_meta(new_row, t)
     rows.append(new_row)
     meta["escape_followup_row"] = str(nid)
     # 同卡点堆积销账：同 ref 未结指名行（owner=被豁免者）与未
@@ -386,7 +386,7 @@ def _escape_decide(rows, r, meta, me, t, proposer, preason,
                  "到期无人认领升级提示、无默认翻转；"
                  f"证据 {preason}"),
         "wo": r.get("wo") or ""}
-    teamlib.with_origin_meta(new_row)
+    teamlib.with_origin_meta(new_row, t)
     rows.append(new_row)
     meta["escape_decide_row"] = str(nid)
     return {r["id"]}, new_row, []
