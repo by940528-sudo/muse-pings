@@ -33,6 +33,7 @@ import time
 from dataclasses import dataclass, field
 
 from .collector import Store
+from .snapshot import DEFAULT_STALE_SECONDS, build_snapshot
 from .invariants import Violation, check_windows, curve_segments
 from .model import (
     DEFAULT_GAP_SECONDS,
@@ -189,7 +190,8 @@ def _atomic_write_json(path, payload):
 
 def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
             window_tolerance=DEFAULT_WINDOW_TOLERANCE,
-            gap_seconds=DEFAULT_GAP_SECONDS):
+            gap_seconds=DEFAULT_GAP_SECONDS, snapshot_items=None,
+            stale_seconds=DEFAULT_STALE_SECONDS):
     """Aggregate the store, gate it, publish only if clean.
 
     On any violation the live payload at out_path is left untouched
@@ -204,12 +206,22 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
         cutover_epoch=cutover_epoch)
     violations = gate(windows_by_pool, build_violations,
                       window_tolerance=window_tolerance)
+    # Snapshot (DESIGN.md section 8) shares this gate and this
+    # generated_at: a snapshot violation refuses the whole payload,
+    # so the panel never sees usage and lists from different facts.
+    snapshot = None
+    if snapshot_items is not None:
+        snapshot, snap_violations = build_snapshot(
+            snapshot_items, generated_at, stale_seconds=stale_seconds)
+        violations = violations + snap_violations
     counts = {p: len(windows_by_pool[p]) for p in POOLS}
     if violations:
         return PublishResult(False, out_path, generated_at,
                              violations, counts)
     payload = build_payload(windows_by_pool, generated_at,
                             gap_seconds=gap_seconds)
+    if snapshot is not None:
+        payload["snapshot"] = snapshot
     _atomic_write_json(out_path, payload)
     return PublishResult(True, out_path, generated_at, [], counts)
 
@@ -223,9 +235,16 @@ def main(argv=None):
     parser.add_argument("--data-dir", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--cutover-epoch", type=int, default=0)
+    parser.add_argument("--snapshot-json",
+                        help="normalized snapshot items JSON file")
     args = parser.parse_args(argv)
+    snapshot_items = None
+    if args.snapshot_json:
+        from .snapshot import load_items_file
+        snapshot_items = load_items_file(args.snapshot_json)
     result = publish(args.data_dir, args.out,
-                     cutover_epoch=args.cutover_epoch)
+                     cutover_epoch=args.cutover_epoch,
+                     snapshot_items=snapshot_items)
     if not result.published:
         for v in result.violations:
             print(f"violation {v.code} pool={v.pool} "
