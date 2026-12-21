@@ -100,8 +100,9 @@ def full_repo(repo):
     repo = str(repo or "")
     if "/" in repo:
         return repo
-    if repo in teamlib.REPO_FULL:
-        return "by940528-sudo/" + teamlib.REPO_FULL[repo]
+    target = teamlib.repo_full_target(repo)
+    if target:
+        return target
     return "by940528-sudo/" + repo
 
 

@@ -71,9 +71,9 @@ def _pr_linked_issues(pr, rows=None):
         elif pr.get("repo"):
             pr_repo = str(pr["repo"])
             if "/" not in pr_repo:
-                full = teamlib.repo_full_name(pr_repo)
-                if full:
-                    pr_repo = f"{teamlib.ACCOUNT_LOGIN}/{full}"
+                target = teamlib.repo_full_target(pr_repo)
+                if target:
+                    pr_repo = target
             out.add(f"{pr_repo}#{num}")
     if rows:
         by_id = {r.get("id"): r for r in rows}
@@ -85,10 +85,11 @@ def _pr_linked_issues(pr, rows=None):
                 continue
             row = by_id.get(int(m.group(1))) or {}
             parsed = teamlib.parse_ref(row.get("ref") or "")
-            full = teamlib.repo_full_name(parsed[0]) if parsed else None
-            if not full:
+            target = (teamlib.repo_full_target(parsed[0])
+                      if parsed else None)
+            if not target:
                 continue
-            ref = f"{teamlib.ACCOUNT_LOGIN}/{full}#{parsed[1]}"
+            ref = f"{target}#{parsed[1]}"
             if ref != f"{pr.get('repo')}#{pr.get('number')}":
                 out.add(ref)
             break

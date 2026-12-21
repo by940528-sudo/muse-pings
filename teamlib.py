@@ -22,7 +22,7 @@ from urllib.parse import quote, unquote
 import schema  # noqa: F401  事实层正本（判据层向下依赖）
 from schema import (  # noqa: F401
     ACCOUNT_LOGIN, BOARD_HDR, HEAD_DECL_LINES, JST, MEMBERS, MEMBER_SHAPE,
-    REPO_BASE, REPO_FULL, REPO_LANG, REPO_NAMES, REPO_REGISTRY, REPO_SHORT, ROW_KINDS,
+    ORG_REPO_REGISTRY, REPO_AUTH, REPO_BASE, REPO_FULL, REPO_LANG, REPO_NAMES, REPO_OWNER, REPO_REGISTRY, REPO_SHORT, ROW_KINDS,
     ARCHIVE_BRANCH, ARCHIVE_DIR, VALID_OWNERS, WORLD_FRESH_SEC, agent_line,
     author_identity, author_prefix, checked_owner, clean_field,
     derive_members, dump_row, fetch_args, fetch_refspec, fmt_meta,
@@ -31,7 +31,7 @@ from schema import (  # noqa: F401
     load_stamps_dir, make_ref, member_chinese_name, member_sort_key,
     next_row_id, normalize_ref, parse_board, parse_board_checked,
     parse_head_single_declaration, parse_meta, parse_ref, parse_stamp,
-    merge_commit_text, refspec_covers, repo_full_name, repo_lang, repo_ref_alt, resolve_board_candidates, resolve_identity,
+    is_org_repo, merge_commit_text, refspec_covers, repo_auth, repo_full_name, repo_full_target, repo_lang, repo_owner, repo_ref_alt, resolve_board_candidates, resolve_identity,
     row_line, same_snapshot, snapshot_id, valid_owner,
     format_gm_segments, gm_stamp_lines, parse_gm_segments,
 )
@@ -469,9 +469,12 @@ def _title_ref_re():
     if _TITLE_REF_RE is None:
         tokens = sorted(schema.repo_token_map(), key=len, reverse=True)
         alt = "|".join(re.escape(t) for t in tokens)
+        owners = "|".join(re.escape(o) for o in
+                          sorted(set(REPO_OWNER.values()),
+                                 key=len, reverse=True))
         _TITLE_REF_RE = re.compile(
-            r"(?<![A-Za-z0-9_-])(?:"
-            + re.escape(ACCOUNT_LOGIN) + r"/)?(" + alt + r")"
+            r"(?<![A-Za-z0-9_-])(?:(?:" + owners + r")/)?("
+            + alt + r")"
             r"(?:\s*PR)?\s*#(\d+)"
             r"|(?<![A-Za-z0-9_-])PR\s*#(\d+)",
             re.IGNORECASE)
@@ -2054,7 +2057,7 @@ def ref_target(ref):
     pr = parse_ref(ref)
     if pr is None:
         return None
-    return "by940528-sudo/" + REPO_FULL[pr[0]], pr[1]
+    return repo_full_target(pr[0]), pr[1]
 
 
 def stamp_ttl_sec(meta, t, member):
@@ -2248,7 +2251,7 @@ def quota_label_lines(meta):
     ]
 
 
-def pr_ready_verdict(facts, chain=None, now=None):
+def pr_ready_verdict(facts, chain=None, now=None, org=False):
     """PR 就绪一句话判据（唯一实现，纯函数）。
 
     facts＝gh.pr_readiness_facts 现查形状（state/merged_at/
@@ -2289,6 +2292,14 @@ def pr_ready_verdict(facts, chain=None, now=None):
         blockers.append("mergeable_state=blocked"
                         "（分支保护/必需检查未满足）")
         queue = queue or "分支保护未满足"
+    elif ms == "unstable" and org:
+        # 组织仓（板行 7540）：合入判据与快照路径同口径只认
+        # verdict 链，checks 为披露项——组织令牌无 Checks
+        # 读权限、预览检查失败属已知基础设施项，审查者须在
+        # verdict 中明示 checks 现状；unstable 本身不拦，
+        # 但 checks 可读且红灯/未完成仍在下方拦。
+        notes.append("mergeable_state=unstable（组织仓 checks "
+                     "披露项，见 verdict 明示）")
     elif ms == "unstable":
         blockers.append("mergeable_state=unstable（检查未全过）")
         queue = queue or "检查未全过"
@@ -2298,7 +2309,12 @@ def pr_ready_verdict(facts, chain=None, now=None):
         unknowns.append("mergeable 未算完/未取到（GitHub 异步计算中，"
                         "稍后重查）")
     checks = facts.get("checks")
-    if checks is None:
+    if checks is None and org:
+        notes.append(
+            "checks 未核实（组织令牌 check-runs 读不到："
+            f"{facts.get('checks_error') or '原因未知'}；"
+            "组织仓以 verdict 明示为准，不假绿）")
+    elif checks is None:
         unknowns.append(
             "checks 未核实（check-runs 读不到："
             f"{facts.get('checks_error') or '原因未知'}，不假绿）")

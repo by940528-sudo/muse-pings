@@ -340,11 +340,78 @@ REPO_REGISTRY = ( ("muse-ops", "ops", "main"),
 
 REPO_NAMES = tuple(name for name, _short, _base in REPO_REGISTRY)
 
+# 组织仓注册表（板行 7540）：owner/auth 维度与团队仓分开登记。
+# 只进 ref 解析与 team merge 正门（凭据按仓路由、base 只许
+# dev，main 一 push 自动部署生产为红线）；不进 REPO_NAMES，
+# 故不进 world 快照/xrepo 对账/clerk 巡查面——文员凭据读不到
+# 组织仓，硬塞会每轮 unknown/degraded 并污染对账（同
+# langrules 语言条目独立登记的既有口径）。短名 tssl 避开
+# 仓名点号形态（sw2.5.1 不合 ref 文法）。
+ORG_REPO_REGISTRY = (("TSSL-ISI", "sword-world-2-5-1", "tssl",
+                      "dev", "surrogate:custom.github-tssl"),)
+
 REPO_SHORT = {name: short for name, short, _base in REPO_REGISTRY}
+REPO_SHORT.update({name: short for _o, name, short, _b, _a
+                   in ORG_REPO_REGISTRY})
 
 REPO_FULL = {short: name for name, short, _base in REPO_REGISTRY}
+REPO_FULL.update({short: name for _o, name, short, _b, _a
+                  in ORG_REPO_REGISTRY})
 
 REPO_BASE = {name: base for name, _short, base in REPO_REGISTRY}
+REPO_BASE.update({name: base for _o, name, _s, base, _a
+                  in ORG_REPO_REGISTRY})
+
+REPO_OWNER = {name: ACCOUNT_LOGIN
+              for name, _short, _base in REPO_REGISTRY}
+REPO_OWNER.update({name: owner for owner, name, _s, _b, _a
+                   in ORG_REPO_REGISTRY})
+
+# 仓 -> 非缺省凭据规格；团队仓缺省 TEAM_AUTH（成员令牌），
+# 不在此表。值只是连接名，不是令牌本身。
+REPO_AUTH = {name: auth for _o, name, _s, _b, auth
+             in ORG_REPO_REGISTRY}
+
+
+def _repo_name_of(token):
+    """仓 token（短名/仓名/owner/仓名）-> 注册仓名或 None；
+    带 owner 时 owner 须与注册 owner 相符（大小写不敏感），
+    同名异 owner 不认。"""
+    text = str(token or "").strip()
+    if "/" in text:
+        owner, _, name = text.rpartition("/")
+        short = _REPO_TOKEN.get(name.lower())
+        full = REPO_FULL.get(short) if short else None
+        if full and REPO_OWNER[full].lower() == owner.lower():
+            return full
+        return None
+    short = _REPO_TOKEN.get(text.lower())
+    return REPO_FULL.get(short) if short else None
+
+
+def repo_owner(token):
+    """仓 token -> 注册 owner 或 None。"""
+    name = _repo_name_of(token)
+    return REPO_OWNER.get(name) if name else None
+
+
+def repo_auth(token):
+    """仓 token -> 非缺省凭据规格或 None（团队仓走缺省）。"""
+    name = _repo_name_of(token)
+    return REPO_AUTH.get(name) if name else None
+
+
+def is_org_repo(token):
+    """仓 token 是否组织仓（非团队账号名下注册仓）。"""
+    name = _repo_name_of(token)
+    return bool(name) and name in REPO_AUTH
+
+
+def repo_full_target(token):
+    """仓 token -> owner/仓名全称或 None（owner 维度单点，
+    调用方不许再硬拼 ACCOUNT_LOGIN 前缀）。"""
+    name = _repo_name_of(token)
+    return f"{REPO_OWNER[name]}/{name}" if name else None
 
 def merge_commit_text(repo, norm, base_ref, me, exempt=False):
     """team merge 合并提交 (标题, 注记) 模板单点：ja 仓日语，
@@ -367,17 +434,20 @@ def repo_token_map():
 def repo_ref_alt():
     """仓全名正则交替串（长名优先），供引用识别正则拼装。"""
     return "|".join(re.escape(n) for n in
-                    sorted(REPO_NAMES, key=len, reverse=True))
+                    sorted(REPO_SHORT, key=len, reverse=True))
 
 _LEGACY_PREFIX = {**{k.lower(): v for k, v in REPO_SHORT.items()},
                   **{short.lower(): short for short in REPO_FULL}}
 
 # 旧仓名别名（同类）：TRPG-muse 与 muse-trpg、sw-2.5.1 与 sword-world-2-5 均仓改名同仓，存量新旧 ref 并存；不认别名时 make_ref/normalize_ref 异判、文员对账认不出同 PR 覆盖行。别名只进 ref 判读（含 URL 仓段 _URL_REPO，短名不进表不猜），不进注册表。
 _REPO_ALIAS = {"trpg-muse": "trpg", "sw-2.5.1": "sw"}
-_URL_REPO = {**{n.lower(): sh for n, sh, _b in REPO_REGISTRY}, **_REPO_ALIAS}
+_URL_REPO = {**{n.lower(): sh for n, sh in REPO_SHORT.items()},
+             **_REPO_ALIAS}
 
 _REPO_TOKEN = {**{name.lower(): short for name, short, _b in REPO_REGISTRY},
-               **{short.lower(): short for _n, short, _b in REPO_REGISTRY},
+               **{short.lower(): short
+                  for short in REPO_FULL},
+               **{n.lower(): sh for n, sh in REPO_SHORT.items()},
                **_REPO_ALIAS}
 
 _CANON_RE = re.compile(r"^(?:([^/\s]+)/)?([A-Za-z0-9_-]+)#(\d+)$")
@@ -386,8 +456,13 @@ _LEGACY_RE = re.compile(r"^(?:([A-Za-z0-9_-]+)-)?(pr|issue)-(\d+)$")
 _URL_RE = re.compile(r"^https://github\.com/([^/\s]+)/([^/\s]+)/(?:issues|pull)/(\d+)/?$", re.IGNORECASE)
 
 def make_ref(repo, number):
-    """仓（全名或短名）+ 号 -> 规范 ref，如 make_ref('muse-ops', 27)='ops#27'。"""
-    return f"{_REPO_TOKEN.get(str(repo).lower(), repo)}#{int(number)}"
+    """仓（全名/短名/owner/仓名）+ 号 -> 规范 ref，如
+    make_ref('muse-ops', 27)='ops#27'、
+    make_ref('TSSL-ISI/sword-world-2-5-1', 36)='tssl#36'；
+    owner 与注册不符原样保留不猜。"""
+    name = _repo_name_of(repo)
+    token = REPO_SHORT[name] if name else repo
+    return f"{token}#{int(number)}"
 
 def parse_ref(ref):
     """ref -> (仓短名, 号)；认不出返回 None。短名（btc#2）、仓全名（muse-btc#2）、owner/repo#N 全称（by940528-sudo/muse-btc#2）与完整 URL（https://github.com/<owner>/<repo>/(issues|pull)/<号>， 裁定）都认，统一规范化为短
@@ -395,12 +470,16 @@ def parse_ref(ref):
     N 按该仓。"""
     s = (ref or "").strip()
     m = _URL_RE.match(s)
-    if m:  # URL 仓段是仓全名：认注册表全名＋旧名别名（大小写不敏感），注册表外/短名不猜
+    if m:  # URL 仓段是仓全名：认注册表全名＋旧名别名（大小写不敏感），owner 须与该仓注册 owner 相符，注册表外/短名不猜
         short = _URL_REPO.get(m.group(2).lower())
-        return (short, int(m.group(3))) if short and m.group(1).lower() == ACCOUNT_LOGIN.lower() else None
+        owner = REPO_OWNER.get(REPO_FULL.get(short)) if short else None
+        return (short, int(m.group(3))) if short and owner and m.group(1).lower() == owner.lower() else None
     m = _CANON_RE.match(s)
     if m:
-        short = _REPO_TOKEN.get(m.group(2).lower()) if not m.group(1) or m.group(1).lower() == ACCOUNT_LOGIN.lower() else None
+        short = _REPO_TOKEN.get(m.group(2).lower())
+        owner = REPO_OWNER.get(REPO_FULL.get(short)) if short else None
+        if short and m.group(1) and (not owner or m.group(1).lower() != owner.lower()):
+            short = None
         return (short, int(m.group(3))) if short else None
     m = _LEGACY_RE.match(s)
     return (_LEGACY_PREFIX.get((m.group(1) or "").lower(), "trpg"), int(m.group(3))) if m else None
@@ -420,9 +499,10 @@ _HEAD_SINGLE_RE = re.compile( r"(?:^|[｜|])\s*单\s*[:：]\s*"
     r"(?:(?P<repo>[\w.-]+(?:/[\w.-]+)?)#|#)?(?P<num>\d+)\b")
 
 def repo_full_name(token):
-    """仓全名/短名/旧别名 -> 仓全名（muse-ops）；注册表外返回 None。"""
-    short = _REPO_TOKEN.get(str(token or "").lower())
-    return REPO_FULL[short] if short else None
+    """仓全名/短名/旧别名/owner/仓名 -> 仓名（muse-ops）；
+    注册表外或 owner 不符返回 None。只要仓名、不要 owner
+    时用本函数；拼全称走 repo_full_target。"""
+    return _repo_name_of(token)
 
 def head_decl_lines(body, limit=HEAD_DECL_LINES):
     """正文首部区非空行 -> [(原行号, 行文本)]，至多 limit 行。"""
@@ -450,16 +530,13 @@ def parse_head_single_declaration(body):
         if not repo:
             return None, num
         if "/" in repo:
-            owner, _, token = repo.partition("/")
-            if owner.lower() != ACCOUNT_LOGIN.lower():
-                continue  # owner 不符：不认，防账/关联被劫持到外仓
-            full = repo_full_name(token)
-            if full:
-                return f"{ACCOUNT_LOGIN}/{full}", num
-            continue  # 仓未注册：与裸 token 注册表外同口径不认
-        full = repo_full_name(repo)
-        if full:
-            return f"{ACCOUNT_LOGIN}/{full}", num
+            target = repo_full_target(repo)
+            if target:
+                return target, num
+            continue  # owner 不符/仓未注册：不认，防账/关联被劫持到外仓
+        target = repo_full_target(repo)
+        if target:
+            return target, num
         # 注册表外仓名：不是可认声明，继续扫首部其余行
     return None
 
@@ -792,7 +869,7 @@ def has_command(body, name):
 
 # 别名表由仓注册表派生（REPO_REGISTRY 单一正本）：全名与ref 短名各一份，muse-trpg 另有大写短名 TRPG（正则不分大小写， 短名 trpg 已覆盖）。
 REPO_ALIASES = {}
-for _name, _short, _base in REPO_REGISTRY:
+for _name, _short in REPO_SHORT.items():
     REPO_ALIASES[_name.lower()] = _name
     REPO_ALIASES[_short] = _name
 
@@ -817,7 +894,7 @@ def cross_ref_lint(body, current_repo):
         if repo == current_repo:
             continue
         tip = (f"「`{m.group(0).strip()}`」裸 # 号会误链到本仓同号单，"
-               f"请改 by940528-sudo/{repo}#{m.group(2)} 或全 URL")
+               f"请改 {REPO_OWNER[repo]}/{repo}#{m.group(2)} 或全 URL")
         if tip not in out:
             out.append(tip)
     for m in _CROSS_BOARD_ROW_RE.finditer(text):

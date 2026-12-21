@@ -90,9 +90,10 @@ class RestMeter:
 
 def repo_fulls(owner=OWNER):
     """协作仓全名清单：只派生自 schema.REPO_REGISTRY（单一正本），
-    本模块不写死任何仓名。"""
-    return [f"{owner}/{name}" for name, _short, _base
-            in schema.REPO_REGISTRY]
+    本模块不写死任何仓名。组织仓不入清单（不进 world 快照，
+    板行 7540）。"""
+    return [schema.repo_full_target(name)
+            for name, _short, _base in schema.REPO_REGISTRY]
 
 
 # ---------------------------------------------------------------- REST 增量

@@ -222,6 +222,28 @@ def exempt_error(norm, exempt, basis, derive_mod):
 
 def merge_via_api(me, norm, repo, num, pr, head, trace,
                   error_cls, exempt=False, sync=None):
+    """凭据路由（板行 7540）：组织仓全程切其注册凭据
+    （线程级覆盖，完后恢复），团队仓缺省不变。"""
+    auth = schema.repo_auth(repo)
+    if sync and auth:
+        raise error_cls(
+            f"{norm} 组织仓不支持 --sync-file 维护人同步"
+            "（登记面同步只适用于团队仓），未合入")
+    if not auth:
+        return _merge_via_api(me, norm, repo, num, pr, head,
+                              trace, error_cls, exempt=exempt,
+                              sync=sync)
+    old = transport.set_thread_auth(auth)
+    try:
+        return _merge_via_api(me, norm, repo, num, pr, head,
+                              trace, error_cls, exempt=exempt,
+                              sync=sync)
+    finally:
+        transport.set_thread_auth(old)
+
+
+def _merge_via_api(me, norm, repo, num, pr, head, trace,
+                   error_cls, exempt=False, sync=None):
     """team merge 合入执行段（常规/豁免两形态共用）：调 merge
     接口带 merge-trace 痕迹、删源分支读回、合入读回确认。
     合并提交标题/注记走 schema.merge_commit_text 单点（按
@@ -264,7 +286,10 @@ def merge_via_api(me, norm, repo, num, pr, head, trace,
         st, _d = transport.call_api( "DELETE", repo,
             "git/refs/heads/" + quote(branch, safe="/"))
         try:
-            st2, _d2 = localfacts.api(
+            # 组织仓不在 world 快照，读回走 API 现读（板行 7540）
+            _read = (transport.call_api if schema.is_org_repo(repo)
+                     else localfacts.api)
+            st2, _d2 = _read(
                 "GET", repo, "branches/" + quote(branch, safe=""))
         except Exception:
             st2 = None  # world 未刷新不谎报未删，DELETE 结果为准
@@ -280,7 +305,9 @@ def merge_via_api(me, norm, repo, num, pr, head, trace,
                   "请手工删并读回", file=sys.stderr)
             rc = 1
     try:
-        st, d = localfacts.api("GET", repo, f"pulls/{num}")
+        _read = (transport.call_api if schema.is_org_repo(repo)
+                 else localfacts.api)
+        st, d = _read("GET", repo, f"pulls/{num}")
     except Exception:
         st, d = None, None  # world 未刷新，merge 接口响应为准
     if st == 200 and isinstance(d, dict) and d.get("merged"):
@@ -296,6 +323,18 @@ def merge_via_api(me, norm, repo, num, pr, head, trace,
 
 
 def board_gate(me, repo, pr, board, chain):
+    """登记面现读凭据路由同 merge_via_api（板行 7540）。"""
+    auth = schema.repo_auth(repo)
+    if not auth:
+        return _board_gate(me, repo, pr, board, chain)
+    old = transport.set_thread_auth(auth)
+    try:
+        return _board_gate(me, repo, pr, board, chain)
+    finally:
+        transport.set_thread_auth(old)
+
+
+def _board_gate(me, repo, pr, board, chain):
     """板行/登记面派生门执行面：登记面现读＋判据单点
     rules.mergeboard.merge_board_gate。返回 (gate, chain,
     chain_missing)：派生大件时 chain.big 升 True（痕迹

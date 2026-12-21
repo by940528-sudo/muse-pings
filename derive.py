@@ -315,8 +315,8 @@ def done_obligation_row(board, obligation_id="", ref="", head="",
         parsed = teamlib.parse_ref(ref)
         targets = {ref, full}
         if parsed:
-            targets.add(f"{teamlib.ACCOUNT_LOGIN}/"
-                        f"{teamlib.REPO_FULL[parsed[0]]}#{parsed[1]}")
+            targets.add(f"{teamlib.repo_full_target(parsed[0])}"
+                        f"#{parsed[1]}")
         for tt in ("pr", "issue"):
             for tgt in targets:
                 k = f"{kind}:{tt}:{tgt}:{subtype}"

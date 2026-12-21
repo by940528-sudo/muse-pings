@@ -19,7 +19,7 @@ def ref_target(ref):
     pr = schema.parse_ref(ref)
     if pr is None:
         return None
-    return "by940528-sudo/" + schema.REPO_FULL[pr[0]], pr[1]
+    return schema.repo_full_target(pr[0]), pr[1]
 
 
 def _clip(text, limit=240):
