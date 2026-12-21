@@ -377,6 +377,61 @@ class AuditTest(unittest.TestCase):
                 "big=yes"))
         self.assertEqual(self.audit(item), [])
 
+    def test_ops819_extra_approve_trace_subset_no_row(self):
+        # 板行 7016（ops#819 实证，板行 6997 裁误报）：大件
+        # 三枚同头 approve（bai3 首审、bai4 复核、bai5 超额
+        # 二审），merge-trace 只记前两名、合入者 bai4 为
+        # 第二审——trace approvers 为链子集且覆盖必需两审，
+        # 对账不判违规、不落 decide。
+        comments = [
+            {"body": f"[{by}] 通过\n/verdict approve head="
+                     + HEAD[:8],
+             "created_at": f"2026-12-15T14:0{i + 1}:00Z"}
+            for i, by in enumerate(("bai3", "bai4", "bai5"))]
+        item = merged_pr(
+            comments=comments,
+            merge_commit_message=(
+                f"Merge ops#819 into main\n\nmerge-trace: "
+                f"head={HEAD} merger=bai4 approvers=bai3,bai4 "
+                "big=yes"))
+        self.assertEqual(self.audit(item), [])
+
+    def test_trace_subset_missing_required_approver_decide(self):
+        # 负例：trace 子集但缺必需审者——大件 trace 只有首审
+        # bai3（合入者 bai4 不在 trace）、或 trace 含链外
+        # bai9、或缺首审，照旧落 decide，不被子集容忍吞掉。
+        comments = [
+            {"body": f"[{by}] 通过\n/verdict approve head="
+                     + HEAD[:8],
+             "created_at": f"2026-12-15T14:0{i + 1}:00Z"}
+            for i, by in enumerate(("bai3", "bai4", "bai5"))]
+        for trace_approvers in ("bai3", "bai3,bai9", "bai4,bai5"):
+            item = merged_pr(
+                comments=comments,
+                merge_commit_message=(
+                    f"Merge ops#819 into main\n\nmerge-trace: "
+                    f"head={HEAD} merger=bai4 "
+                    f"approvers={trace_approvers} big=yes"))
+            rows = [a for a in self.audit(item) if a.get("row")]
+            self.assertEqual(len(rows), 1, trace_approvers)
+            self.assertEqual(rows[0]["row"]["kind"], "decide")
+
+    def test_general_extra_approve_trace_subset_no_row(self):
+        # 一般件同口径：两枚 approve、trace 只记首审且合入者
+        # 为首审，超额 approve 不判违规。
+        comments = [
+            {"body": f"[{by}] 通过\n/verdict approve head="
+                     + HEAD[:8],
+             "created_at": f"2026-12-15T14:0{i + 1}:00Z"}
+            for i, by in enumerate(("bai3", "bai5"))]
+        item = merged_pr(
+            changed_files=["team"], comments=comments,
+            merge_commit_message=(
+                f"Merge ops#819 into main\n\nmerge-trace: "
+                f"head={HEAD} merger=bai3 approvers=bai3 "
+                "big=no"))
+        self.assertEqual(self.audit(item), [])
+
     def test_missing_machine_line_audit_decide(self):
         # 板行 4083 对账面：机读行判据生效时点（板行 4119，
         # 2026-12-18T02:55:46Z）之后 verdict 与 merge-trace

@@ -94,6 +94,43 @@ def pr_board_rows(pr, board):
     return out
 
 
+def trace_approvers_consistent(chain, trace, require_prefix=True):
+    """merge-trace approvers 与现查 verdict 链是否相符
+    （三枚同头 approve、trace 只记前两名曾被对账误判违规
+    落 decide）。trace 由 team merge 按合入时
+    快照链写（merge_trace_line 记全快照 approvers），快照
+    滞后于超额 approve 时 trace 天然是链的子集——超额
+    approve 是加审不是跳审，不判违规。相符条件：trace
+    approvers 全在链内（子集，含链外名字＝痕迹伪造/串件，
+    不符）；require_prefix 时另须覆盖链前 need 名（大件
+    首审+第二审、一般件首审）且合入者在 trace 内——只记
+    子集但缺必需审者（如大件 trace 只有首审）仍不符。
+    豁免合入链可不齐，调用方传 require_prefix=False 只核
+    子集。"""
+    if not trace:
+        return False
+    chain_approvers = list(chain.get("approvers") or [])
+    trace_approvers = list(trace.get("approvers") or [])
+    if not set(trace_approvers) <= set(chain_approvers):
+        return False
+    if not require_prefix:
+        return True
+    need = chain.get("need") or (2 if chain.get("big") else 1)
+    if len(chain_approvers) < need:
+        return False
+    return (set(chain_approvers[:need]) <= set(trace_approvers)
+            and trace.get("merger") in trace_approvers)
+
+
+def second_review_rows(rows, pr):
+    """同 PR 未终局第二审/复核行：同 PR 判据与合入正门
+    共用 pr_board_rows（ref 归一相等，或标题含该 PR 仓号
+    引用）——手工复核行 ref 常挂关联单、标题写 PR 号，
+    只认 ref 会漏认覆盖行、派生多余二审义务。"""
+    return [r for r in pr_board_rows(pr, rows or [])
+            if r.get("state") not in ("done", "archived")
+            and teamlib.is_second_review_row(r)]
+
 def merge_board_gate(pr, board, merger=None, registrations=None,
                      approvers=None):
     """板行/登记面派生合入拦截。registrations

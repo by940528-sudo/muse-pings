@@ -535,6 +535,29 @@ class ReviewChainTest(unittest.TestCase):
         self.assertFalse(D.claimable_by(pool[0], "bai7"))   # 首审
         self.assertTrue(D.claimable_by(pool[0], "bai5"))    # 不同人
 
+    def test_second_row_ref_related_issue_title_pr_no_duplicate(self):
+        # 板行 7016（ops#819 实证）：手工复核行 ref 挂关联单
+        # ops#816、标题写 PR 号 ops#819 且已被 bai4 认领——
+        # 派生须认其为覆盖行，义务定向认领者 bai4，不再派
+        # 池二审（多余二审行 6968 形态）；claim 消解面
+        # second_pending 同判据认标题引用。
+        row = self.second_row(
+            id=6944, owner="bai4", state="doing", ref="ops#816",
+            title="[复核] ops#819 大件第二审（关联单 ops#816）")
+        fact = pr(819, repo="by940528-sudo/muse-ops",
+                  verdicts=self.first_approve(),
+                  changed_files=["spec/BRIEF.md"])
+        r = run({"prs": [fact]}, board=[row])
+        self.assertFalse(any(
+            o["subtype"] == "second-review" for o in r["pool"]))
+        obs = [o for o in r["inbox"].get("bai4", [])
+               if o["subtype"] == "second-review"]
+        self.assertEqual(len(obs), 1)
+        self.assertEqual(obs[0].get("claimed_row"), 6944)
+        _d, _why, info = D.review_obligation_dissolved(
+            fact, board=[row], subtype="second-review")
+        self.assertTrue(info["second_pending"])
+
     def test_head_pusher_excluded_second_and_first_review(self):
         # 板行 3462 实证形态：作者 bai1、推头者 bai2（解冲突
         # 推当前头）、首审 bai7——第二审 excluded 含三人，推头
