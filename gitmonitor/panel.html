@@ -140,7 +140,7 @@ function render() {
      ["点名 bai0", snap.counts.bai0_mentions]]
     .map(([k, n]) => `<div><b>${n ?? 0}</b>${k}</div>`).join("");
   document.getElementById("list").innerHTML = snap.items.map(it =>
-    `<tr><td><a href="${esc(it.url)}">${esc(it.id)}</a></td><td>${esc(it.title)}</td>` +
+    `<tr><td><a href="${esc(it.url)}">${esc(it.ref || it.id)}</a></td><td>${esc(it.title)}</td>` +
     `<td>${it.blocked ? '<span class="badge">阻塞</span>' : ""}` +
     `${it.stale ? '<span class="badge">久未更新</span>' : ""}` +
     `${it.mentions_bai0 ? '<span class="badge">点名 bai0</span>' : ""}` +

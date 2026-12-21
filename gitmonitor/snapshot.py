@@ -57,6 +57,32 @@ STATES = ("open", "closed")
 # (2026-12-18 ruling); parameter, panel-doc check at step 4/5.
 DEFAULT_STALE_SECONDS = 7200
 
+# Panel short names (by940528-sudo/muse-ops#845): the org repo
+# TSSL-ISI/sword-world-2-5-1 is sw2.5.1, distinct from the personal
+# conversion repo's sw2.5. Board refs use the short form sw2.5.1#N;
+# the snapshot id stays the full owner/repo#N so blocked_by ids and
+# existing references do not change shape.
+REPO_SHORT_NAMES = {
+    "TSSL-ISI/sword-world-2-5-1": "sw2.5.1",
+    "by940528-sudo/sword-world-2-5": "sw2.5",
+}
+# Repos only reachable through the org credential channel
+# (surrogate:custom.github-tssl). Fetching them is read-only. Their
+# API consumption attribution follows decide row 6915 (tssl-org is
+# the same bucket as members) until a later ruling says otherwise;
+# ops#845's independent tssl-org presentation is NOT implemented
+# here and awaits that ruling (see DESIGN.md section 8).
+ORG_REPOS = ("TSSL-ISI/sword-world-2-5-1",)
+ORG_AUTH_SPEC = "surrogate:custom.github-tssl"
+
+
+def repo_short_name(repo):
+    return REPO_SHORT_NAMES.get(repo, repo)
+
+
+def repo_ref(repo, number):
+    return f"{repo_short_name(repo)}#{number}"
+
 _BAI0_RE = re.compile(r"@bai0\b|点名\s*bai0|【bai0")
 
 
@@ -136,8 +162,12 @@ def build_snapshot(items, generated_at,
             and generated_at - it["updated_at"] > stale_seconds)
         out.append({
             "id": it["id"],
+            "ref": (repo_ref(it["repo"], it["number"])
+                    if it.get("repo") and isinstance(
+                        it.get("number"), int) else it["id"]),
             "kind": it["kind"],
             "repo": it.get("repo") or "",
+            "repo_short": repo_short_name(it.get("repo") or ""),
             "number": it.get("number"),
             "title": it.get("title") or "",
             "state": "open",
@@ -166,6 +196,21 @@ def build_snapshot(items, generated_at,
             "stale_issues": len(stale_ids),
             "bai0_mentions": len(bai0_ids),
         },
+        # Per-repo partition of the same output list (ops#845:
+        # sw2.5.1 gets its own section; counts = filtered lengths,
+        # never a second computation).
+        "counts_by_repo": {
+            repo: {
+                "repo_short": repo_short_name(repo),
+                "open_issues": sum(
+                    1 for x in out
+                    if x["repo"] == repo and x["kind"] == "issue"),
+                "open_pulls": sum(
+                    1 for x in out
+                    if x["repo"] == repo and x["kind"] == "pull"),
+            }
+            for repo in sorted({x["repo"] for x in out if x["repo"]})
+        },
         "stale_issue_ids": stale_ids,
         "bai0_mention_ids": bai0_ids,
     }
@@ -182,6 +227,7 @@ def github_issue_item(repo, raw):
     number = raw["number"]
     return {
         "id": f"{repo}#{number}",
+        "ref": repo_ref(repo, number),
         "kind": "pull" if raw.get("pull_request") else "issue",
         "repo": repo,
         "number": number,
@@ -196,21 +242,26 @@ def github_issue_item(repo, raw):
     }
 
 
-def fetch_github_items(fetcher, repos):
+def fetch_github_items(fetcher, repos, fetchers_by_repo=None):
     """Open issues+PRs for each repo. fetcher(path)->(status, payload).
 
     The issues endpoint returns PRs too (pull_request key), so one
     paginated pass per repo yields both kinds from one list -- the
     same single-source rule as the snapshot itself. A failed page is
     a program-side error, never a silently truncated snapshot.
+    fetchers_by_repo optionally routes individual repos (the org
+    repo, ops#845) through their own credential channel; unlisted
+    repos use the default fetcher. Read-only either way.
     """
+    fetchers_by_repo = fetchers_by_repo or {}
     items = []
     for repo in repos:
+        repo_fetcher = fetchers_by_repo.get(repo, fetcher)
         page = 1
         while True:
             path = (f"/repos/{repo}/issues?state=open"
                     f"&per_page=100&page={page}")
-            status, payload = fetcher(path)
+            status, payload = repo_fetcher(path)
             if status != 200:
                 raise ValueError(f"{repo} issues page {page}: "
                                  f"status {status}")
@@ -260,6 +311,10 @@ def main(argv=None):
                     "violations go to stderr and exit is 1.")
     parser.add_argument("--repos", default="",
                         help="comma-separated owner/repo list")
+    parser.add_argument(
+        "--org-repos", default=",".join(ORG_REPOS),
+        help="comma-separated org repos fetched read-only through "
+             "the org credential channel (ops#845); empty disables")
     parser.add_argument("--items-json",
                         help="normalized items JSON (e.g. board rows)")
     parser.add_argument("--stale-seconds", type=int,
@@ -267,10 +322,13 @@ def main(argv=None):
     parser.add_argument("--generated-at", type=int)
     args = parser.parse_args(argv)
     items = []
-    if args.repos:
+    repos = [r for r in args.repos.split(",") if r]
+    org_repos = [r for r in args.org_repos.split(",") if r]
+    if repos or org_repos:
         items.extend(fetch_github_items(
-            default_fetcher(),
-            [r for r in args.repos.split(",") if r]))
+            default_fetcher(), repos + org_repos,
+            fetchers_by_repo={
+                r: default_fetcher(ORG_AUTH_SPEC) for r in org_repos}))
     if args.items_json:
         items.extend(load_items_file(args.items_json))
     generated_at = int(time.time()) if args.generated_at is None \
