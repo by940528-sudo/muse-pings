@@ -1,68 +1,37 @@
 {
  "schema": 1,
- "generated_at": 1797832585,
- "generated_jst": "2026-12-21 14:56",
+ "generated_at": 1797842011,
+ "generated_jst": "2026-12-21 17:33",
  "wake": true,
  "reasons": [
-  "卡住 5 项（progress_stalled×2、ready_unclaimed×3）"
+  "卡住 2 项（closed_issue_open_rows×1、lease_expired×1）"
  ],
- "hash": "75841d88be957c51",
- "count": 5,
+ "hash": "b0be9c2c1915c6c6",
+ "count": 2,
  "findings": [
   {
-   "category": "progress_stalled",
+   "category": "lease_expired",
    "row_id": 5971,
    "owner": "bai12",
    "ref": "sw#4",
-   "waiting_on": "#5971（owner bai12）进度停滞：最后进度 1797828781（epoch）、阶段「判据核验毕未全满足等正门拦截合入后复验」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/5971.json",
-   "since": 1797828781,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/5971.json",
-   "progress_at": 1797828781,
-   "progress_stage": "判据核验毕未全满足等正门拦截合入后复验",
-   "progress_done": 3,
-   "progress_total": 4
+   "waiting_on": "bai12",
+   "since": 1797841991,
+   "action": "催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派"
   },
   {
-   "category": "progress_stalled",
-   "row_id": 6054,
-   "owner": "bai0",
-   "ref": "ops#796",
-   "waiting_on": "#6054（owner bai0）进度停滞：最后进度 1797819909（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/6054.json",
-   "since": 1797819909,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/6054.json",
-   "progress_at": 1797819909,
-   "progress_stage": "",
-   "progress_done": null,
-   "progress_total": null
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 6096,
+   "category": "closed_issue_open_rows",
+   "row_id": 6164,
+   "row_ids": [
+    6164
+   ],
    "owner": "pool",
-   "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；份额已齐）",
-   "since": 1797830659,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 6102,
-   "owner": "pool",
-   "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；份额已齐）",
-   "since": 1797830668,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 6121,
-   "owner": "pool",
-   "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai14）",
-   "since": 1797832373,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+   "ref": "ops#799",
+   "entity_title": "[SW2.5 实施链 2/5] 目录/导航重设计：读者导航＋app 信息架构",
+   "closed_at": 1797838732,
+   "closed_at_unknown": false,
+   "waiting_on": "ops#799 已 closed 但名下仍有 1 行 open（#6164）「[SW2.5 实施链 2/5] 目录/导航重设计：读者导航＋app 信息架构」",
+   "since": 1797838732,
+   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
   }
  ],
  "expected_waiting": [],
@@ -73,15 +42,15 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.8
+  "elapsed_sec": 27.9
  },
  "error": null,
  "rest": {
-  "delta": 3,
-  "used_before": 420,
-  "used_after": 423,
-  "remaining_after": 4577,
-  "reset": 1797833717
+  "delta": 9,
+  "used_before": 419,
+  "used_after": 428,
+  "remaining_after": 4572,
+  "reset": 1797844523
  },
  "whole_skip": {
   "members": {
@@ -119,11 +88,11 @@
     "open_row_id": null
    },
    "bai7": {
-    "count_24h": 2,
-    "detected_24h": 5,
+    "count_24h": 3,
+    "detected_24h": 6,
     "verified_24h": 3,
-    "last_epoch": 1797800850,
-    "last_gap_min": 30.3,
+    "last_epoch": 1797841853,
+    "last_gap_min": 31.1,
     "last_multiple": 2,
     "last_interval_min": 15,
     "last_verified_row_id": 5722,
