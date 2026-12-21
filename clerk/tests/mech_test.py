@@ -120,6 +120,31 @@ class StatusBlockSituationTest(unittest.TestCase):
         self.assertIn("> 板况：已 done ｜ 板行 1187", out3)
         self.assertEqual(out3.count("板况"), 1)
 
+    def test_situation_shows_wait_progress_next(self):
+        # ops#685：预期等待/进度/next 只落板行不回写单据时页面静默
+        r = row(5020, owner="bai12")
+        r["meta"] = ("expected_wait_until=1797847500;"
+                     "progress_stage=第三步门控观察;progress_done=4;"
+                     "progress_total=5;holder=secret")
+        r["next"] = "等观察期满后实施第三步"
+        out = bookkeep.splice_status_block("正文\n", [5020], None,
+                                           rows=[r])
+        self.assertIn("bai12 doing（预期等待至 12-21 19:05 JST；"
+                      "进度 第三步门控观察 4/5；"
+                      "next 等观察期满后实施第三步）", out)
+        self.assertIsNone(bookkeep.splice_status_block(
+            out, [5020], None, rows=[r]))
+        r2 = dict(r, next="观察期满，实施第三步")
+        out2 = bookkeep.splice_status_block(out, [5020], None, rows=[r2])
+        self.assertIn("next 观察期满，实施第三步", out2)
+        self.assertEqual(out2.count("板况"), 1)
+        # planner 快照只带呈现所需 meta 子集，不带整段 meta
+        act = clerk_mod.status_block_action("muse-ops", 685, "正文\n", [r])
+        snap = act["patch_body"]["rows"][0]
+        self.assertIn("expected_wait_until=1797847500", snap["meta"])
+        self.assertNotIn("holder", snap["meta"])
+        self.assertEqual(snap["next"], "等观察期满后实施第三步")
+
     def test_no_rows_keeps_old_behavior(self):
         body = "> 交件待审 ｜ 板行 1187\n\n正文\n"
         self.assertIsNone(bookkeep.splice_status_block(body, [1187], None))

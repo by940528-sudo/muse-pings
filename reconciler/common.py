@@ -229,8 +229,16 @@ def status_block_action(repo, number, body, rows_for_ref, used=None):
     ids = bookkeep.pointer_ids(rows_for_ref)
     if not ids:
         return None  # 板上无行则指针无所指，不编造（建行归其他机制）
-    rows_snap = [{"id": r["id"], "owner": r.get("owner"),
-                  "state": r.get("state")} for r in rows_for_ref]
+    rows_snap = []
+    for r in rows_for_ref:
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        slim = {k: meta[k] for k in (
+            "expected_wait_until", "progress_stage", "progress_done",
+            "progress_total") if meta.get(k)}
+        rows_snap.append({"id": r["id"], "owner": r.get("owner"),
+                          "state": r.get("state"),
+                          "next": r.get("next") or "",
+                          "meta": teamlib.fmt_meta(slim)})
     try:
         if bookkeep.splice_status_block(body, ids, used,
                                         rows=rows_snap) is None:

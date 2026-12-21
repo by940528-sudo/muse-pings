@@ -13,6 +13,7 @@ reconciler，写入在 apply（既有 row/comment 载荷，幂等键同口径）
 """
 import hashlib
 import re
+from datetime import datetime, timedelta, timezone
 
 # 轻单交件标记：执行人自审后在单内交件评论写明「轻单交件」一行，
 # 文员轮询判读后回判定评论（抽中与否以文员判定为准）；判定评论
@@ -74,15 +75,43 @@ def light_verdict_body(repo, number, sampled):
 _BOARD_SITUATION_RE = re.compile(r"\s*〔板况：[^〕]*〕\s*$")
 
 
+def _clean_situation(text, limit=48):
+    s = re.sub(r"\s+", " ", str(text or ""))
+    return s.replace("〕", "").replace("｜", "/").strip()[:limit]
+
+
+def _row_situation(r):
+    base = f"{r.get('owner') or '?'} {r.get('state') or '?'}"
+    meta = r.get("_meta") or {}
+    extras = []
+    until = str(meta.get("expected_wait_until") or "").strip()
+    if until.isdigit() and int(until) > 0:
+        when = datetime.fromtimestamp(
+            int(until), timezone(timedelta(hours=9)))
+        extras.append("预期等待至 " + when.strftime("%m-%d %H:%M JST"))
+    stage = _clean_situation(meta.get("progress_stage"), 32)
+    done = str(meta.get("progress_done") or "").strip()
+    total = str(meta.get("progress_total") or "").strip()
+    if stage or done:
+        count = f" {done}/{total}" if done and total else ""
+        extras.append(("进度 " + stage + count).strip())
+    nxt = _clean_situation(r.get("next"))
+    if nxt:
+        extras.append("next " + nxt)
+    return base + (f"（{'；'.join(extras)}）" if extras else "")
+
+
 def board_situation(rows_for_ref):
-    """板行集合 -> 板况短语：未完行优先（id 升序）逐行「owner state」，
-    全 done 写「已 done」；无行返回空串。展示值由活板同一事实派生
+    """板行集合 -> 板况短语：未完行优先（id 升序）逐行「owner state」
+    ＋机读预期等待/进度/next（by940528-sudo/muse-ops#685：只写
+    owner/state 时板面推进不回写单据、页面静默与活脱节；此处只
+    呈现板面字段不作判读，静默判据仍归 boardactivity），全 done
+    写「已 done」；无行返回空串。展示值由活板同一事实派生
     （EXP-0012），不抄人工叙事。"""
     rows = sorted(rows_for_ref or [], key=lambda r: r["id"])
     live = [r for r in rows if r.get("state") != "done"]
     if live:
-        return "、".join(f"{r.get('owner') or '?'} {r.get('state') or '?'}"
-                         for r in live)
+        return "、".join(_row_situation(r) for r in live)
     return "已 done" if rows else ""
 
 

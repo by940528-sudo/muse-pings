@@ -164,13 +164,18 @@ def splice_status_block(body, row_ids, used=None, rows=None):
     返回 None（幂等，调用方跳过写入）；形似块解析不准抛
     AmbiguousStatusBlock（不盲插，B1）。"""
     body = body or ""
+    norm = None
+    if rows is not None:
+        norm = [{**r, "_meta": schema.parse_meta(r.get("meta") or "")
+                 if isinstance(r.get("meta"), str)
+                 else (r.get("meta") or {})} for r in rows]
     cur = parse_status_block(body)
     if cur is None:
-        narrative = mech.refresh_narrative(DEFAULT_NARRATIVE, rows)
+        narrative = mech.refresh_narrative(DEFAULT_NARRATIVE, norm)
         block = render_status_block(narrative, row_ids, used)
         return block + "\n\n" + body if body.strip() else block + "\n"
     keep_used = cur["used"] if used is None else used
-    narrative = mech.refresh_narrative(cur["narrative"], rows)
+    narrative = mech.refresh_narrative(cur["narrative"], norm)
     block = render_status_block(narrative, row_ids, keep_used,
                                 cur.get("extra") or "")
     lines = body.splitlines()
