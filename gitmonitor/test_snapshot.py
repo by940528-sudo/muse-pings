@@ -14,8 +14,10 @@ from .aggregate import publish
 from .collector import Store
 from .model import Reading
 from .snapshot import (
+    ORG_AUTH_SPEC,
     ORG_REPOS,
     build_snapshot,
+    fetch_all_github_items,
     fetch_github_items,
     github_issue_item,
     mentions_bai0,
@@ -267,6 +269,52 @@ class OrgRepo(unittest.TestCase):
         row = {x["id"]: x for x in snap["items"]}[f"{org}#2"]
         self.assertEqual(row["ref"], "sw2.5.1#2")
         self.assertEqual(row["repo_short"], "sw2.5.1")
+
+
+    def test_fetch_all_joins_and_routes_org_repos(self):
+        # Shared wiring every entry point must use (host round
+        # included): org repos are appended and fetched through
+        # ORG_AUTH_SPEC, personal repos through the default spec.
+        seen = []
+
+        def factory(auth_spec="surrogate:custom.github"):
+            def fetch(path):
+                seen.append((auth_spec, path))
+                return 200, [self._raw(1)]
+            return fetch
+
+        items = fetch_all_github_items(
+            ["by940528-sudo/muse-ops"], fetcher_factory=factory)
+        self.assertEqual(
+            [(spec, path.split("/")[2]) for spec, path in seen],
+            [("surrogate:custom.github", "by940528-sudo"),
+             (ORG_AUTH_SPEC, "TSSL-ISI")])
+        self.assertEqual([x["repo"] for x in items],
+                         ["by940528-sudo/muse-ops", ORG_REPOS[0]])
+
+    def test_fetch_all_org_repo_listed_once_and_disable(self):
+        seen = []
+
+        def factory(auth_spec="surrogate:custom.github"):
+            def fetch(path):
+                seen.append((auth_spec, path))
+                return 200, []
+            return fetch
+
+        # Already in repos: fetched once, still via the org channel.
+        fetch_all_github_items([ORG_REPOS[0]],
+                               fetcher_factory=factory)
+        self.assertEqual([(spec, path.split("/")[2])
+                          for spec, path in seen],
+                         [(ORG_AUTH_SPEC, "TSSL-ISI")])
+        seen.clear()
+        fetch_all_github_items(["by940528-sudo/muse-ops"],
+                               org_repos=(), fetcher_factory=factory)
+        self.assertEqual([(spec, path.split("/")[2])
+                          for spec, path in seen],
+                         [("surrogate:custom.github", "by940528-sudo")])
+        self.assertEqual(fetch_all_github_items(
+            [], org_repos=(), fetcher_factory=factory), [])
 
 
 if __name__ == "__main__":

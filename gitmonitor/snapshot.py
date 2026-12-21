@@ -274,6 +274,33 @@ def fetch_github_items(fetcher, repos, fetchers_by_repo=None):
     return items
 
 
+def fetch_all_github_items(repos, org_repos=ORG_REPOS,
+                           fetcher_factory=None):
+    """Snapshot items for personal repos + org repos, one wiring.
+
+    The single place that joins ORG_REPOS into the repo list and
+    routes them through ORG_AUTH_SPEC: every entry point (this
+    module's CLI, the host round in run.py) must call this instead
+    of assembling fetch_github_items arguments itself -- assembling
+    it per entry point is how the host round shipped without the
+    org channel (ops#810 acceptance defect, comment 7924060358).
+    Org repos already listed in ``repos`` are fetched once, still
+    through the org channel. ``org_repos=()`` disables the channel.
+    fetcher_factory(auth_spec) -> fetcher; default is
+    default_fetcher (defined below, resolved at call time).
+    """
+    repos = list(repos or [])
+    org_repos = list(org_repos or [])
+    all_repos = repos + [r for r in org_repos if r not in repos]
+    if not all_repos:
+        return []
+    factory = fetcher_factory or default_fetcher
+    return fetch_github_items(
+        factory(), all_repos,
+        fetchers_by_repo={r: factory(ORG_AUTH_SPEC)
+                          for r in org_repos})
+
+
 def load_items_file(path):
     """Snapshot input items from a JSON file (list, or {items: [...]}).
 
@@ -325,10 +352,7 @@ def main(argv=None):
     repos = [r for r in args.repos.split(",") if r]
     org_repos = [r for r in args.org_repos.split(",") if r]
     if repos or org_repos:
-        items.extend(fetch_github_items(
-            default_fetcher(), repos + org_repos,
-            fetchers_by_repo={
-                r: default_fetcher(ORG_AUTH_SPEC) for r in org_repos}))
+        items.extend(fetch_all_github_items(repos, org_repos))
     if args.items_json:
         items.extend(load_items_file(args.items_json))
     generated_at = int(time.time()) if args.generated_at is None \
