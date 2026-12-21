@@ -1,5 +1,5 @@
 {
- "generated_at": 1797881156,
+ "generated_at": 1797881730,
  "member": "bai11",
  "obligations": [
   {
@@ -8,7 +8,7 @@
    "created_at": 1797862414.0,
    "cycle": "",
    "dissolving": false,
-   "evidence": "卡住 2 件：板行 6564、板行 7108；最老已等 312 分钟",
+   "evidence": "卡住 1 件：板行 6564；最老已等 321 分钟；阻塞行自身被 #7108 卡住",
    "excluded": [],
    "head_pushed_at": null,
    "head_sha": "",
@@ -16,58 +16,81 @@
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 41,
+   "streak": 42,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "6715",
-    "type": "board"
-   }
-  },
-  {
-   "assignee": "bai11",
-   "command": "先解阻塞行，下游在等",
-   "created_at": 1797880072.0,
-   "cycle": "",
-   "dissolving": false,
-   "evidence": "卡住 1 件：板行 7275；最老已等 18 分钟",
-   "excluded": [],
-   "head_pushed_at": null,
-   "head_sha": "",
-   "id": "01dd78e21a2c",
-   "kind": "unblock",
-   "origin": "",
-   "pool": false,
-   "streak": 3,
-   "subtype": "",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "7271",
     "type": "board"
    }
   },
   {
    "assignee": "bai11",
    "command": "在办行续做",
-   "created_at": 1797877753.0,
+   "created_at": 1797881131.0,
    "cycle": "",
    "dissolving": false,
-   "evidence": "[实施5/5] Git监控重写切换：独立验好后整套删旧管道再装新管道上线，cutover起算不迁移历史（ops#810 设计§10，依赖实施4行）",
+   "evidence": "T06 返工：PR TSSL-ISI/sword-world-2-5-1#17 rebase 现行 dev（f3fcf09 以降，C09 合入済）解冲突、questions 本件登记改号避 Q6/Q7 冲突、现行构成再实走三检查与存量清单后重提审（审查行 7253 changes，证据见 PR 评论 7923234408）（ops#830）",
    "excluded": [],
    "head_pushed_at": null,
    "head_sha": "",
-   "id": "ffd610ea11b5",
+   "id": "69d481f32316",
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 117,
+   "streak": 2,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
-    "ref": "6715",
+    "ref": "7264",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai11",
+   "command": "在办行续做",
+   "created_at": 1797881276.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "[收口][SW2.5开发][T03决断] PR TSSL-ISI/sword-world-2-5-1#29 已审查通过并合入dev（merge 1aefa271、dev头读回1aefa271、源分支muse/T03-q3q4-decision已删读回404、verdict评论7923394031、ops#828证据7923415098）：核对Q3/Q4裁定记入合入事实，ops#828已closed保持，实施承接板行7265，留痕后done本行",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "461a5732eedb",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "7280",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai11",
+   "command": "在办行续做",
+   "created_at": 1797881654.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "T05 PR#19 再冲突解消（dev前进至f3fcf094/PR#23合入，mergeable=false dirty；T05问题Q6与dev C09 Q6/Q7撞号须顺延，progress/package-lock/package.json一并解消；内容与63949d72解消差分已过审，新头只审解消差分）",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "61bd64ee7853",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 2,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "7262",
     "type": "board"
    }
   }
