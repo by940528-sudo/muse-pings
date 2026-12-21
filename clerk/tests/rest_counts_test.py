@@ -138,6 +138,26 @@ class CountFileTest(unittest.TestCase):
         transport.commit_stamp_delta(snap)
         self.assertEqual(transport.peek_stamp_delta()[0], {})
 
+    def test_peek_carries_reset_and_cum(self):
+        # ops#796：peek 快照捎带 reset/cum；cum 只增、窗滚动不清，
+        # clerk-pat 支出不进成员累计。
+        transport.record_response(
+            "GET", f"{API}/repos/by940528-sudo/muse-ops/issues/1",
+            headers(10, 4990, self.reset))
+        transport.record_response(
+            "GET", f"{API}/repos/by940528-sudo/muse-ops/issues/2",
+            headers(11, 4989, self.reset),
+            auth_label="clerk-pat")
+        _d, _u, _r, snap = transport.peek_stamp_delta()
+        self.assertEqual(snap["reset"], self.reset)
+        self.assertEqual(snap["cum_member"], 1)
+        transport.commit_stamp_delta(snap)
+        transport.record_response(
+            "GET", f"{API}/repos/by940528-sudo/muse-ops/issues/3",
+            headers(12, 4988, self.reset))
+        _d, _u, _r, snap2 = transport.peek_stamp_delta()
+        self.assertEqual(snap2["cum_member"], 2)
+
     def test_counting_never_raises(self):
         with mock.patch.dict(
                 os.environ,
@@ -253,16 +273,22 @@ class StampFormatTest(unittest.TestCase):
         self.assertIsNone(st["rest_delta"])  # 缺行＝未报
         self.assertIsNone(st["rest_used"])
         self.assertIsNone(st["rest_rem"])
+        self.assertIsNone(st["rest_reset"])
+        self.assertIsNone(st["rest_cum"])
 
     def test_new_stamp_lines_parse(self):
         lines = teamlib.rest_stamp_lines(
-            {"member|GET rate_limit@-": 2}, 123, 4877)
+            {"member|GET rate_limit@-": 2}, 123, 4877,
+            rest_reset=1797183600, rest_cum=4567)
         text = "1797180000\nused_pct: 3\n" + "\n".join(lines) + "\n"
         st = teamlib.parse_stamp(text)
         self.assertEqual(st["rest_delta"],
                          {"member|GET rate_limit@-": 2})
         self.assertEqual(st["rest_used"], 123)
         self.assertEqual(st["rest_rem"], 4877)
+        # ops#796：reset 真证据＋累计随戳，旧戳缺行＝None
+        self.assertEqual(st["rest_reset"], 1797183600)
+        self.assertEqual(st["rest_cum"], 4567)
         zero = teamlib.parse_stamp(
             "1797180000\n" + "\n".join(
                 teamlib.rest_stamp_lines({}, None, None)) + "\n")
