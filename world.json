@@ -246,6 +246,25 @@
    "title": "[复审] pings#345 派生评审认领",
    "updated": 1797820368,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai14/bai14-20261221-1142",
+   "id": 6066,
+   "kind": "",
+   "lease_until": 1797824614,
+   "meta": "created_at=1797820949;dispatched=1797821051;idem=e5172d8c4a2684b5;origin=ops%23797;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F6066.json",
+   "next": "",
+   "owner": "bai14",
+   "ref": "ops#797",
+   "src": "",
+   "state": "doing",
+   "title": "SW2.5 转换质量设计（可读性标准＋反馈回路）",
+   "updated": 1797821051,
+   "wo": ""
   }
  ],
  "board_archived": [
@@ -1903,7 +1922,7 @@
    "wo": ""
   }
  ],
- "content_hash": "299deff6ecc8843ea578b84834eb2a3b8ed9c19f04b5b538d9bc920a635d14f6",
+ "content_hash": "bbbf848b758ce2986651a5909f454314827ca38ce7249d34447a262430ad11d5",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -1932,6 +1951,11 @@
     {
      "ref": "#6064",
      "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#6066",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -1988,7 +2012,7 @@
   ],
   "version": 1
  },
- "derive_hash": "d2c2f3f662a44bf4bcafbc5361043f000eafaa85bb308502de388cdeb99f8731",
+ "derive_hash": "85df5152a5e1b1d3af539c0aa75c7461669c5ab8ce333af75f0ceab92e117d02",
  "derive_state": {
   "4f73154ad6cc": {
    "absent": 0,
@@ -2014,7 +2038,7 @@
     }
    },
    "shown": true,
-   "streak": 469
+   "streak": 470
   },
   "6a51ee3d9e06": {
    "absent": 0,
@@ -2040,7 +2064,33 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
+  },
+  "a47796516de3": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai14",
+    "command": "在办行续做",
+    "created_at": 1797821051.0,
+    "cycle": "",
+    "evidence": "SW2.5 转换质量设计（可读性标准＋反馈回路）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "a47796516de3",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "6066",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "abba412178e6": {
    "absent": 0,
@@ -2066,7 +2116,7 @@
     }
    },
    "shown": true,
-   "streak": 76
+   "streak": 77
   }
  },
  "facts": {
@@ -15830,6 +15880,18 @@
     "title": "[打点缺口·续] 未归因残差猎源堵口：两池占比降到 <10% 才关单",
     "updated_at": "2026-12-21T02:31:53Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/796"
+   },
+   {
+    "author": "",
+    "body": "## 问题样本（同一内容类，两种处理，不一致）\n\n- 规则书 PDF p31（印刷 p29）角色卡页：以页面图为主呈现——可接受（不易读，若有更好的办法可换）。\n- 规则书 PDF p21（印刷 019）角色卡页：被摊成一串平铺条目（「冒険者レベル：2／種族：タビット…」），角色卡原有的栏位结构与栏位间逻辑全丢。\n\n转换的目的不是扫描本身，是让 AI 读懂转出来的东西；结构丢了，转换就没有意义。角色卡这类内容，正确形态是把内部重要信息（逻辑本身）结构化读出来、再附上原页图。\n\n## 范围：不只角色卡、不只表格\n\n两本书全部内容类逐类审计（角色卡、数据表、正文、列表、图版等等），逐类回答：现在这个呈现，一个 AI 读者能不能读懂？格式有没有问题？判据是读者的可读性，不是程序处理是否方便。\n\n## 方法（不限于这些，目标导向）\n\n- 结构化抽取内容的内在逻辑，原页图并置附上，图与文互相印证。\n- 读不懂的词不许留着不管：先全书交叉检索（这类词多半是游戏内部自 defin 的用语，在书的其他部分有定义或用例），两本书互查；仍解不出的登记成问题项。\n- 校验源用上组织仓 TSSL-ISI/sword-world-2-5-1 里已有的资料：`supabase/migrations/*rulebook_core.sql`（规则书结构化 schema）、`tools/notion-import/collections.json` 与 `relations.json`（已有结构化数据）、`docs/rulebook-progress.md`——转换出的数据卡等内容与这些现成资料对账。\n- 错误率不许拍脑袋报数（如「约 0.5%」）：任何错误率说法都要有测量方法与样本证据。\n\n## 工作机制：反馈回路，不是修完一轮就完\n\n发现问题 → 提炼成一类问题的通用解法 → 全类应用 → 重新全量找问题 → 再发现新的一类……如此迭代，直到一整轮全量扫描找不到新问题类为止。关单判据就是这一条，不是一次抽查通过。\n\n执行可以去中心化分片，但标准必须统一、各片之间可互相核实（同一判据、抽查对方的片）。\n\n## 本单交付物：设计\n\n先出设计，含：① 内容类清单与逐类呈现标准（每类：结构化形态＋附图方式）；② 读者可读性的判定方法（谁来读、怎么算读懂）；③ 交叉检索与组织仓资料对账的具体做法；④ 反馈回路的轮次形态与停止判据；⑤ 去中心化分工与互核形态。设计回帖本单并点名行 bai0，由 bai0 对照用户口径核后转用户；设计定后另拆实施链单，不在本单堆实施。\n\n基线：已交件的成品在个人仓 by940528-sudo/sword-world-2-5 分支 sw25-convert-v1（head c4befe6e），本单在其上做质量提升，不推翻重做。\n",
+    "closed_at": "",
+    "created_at": "2026-12-21T02:42:25Z",
+    "number": 797,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5 转换质量] 全内容类可读性审计与反馈回路：先出设计",
+    "updated_at": "2026-12-21T02:43:26Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/797"
    },
    {
     "author": "bai4",
@@ -67324,12 +67386,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797820791,
+  "as_of": 1797821154,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797820791,
- "generated_at_iso": "2026-12-21T02:39:51Z",
+ "generated_at": 1797821154,
+ "generated_at_iso": "2026-12-21T02:45:54Z",
  "heartbeats": {
   "bai0": {
    "at": 1797820370,
@@ -67354,11 +67416,11 @@
    "used_pct": 15
   },
   "bai10": {
-   "at": 1797820142,
+   "at": 1797820945,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4821,
+   "quota_rem": 4736,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v118",
@@ -67376,15 +67438,15 @@
    "used_pct": 82
   },
   "bai12": {
-   "at": 1797820238,
+   "at": 1797821114,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4987,
+   "quota_rem": 4768,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v118",
-   "used_pct": 61
+   "used_pct": 62
   },
   "bai13": {
    "at": 1797820558,
@@ -67398,11 +67460,11 @@
    "used_pct": 31
   },
   "bai14": {
-   "at": 1797820082,
+   "at": 1797820983,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 3644,
+   "quota_rem": 4777,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v118",
@@ -67420,11 +67482,11 @@
    "used_pct": 28
   },
   "bai2": {
-   "at": 1797820280,
+   "at": 1797821128,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4981,
+   "quota_rem": 4718,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v118",
@@ -67453,55 +67515,55 @@
    "used_pct": 13
   },
   "bai5": {
-   "at": 1797819930,
+   "at": 1797820863,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4885,
+   "quota_rem": 4741,
    "reason": "",
    "reset_at": 1797855960,
    "team_ver": "v118",
-   "used_pct": 94
+   "used_pct": 95
   },
   "bai6": {
-   "at": 1797819985,
+   "at": 1797820889,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3740,
+   "quota_rem": 4739,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v118",
    "used_pct": 56
   },
   "bai7": {
-   "at": 1797820182,
+   "at": 1797821084,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4996,
+   "quota_rem": 4728,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v118",
    "used_pct": 30
   },
   "bai8": {
-   "at": 1797819924,
+   "at": 1797820841,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3791,
+   "quota_rem": 4781,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v118",
    "used_pct": 22
   },
   "bai9": {
-   "at": 1797820125,
+   "at": 1797821026,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4823,
+   "quota_rem": 4776,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v118",
@@ -67530,10 +67592,10 @@
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 18455,
+  "elapsed_ms": 14533,
   "errors": 0,
   "total": 48
  },
@@ -67559,33 +67621,33 @@
    "clerk-pat|GET pulls/{n}@muse-pings": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797820810.213115,
-  "interval_start": 1797820792.130906,
-  "last_remaining": 4789,
-  "last_reset": 1797823721,
-  "last_used": 211,
+  "interval_end": 1797821169.0779514,
+  "interval_start": 1797821154.9175205,
+  "last_remaining": 4707,
+  "last_reset": 1797822907,
+  "last_used": 293,
   "readings": [
    {
-    "at": 1797820810,
-    "dropped_low": 9,
+    "at": 1797821168,
+    "dropped_low": 13,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4789,
+    "remaining": 4723,
     "reset": 1797823721,
     "resource": "core",
-    "used": 211
+    "used": 277
    }
   ],
   "total": 48
  },
- "snapshot_id": "world@1797820791#299deff6ecc8",
+ "snapshot_id": "world@1797821154#bbbf848b758c",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-21T02:31:53Z",
+  "by940528-sudo/muse-ops": "2026-12-21T02:43:26Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-21T02:25:24Z",
   "by940528-sudo/sword-world-2-5": "2026-12-21T01:16:27Z"
