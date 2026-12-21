@@ -269,6 +269,74 @@ class AccountedTest(unittest.TestCase):
         self.assertAlmostEqual(
             reconcile.accounted([legacy], 0, 3600)["accounted"], 112.5)
 
+    def test_segmented_partial_windows_not_dropped(self):
+        # 部分窗切中段跨度时按重叠比例分摊并披露，不整段
+        # 丢弃；当前未结束窗的段（reset 在窗右界之后、调用
+        # 已发生在记录区间内）整段入该部分窗。各部分窗之
+        # 和恒等于记录总量。
+        rec = reconcile.stamp_record(
+            "bai9", 900, 4500, {"GET a@muse-ops": 150},
+            segments=[
+                {"reset": 3600, "resource": "core",
+                 "buckets": {"GET a@muse-ops": 100}},
+                {"reset": 7200, "resource": "core",
+                 "buckets": {"GET a@muse-ops": 50}}])
+        first = reconcile.accounted([rec], 0, 1800)
+        self.assertAlmostEqual(first["accounted"], 100 / 3)
+        self.assertAlmostEqual(first["segment_apportioned"], 100 / 3)
+        self.assertAlmostEqual(
+            reconcile.accounted([rec], 1800, 3600)["accounted"],
+            200 / 3)
+        tail = reconcile.accounted([rec], 3600, 4500)
+        self.assertAlmostEqual(tail["accounted"], 50)
+        self.assertAlmostEqual(tail["segment_apportioned"], 0)
+        parts = sum(reconcile.accounted([rec], a, b)["accounted"]
+                    for a, b in ((0, 1800), (1800, 3600),
+                                 (3600, 4500)))
+        self.assertAlmostEqual(parts, 150)
+        whole = reconcile.accounted([rec], 0, 3600)
+        self.assertAlmostEqual(whole["segment_apportioned"], 0)
+        self.assertAlmostEqual(whole["segment_remainder"], 0)
+
+    def test_segment_remainder_booked_and_disclosed(self):
+        # 平桶 150、段合计 100：余量 50（升级前已计数未
+        # 上报、无 reset 头响应等未入段部分）按记录区间
+        # 分摊入账并单列披露，两窗合计恒等于平桶总量。
+        rec = reconcile.stamp_record(
+            "bai9", 900, 4500, {"GET a@muse-ops": 150},
+            segments=[{"reset": 3600, "resource": "core",
+                       "buckets": {"GET a@muse-ops": 100}}])
+        w1 = reconcile.accounted([rec], 0, 3600)
+        self.assertAlmostEqual(w1["accounted"], 137.5)
+        self.assertAlmostEqual(w1["segment_remainder"], 37.5)
+        w2 = reconcile.accounted([rec], 3600, 7200)
+        self.assertAlmostEqual(w2["accounted"], 12.5)
+        self.assertAlmostEqual(w2["segment_remainder"], 12.5)
+        self.assertAlmostEqual(
+            w1["accounted"] + w2["accounted"], 150)
+        # 非 core 段不进 core 窗，但其量已入段、不算余量：
+        # 平桶 130 = core 段 100 + search 段 20 + 余量 10。
+        mixed = reconcile.stamp_record(
+            "bai9", 900, 4500, {"GET a@muse-ops": 130},
+            segments=[
+                {"reset": 3600, "resource": "core",
+                 "buckets": {"GET a@muse-ops": 100}},
+                {"reset": 3600, "resource": "search",
+                 "buckets": {"GET a@muse-ops": 20}}])
+        out = reconcile.accounted([mixed], 900, 4500)
+        self.assertAlmostEqual(out["accounted"], 110)
+        self.assertAlmostEqual(out["segment_remainder"], 10)
+
+    def test_segment_exceeding_flat_bucket_raises(self):
+        # 段合计反超平桶是测量不一致：报错，不静默丢弃
+        # 也不钳制。
+        rec = reconcile.stamp_record(
+            "bai9", 900, 4500, {"GET a@muse-ops": 100},
+            segments=[{"reset": 3600, "resource": "core",
+                       "buckets": {"GET a@muse-ops": 150}}])
+        with self.assertRaises(ValueError):
+            reconcile.accounted([rec], 0, 3600)
+
     def test_bucket_shared_single_point(self):
         # ops#677 分桶单点：只有 member/无前缀占共享池。
         self.assertTrue(reconcile.bucket_shared(
