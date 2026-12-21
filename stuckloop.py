@@ -554,8 +554,10 @@ def note_expected_wait(meta, wait_until, wait_evidence, error):
 # 掉，不是原单动起来——原单恢复更新只标注消解、不关归因行；
 # 「某人忘了」不是归因终点，人会忘说明工具缺提醒/自动流转。
 # 同类已归因且修复在办的后续命中只并入计数（patrol 落行层
-# 消费本签名＋gap_category），修复落地后同签名再命中落新行
-# 并引用上次（recurrence_of），重复处置不改变状态即没修好
+# 消费本签名＋gap_category），同一轮次同签名同 ref 的批量
+# 命中并入本轮首落行（首行未归因窗口不逐行繁殖），修复落地
+# 后同签名再命中落新行并引用上次（recurrence_of），重复处置
+# 不改变状态即没修好
 # （EXP-0017）。归因行自己久未更新同样被 stale_unblocked
 # 命中（teamgraph 自指一层，深度 meta attribution_depth 封顶
 # 防套娃繁殖），不另设人工巡查保回路。
@@ -737,7 +739,17 @@ def merge_attribution_hit(board_dir, row, key, finding, now):
     keys = [x for x in (meta.get("merged_keys") or "").split(",")
             if x]
     if not is_own and key not in keys:
-        meta["merged_keys"] = ",".join((keys + [key])[-50:])
+        keys = (keys + [key])[-50:]
+        meta["merged_keys"] = ",".join(keys)
+    if keys:
+        # 并入清单披露到 next 呈现面：只存 meta 认领者看不见，
+        # 合并即隐藏、无从逐个核异类。后缀整段替换不叠加，
+        # 宿主原 next 前缀保留。
+        base = re.sub(r"；同类并入命中\[[^\]]*\][^；]*", "",
+                      row.get("next") or "")
+        row["next"] = (base + "；同类并入命中["
+                       + ",".join(keys)
+                       + "]归因须逐个核、异类拆行")
     meta["last_detected_at"] = str(now)
     meta.pop("resolved_at", None)
     row["meta"] = teamlib.fmt_meta(meta)
@@ -749,7 +761,11 @@ def attribution_handle(board_dir, rows, live_checks, key, finding,
                        now, merged_host_ids):
     """归因类命中落行前处置：同键活行并入计数；同签名已登记
     gap_category 的活归因行（同类修复在办）并入计数不重复
-    落行。未归因同签名不并入（同类与否归因前不可知）。
+    落行；同一巡查轮次内同签名同 ref 的后续命中并入本轮
+    首落行（批量拆分同批静默是可判定的同类面，首行未被
+    认领归因前逐行落行只会让归因行与实质行争认领容量、
+    再繁殖二代归因行）。跨轮次未归因同签名仍不并入（同类
+    与否归因前不可知），不同 ref 同轮不并入。
     返回动作 dict 或 None（None＝照常落新行）。"""
     if key in live_checks:
         row0 = live_checks[key]
@@ -757,14 +773,38 @@ def attribution_handle(board_dir, rows, live_checks, key, finding,
                                        finding, now)
         return {"action": "merged" if merged else "exists",
                 "ref": key, "row_id": row0["id"]}
-    sig = stale_signature(finding)
-    host = next(
+    # 已并入某活宿主的键跨轮次仍归该宿主：宿主未归因时
+    # 下一轮不得为已并入键再落行，否则同批合并只撑一轮。
+    merged_host = next(
         (r for r in rows if r["state"] != "done"
          and is_attribution_row(r)
-         and teamlib.parse_meta(r.get("meta") or "")
-             .get("stale_signature") == sig
-         and teamlib.parse_meta(r.get("meta") or "")
-             .get("gap_category")), None)
+         and key in (teamlib.parse_meta(r.get("meta") or "")
+                     .get("merged_keys") or "").split(",")), None)
+    if merged_host is not None:
+        merge_attribution_hit(board_dir, merged_host, key,
+                              finding, now)
+        merged_host_ids.add(merged_host["id"])
+        return {"action": "merged", "ref": key,
+                "row_id": merged_host["id"]}
+    sig = stale_signature(finding)
+
+    def _host_rank(r):
+        if r["state"] == "done" or not is_attribution_row(r):
+            return None
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        if meta.get("stale_signature") != sig:
+            return None
+        if meta.get("gap_category"):
+            return 0
+        if (finding.get("ref")
+                and r.get("ref") == finding.get("ref")
+                and meta.get("detected_at") == str(now)):
+            return 1
+        return None
+
+    hosts = [(rank, r) for r in rows
+             if (rank := _host_rank(r)) is not None]
+    host = min(hosts, key=lambda t: t[0])[1] if hosts else None
     if host is None:
         return None
     merge_attribution_hit(board_dir, host, key, finding, now)
