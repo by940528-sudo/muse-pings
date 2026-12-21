@@ -2074,14 +2074,18 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         stamps[me] = t
         near = _add_dup_guard(rows, owner, title, ref, kind, idem,
                               idem_key, supersedes)
-        # 名册快照（板行 3831）：显式 --roster 优先；缺省
-        # derive_members 现算（戳∪行 owner）去 pool 并含落行
-        # 者本人，冻结进 meta，后入队者不被追溯义务。
+        # 名册快照（板行 3831）：显式 --roster 优先（点名集合
+        # 原样冻结，真需 bai0 本人动作才显式含 bai0）；缺省走
+        # teamlib.default_broadcast_roster 现算并恒剔 bai0/pool
+        # （板行 6671：例行规矩广播不落 bai0），冻结进 meta，
+        # 后入队者不被追溯义务。
         roster_snap = []
         if broadcast:
-            roster_snap = sorted(set(roster) or (set(teamlib.derive_members(rows, stamps)) - {"pool"} | {me}), key=teamlib.member_sort_key)
-            roster_snap = [m for m in roster_snap
-                           if re.fullmatch(teamlib.MEMBER_SHAPE, m)]
+            roster_snap = (sorted(set(roster),
+                                  key=teamlib.member_sort_key)
+                           if roster else
+                           teamlib.default_broadcast_roster(
+                               rows, stamps, me))
         nid = teamlib.next_row_id(rows, ARCHIVED_IDS)
         row = {"id": nid, "owner": owner, "state": "ready",
                "blocked_by": blocked_by, "lease_until": 0, "gen": 1,

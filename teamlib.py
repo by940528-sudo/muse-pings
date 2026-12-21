@@ -891,6 +891,24 @@ def _member_list(value):
     return sorted(out, key=member_sort_key)
 
 
+# 广播默认名册恒剔除者（板行 6671，ops#717 评论 7914051349
+# 裁定）：bai0 只转达需用户本人事与裁定，不收例行规矩广播
+# 份额；真需 bai0 本人动作（如改壳）走显式 --roster 点名，
+# 不靠默认全员名册顺带落行。
+BROADCAST_DEFAULT_EXCLUDED = frozenset({"bai0", "pool"})
+
+
+def default_broadcast_roster(rows, stamps, me):
+    """广播行缺省名册快照：derive_members 现算（戳∪行 owner）
+    并含落行者本人，恒剔 BROADCAST_DEFAULT_EXCLUDED（bai0/
+    pool）。显式 --roster 不经此函数，点名集合原样冻结。"""
+    members = (set(derive_members(rows, stamps)) | {me}) \
+        - BROADCAST_DEFAULT_EXCLUDED
+    return sorted((m for m in members
+                   if re.fullmatch(MEMBER_SHAPE, m)),
+                  key=member_sort_key)
+
+
 def broadcast_roster(row):
     """广播行名册快照（板行 3831，ops#379 方案 A）：落行时
     meta roster=baiN,... 冻结应办份额集合，后入队者不在名册
