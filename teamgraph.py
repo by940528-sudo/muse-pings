@@ -29,6 +29,7 @@ teamquery），本模块不碰任何 I/O，夹具可全量断言。
 import statistics
 
 import boardactivity
+import stuckloop
 import teamlib
 from rules.policy import (  # noqa: E402 阈值单点
     BLOCKER_IDLE_SEC, DISPATCH_CAP_SEC, PATROL_COOLDOWN_SEC, READY_UNCLAIMED_SEC)
@@ -294,8 +295,10 @@ def _stale_unblocked(r, now, by_id, arch):
         return False
     if teamlib.is_broadcast(r) or teamlib.is_held(r) or boardactivity.expected_wait_active(r, now):  # 预期等待未到期不报（出处见 rules.registry）
         return False
-    # 巡查机制行不自触发（ops#537），不算实质静默行。
-    if teamlib.is_patrol_row(r):
+    # 巡查机制行不自触发，不算实质静默行；例外归因行自指
+    # 一层（判据 stuckloop.attribution_self_trigger，出处见
+    # rules.registry），回路不靠人工巡查保。
+    if teamlib.is_patrol_row(r) and not stuckloop.attribution_self_trigger(r):
         return False
     if r.get("kind") == "decide" and (r.get("due") or 0) > now:
         return False
@@ -384,13 +387,8 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                 f"静默起算={stale}（max(updated={r['updated']}, "
                 f"解锁时刻)，ops#668）起超 "
                 f"{teamlib.stale_threshold_label()}未动",
-                stale,
-                "认领推进或指派接手人并落行；确在等前置就 gate 挂"
-                "blocked_by 写明等谁、到期动作（任务不许设等待期，"
-                "by940528-sudo/muse-ops#526）；结论"
-                "登记 by940528-sudo/muse-ops#379。禁止为销账"
-                "自动评论/刷 updated（用户 2026-12-13 23:45 "
-                "亲令：治阻塞不治形式）")
+                stale, stuckloop.ATTRIBUTION_ACTION,
+                attribution_row=1 if stuckloop.is_attribution_row(r) else 0)
         ew = boardactivity.expected_wait_expired(r, now)
         if ew: add("expected_wait_expired", r, f"#{r['id']}（owner {r['owner']}）预期等待到期（until={ew[0]}）未终结，证据 {ew[1]}", ew[0], "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避", expected_wait_until=ew[0], expected_wait_evidence=ew[1])
         if r["state"] == "ready" and r["owner"] == "pool" \
@@ -889,14 +887,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                     + ("，无实质活板行" if not live_sub else
                        f"，静默可行动行 {'、'.join('#' + str(i) for i in stale_ids) or '无'}")),
                 "since": since, "stale_row_ids": stale_ids,
-                "action": "认领检查：先定位是不是工具问题（检测"
-                          "漏报、派生/门铃/文员判读错误、状态同步"
-                          "丢失）——是工具问题同链立行修工具、修法"
-                          "面向该类问题不许只修这一件；是人的等待/"
-                          "裁决按常例处置（落行给责任人或 gate 写明"
-                          "等谁、到期动作，评论不承载义务）。禁止"
-                          "自动评论/刷 updated 销账（ops#499 工具"
-                          "自优化处置口径）"})
+                "action": stuckloop.ATTRIBUTION_ACTION})
     findings.sort(key=lambda f: (f["since"], f["ref"]))
     return findings, unknown
 

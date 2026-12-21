@@ -335,7 +335,7 @@ class StaleEntityRowTest(unittest.TestCase):
         self.assertEqual(meta["stale_entity"], "1")
         self.assertEqual(meta["stale_ref"], "ops#465")
         self.assertEqual(meta["detected_at"], str(NOW))
-        self.assertIn("[久未更新检查]", r["title"])
+        self.assertIn("[久未更新归因]", r["title"])
         # 标题披露最早段判据/since/静默行，不称活动最后时刻超阈值
         self.assertIn("取最早段静默超", r["title"])
         self.assertIn(f"起算 epoch {NOW - 5 * 3600}", r["title"])
@@ -345,7 +345,12 @@ class StaleEntityRowTest(unittest.TestCase):
         self.assertEqual(meta["since"], str(NOW - 5 * 3600))
         self.assertEqual(meta["stale_row_ids"], "5258,5274")
         self.assertEqual(meta["board_activity_at"], str(NOW - 1800))
-        self.assertIn("工具问题", r["title"])
+        self.assertIn("归因＋修工具", r["title"])
+        self.assertIn("不是催办", r["title"])
+        self.assertEqual(meta["attribution"], "1")
+        self.assertEqual(meta["stale_signature"],
+                         "stale_entity:pr:actionable-silent")
+        self.assertEqual(meta["hit_count"], "1")
         self.assertIn("【点名推进义务】", r["title"])
         # 幂等：同对象活检查行不重落
         acts = patrol.apply_stale_entity_rows(
@@ -353,21 +358,29 @@ class StaleEntityRowTest(unittest.TestCase):
         self.assertEqual([a["action"] for a in acts], ["exists"])
         self.assertEqual(len(teamlib.load_board_dir(self.board)), 1)
 
-    def test_auto_close_when_entity_updated_doing_not_yanked(self):
+    def test_no_auto_close_when_entity_updated_doing_not_yanked(self):
+        # ops#803：原单恢复更新不关归因行，只标注 resolved_at
+        # 一次，证据留给认领者归因；重复巡查不重复标注。
         patrol.apply_stale_entity_rows(
             self.board, teamlib.load_board_dir(self.arch), self._payload(), NOW)
         empty = {"count": 0, "findings": [], "disclosures": {}}
         acts = patrol.apply_stale_entity_rows(
             self.board, teamlib.load_board_dir(self.arch), empty, NOW + 3600)
-        self.assertEqual([a["action"] for a in acts], ["closed"])
+        self.assertEqual([a["action"] for a in acts],
+                         ["resolved_annotated"])
         r = teamlib.load_board_dir(self.board)[0]
-        self.assertEqual(r["state"], "done")
-        self.assertIn("patrol_closed=entity_updated", r["meta"])
-        # doing 行不抢；xrepo 读失败轮不收尾
+        self.assertEqual(r["state"], "ready")
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertEqual(meta["resolved_at"], str(NOW + 3600))
+        self.assertNotIn("patrol_closed", meta)
+        acts = patrol.apply_stale_entity_rows(
+            self.board, teamlib.load_board_dir(self.arch), empty, NOW + 7200)
+        self.assertEqual(acts, [])
+        # doing 行不抢；xrepo 读失败轮不标注（读不到不当消解）
         patrol.apply_stale_entity_rows(
             self.board, teamlib.load_board_dir(self.arch), self._payload(("ops#466",)), NOW)
         rows = teamlib.load_board_dir(self.board)
-        live = [r for r in rows if r["state"] != "done"][0]
+        live = [r for r in rows if r["ref"] == "ops#466"][0]
         live["state"] = "doing"
         with open(os.path.join(self.board, f"{live['id']}.tsv"),
                   "w") as f:
@@ -491,20 +504,26 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
         self.assertEqual(meta["stale_row"], "1")
         self.assertEqual(meta["stale_row_id"], "7")
         self.assertEqual(meta["detected_at"], str(NOW))
-        self.assertIn("[行级久未动检查]", r["title"])
+        self.assertIn("[行级久未动归因]", r["title"])
+        self.assertIn("不是催办", r["title"])
         self.assertIn("#7", r["title"])
         self.assertIn("【点名推进义务】", r["title"])
         acts = patrol.apply_stale_row_rows(
             self.board, teamlib.load_board_dir(self.arch), payload, NOW + 1800)
         self.assertEqual([a["action"] for a in acts], ["exists"])
-        # 行级板侧判据：xrepo 读失败不挡消解收尾
+        # ops#803：行恢复活动不关归因行，只标注 resolved_at；
+        # 行级板侧判据：xrepo 读失败不挡消解标注
         err = self._payload(
             [], disclosures={"xrepo_error_repos": ["muse-ops"]})
         acts = patrol.apply_stale_row_rows(
             self.board, teamlib.load_board_dir(self.arch), err, NOW + 3600)
-        self.assertEqual([a["action"] for a in acts], ["closed"])
+        self.assertEqual([a["action"] for a in acts],
+                         ["resolved_annotated"])
         r = teamlib.load_board_dir(self.board)[0]
-        self.assertIn("patrol_closed=stale_row_resolved", r["meta"])
+        self.assertEqual(r["state"], "ready")
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertEqual(meta["resolved_at"], str(NOW + 3600))
+        self.assertNotIn("patrol_closed", meta)
 
     def test_zombie_rows_cleaned_not_created(self):
         # ops#559：zombie 落行机制已删——巡查不再按单落收尾行，
@@ -640,6 +659,137 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
         self.assertIn("patrol_closed=held_only_resolved", r["meta"])
         # 聚合巡查行排除本类（检查行本身即提醒载体）
         self.assertFalse(patrol.aggregate_wake(payload))
+
+
+class AttributionLoopTest(unittest.TestCase):
+    """久未更新归因回路（ops#803）：同类已归因在办并入计数、
+    修复后复发引用上次、计数按签名/类别可复算。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.board = os.path.join(self.tmp.name, "board")
+        self.arch = os.path.join(self.tmp.name, "board-archive")
+        os.makedirs(self.board)
+        os.makedirs(self.arch)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _finding(self, ref, updated):
+        return {"category": "stale_entity", "row_id": None,
+                "owner": "pool", "ref": ref, "entity_kind": "issue",
+                "entity_updated_at": updated,
+                "entity_title": "久未更新", "stale_row_ids": [],
+                "waiting_on": f"{ref} 静默", "since": updated,
+                "action": "归因"}
+
+    def _payload(self, findings):
+        return {"count": len(findings), "disclosures": {},
+                "findings": findings}
+
+    def _rows(self):
+        return teamlib.load_board_dir(self.board)
+
+    def _rewrite(self, row):
+        with open(os.path.join(self.board, f"{row['id']}.tsv"),
+                  "w", encoding="utf-8") as f:
+            f.write(teamlib.dump_row(row))
+
+    def test_merge_into_attributed_host_and_recurrence(self):
+        import stuckloop
+        f1 = self._finding("ops#900", NOW - 5 * 3600)
+        acts = patrol.apply_stale_entity_rows(
+            self.board, [], self._payload([f1]), NOW)
+        self.assertEqual([a["action"] for a in acts], ["added"])
+        host = self._rows()[0]
+        # 未归因时同签名第二对象照常落行（同类不可知不并入）
+        f2 = self._finding("ops#901", NOW - 5 * 3600)
+        acts = patrol.apply_stale_entity_rows(
+            self.board, [], self._payload([f2]), NOW + 60)
+        self.assertIn("added", [a["action"] for a in acts])
+        # host 登记归因后，同签名新命中只并入计数不落新行
+        meta = teamlib.parse_meta(host["meta"])
+        meta["gap_category"] = "missing_derivation"
+        meta["gap_evidence"] = "https://example.com/attr"
+        host["meta"] = teamlib.fmt_meta(meta)
+        self._rewrite(host)
+        f3 = self._finding("ops#902", NOW - 4 * 3600)
+        acts = patrol.apply_stale_entity_rows(
+            self.board, [], self._payload([f3]), NOW + 120)
+        self.assertIn(("merged", host["id"]),
+                      [(a["action"], a["row_id"]) for a in acts])
+        self.assertNotIn(("resolved_annotated", host["id"]),
+                         [(a["action"], a["row_id"]) for a in acts])
+        self.assertEqual(len(self._rows()), 2)
+        host = [r for r in self._rows() if r["id"] == host["id"]][0]
+        meta = teamlib.parse_meta(host["meta"])
+        self.assertEqual(meta["hit_count"], "2")
+        self.assertEqual(meta["merged_keys"], "ops#902")
+        # 同段重复检出不重复计数
+        acts = patrol.apply_stale_entity_rows(
+            self.board, [], self._payload([f3]), NOW + 180)
+        self.assertIn("merged", [a["action"] for a in acts])
+        host = [r for r in self._rows() if r["id"] == host["id"]][0]
+        self.assertEqual(
+            teamlib.parse_meta(host["meta"])["hit_count"], "2")
+        # 修复落地（host done）后同签名再命中：落新行并引用上次
+        host["state"] = "done"
+        host["updated"] = NOW + 240
+        self._rewrite(host)
+        f4 = self._finding("ops#903", NOW - 3 * 3600)
+        acts = patrol.apply_stale_entity_rows(
+            self.board, [], self._payload([f4]), NOW + 300)
+        self.assertIn("added", [a["action"] for a in acts])
+        rec = [r for r in self._rows() if r["ref"] == "ops#903"][0]
+        meta = teamlib.parse_meta(rec["meta"])
+        self.assertEqual(meta["recurrence_of"], str(host["id"]))
+        self.assertEqual(meta["recurrence_n"], "1")
+        self.assertEqual(meta["prev_gap_category"],
+                         "missing_derivation")
+        self.assertIn("上次修复无效", rec["next"])
+        # 计数按签名/归因类别可复算
+        counts = stuckloop.attribution_counts(self._rows())
+        sig = "stale_entity:issue:no-actionable-row"
+        self.assertEqual(counts["by_signature"][sig]["rows"], 3)
+        self.assertEqual(counts["by_signature"][sig]["hits"], 4)
+        self.assertEqual(
+            counts["by_gap_category"]["missing_derivation"], 1)
+        self.assertEqual(counts["recurrence"], 1)
+
+    def test_same_segment_recurrence_after_attributed_done(self):
+        # 已归因行 done 后同段仍命中：指纹抑制不吞，落复发行
+        # 引用上次（修复无效）；未归因存量行同段仍抑制。
+        f1 = self._finding("ops#900", NOW - 5 * 3600)
+        patrol.apply_stale_entity_rows(
+            self.board, [], self._payload([f1]), NOW)
+        row = self._rows()[0]
+        row["state"] = "done"
+        row["updated"] = NOW + 60
+        self._rewrite(row)
+        acts = patrol.apply_stale_entity_rows(
+            self.board, [], self._payload([f1]), NOW + 120)
+        self.assertIn("suppressed_fp", [a["action"] for a in acts])
+        meta = teamlib.parse_meta(row["meta"])
+        meta["gap_category"] = "external_blocked"
+        meta["gap_evidence"] = "https://example.com/attr"
+        row["meta"] = teamlib.fmt_meta(meta)
+        self._rewrite(row)
+        acts = patrol.apply_stale_entity_rows(
+            self.board, [], self._payload([f1]), NOW + 180)
+        self.assertIn("added", [a["action"] for a in acts])
+        rec = [r for r in self._rows() if r["state"] != "done"][0]
+        meta = teamlib.parse_meta(rec["meta"])
+        self.assertEqual(meta["recurrence_of"], str(row["id"]))
+        self.assertEqual(meta["prev_gap_category"], "external_blocked")
+
+    def test_inbox_attribution_counts_rendered(self):
+        payload = self._payload(
+            [self._finding("ops#900", NOW - 5 * 3600)])
+        wake, reasons = patrol.decide(payload)
+        _inbox, files = patrol.build_inbox(payload, wake, reasons, NOW)
+        md = files["inbox/patrol.md"]
+        self.assertIn("久未更新归因计数", md)
+        self.assertIn("stale_entity:issue:no-actionable-row ×1", md)
 
 
 if __name__ == "__main__":

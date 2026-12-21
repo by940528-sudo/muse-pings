@@ -117,6 +117,8 @@ REGISTRY = [
     {'id': 'criterion:detect_loop', 'kind': 'criterion', 'params': {}, 'since': 'ops#692', 'note': '卡死循环判定（同签名轮次/未结/跨度/无实质进展四条）', 'impl': 'stuckloop.py:detect_loop'},
     {'id': 'criterion:add_loop_guard', 'kind': 'criterion', 'params': {}, 'since': 'ops#692', 'note': 'add 卡点去重门（检查行/指名行堆积拦截）', 'impl': 'stuckloop.py:add_loop_guard'},
     {'id': 'criterion:waive_eligibility', 'kind': 'criterion', 'params': {}, 'since': 'ops#692', 'note': '广播份额超时豁免门（行龄/提醒/前置代理）', 'impl': 'stuckloop.py:waive_eligibility'},
+    {'id': 'criterion:stale_signature', 'kind': 'criterion', 'params': {}, 'since': 'ops#803', 'note': '久未更新机读签名（同类去重并入与复发计数代理，归因类别以 gap_category 登记为准）', 'impl': 'stuckloop.py:stale_signature'},
+    {'id': 'criterion:is_attribution_row', 'kind': 'criterion', 'params': {}, 'since': 'ops#803', 'note': '久未更新归因行判读（stale 两类 src 前缀，存量检查行同回路承接）', 'impl': 'stuckloop.py:is_attribution_row'},
     {'id': 'threshold:stuckloop.py:LOOP_SPAN_SEC', 'kind': 'threshold', 'params': {'LOOP_SPAN_SEC': 7200}, 'since': 'ops#692', 'note': '卡死循环跨度与无实质进展窗（2 小时）', 'impl': 'stuckloop.py:LOOP_SPAN_SEC'},
     {'id': 'threshold:stuckloop.py:WAIVE_AFTER_SEC', 'kind': 'threshold', 'params': {'WAIVE_AFTER_SEC': 10800}, 'since': 'ops#692', 'note': '广播份额超时豁免门行龄 X=3 小时（正常完成窗约 1.5 小时的 2 倍）', 'impl': 'stuckloop.py:WAIVE_AFTER_SEC'},
     {'id': 'threshold:stuckloop.py:CHECK_OPEN_LIMIT', 'kind': 'threshold', 'params': {'CHECK_OPEN_LIMIT': 2}, 'since': 'ops#692', 'note': '同 ref 未结检查行上限，达限 add 拒新检查行', 'impl': 'stuckloop.py:CHECK_OPEN_LIMIT'},

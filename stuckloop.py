@@ -545,3 +545,305 @@ def note_expected_wait(meta, wait_until, wait_evidence, error):
         meta.pop("expected_wait_until", None)
         meta.pop("expected_wait_evidence", None)
     return meta
+
+
+# ---------- 久未更新归因＋修工具回路（出处见 rules.registry） ----------
+# 检测端现成（teamgraph stale_entity/stale_unblocked、patrol
+# 自动落 pool 行），本段是其下游单点：归因类别表、机读签名、
+# 两段义务文案、归因登记校验、按类计数。处置终点是工具被改
+# 掉，不是原单动起来——原单恢复更新只标注消解、不关归因行；
+# 「某人忘了」不是归因终点，人会忘说明工具缺提醒/自动流转。
+# 同类已归因且修复在办的后续命中只并入计数（patrol 落行层
+# 消费本签名＋gap_category），修复落地后同签名再命中落新行
+# 并引用上次（recurrence_of），重复处置不改变状态即没修好
+# （EXP-0017）。归因行自己久未更新同样被 stale_unblocked
+# 命中（teamgraph 自指一层，深度 meta attribution_depth 封顶
+# 防套娃繁殖），不另设人工巡查保回路。
+
+ATTRIBUTION_CATEGORIES = ("stale_entity", "stale_unblocked")
+
+# 归因类别表（认领者归因落点，team note --gap-category 登记）：
+# 键为机读类别，值为人读缺口。external_blocked 是唯一「工具
+# 无缺口」出口，须同时证明阻塞已被工具正确表达（blocked_by
+# 已挂、到期动作已写），否则仍是 missing_dependency。
+GAP_CATEGORIES = {
+    "missing_state": "缺一个状态（卡住形态在工具里无处安放）",
+    "missing_transition": "缺一次转换（状态在、流转不过去）",
+    "missing_derivation": "缺一个自动派生（义务没被事实派生出来）",
+    "missing_exit": "缺一个出口（无脱离/关闭/改派路径）",
+    "missing_dependency": "缺依赖表达（只能靠人记着等谁）",
+    "missing_reminder": "缺提醒或自动流转（人会忘、工具没敲/没推）",
+    "external_blocked": "工具无缺口、真实外部阻塞且已被正确表达",
+}
+
+ATTRIBUTION_DUTY = (
+    "两段活（ops#803）：①归因——查清为什么久未更新，结论必须"
+    "落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/"
+    "提醒自动流转），「某人忘了看/忘了更新」不是归因终点；"
+    "归因后同动作登记机读类别 team note <本行号> "
+    "--gap-category <类别> --gap-evidence <归因帖链接>（类别表："
+    + "、".join(GAP_CATEGORIES) + "）。②修工具——按归因修协作"
+    "工具本身（team/文员/模板/规矩承载方式），修复走正常池审"
+    "落地；只把原单催动、只修原单本身不算完成本行。关行条件："
+    "工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、"
+    "属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期"
+    "动作已写，类别登记 external_blocked）。原单恢复更新不构成"
+    "关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动"
+    "评论/刷 updated 销账。")
+
+
+def is_attribution_row(row):
+    """久未更新归因行判读单点：src 为 stale 两类前缀（存量
+    检查行同前缀、同一回路承接，不靠 meta attribution 新标
+    区分存量）。"""
+    src = (row or {}).get("src") or ""
+    return src.startswith((teamlib.STALE_ENTITY_SRC_PREFIX,
+                           teamlib.STALE_ROW_SRC_PREFIX))
+
+
+def stale_signature(finding):
+    """久未更新机读签名（同类判定代理，归因前可算）：类别＋
+    形态。stale_entity 分单/PR 与有无静默可行动行（无行＝
+    覆盖/派生缺口形态，有行静默＝流转/提醒缺口形态）；
+    stale_unblocked 分池行无人认领/指名行静默/归因行自指。
+    签名只作去重并入与复发计数的同类代理，归因类别以认领者
+    登记的 gap_category 为准，两者不互相冒充。"""
+    f = finding or {}
+    cat = f.get("category") or ""
+    if cat == "stale_entity":
+        kind = f.get("entity_kind") or "issue"
+        shape = ("actionable-silent" if f.get("stale_row_ids")
+                 else "no-actionable-row")
+        return f"stale_entity:{kind}:{shape}"
+    if cat == "stale_unblocked":
+        if f.get("attribution_row"):
+            return "stale_unblocked:attribution-row"
+        owner = f.get("owner") or ""
+        return ("stale_unblocked:pool-unclaimed" if owner == "pool"
+                else "stale_unblocked:named-owner-silent")
+    return ""
+
+
+def note_gap(meta, category, evidence, error, now=0):
+    """team note 归因登记校验＋落 meta：类别与证据
+    双件同给，类别须在 GAP_CATEGORIES 表内，证据须 http(s)
+    链接（归因帖）；同给空串清除。登记即同类去重并入与复发
+    引用的机读依据，无登记的归因不算落到工具缺口层。"""
+    if (category is None) != (evidence is None):
+        raise error('note --gap-category 与 --gap-evidence 须同给'
+                    '（归因类别＋归因帖链接双件；同给空串清除）')
+    if category is None:
+        return meta
+    if bool(category) != bool(evidence):
+        raise error('note --gap-category 与 --gap-evidence 须同为'
+                    '空串（清除）或同为非空合法值')
+    if category and category not in GAP_CATEGORIES:
+        raise error(
+            f'note --gap-category 非法：{category!r}（须为 '
+            + "/".join(GAP_CATEGORIES) + '）')
+    if evidence and not evidence.startswith(("http://", "https://")):
+        raise error('note --gap-evidence 须为归因帖 http(s) 链接')
+    if category:
+        meta["gap_category"] = category
+        meta["gap_evidence"] = evidence
+        if now:
+            meta["gap_at"] = str(now)
+    else:
+        for k in ("gap_category", "gap_evidence", "gap_at"):
+            meta.pop(k, None)
+    return meta
+
+
+def attribution_counts(rows):
+    """归因行按签名/归因类别计数（同类复发能
+    按归因类别计数，修复落地后对应类别复发应可见下降）。
+    返回 {by_signature, by_gap_category, recurrence}，只数
+    归因行；hit_count 并入计数计入 by_signature 的 hits。"""
+    by_sig, by_gap, recurrence = {}, {}, 0
+    for r in rows or ():
+        if not is_attribution_row(r):
+            continue
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        sig = meta.get("stale_signature") or "(未签名存量)"
+        slot = by_sig.setdefault(sig, {"rows": 0, "open": 0,
+                                       "hits": 0})
+        slot["rows"] += 1
+        if r.get("state") != "done":
+            slot["open"] += 1
+        try:
+            slot["hits"] += max(1, int(meta.get("hit_count") or 1))
+        except ValueError:
+            slot["hits"] += 1
+        gap = meta.get("gap_category") or "(未归因)"
+        by_gap[gap] = by_gap.get(gap, 0) + 1
+        if meta.get("recurrence_of"):
+            recurrence += 1
+    return {"by_signature": by_sig, "by_gap_category": by_gap,
+            "recurrence": recurrence}
+
+
+ATTRIBUTION_ACTION = (
+    "认领归因＋修工具（出处见 rules.registry，不是催办）："
+    "归因到工具缺口层并登记 gap_category，修工具走池审落地；"
+    "原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账")
+
+
+def attribution_self_trigger(row):
+    """归因行自指判据：归因行自己久未更新同样被行级检测命中，
+    深度封顶一层（meta attribution_depth>=1 不再自触发），
+    防无人认领套娃繁殖；存量归因行无深度标按 0 层计。"""
+    if not is_attribution_row(row):
+        return False
+    depth = teamlib.parse_meta(row.get("meta") or "").get(
+        "attribution_depth") or "0"
+    return not (depth.isdigit() and int(depth) >= 1)
+
+
+def _write_board_row(board_dir, row):
+    import os
+    os.makedirs(board_dir, exist_ok=True)
+    with open(os.path.join(board_dir, f"{row['id']}.tsv"),
+              "w", encoding="utf-8") as fh:
+        fh.write(teamlib.dump_row(row))
+
+
+def _hit_segment(finding):
+    """一次命中的分段身份：对象更新时刻/静默起算。同段重复
+    检出是同一次命中不重复计数，新段才是新命中/复发。"""
+    return str(finding.get("entity_updated_at")
+               or finding.get("since") or "")
+
+
+def merge_attribution_hit(board_dir, row, key, finding, now):
+    """同类命中并入既有归因行计数：hit_count 只按新分段/新
+    并入键递增，同段每轮巡查不 churn 板面；merged_hits 记
+    key@segment 去重封顶 50。返回是否写板。"""
+    meta = teamlib.parse_meta(row.get("meta") or "")
+    seg = _hit_segment(finding)
+    tag = f"{key}@{seg}"
+    merged = [x for x in (meta.get("merged_hits") or "").split(",")
+              if x]
+    own_seg = str(meta.get("entity_updated_at")
+                  or meta.get("since") or "")
+    is_own = (row.get("src") or "").endswith(":" + key)
+    if tag in merged or (is_own and seg and seg == own_seg
+                         and not meta.get("resolved_at")):
+        return False
+    try:
+        meta["hit_count"] = str(int(meta.get("hit_count") or 1) + 1)
+    except ValueError:
+        meta["hit_count"] = "2"
+    meta["merged_hits"] = ",".join((merged + [tag])[-50:])
+    keys = [x for x in (meta.get("merged_keys") or "").split(",")
+            if x]
+    if not is_own and key not in keys:
+        meta["merged_keys"] = ",".join((keys + [key])[-50:])
+    meta["last_detected_at"] = str(now)
+    meta.pop("resolved_at", None)
+    row["meta"] = teamlib.fmt_meta(meta)
+    _write_board_row(board_dir, row)
+    return True
+
+
+def attribution_handle(board_dir, rows, live_checks, key, finding,
+                       now, merged_host_ids):
+    """归因类命中落行前处置：同键活行并入计数；同签名已登记
+    gap_category 的活归因行（同类修复在办）并入计数不重复
+    落行。未归因同签名不并入（同类与否归因前不可知）。
+    返回动作 dict 或 None（None＝照常落新行）。"""
+    if key in live_checks:
+        row0 = live_checks[key]
+        merged = merge_attribution_hit(board_dir, row0, key,
+                                       finding, now)
+        return {"action": "merged" if merged else "exists",
+                "ref": key, "row_id": row0["id"]}
+    sig = stale_signature(finding)
+    host = next(
+        (r for r in rows if r["state"] != "done"
+         and is_attribution_row(r)
+         and teamlib.parse_meta(r.get("meta") or "")
+             .get("stale_signature") == sig
+         and teamlib.parse_meta(r.get("meta") or "")
+             .get("gap_category")), None)
+    if host is None:
+        return None
+    merge_attribution_hit(board_dir, host, key, finding, now)
+    merged_host_ids.add(host["id"])
+    return {"action": "merged", "ref": key, "row_id": host["id"]}
+
+
+def apply_recurrence(rows, archive_rows, prev, meta, nxt):
+    """复发引用：同键上次归因行优先，否则同签名最近已 done
+    归因行（修复落地后同类再命中＝上次修复无效，行内引用
+    上次类别与证据）。返回 (meta, nxt)。"""
+    rec = prev
+    if rec is None:
+        sig = meta.get("stale_signature") or ""
+        done_attr = [
+            r for r in list(rows) + list(archive_rows or ())
+            if r.get("state") == "done" and is_attribution_row(r)
+            and sig and teamlib.parse_meta(r.get("meta") or "")
+                .get("stale_signature") == sig]
+        rec = max(done_attr, key=lambda r: r["id"], default=None)
+    if rec is None:
+        return meta, nxt
+    rec_meta = teamlib.parse_meta(rec.get("meta") or "")
+    try:
+        rec_n = int(rec_meta.get("recurrence_n") or 0) + 1
+    except ValueError:
+        rec_n = 1
+    meta["recurrence_of"] = str(rec["id"])
+    meta["recurrence_n"] = str(rec_n)
+    if rec_meta.get("gap_category"):
+        meta["prev_gap_category"] = rec_meta["gap_category"]
+    nxt += (f"；复发（第 {rec_n} 次）：上次同类归因行 #{rec['id']}"
+            + (f"（归因类别 {rec_meta['gap_category']}，证据 "
+               f"{rec_meta.get('gap_evidence') or '未登记'}）"
+               if rec_meta.get("gap_category") else "")
+            + "已 done 后同类再命中，视为上次修复无效，归因须答"
+              "上次为什么没挡住")
+    return meta, nxt
+
+
+def annotate_resolved(board_dir, row, now, merged_host_ids):
+    """对象消解只标注 resolved_at 一次不关归因行（原单恢复
+    更新不构成关行证据）；本轮刚并入命中的宿主行未消解。
+    返回是否标注。"""
+    if row["id"] in merged_host_ids:
+        return False
+    meta = teamlib.parse_meta(row.get("meta") or "")
+    if meta.get("resolved_at"):
+        return False
+    meta["resolved_at"] = str(now)
+    row["meta"] = teamlib.fmt_meta(meta)
+    _write_board_row(board_dir, row)
+    return True
+
+
+def attribution_count_lines(findings):
+    """巡查收件箱归因计数段：本轮命中按机读签名计数，与归因
+    行 meta hit_count/gap_category 同口径复算。"""
+    attr = [f for f in findings or ()
+            if f.get("category") in ATTRIBUTION_CATEGORIES]
+    if not attr:
+        return []
+    counts = {}
+    for f in attr:
+        sig = stale_signature(f)
+        counts[sig] = counts.get(sig, 0) + 1
+    lines = ["", "## 久未更新归因计数", ""]
+    lines += [f"- {sig} ×{counts[sig]}" for sig in sorted(counts)]
+    lines.append("- 处置终点是修工具：归因行不因原单更新自动"
+                 "收尾，同类已归因在办只并入计数，修复后复发"
+                 "落新行引用上次。")
+    return lines
+
+
+def note_gap_row(meta, row, category, evidence, error, now=0):
+    """归因登记行级门：只许归因行登记 gap_category。"""
+    if category and not is_attribution_row(row):
+        raise error(
+            f"#{row['id']} 不是久未更新归因行（src 非 "
+            "patrol-stale-entity:/patrol-stale-row:），"
+            "--gap-category 只登记归因行")
+    return note_gap(meta, category, evidence, error, now=now)

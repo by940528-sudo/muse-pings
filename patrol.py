@@ -36,8 +36,8 @@ git根目录误唤醒；Actions 先 fetch stamps分支保证可读）。整跳�
 小时，判据正本teamgraph.stuck_findings）不进聚合巡查行，--emit-row
 时按对象各落一张pool检查行（kind=check、src=patrol-stale-entity:<ref>、meta stale_entity=1/stale_ref/stale_kind/entity_updated_at/detected_at机读标记，采集器按src
 前缀＋detected_at 按小时复算本检测丢进
-pool的件数）；同对象已有活检查行不重落（src幂等），对象更新/转阻塞后自动收尾未认领（ready）检查行、doing不抢，xrepo读失败轮不收尾（读不到不当已更新）。处置口径写在行标题/next：先定位工具问题、是就同链立行修工具面向整类（工具自优化闭环），禁止刷updated销账。聚合巡查行只管其余
-finding/unknown/error，不与检查行重复。
+pool的件数）；同对象已有活检查行不重落（src幂等），对象更新/转阻塞后自动收尾未认领（ready）检查行、doing不抢，xrepo读失败轮不收尾（读不到不当已更新）。处置口径写在行标题/next：先定位工具问题、是就同链立行修工具面向整类（工具自优化闭环），禁止刷updated销账。聚合巡查行只管其余 finding/unknown/error，不与检查行重复。
+久未更新两类落归因＋修工具行（判据单点 stuckloop 归因段，出处见 rules.registry）：对象消解只标注不自动收尾，同类已归因在办并入计数，修复后复发落新行引用上次，归因行自指一层。
 
 板行全终结单未关（原正向僵尸，by940528-sudo/muse-ops#549两段式）已改文员直关（by940528-sudo/muse-ops#559用户裁定：识别即关，不落池行、不等宽限、不要求关闭合同）：巡查findings不再报本类，本脚本不再落收尾行；存量未认领（ready）的patrol-zombie-issue收尾行由巡查清理收尾（meta patrol_closed=zombie_direct_close），doing
 不抢。
@@ -247,6 +247,7 @@ def render_md(inbox):
                          f"（owner {f.get('owner') or '?'}）")
             if f.get("action"):
                 lines.append(f"  - 建议：{f['action']}")
+    lines += stuckloop.attribution_count_lines(findings)
     exp = inbox.get("expected_waiting") or []
     if exp:
         lines += ["", f"## 预期等待 {len(exp)} 项（不计卡住数）", ""]
@@ -485,28 +486,23 @@ def _finding_row_specs():
         since = f.get("since") or ""
         return (ref,
                 teamlib.with_advance_duty(
-                    f"[久未更新检查] {ref}"
+                    f"[久未更新归因] {ref}"
                     f"（{'PR' if kind == 'pr' else '单'}）非阻塞，"
                     f"逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 {teamlib.stale_threshold_label()}"
                     f"（起算 epoch {since}，静默可行动行 "
                     f"{'、'.join('#' + str(i) for i in ids) or '无'}；"
                     f"board_activity_at={f.get('board_activity_at') or '无'} 为各行活动最大值、仅披露不作判据）"
                     + (f"「{title}」" if title else "")
-                    + "：请认领检查，先定位是不是工具问题"
-                      "（检测漏报/派生/门铃/文员判读/状态同步），"
-                      "是工具问题同链立行修工具面向整类；是人"
-                      "的等待/裁决按常例落行或 gate 写明等谁、"
-                      "到期动作；禁止自动评论/刷 updated 销账"
-                      "（ops#499）"),
-                "检查久未更新原因并同步定位工具问题"
-                "（ops#499 工具自优化处置口径）",
-                "ops#499",
-                {"stale_entity": "1", "stale_ref": ref,
-                 "stale_kind": kind, "since": since,
-                 "stale_row_ids": ",".join(str(i) for i in ids),
+                    + "：请认领归因＋修工具（不是催办）。"
+                      + stuckloop.ATTRIBUTION_DUTY),
+                "归因登记 gap_category 并修工具走池审", "ops#803",
+                {"stale_entity": "1", "stale_ref": ref, "stale_kind": kind,
+                 "since": since, "stale_row_ids": ",".join(str(i) for i in ids),
                  "entity_updated_at": f.get("entity_updated_at") or "",
                  "board_activity_at": f.get("board_activity_at") or "",
-                 "detected_at": now})
+                 "attribution": "1", "hit_count": "1",
+                 "stale_signature": stuckloop.stale_signature(f),
+                 "last_detected_at": now, "detected_at": now})
 
     def closed_issue_build(f, now):
         ref = f["ref"]
@@ -533,18 +529,19 @@ def _finding_row_specs():
         ref = f.get("ref") or "ops#537"
         return (ref,
                 teamlib.with_advance_duty(
-                    f"[行级久未动检查] 板行 #{rid}"
+                    f"[行级久未动归因] 板行 #{rid}"
                     f"（owner {f.get('owner') or '?'}"
                     + (f"，{f['ref']}" if f.get("ref") else "")
                     + f"）ready 无未满足前置但超 {teamlib.stale_threshold_label()}未动："
-                      "请认领推进或指派接手人并落行；确在等"
-                      "前置就 gate 挂 blocked_by 写明等谁、"
-                      "到期动作；禁止自动评论/刷 updated 销账"
-                      "（ops#537）"),
-                "推进或指派接手人并落行，或 gate 写明等谁（ops#537）", "ops#537",
+                      "请认领归因＋修工具（不是催办：确在等前置"
+                      "须归因依赖表达缺口并 gate 写明等谁、到期"
+                      "动作）。" + stuckloop.ATTRIBUTION_DUTY),
+                "归因登记 gap_category 并修工具走池审", "ops#803",
                 {"stale_row": "1", "stale_row_id": rid,
-                 "stale_owner": f.get("owner") or "",
-                 "detected_at": now})
+                 "stale_owner": f.get("owner") or "", "since": f.get("since") or "",
+                 "attribution": "1", "stale_signature": stuckloop.stale_signature(f),
+                 "attribution_depth": "1" if f.get("attribution_row") else "0",
+                 "hit_count": "1", "last_detected_at": now, "detected_at": now})
 
     def held_only_build(f, now):
         ref = f["ref"]
@@ -594,7 +591,7 @@ def _finding_row_specs():
                  "detected_at": now})
 
     return {
-        "stale_entity": {
+        "stale_entity": {"attribution": True,
             "prefix": teamlib.STALE_ENTITY_SRC_PREFIX,
             "key": lambda f: f.get("ref"),
             "build": stale_entity_build,
@@ -606,7 +603,7 @@ def _finding_row_specs():
             "build": closed_issue_build,
             "close_reason": "closed_rows_resolved",
             "close_ok": _closed_issue_close_ok},
-        "stale_unblocked": {
+        "stale_unblocked": {"attribution": True,
             "prefix": teamlib.STALE_ROW_SRC_PREFIX,
             "key": lambda f: (str(f["row_id"])
                               if f.get("row_id") is not None
@@ -666,22 +663,20 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
         rows, archive_rows,
         {prefix + spec["key"](f) for f in findings})
     actions = []
-    seen_keys = set()
+    seen_keys, merged_host_ids = set(), set()
     for f in findings:
         key = spec["key"](f)
         if key in seen_keys:
             continue
         seen_keys.add(key)
-        if key in live_checks:
-            actions.append({"action": "exists", "ref": key,
-                            "row_id": live_checks[key]["id"]})
+        handled = stuckloop.attribution_handle(board_dir, rows, live_checks, key, f, now, merged_host_ids) if spec.get("attribution") else ({"action": "exists", "ref": key, "row_id": live_checks[key]["id"]} if key in live_checks else None)
+        if handled:
+            actions.append(handled)
             continue
         ref, title, nxt, wo, meta = spec["build"](f, now)
-        fp_inputs = {"category": category, "key": key,
-                     "ref": f.get("ref") or "",
+        fp_inputs = {"category": category, "key": key, "ref": f.get("ref") or "",
                      "row_ids": f.get("row_ids") or [],
-                     "entity_updated_at":
-                         f.get("entity_updated_at") or ""}
+                     "entity_updated_at": f.get("entity_updated_at") or ""}
         # stale_entity 静默段以板面活动分段（ops#650 板行 4698）：活动后
         # 新一段与活动前已核销段指纹须不同；无活动不入集，存量指纹不变。
         if f.get("board_activity_at"): fp_inputs["board_activity_at"] = f["board_activity_at"]
@@ -691,7 +686,8 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
             f"patrol-{category}", fp_inputs)
         prev = verified.get(prefix + key)
         prev_meta = teamlib.parse_meta((prev or {}).get("meta") or "")
-        if prev is not None and prev_meta.get("fp") == fp:
+        # 已归因行 done 后同段再命中是复发不抑制（出处见 rules.registry）
+        if prev is not None and prev_meta.get("fp") == fp and not (spec.get("attribution") and prev_meta.get("gap_category")):
             actions.append({"action": "suppressed_fp", "ref": key,
                             "row_id": prev["id"], "fp": fp})
             continue
@@ -709,19 +705,19 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
                 meta["fp_changed"] = ",".join(changed)
                 nxt += (f"；结论指纹已变（上次核销行 #{prev['id']}），"
                         f"变化项：{'、'.join(changed)}")
+        if spec.get("attribution"):
+            meta, nxt = stuckloop.apply_recurrence(rows, archive_rows, prev, meta, nxt)
         blob = json.dumps(canon, ensure_ascii=False, sort_keys=True)
         if len(blob) <= 1200:
             meta["fp_inputs"] = blob
         if spec.get("kind", "check") == "check":
             nxt += "；" + stuckloop.CHECKER_NORM
-        row = {"id": teamlib.next_row_id(rows, arch),
-               "owner": "pool", "state": "ready",
-               "blocked_by": [], "lease_until": 0, "gen": 1,
-               "ref": ref, "title": title,
-               "updated": now, "kind": spec.get("kind", "check"),
-               "src": prefix + key, "holder": "",
+        row = {"id": teamlib.next_row_id(rows, arch), "owner": "pool",
+               "state": "ready", "blocked_by": [], "lease_until": 0,
+               "gen": 1, "ref": ref, "title": title, "updated": now,
+               "kind": spec.get("kind", "check"), "src": prefix + key,
+               "holder": "", "meta": teamlib.fmt_meta(meta),
                "due": now + spec["due_sec"] if spec.get("due_sec") else 0,
-               "meta": teamlib.fmt_meta(meta),
                "branch": "", "next": nxt, "wo": wo}
         teamlib.with_origin_meta(row)  # ops#591 落行带入
         os.makedirs(board_dir, exist_ok=True)
@@ -740,6 +736,10 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
         for key, r in sorted(live_checks.items()):
             if key in seen_keys or r["state"] != "ready":
                 continue  # 仍未消解，或 doing 已被认领者接手
+            if spec.get("attribution"):
+                if stuckloop.annotate_resolved(board_dir, r, now, merged_host_ids):
+                    actions.append({"action": "resolved_annotated", "ref": key, "row_id": r["id"]})
+                continue
             r["state"] = "done"
             r["gen"] = int(r.get("gen") or 1) + 1
             r["updated"] = now
