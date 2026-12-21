@@ -1,0 +1,289 @@
+"""Issue/PR/board snapshot production (by940528-sudo/muse-ops#810).
+
+Implements DESIGN.md section 8 (implementation step 3/5, board row
+6713): the current-state snapshot -- open issues, PRs, board rows and
+blocked relations -- is derived once from one top-level item list and
+published through the same gate and the same generated_at as the usage
+payload (aggregate.publish).
+
+Single-derivation rules (requirement 7):
+- One status vocabulary: only an open blocker blocks; a closed item
+  never constitutes a block, so blocked_by in the output lists open
+  blockers only and ``blocked`` is len() of that same list.
+- A blocked_by id missing from the input list is a data error: it
+  comes back as a gate violation naming the item and the unknown
+  blocker, never silently dropped (same ruling as derive_blocked).
+- Top counts, filter lists, badges and nested references all read the
+  one output list: counts are len() of filtered views computed in the
+  same pass, nested blocked_by entries are ids resolved against the
+  top-level list, and no second copy of any item's state is stored.
+
+The two extra metrics (requirement 9) are flags on the same items,
+counted by filtering the same list:
+- stale issues: open, unblocked issues whose updated_at is older than
+  stale_seconds. The default is the standing team rule "an unblocked
+  issue not updated for 2 hours is abnormal" (user ruling 2026-12-18,
+  spec reference layer); it stays a parameter because DESIGN.md
+  section 8 ties the final threshold to the current panel
+  documentation, which step 4/5 checks item by item against the live
+  panel before cutover. Blocked issues are excluded: their wait is
+  already explained by the blocker, counting them again would double
+  report one fact.
+- bai0 mentions: open items that name bai0 (title/body mention as
+  derived by the fetcher, or a board row owned by bai0, which is a
+  named row by construction).
+
+Input items are normalized dicts: id (unique str, e.g.
+"by940528-sudo/muse-ops#810" or "board:6713"), kind
+("issue"/"pull"/"board"), repo, number, title, state
+("open"/"closed"), updated_at (epoch seconds), blocked_by (list of
+ids), owner, mentions_bai0 (bool), url. Closed items may be present
+in the input so blocked relations can resolve; only open items are
+published.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import time
+from datetime import datetime, timezone
+
+from .invariants import Violation
+
+KINDS = ("issue", "pull", "board")
+STATES = ("open", "closed")
+# Standing rule: unblocked issue not updated for 2h is abnormal
+# (2026-12-18 ruling); parameter, panel-doc check at step 4/5.
+DEFAULT_STALE_SECONDS = 7200
+
+_BAI0_RE = re.compile(r"@bai0\b|点名\s*bai0|【bai0")
+
+
+def mentions_bai0(*texts):
+    """True when any text names bai0 (@bai0 / 点名 bai0 / 【bai0)."""
+    return any(t and _BAI0_RE.search(t) for t in texts)
+
+
+def _validate(items):
+    violations = []
+    seen = set()
+    for it in items:
+        iid = it.get("id")
+        if not isinstance(iid, str) or not iid:
+            violations.append(Violation(
+                "snapshot_bad_item", "snapshot", None,
+                f"item without a string id: {it!r}"))
+            continue
+        if iid in seen:
+            violations.append(Violation(
+                "snapshot_duplicate_id", "snapshot", None,
+                f"duplicate item id {iid}"))
+        seen.add(iid)
+        if it.get("kind") not in KINDS:
+            violations.append(Violation(
+                "snapshot_bad_item", "snapshot", None,
+                f"item {iid} kind {it.get('kind')!r} not in {KINDS}"))
+        if it.get("state") not in STATES:
+            violations.append(Violation(
+                "snapshot_bad_item", "snapshot", None,
+                f"item {iid} state {it.get('state')!r} not in {STATES}"))
+        updated = it.get("updated_at")
+        if not isinstance(updated, int) or isinstance(updated, bool):
+            violations.append(Violation(
+                "snapshot_bad_item", "snapshot", None,
+                f"item {iid} updated_at {updated!r} is not epoch int"))
+        for bid in it.get("blocked_by") or []:
+            if bid == iid:
+                violations.append(Violation(
+                    "snapshot_self_blocked", "snapshot", None,
+                    f"item {iid} blocked_by itself"))
+    by_id = {it["id"]: it for it in items
+             if isinstance(it.get("id"), str)}
+    for it in items:
+        for bid in it.get("blocked_by") or []:
+            if bid not in by_id:
+                violations.append(Violation(
+                    "snapshot_unknown_blocker", "snapshot", None,
+                    f"item {it.get('id')} blocked_by unknown item "
+                    f"{bid}"))
+    return violations
+
+
+def build_snapshot(items, generated_at,
+                   stale_seconds=DEFAULT_STALE_SECONDS):
+    """(snapshot, violations); snapshot is None when violations exist.
+
+    Everything published is filtered/counted from the one output item
+    list in this single pass, so counts, badges, metric id lists and
+    nested blocked_by ids cannot disagree with the list itself.
+    """
+    generated_at = int(generated_at)
+    violations = _validate(items)
+    if violations:
+        return None, violations
+    by_id = {it["id"]: it for it in items}
+    out = []
+    for it in items:
+        if it["state"] != "open":
+            continue  # closed items resolve blockers, never publish
+        open_blockers = [bid for bid in it.get("blocked_by") or []
+                         if by_id[bid]["state"] == "open"]
+        named_bai0 = bool(it.get("mentions_bai0")) or (
+            it["kind"] == "board" and it.get("owner") == "bai0")
+        stale = (
+            it["kind"] == "issue" and not open_blockers
+            and generated_at - it["updated_at"] > stale_seconds)
+        out.append({
+            "id": it["id"],
+            "kind": it["kind"],
+            "repo": it.get("repo") or "",
+            "number": it.get("number"),
+            "title": it.get("title") or "",
+            "state": "open",
+            "owner": it.get("owner") or "",
+            "updated_at": it["updated_at"],
+            "url": it.get("url") or "",
+            "blocked_by": open_blockers,
+            "blocked": bool(open_blockers),
+            "stale": stale,
+            "mentions_bai0": named_bai0,
+        })
+    out.sort(key=lambda x: (x["kind"], x["repo"],
+                            x["number"] if isinstance(
+                                x["number"], int) else 0, x["id"]))
+    stale_ids = [x["id"] for x in out if x["stale"]]
+    bai0_ids = [x["id"] for x in out if x["mentions_bai0"]]
+    snapshot = {
+        "generated_at": generated_at,
+        "stale_seconds": int(stale_seconds),
+        "items": out,
+        "counts": {
+            "open_issues": sum(1 for x in out if x["kind"] == "issue"),
+            "open_pulls": sum(1 for x in out if x["kind"] == "pull"),
+            "board_rows": sum(1 for x in out if x["kind"] == "board"),
+            "blocked": sum(1 for x in out if x["blocked"]),
+            "stale_issues": len(stale_ids),
+            "bai0_mentions": len(bai0_ids),
+        },
+        "stale_issue_ids": stale_ids,
+        "bai0_mention_ids": bai0_ids,
+    }
+    return snapshot, []
+
+
+def _parse_iso_epoch(text):
+    dt = datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ")
+    return int(dt.replace(tzinfo=timezone.utc).timestamp())
+
+
+def github_issue_item(repo, raw):
+    """Normalize one GitHub issue/PR object into a snapshot item."""
+    number = raw["number"]
+    return {
+        "id": f"{repo}#{number}",
+        "kind": "pull" if raw.get("pull_request") else "issue",
+        "repo": repo,
+        "number": number,
+        "title": raw.get("title") or "",
+        "state": raw.get("state") or "open",
+        "updated_at": _parse_iso_epoch(raw["updated_at"]),
+        "blocked_by": [],
+        "owner": (raw.get("user") or {}).get("login") or "",
+        "mentions_bai0": mentions_bai0(raw.get("title"),
+                                       raw.get("body")),
+        "url": raw.get("html_url") or "",
+    }
+
+
+def fetch_github_items(fetcher, repos):
+    """Open issues+PRs for each repo. fetcher(path)->(status, payload).
+
+    The issues endpoint returns PRs too (pull_request key), so one
+    paginated pass per repo yields both kinds from one list -- the
+    same single-source rule as the snapshot itself. A failed page is
+    a program-side error, never a silently truncated snapshot.
+    """
+    items = []
+    for repo in repos:
+        page = 1
+        while True:
+            path = (f"/repos/{repo}/issues?state=open"
+                    f"&per_page=100&page={page}")
+            status, payload = fetcher(path)
+            if status != 200:
+                raise ValueError(f"{repo} issues page {page}: "
+                                 f"status {status}")
+            if isinstance(payload, (bytes, str)):
+                payload = json.loads(payload)
+            items.extend(github_issue_item(repo, raw) for raw in payload)
+            if len(payload) < 100:
+                break
+            page += 1
+    return items
+
+
+def load_items_file(path):
+    """Snapshot input items from a JSON file (list, or {items: [...]}).
+
+    Board rows enter through this boundary as normalized items; the
+    wiring that produces them from the live board lands with the
+    cutover step (5/5), like record_call wiring in step 1/5.
+    """
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    items = data["items"] if isinstance(data, dict) else data
+    if not isinstance(items, list):
+        raise ValueError(f"{path}: items is not a list")
+    return items
+
+
+def default_fetcher(auth_spec="surrogate:custom.github"):
+    """GET through the existing transport, auth by spec (no token here)."""
+    from gh.transport import request_raw
+
+    def fetch(path):
+        status, _headers, payload = request_raw(
+            "GET", path, auth=auth_spec,
+            headers={"If-None-Match": "gitmonitor-no-cache"})
+        return status, payload
+
+    return fetch
+
+
+def main(argv=None):
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Git monitor snapshot (by940528-sudo/muse-ops#810 "
+                    "DESIGN.md section 8). Prints the snapshot JSON; "
+                    "violations go to stderr and exit is 1.")
+    parser.add_argument("--repos", default="",
+                        help="comma-separated owner/repo list")
+    parser.add_argument("--items-json",
+                        help="normalized items JSON (e.g. board rows)")
+    parser.add_argument("--stale-seconds", type=int,
+                        default=DEFAULT_STALE_SECONDS)
+    parser.add_argument("--generated-at", type=int)
+    args = parser.parse_args(argv)
+    items = []
+    if args.repos:
+        items.extend(fetch_github_items(
+            default_fetcher(),
+            [r for r in args.repos.split(",") if r]))
+    if args.items_json:
+        items.extend(load_items_file(args.items_json))
+    generated_at = int(time.time()) if args.generated_at is None \
+        else args.generated_at
+    snapshot, violations = build_snapshot(
+        items, generated_at, stale_seconds=args.stale_seconds)
+    if violations:
+        for v in violations:
+            print(f"violation {v.code}: {v.detail}", file=sys.stderr)
+        return 1
+    print(json.dumps(snapshot, ensure_ascii=False, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
