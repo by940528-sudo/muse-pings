@@ -1,138 +1,84 @@
 {
  "schema": 1,
- "generated_at": 1797874790,
- "generated_jst": "2026-12-22 02:39",
+ "generated_at": 1797877241,
+ "generated_jst": "2026-12-22 03:20",
  "wake": true,
  "reasons": [
-  "卡住 11 项（board_gh_conflict×1、progress_stalled×5、ready_unclaimed×5）"
+  "卡住 6 项（closed_issue_open_rows×2、progress_stalled×1、ready_unclaimed×3）"
  ],
- "hash": "6fff5ad67ec2cd47",
- "count": 11,
+ "hash": "cab22fd365afd731",
+ "count": 6,
  "findings": [
   {
    "category": "progress_stalled",
-   "row_id": 6886,
-   "owner": "bai8",
-   "ref": "ops#801",
-   "waiting_on": "#6886（owner bai8）进度停滞：最后进度 1797872385（epoch）、阶段「waiting-prereq」、已完成 3/11，指针 /home/hatch/workspace/team-next/progress/6886.json",
-   "since": 1797872385,
+   "row_id": 6937,
+   "owner": "bai0",
+   "ref": "ops#817",
+   "waiting_on": "#6937（owner bai0）进度停滞：最后进度 1797873899（epoch）、阶段「收口留痕」、已完成 3/3，指针 /home/hatch/workspace/team-next/progress/6937.json",
+   "since": 1797873899,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/6886.json",
-   "progress_at": 1797872385,
-   "progress_stage": "waiting-prereq",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/6937.json",
+   "progress_at": 1797873899,
+   "progress_stage": "收口留痕",
    "progress_done": 3,
-   "progress_total": 11
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 6922,
-   "owner": "bai2",
-   "ref": "sw#69",
-   "waiting_on": "#6922（owner bai2）进度停滞：最后进度 1797872570（epoch）、阶段「park」、已完成 2/5，指针 /home/hatch/workspace/team-next/progress/6922.json",
-   "since": 1797872570,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/6922.json",
-   "progress_at": 1797872570,
-   "progress_stage": "park",
-   "progress_done": 2,
-   "progress_total": 5
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 6953,
-   "owner": "bai14",
-   "ref": "sw#42",
-   "waiting_on": "#6953（owner bai14）进度停滞：最后进度 1797871143（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/6953.json",
-   "since": 1797871143,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/6953.json",
-   "progress_at": 1797871143,
-   "progress_stage": "",
-   "progress_done": null,
-   "progress_total": null
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 6963,
-   "owner": "bai12",
-   "ref": "sw#42",
-   "waiting_on": "#6963（owner bai12）进度停滞：最后进度 1797872434（epoch）、阶段「park等bai2解挂」、已完成 4/4，指针 /home/hatch/workspace/team-next/progress/6963.json",
-   "since": 1797872434,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/6963.json",
-   "progress_at": 1797872434,
-   "progress_stage": "park等bai2解挂",
-   "progress_done": 4,
-   "progress_total": 4
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 6986,
-   "owner": "bai3",
-   "ref": "sw#81",
-   "waiting_on": "#6986（owner bai3）进度停滞：最后进度 1797872883（epoch）、阶段「收口受阻」、已完成 5/5，指针 /home/hatch/workspace/team-next/progress/6986.json",
-   "since": 1797872883,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/6986.json",
-   "progress_at": 1797872883,
-   "progress_stage": "收口受阻",
-   "progress_done": 5,
-   "progress_total": 5
+   "progress_total": 3
   },
   {
    "category": "ready_unclaimed",
-   "row_id": 7008,
+   "row_id": 7154,
    "owner": "pool",
    "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai3、bai9、bai12、bai15）",
-   "since": 1797874700,
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai6、bai7、bai12）",
+   "since": 1797877076,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   },
   {
    "category": "ready_unclaimed",
-   "row_id": 7017,
+   "row_id": 7167,
    "owner": "pool",
    "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai3、bai4、bai9、bai12、bai15）",
-   "since": 1797874630,
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai4、bai6、bai7、bai11、bai12）",
+   "since": 1797877085,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   },
   {
    "category": "ready_unclaimed",
-   "row_id": 7024,
+   "row_id": 7172,
    "owner": "pool",
    "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai3、bai4、bai9、bai12、bai15）",
-   "since": 1797874665,
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai3、bai4、bai6、bai7、bai11、bai12、bai13、bai15）",
+   "since": 1797877095,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   },
   {
-   "category": "ready_unclaimed",
-   "row_id": 7084,
+   "category": "closed_issue_open_rows",
+   "row_id": 6937,
+   "row_ids": [
+    6937
+   ],
    "owner": "pool",
-   "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai3、bai4、bai5、bai6、bai7、bai8、bai9、bai10、bai12、bai13、bai14、bai15）",
-   "since": 1797874722,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 7089,
-   "owner": "pool",
-   "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai3、bai4、bai5、bai6、bai7、bai8、bai9、bai10、bai11、bai12、bai13、bai14、bai15）",
-   "since": 1797874661,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  },
-  {
-   "category": "board_gh_conflict",
-   "row_id": 6923,
-   "owner": "bai2",
-   "ref": "sw#64",
+   "ref": "ops#817",
+   "entity_title": "[§6 规范变更] C1 BRIEF 要点瘦身＋C2 §6 审查面修订（源 ops#815 裁定）",
+   "closed_at": 1797877096,
    "closed_at_unknown": false,
-   "waiting_on": "sw#64 已关闭但行 #6923 未 done",
-   "since": 1797873145,
-   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
+   "waiting_on": "ops#817 已 closed 但名下仍有 1 行 open（#6937）「[§6 规范变更] C1 BRIEF 要点瘦身＋C2 §6 审查面修订（源 op」",
+   "since": 1797877096,
+   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
+  },
+  {
+   "category": "closed_issue_open_rows",
+   "row_id": 7191,
+   "row_ids": [
+    7191
+   ],
+   "owner": "pool",
+   "ref": "ops#835",
+   "entity_title": "[SW2.5开发][R08] R08/F18a 核对：成品形状 vs book_reader 表与导入缺口（ops#822 子单）",
+   "closed_at": 1797877090,
+   "closed_at_unknown": false,
+   "waiting_on": "ops#835 已 closed 但名下仍有 1 行 open（#7191）「[SW2.5开发][R08] R08/F18a 核对：成品形状 vs book_」",
+   "since": 1797877090,
+   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
   }
  ],
  "expected_waiting": [],
@@ -147,31 +93,31 @@
  },
  "error": null,
  "rest": {
-  "delta": 10,
-  "used_before": 939,
-  "used_after": 949,
-  "remaining_after": 4051,
-  "reset": 1797876941
+  "delta": 30,
+  "used_before": 251,
+  "used_after": 281,
+  "remaining_after": 4719,
+  "reset": 1797880543
  },
  "whole_skip": {
   "members": {
    "bai10": {
-    "count_24h": 0,
-    "detected_24h": 3,
+    "count_24h": 1,
+    "detected_24h": 4,
     "verified_24h": 3,
-    "last_epoch": 1797851496,
-    "last_gap_min": 29.2,
+    "last_epoch": 1797876685,
+    "last_gap_min": 29.0,
     "last_multiple": 2,
     "last_interval_min": 15,
     "last_verified_row_id": 6515,
     "open_row_id": null
    },
    "bai11": {
-    "count_24h": 2,
+    "count_24h": 3,
     "detected_24h": 6,
-    "verified_24h": 4,
-    "last_epoch": 1797806950,
-    "last_gap_min": 31.7,
+    "verified_24h": 3,
+    "last_epoch": 1797876277,
+    "last_gap_min": 30.5,
     "last_multiple": 2,
     "last_interval_min": 15,
     "last_verified_row_id": 5783,
@@ -211,14 +157,14 @@
     "open_row_id": null
    },
    "bai9": {
-    "count_24h": 3,
+    "count_24h": 0,
     "detected_24h": 3,
-    "verified_24h": 0,
+    "verified_24h": 3,
     "last_epoch": 1797874020,
     "last_gap_min": 30.3,
     "last_multiple": 2,
     "last_interval_min": 15,
-    "last_verified_row_id": null,
+    "last_verified_row_id": 7102,
     "open_row_id": null
    }
   },
