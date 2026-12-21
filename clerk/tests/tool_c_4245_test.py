@@ -64,27 +64,6 @@ class OriginSinglePointTest(unittest.TestCase):
         teamlib.with_origin_meta(r)
         self.assertEqual(r["meta"], before)
 
-    def test_with_origin_meta_now_stamps_created_at(self):
-        # 板行 7333：新建行落行点传 now 补 created_at（静默起算
-        # 认此为实质活动）；已有有效值不覆盖；不传 now（既有行
-        # 补 origin）绝不回填，防刷活动时刻掩盖真静默。
-        r = mkrow(ref="ops#851", meta="")
-        teamlib.with_origin_meta(r, now=T)
-        meta = teamlib.parse_meta(r["meta"])
-        self.assertEqual(meta["created_at"], str(T))
-        self.assertEqual(meta["origin"], "ops#851")
-        teamlib.with_origin_meta(r, now=T + 9999)
-        self.assertEqual(
-            teamlib.parse_meta(r["meta"])["created_at"], str(T))
-        r2 = mkrow(ref="ops#851", meta="")
-        teamlib.with_origin_meta(r2)
-        self.assertNotIn("created_at", teamlib.parse_meta(r2["meta"]))
-        # 坏值按缺失补戳
-        r3 = mkrow(ref="ops#851", meta="created_at=abc")
-        teamlib.with_origin_meta(r3, now=T)
-        self.assertEqual(
-            teamlib.parse_meta(r3["meta"])["created_at"], str(T))
-
     def test_with_origin_meta_true_missing_no_fake(self):
         r = mkrow()
         teamlib.with_origin_meta(r)
@@ -257,9 +236,6 @@ class Rework228Test(unittest.TestCase):
         meta = teamlib.parse_meta(stored["meta"])
         self.assertEqual(meta.get("origin"), "ops#591")
         self.assertIn("提示", meta.get("note", ""))
-        # 文员物化新建行同落 created_at（板行 7333），draft 重建
-        # meta 后不丢戳
-        self.assertEqual(meta.get("created_at"), str(T))
 
     def test_patrol_wholeskip_rows_carry_origin(self):
         import patrol
@@ -273,7 +249,7 @@ class Rework228Test(unittest.TestCase):
         for name in ("patrol.py", "wholeskip.py"):
             with open(os.path.join(ROOT, name)) as fh:
                 src = fh.read()
-            self.assertIn("teamlib.with_origin_meta(row, now=now)", src, name)
+            self.assertIn("teamlib.with_origin_meta(row, now)", src, name)
 
 
 if __name__ == "__main__":

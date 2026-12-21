@@ -449,7 +449,7 @@ class ActionApplier(StaleCopyCleanup):
                 new["meta"] = _note_meta(
                     new.get("meta"),
                     draft.replace("{row_id}", str(new["id"])))
-                teamlib.with_origin_meta(new, now=new.get("updated"))
+                teamlib.with_origin_meta(new, new.get("updated") or 0)
             return store.Write(f"{self.board_dir_name}/{new['id']}.tsv",
                 teamlib.dump_row(new), None, bump=bump, branch=self.board_branch,
                 message=f"{COMMIT_PREFIX} add #{new['id']} ({new.get('kind') or 'work'})")
@@ -760,7 +760,7 @@ class ActionApplier(StaleCopyCleanup):
                 new["meta"] = teamlib.fmt_meta(_m)
         # origin 机械带入（ops#591）：文员一切落行 ref
         # 明确即存 meta origin，单点 teamlib。
-        teamlib.with_origin_meta(new, now=ctx.now)
+        teamlib.with_origin_meta(new, ctx.now)
         new["id"] = teamlib.next_row_id(ctx.rows, self.archived_ids)
         new.setdefault("state", "ready")
         new.setdefault("blocked_by", [])
