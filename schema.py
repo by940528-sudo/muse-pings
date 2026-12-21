@@ -776,14 +776,14 @@ def parse_rest_delta(text):
         out[k] = out.get(k, 0) + int(v)
     return out
 
-def rest_stamp_lines(delta, last_used, last_remaining, rest_reset=None, rest_cum=None):
-    """REST 打点戳尾五行（顺序固定）：增量＋最近 used/remaining＋该读数所属窗 reset epoch＋成员池本机累计
-    （只增不减、窗滚动不清），取不到写 unknown 不省略（缺行只属旧戳）；reset 供采集侧三元组定界，cum 差分补漏读。"""
-    used = last_used if isinstance(last_used, int) else "unknown"
-    rem = last_remaining if isinstance(last_remaining, int) else "unknown"
-    reset = rest_reset if isinstance(rest_reset, int) else "unknown"
+def rest_stamp_lines(delta, rest_cum=None):
+    """REST 打点戳尾两行：本人增量＋成员池本机累计（只增不减），
+    取不到写 unknown。戳只承担归因，池级 used/remaining/reset
+    裸标量不再发射（曾被拼成池总量/窗界成假象）；池总量与窗界
+    只许来自单一权威观测流（tools/reconcile 的
+    authoritative_pool_series）。旧戳三行 parse_stamp 仍认。"""
     cum = rest_cum if isinstance(rest_cum, int) else "unknown"
-    return [f"rest_delta: {format_rest_delta(delta)}", f"rest_used: {used}", f"rest_rem: {rem}", f"rest_reset: {reset}", f"rest_cum: {cum}"]
+    return [f"rest_delta: {format_rest_delta(delta)}", f"rest_cum: {cum}"]
 
 # ---------- 文本事实解析（R4 下沉） ---------- 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
 # 查询面（gh.entity）与 world 增量共用同一实现，不再经 reconciler 入口上行加载。判据（是否据此落行/关单）仍在判据层。

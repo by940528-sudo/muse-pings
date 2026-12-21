@@ -105,6 +105,16 @@ import reconcile 实算，不再另写一套。
    实际 vs 归因出残差（成员零星支出单列 member_stray），
    pool_dataface 产出与成员池镜像同构的数据面供空间消费。
    采集器 import 本模块实算，不另写一套。
+7. 成员池单一权威观测流（测量重定）：成员池 pool_total 与窗界
+   只许来自一个观测者用固定凭据、固定节奏直读 rate_limit 的
+   readings 流（每条带 pool/resource/reset/at/source），经
+   authoritative_pool_series 校验单池、单 resource、单
+   source 后才进包络与逐窗系列；混池、混 resource、混
+   source 或缺池别/来源的读数一律报错拒绝，不拼、不猜。
+   成员戳只承担归因（rest_delta/rest_cum 本人计数），戳面
+   历史无池别标量（rest_used/rest_rem/rest_reset）不得再作
+   池总量样本或窗界证据喂入本模块——多凭据桶读数与过期
+   样本拼出的多组 reset 是观测假象，不是子池。
 """
 import statistics
 
@@ -979,6 +989,52 @@ def pool_dataface(readings, records, t0, t1, window_sec=3600,
             "disclosed": {"resets": rec["resets"],
                           "suppressed_low": rec["suppressed_low"]}}
 
+
+
+def authoritative_pool_series(readings, records, t0, t1,
+                              pool="member", resource="core",
+                              gap_max=GAP_MAX_SEC):
+    """单一权威观测流 -> 逐窗系列（成员池 pool_total 唯一入口）。
+
+    readings 须为同一观测者（同一 source）以固定凭据直读的
+    带池别读数：每条 pool/resource 须与入参一致、source 须
+    非空且全流唯一、used/at 齐全；任一不合即 ValueError 并
+    点名混入的池/resource/source 集合——多观测者戳面标量
+    拼池总量正是被废止的旧路，不许静默降级混算。校验通过
+    后按 reset 切段取单调包络（envelope_series），包络样本
+    喂 reconcile_series 切窗与算池总量；records 为归因账本
+    （戳 rest_delta/rest_cum 差分等本人计数），口径同
+    reconcile_series。返回 reconcile_series 结果并附
+    observer={pool, resource, source, readings,
+    suppressed_low, resets} 披露观测流身份与抑制计数。"""
+    rows = [r for r in (readings or []) if isinstance(r, dict)]
+    if not rows:
+        raise ValueError("权威观测流为空：无读数不产池总量")
+    pools = sorted({str(r.get("pool")) for r in rows})
+    resources = sorted({str(r.get("resource") or "core")
+                        for r in rows})
+    sources = sorted({str(r.get("source")) for r in rows
+                      if r.get("source")})
+    if pools != [pool] or resources != [resource] \
+            or len(sources) != 1 \
+            or any(not r.get("source") for r in rows):
+        raise ValueError(
+            "权威观测流须单池/单 resource/单 source："
+            f"pools={pools} resources={resources} "
+            f"sources={sources}（期望 pool={pool} "
+            f"resource={resource} 且 source 唯一非空）")
+    if any(r.get("used") is None or r.get("at") is None
+           for r in rows):
+        raise ValueError("权威观测流读数缺 used/at，不猜补")
+    env = envelope_series(rows)
+    out = reconcile_series(env["samples"], records, t0, t1,
+                           gap_max=gap_max)
+    out["observer"] = {"pool": pool, "resource": resource,
+                       "source": sources[0],
+                       "readings": len(rows),
+                       "suppressed_low": env["suppressed_low"],
+                       "resets": env["resets"]}
+    return out
 
 def reconcile_series(samples, records, t0, t1, gap_max=GAP_MAX_SEC):
     """逐窗系列（ops#684 唯一消费面）：边界由 window_boundaries

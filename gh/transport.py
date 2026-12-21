@@ -485,20 +485,24 @@ def peek_stamp_delta():
             left = v - (d.get("reported") or {}).get(k, 0)
             if left > 0:
                 delta[k] = delta.get(k, 0) + left
-        # 戳的 rest_used 只报 member|core 包络（ops#679）：本机
-        # 零星 clerk-pat 支出不许把成员池读数顶掉；无 member
-        # 读数时回退旧字段（旧账本兼容）。reset/cum 随销账
-        # 快照捎带，不改四元组返回契约。
+        # used/remaining/reset 只认 member|core 包络读数：本机
+        # 零星其它凭据池支出不许顶掉成员池读数，无 member 读数
+        # 时回 None，不回退无池别的 last_* 裸标量（最近一次
+        # core 响应可能属任何凭据桶，拿它当成员池读数正是
+        # 测量假象来源）。快照带 pool/resource/reading_at，
+        # 消费端凭池别判读；戳本身只带归因两行，不带池级字段。
         _m = (d.get("readings") or {}).get("member|core") or {}
         snap = {"buckets": dict(d.get("buckets") or {}),
                 "pending": dict(d.get("pending") or {}),
-                "reset": _m.get("reset", d.get("reset")),
+                "pool": "member" if _m else None,
+                "resource": "core" if _m else None,
+                "reading_at": _m.get("at"),
+                "reset": _m.get("reset"),
                 "cum_member": (int(d["cum_member"])
                                if d.get("cum_member") is not None
                                else None)}
-        return (dict(sorted(delta.items())),
-                _m.get("used", d.get("last_used")),
-                _m.get("remaining", d.get("last_remaining")), snap)
+        return (dict(sorted(delta.items())), _m.get("used"),
+                _m.get("remaining"), snap)
 
 
 def commit_stamp_delta(snap):
