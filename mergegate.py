@@ -293,3 +293,57 @@ def merge_via_api(me, norm, repo, num, pr, head, trace,
         rc = apply_sync(me, norm, repo, pr.get("base_ref"),
                         sync, expect=expect, num=num) or rc
     return rc
+
+
+def board_gate(me, repo, pr, board, chain):
+    """板行/登记面派生门执行面：登记面现读＋判据单点
+    rules.mergeboard.merge_board_gate。返回 (gate, chain,
+    chain_missing)：派生大件时 chain.big 升 True（痕迹
+    不自报 no）；维护人型且门齐时 verdict 链合入者位置
+    规则让位登记面（维护人常为第三名 approver）。登记面
+    读不到记 None 交判据 fail-closed。"""
+    from rules import mergeboard
+    regs = {}
+    for d in mergeboard.foundation_dirs(
+            pr.get("changed_files", [])) or []:
+        who = None
+        try:
+            st, data = transport.call_api(
+                "GET", repo,
+                f"contents/{quote(d + '/README.md', safe='/')}"
+                f"?ref={quote(pr.get('base_ref') or '', safe='')}")
+            if st == 200 and isinstance(data, dict) \
+                    and data.get("content"):
+                import base64
+                who = mergeboard.maintainer_from_registration(
+                    base64.b64decode(data["content"]).decode(
+                        "utf-8", "replace"))
+        except Exception:
+            who = None
+        regs[d] = who
+    gate = mergeboard.merge_board_gate(
+        pr, board, merger=me, registrations=regs,
+        approvers=chain["approvers"])
+    missing = list(chain["missing"])
+    if gate["derived_big"] and chain["big"] is False:
+        chain = dict(chain, big=True, need=2,
+                     big_reason="板行派生大件（复核行/维护人型"
+                                "/板面未知）")
+        # chain 缺环按一般件算过，升大件后双审规则随之
+        # 生效（维护人型让位登记面，见下）；复核 done
+        # 后推新头单审不得合入。
+        if not gate["maintainer_type"]:
+            approvers = chain["approvers"]
+            if len(approvers) < 2:
+                missing.append(
+                    "缺第二审 approve（板行派生大件须双人，"
+                    "当前头适格 approver："
+                    f"{'、'.join(approvers) or '无'}）")
+            elif me != approvers[1]:
+                missing.append(
+                    f"大件合入者须为第二审者 {approvers[1]}，"
+                    f"不是 {me}")
+    if gate["ok"] and gate["maintainer_type"]:
+        missing = [m for m in missing if not m.startswith(
+            ("大件合入者须为第二审者", "合入者须为审查者"))]
+    return gate, chain, missing

@@ -27,6 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "clerk"))
 import derive as D  # noqa: E402
+from rules import mergeboard as MB  # noqa: E402
 import gh  # noqa: E402
 import reconciler as CA  # noqa: E402
 from reconciler import entry as CR  # noqa: E402
@@ -918,7 +919,9 @@ class AuditTest(unittest.TestCase):
 
 class TeamMergeTest(unittest.TestCase):
     def run_merge(self, fact, me="bai1", snapshot="fact",
-                  live="fact", live_calls=None, **kw):
+                  live="fact", live_calls=None, board=None,
+                  reg_text=None, ref="ops#512",
+                  board_unknown=False, **kw):
         calls = []
         snap = (fact, "") if snapshot == "fact" else snapshot
 
@@ -935,6 +938,11 @@ class TeamMergeTest(unittest.TestCase):
         def fake_api(method, repo, path, body=None):
             calls.append((method, path, body))
             if path.startswith("contents/"):
+                if reg_text is not None and "README" in path:
+                    import base64
+                    return 200, {"sha": "readme1", "content":
+                                 base64.b64encode(
+                                     reg_text.encode()).decode()}
                 return 200, {"sha": "oldblob1"}
             if path == "git/ref/heads/main":
                 return 200, {"object": {"sha": "base1111"}}
@@ -969,8 +977,12 @@ class TeamMergeTest(unittest.TestCase):
                 mock.patch.object(team, "_merge_live_facts",
                                   side_effect=fake_live), \
                 mock.patch.object(team.transport, "call_api",
-                                  side_effect=fake_api):
-            rc = team.cmd_merge(me, "ops#512", **kw)
+                                  side_effect=fake_api), \
+                mock.patch.object(
+                    team, "BEGIN_INFO",
+                    {"rows_at_begin": board or [],
+                     "board_unknown": board_unknown}):
+            rc = team.cmd_merge(me, ref, **kw)
         return rc, calls
 
     def test_claim_merge_ready_pass_identity_rows(self):
@@ -1451,6 +1463,189 @@ class ArchivedLiveEntryTest(unittest.TestCase):
                 if want:
                     self.assertIn("ops#513", hits[0])
 
+
+
+class MergeBoardGateTest(unittest.TestCase):
+    """板行 6095（6094 裁定，sw#11 形态）：待复核未终局与
+    维护人型合入由板行/登记面派生拦截，不认 big 自报。"""
+
+    def sw_fact(self, **kw):
+        base = dict(repo="by940528-sudo/sword-world-2-5",
+                    number=11, author="bai9", head_pusher="bai9",
+                    base_ref="sw25-convert-v1",
+                    changed_files=[
+                        "sw25/foundation/app-data-model-mapping.md"],
+                    verdicts=[v("approve", "bai10")])
+        base.update(kw)
+        return pr(**base)
+
+    def board(self, second_state="doing"):
+        return [
+            {"id": 6084, "owner": "bai10", "state": "done",
+             "ref": "sw#11", "kind": "review",
+             "title": "[审] sw#11 mapping v1.1"},
+            {"id": 6088, "owner": "bai13", "state": second_state,
+             "ref": "ops#798", "kind": "review",
+             "title": "[复核] sw#11 mapping v1.1（复核通过后"
+                      "维护人合入同步 manifest/CHANGELOG）"},
+        ]
+
+    REG = ("# foundation\n\n- 维护人：bai2（地基期维护人 "
+           "bai11，移交留痕）\n- 提案路径：审查者：bai11"
+           "（维护人）\n")
+
+    def test_registration_parse_ignores_template(self):
+        self.assertEqual(
+            MB.maintainer_from_registration(self.REG), "bai2")
+        self.assertIsNone(MB.maintainer_from_registration(
+            "审查者：bai11（维护人）"))
+
+    def test_sw11_shape_blocked_both_gates(self):
+        # 合入时点形态：一审 bai10 approve、复核 6088 未
+        # 终局、登记维护人 bai2、合入者 bai10 自报一般件。
+        gate = MB.merge_board_gate(
+            self.sw_fact(), self.board(), merger="bai10",
+            registrations={"sw25/foundation": "bai2"},
+            approvers=["bai10"])
+        self.assertFalse(gate["ok"])
+        self.assertTrue(gate["derived_big"])
+        self.assertTrue(gate["maintainer_type"])
+        self.assertEqual(gate["pending_second"], [6088])
+        self.assertTrue(any("6088" in m and "未终局" in m
+                            for m in gate["missing"]))
+        self.assertTrue(any("登记维护人 bai2" in m
+                            for m in gate["missing"]))
+
+    def test_maintainer_after_second_done_passes(self):
+        gate = MB.merge_board_gate(
+            self.sw_fact(), self.board(second_state="done"),
+            merger="bai2",
+            registrations={"sw25/foundation": "bai2"},
+            approvers=["bai10", "bai13", "bai2"])
+        self.assertTrue(gate["ok"], gate["missing"])
+
+    def test_maintainer_without_own_verdict_blocked(self):
+        gate = MB.merge_board_gate(
+            self.sw_fact(), self.board(second_state="done"),
+            merger="bai2",
+            registrations={"sw25/foundation": "bai2"},
+            approvers=["bai10", "bai13"])
+        self.assertFalse(gate["ok"])
+        self.assertTrue(any("维护人 bai2" in m
+                            for m in gate["missing"]))
+
+    def test_registration_unknown_fail_closed(self):
+        gate = MB.merge_board_gate(
+            self.sw_fact(), self.board(second_state="done"),
+            merger="bai2",
+            registrations={"sw25/foundation": None},
+            approvers=["bai10", "bai2"])
+        self.assertFalse(gate["ok"])
+        self.assertTrue(any("登记面" in m
+                            for m in gate["missing"]))
+
+    def test_pending_second_blocks_general_pr(self):
+        # 非 foundation 一般件：同 PR 复核行未终局同样拦，
+        # 不靠改动面判 big。
+        fact = pr(changed_files=["team"], author="bai1",
+                  head_pusher="bai1",
+                  verdicts=[v("approve", "bai2")])
+        board = [{"id": 7001, "owner": "bai3", "state": "ready",
+                  "ref": "ops#512", "kind": "review",
+                  "title": "[复核] ops#512"}]
+        gate = MB.merge_board_gate(
+            fact, board, merger="bai2", registrations={},
+            approvers=["bai2"])
+        self.assertFalse(gate["ok"])
+        self.assertFalse(gate["maintainer_type"])
+        board[0]["state"] = "done"
+        gate = MB.merge_board_gate(
+            fact, board, merger="bai2", registrations={},
+            approvers=["bai2"])
+        self.assertTrue(gate["ok"], gate["missing"])
+
+    def test_cmd_merge_sw11_shape_no_merge_api(self):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc, calls = TeamMergeTest().run_merge(
+                self.sw_fact(), me="bai10", board=self.board(),
+                reg_text=self.REG, ref="sw#11")
+        self.assertEqual(rc, 1)
+        self.assertFalse(any(c[0] == "PUT" for c in calls))
+        out = buf.getvalue()
+        self.assertIn("6088", out)
+        self.assertIn("登记维护人 bai2", out)
+
+    def test_board_unknown_fail_closed(self):
+        # 板面未知（None）≠板面为空：派生门报缺环，
+        # 一般件待复核拦截不被空板静默绕过。
+        fact = pr(changed_files=["team"], author="bai1",
+                  head_pusher="bai1",
+                  verdicts=[v("approve", "bai2")])
+        gate = MB.merge_board_gate(
+            fact, None, merger="bai2", registrations={},
+            approvers=["bai2"])
+        self.assertFalse(gate["ok"])
+        self.assertTrue(gate["derived_big"])
+        self.assertTrue(any("板面未知" in m
+                            for m in gate["missing"]))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc, calls = TeamMergeTest().run_merge(
+                fact, me="bai2", board_unknown=True)
+        self.assertEqual(rc, 1)
+        self.assertFalse(any(c[0] == "PUT" for c in calls))
+        self.assertIn("板面未知", buf.getvalue())
+
+    def test_second_done_still_derived_big(self):
+        # 复核行 done 后 derived_big 不回落：trace
+        # big=yes，新头仅一审 approve 不得合入，双审
+        # 齐且合入者为第二审者才放行。
+        board = [{"id": 7001, "owner": "bai3",
+                  "state": "done", "ref": "ops#512",
+                  "kind": "review",
+                  "title": "[复核] ops#512"}]
+        fact = pr(changed_files=["team"], author="bai1",
+                  head_pusher="bai1",
+                  verdicts=[v("approve", "bai2")])
+        gate = MB.merge_board_gate(
+            fact, board, merger="bai2", registrations={},
+            approvers=["bai2"])
+        self.assertTrue(gate["ok"], gate["missing"])
+        self.assertTrue(gate["derived_big"])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc, calls = TeamMergeTest().run_merge(
+                fact, me="bai2", board=board)
+        self.assertEqual(rc, 1)
+        self.assertFalse(any(c[0] == "PUT" for c in calls))
+        self.assertIn("缺第二审", buf.getvalue())
+        fact2 = pr(changed_files=["team"], author="bai1",
+                   head_pusher="bai1",
+                   verdicts=[v("approve", "bai2", at=OLD),
+                             v("approve", "bai3",
+                               at=OLD + 60)])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc, calls = TeamMergeTest().run_merge(
+                fact2, me="bai3", board=board, dry_run=True)
+        self.assertEqual(rc, 0, buf.getvalue())
+        self.assertIn("big=yes", buf.getvalue())
+
+    def test_cmd_merge_maintainer_passes_big_trace(self):
+        fact = self.sw_fact(verdicts=[
+            v("approve", "bai10", at=OLD),
+            v("approve", "bai13", at=OLD + 60),
+            v("approve", "bai2", at=OLD + 120)])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc, calls = TeamMergeTest().run_merge(
+                fact, me="bai2",
+                board=self.board(second_state="done"),
+                reg_text=self.REG, ref="sw#11", dry_run=True)
+        self.assertEqual(rc, 0, buf.getvalue())
+        self.assertIn("big=yes", buf.getvalue())
+        self.assertFalse(any(c[0] == "PUT" for c in calls))
 
 if __name__ == "__main__":
     unittest.main()

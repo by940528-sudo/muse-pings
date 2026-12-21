@@ -33,6 +33,7 @@ SINGLE_POINTS = {
     "close_rule": "rules/close.py",          # 关单单函数（待关判据/work 阻断/PR 维度同源，ops#639）
     "review_excluded": "derive.py",          # 评审涉事排除名单
     "merge_row_excluded": "derive.py",       # 派生 excluded 并入行 meta 名单
+    "merge_board_gate": "rules/mergeboard.py",  # 合入板行/登记面派生门
     "presentation_allows": "teamlib.py",     # 定向呈现范围
     "confirm_review_block": "teamlib.py",    # 确认复核身份约束
     "claimable_pool": "teamlib.py",          # 池可认领判据（R6 归位）

@@ -67,7 +67,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next �
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v118" # v118＝next 全文简报 qn 单点算；沿革在 git 历史
+TEAM_VER = "v119" # v119＝merge 板行/登记面派生门；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -1071,10 +1071,10 @@ def begin(me):
         rows_all, stamps_all, _, meta = read_state()
         prev = meta.get(me, {})
         prev_epoch = stamps_all.get(me)
-        BEGIN_INFO["rows_at_begin"] = rows_all
+        BEGIN_INFO.update(rows_at_begin=rows_all, board_unknown=bool(LAST_BAD_FILES))  # 坏行排除＝板面未知
         BEGIN_INFO["stamp_meta"] = meta
     except Exception:
-        prev, prev_epoch = {}, None
+        BEGIN_INFO["board_unknown"] = True; prev, prev_epoch = {}, None
     used = prev.get("used_pct") or "unknown"
     quota = prev.get("quota_rem") or "unknown"
     reset = prev.get("reset_at") or "unknown"
@@ -3064,15 +3064,11 @@ def _merge_live_facts(norm, id_rows):
 
 def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
               sync_files=None):
-    """合入正门：唯一合规合入路径。先以 world 快照事实机械核
-    当前头 verdict 链（derive.verdict_chain 唯一判据）；快照未
-    收录/滞后无法证明链齐时，有界改走 API 现读同一判据加就绪
-    判读（checks/冲突/draft），证据齐才放行、不齐 fail-closed
-    并明示缺环。合入带 merge-trace 痕迹供对账，合入后删源分支
-    读回。--dry-run 只核不合。用户直达豁免仍走正门：
-    --exempt user-direct --basis <指派留痕指针>，链缺环不拦、
-    痕迹标注豁免与依据；缺指针/类型未知当场拒绝。维护人型
-    合入可带 --sync-file 附带登记文件同步提交（mergegate）。"""
+    """合入正门：唯一合规合入路径。world 快照核 verdict 链
+    （derive.verdict_chain）＋板行/登记面派生门
+    （mergegate.board_gate）；快照未齐有界 API 现读，不齐
+    fail-closed。--dry-run 只核不合；豁免 --exempt user-direct
+    --basis <指针>；维护人型可带 --sync-file。"""
     if teamlib.parse_ref(ref or "") is None:
         raise BusinessError(f"merge ref 不可解析：{ref!r}"
                             "（须如 ops#512）")
@@ -3129,7 +3125,11 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
                if pr.get("merged_at") else "")
             + "，拒绝合入")
     head = pr.get("head_sha") or ""
+    gate, chain, chain_missing = mergegate.board_gate(
+        me, repo, pr, None if BEGIN_INFO.get("board_unknown") or "rows_at_begin" not in BEGIN_INFO else BEGIN_INFO["rows_at_begin"], chain)  # 板行派生门；板面未知传 None
     if exempt:
+        if gate["missing"]:
+            print("板行派生门缺环（豁免下不拦，留痕）：" + "；".join(gate["missing"]))
         trace = derive_mod.merge_trace_line(
             pr, me, chain, exempt=exempt, basis=basis)
         print(f"用户直达豁免合入 {norm}（当前头 {head[:8]}，"
@@ -3142,11 +3142,11 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
         return mergegate.merge_via_api(
             me, norm, repo, num, pr, head, trace, BusinessError,
             exempt=True, sync=sync)
-    if not chain["ok"]:
+    if chain_missing or gate["missing"]:
         print(f"拒绝合入 {norm}（当前头 {head[:8]}，"
               f"{'大件' if chain['big'] else '一般件'}"
               f"{'：' + chain['big_reason'] if chain['big_reason'] else ''}）：")
-        for m in chain["missing"]:
+        for m in chain_missing + gate["missing"]:
             print(f"  - {m}")
         if chain.get("machine_line_valid") is False:
             print("处置顺序：①执行人按模板补 PR 正文首部机读行"
