@@ -782,6 +782,50 @@ class AttributionLoopTest(unittest.TestCase):
         self.assertEqual(meta["recurrence_of"], str(row["id"]))
         self.assertEqual(meta["prev_gap_category"], "external_blocked")
 
+    def test_batch_same_ref_same_round_merges_into_first(self):
+        # 板行 6504 实证：批量拆分同批静默，同一轮次同签名
+        # 同 ref 九行落九张归因行、二代再九张。修后同批并入
+        # 首行计数且 next 披露清单；异 ref 同轮、跨轮未归因
+        # 仍照常落行（同类不可知取舍只收窄到同批同源）。
+        def row_finding(rid, ref="ops#801"):
+            return {"category": "stale_unblocked", "row_id": rid,
+                    "owner": "pool", "ref": ref,
+                    "waiting_on": f"#{rid} 超 1.5 小时未动",
+                    "since": NOW - 2 * 3600, "action": "归因"}
+        acts = patrol.apply_stale_row_rows(
+            self.board, [], self._payload(
+                [row_finding(6304), row_finding(6309),
+                 row_finding(6310), row_finding(7000, "ops#999")]),
+            NOW)
+        self.assertEqual([a["action"] for a in acts],
+                         ["added", "merged", "merged", "added"])
+        rows = self._rows()
+        self.assertEqual(len(rows), 2)
+        host = [r for r in rows if r["ref"] == "ops#801"][0]
+        meta = teamlib.parse_meta(host["meta"])
+        self.assertEqual(meta["hit_count"], "3")
+        self.assertEqual(meta["merged_keys"], "6309,6310")
+        self.assertIn("同类并入命中[6309,6310]", host["next"])
+        self.assertIn("异类拆行", host["next"])
+        # 下一轮同 ref 新命中、宿主仍未归因：照常落新行
+        acts = patrol.apply_stale_row_rows(
+            self.board, [], self._payload(
+                [row_finding(6304), row_finding(6314)]),
+            NOW + 900)
+        self.assertIn("added", [a["action"] for a in acts])
+        self.assertEqual(len(self._rows()), 3)
+        # 同批重复检出不重复计数、next 后缀不叠加
+        acts = patrol.apply_stale_row_rows(
+            self.board, [], self._payload(
+                [row_finding(6304), row_finding(6309)]), NOW + 1800)
+        self.assertNotIn("added", [a["action"] for a in acts])
+        self.assertEqual(len(self._rows()), 3)
+        host = [r for r in self._rows()
+                if r["id"] == host["id"]][0]
+        self.assertEqual(
+            teamlib.parse_meta(host["meta"])["hit_count"], "3")
+        self.assertEqual(host["next"].count("同类并入命中"), 1)
+
     def test_inbox_attribution_counts_rendered(self):
         payload = self._payload(
             [self._finding("ops#900", NOW - 5 * 3600)])
