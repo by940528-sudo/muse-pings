@@ -473,16 +473,12 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         prev_stamp = teamlib.parse_stamp(prev_text) if prev_text else None
         # REST 打点增量随心跳捎带（原 team next 写戳捎带，板行 2705
         # 随唯一写戳路径迁移）：peek 不销账，写成后才 commit。
-        rest_snap = None
-        rest_lines = []
+        rest_snap, rest_lines = None, []
         try:
             from gh import transport as _transport
-            _delta, _used, _rem, rest_snap = \
-                _transport.peek_stamp_delta()
-            rest_lines = teamlib.rest_stamp_lines(
-                _delta, _used, _rem,
-                rest_reset=(rest_snap or {}).get("reset"),
-                rest_cum=(rest_snap or {}).get("cum_member"))
+            _delta, _used, _rem, rest_snap = _transport.peek_stamp_delta()
+            rest_lines = teamlib.rest_stamp_lines(_delta, _used, _rem, rest_reset=(rest_snap or {}).get("reset"),
+                                                  rest_cum=(rest_snap or {}).get("cum_member"))
         except Exception:
             rest_snap = None
         known_sha = _heartbeat_pre_read(member, report, transport)

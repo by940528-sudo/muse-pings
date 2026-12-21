@@ -424,7 +424,7 @@ def record_response(method, url, headers, auth_label=None,
                 d["reset"] = reset
             d["buckets"][bucket] = d["buckets"].get(bucket, 0) + 1
             if pool == "member":
-                # 成员池本机累计（ops#796）：只增不减、窗滚动不清，
+                # 成员池本机累计：只增不减、窗滚动不清，
                 # 随戳 rest_cum 上报，采集漏读中间戳可差分补回。
                 d["cum_member"] = int(d.get("cum_member") or 0) + 1
             if resource == "core" and used is not None:
@@ -488,7 +488,7 @@ def peek_stamp_delta():
         # 戳的 rest_used 只报 member|core 包络（ops#679）：本机
         # 零星 clerk-pat 支出不许把成员池读数顶掉；无 member
         # 读数时回退旧字段（旧账本兼容）。reset/cum 随销账
-        # 快照捎带（ops#796），不改四元组返回契约。
+        # 快照捎带，不改四元组返回契约。
         _m = (d.get("readings") or {}).get("member|core") or {}
         snap = {"buckets": dict(d.get("buckets") or {}),
                 "pending": dict(d.get("pending") or {}),

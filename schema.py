@@ -467,9 +467,7 @@ _STAMP_KEYS = ("schema_ver", "used_pct", "quota_rem", "reset_at",
                "team_ver", "brief_ver", "brief_gap", "round_gap",
                # 能力位与 REST 打点（旧戳缺位＝未报）
                "board_read", "shell", "brief_ver_verified", "quota",
-               "doorbell_ver", "template_ver", "template_src",
-               "rest_delta", "rest_used", "rest_rem",
-               "rest_reset", "rest_cum")
+               "doorbell_ver", "template_ver", "template_src", "rest_delta", "rest_used", "rest_rem", "rest_reset", "rest_cum")
 
 def _stamp_int(v):
     try:
@@ -492,8 +490,7 @@ def parse_stamp(text):
            "board_read": None, "shell": None,
            "brief_ver_verified": None, "quota": None,
            "doorbell_ver": None, "template_ver": None, "template_src": None,
-           "rest_delta": None, "rest_used": None, "rest_rem": None,
-           "rest_reset": None, "rest_cum": None,
+           "rest_delta": None, "rest_used": None, "rest_rem": None, "rest_reset": None, "rest_cum": None,
            "raw": {}}
     for line in lines[1:]:
         if ":" not in line:
@@ -505,9 +502,7 @@ def parse_stamp(text):
         out["raw"][k] = v
         if k == "schema_ver":
             out[k] = max(0, _stamp_int(v) or 0)
-        elif k in ("used_pct", "quota_rem",
-                   "rest_used", "rest_rem",
-                   "rest_reset", "rest_cum"):
+        elif k in ("used_pct", "quota_rem", "rest_used", "rest_rem", "rest_reset", "rest_cum"):
             out[k] = _stamp_int(v)
         elif k == "rest_delta":
             out[k] = parse_rest_delta(v)
@@ -781,27 +776,14 @@ def parse_rest_delta(text):
         out[k] = out.get(k, 0) + int(v)
     return out
 
-def rest_stamp_lines(delta, last_used, last_remaining,
-                     rest_reset=None, rest_cum=None):
-    """REST 打点戳尾五行（顺序固定）：增量＋最近 used/remaining＋
-    该读数所属窗的 reset epoch＋成员池本机累计计数，取不到写
-    unknown 不省略（与三数同口径，缺行只属旧戳）。
-    rest_reset 是真重置证据（by940528-sudo/muse-ops#796）：
-    无它时成员样本只有 (ts, used)，定界只能靠形状判据，
-    ops#795 保守门后回落 <1000 的真重置一律不切界、池总量塌陷；
-    采集侧把 (epoch, rest_used, rest_reset) 作三元组喂
-    reconcile，reset 变新即切界。rest_cum 是成员池累计
-    （只增不减、窗滚动不清）：采集器轮询漏读中间戳时，
-    rest_delta 整段丢失，累计差分可补回总量。"""
+def rest_stamp_lines(delta, last_used, last_remaining, rest_reset=None, rest_cum=None):
+    """REST 打点戳尾五行（顺序固定）：增量＋最近 used/remaining＋该读数所属窗 reset epoch＋成员池本机累计
+    （只增不减、窗滚动不清），取不到写 unknown 不省略（缺行只属旧戳）；reset 供采集侧三元组定界，cum 差分补漏读。"""
     used = last_used if isinstance(last_used, int) else "unknown"
     rem = last_remaining if isinstance(last_remaining, int) else "unknown"
     reset = rest_reset if isinstance(rest_reset, int) else "unknown"
     cum = rest_cum if isinstance(rest_cum, int) else "unknown"
-    return [f"rest_delta: {format_rest_delta(delta)}",
-            f"rest_used: {used}",
-            f"rest_rem: {rem}",
-            f"rest_reset: {reset}",
-            f"rest_cum: {cum}"]
+    return [f"rest_delta: {format_rest_delta(delta)}", f"rest_used: {used}", f"rest_rem: {rem}", f"rest_reset: {reset}", f"rest_cum: {cum}"]
 
 # ---------- 文本事实解析（R4 下沉） ---------- 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
 # 查询面（gh.entity）与 world 增量共用同一实现，不再经 reconciler 入口上行加载。判据（是否据此落行/关单）仍在判据层。

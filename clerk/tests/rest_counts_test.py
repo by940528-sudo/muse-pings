@@ -139,7 +139,7 @@ class CountFileTest(unittest.TestCase):
         self.assertEqual(transport.peek_stamp_delta()[0], {})
 
     def test_peek_carries_reset_and_cum(self):
-        # ops#796：peek 快照捎带 reset/cum；cum 只增、窗滚动不清，
+        # peek 快照捎带 reset/cum；cum 只增、窗滚动不清，
         # clerk-pat 支出不进成员累计。
         transport.record_response(
             "GET", f"{API}/repos/by940528-sudo/muse-ops/issues/1",
@@ -286,7 +286,7 @@ class StampFormatTest(unittest.TestCase):
                          {"member|GET rate_limit@-": 2})
         self.assertEqual(st["rest_used"], 123)
         self.assertEqual(st["rest_rem"], 4877)
-        # ops#796：reset 真证据＋累计随戳，旧戳缺行＝None
+        # reset 真证据＋累计随戳，旧戳缺行＝None
         self.assertEqual(st["rest_reset"], 1797183600)
         self.assertEqual(st["rest_cum"], 4567)
         zero = teamlib.parse_stamp(
