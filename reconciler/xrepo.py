@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import sys
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -546,14 +547,45 @@ def reconcile_review_dedup(rows):
     return actions
 
 
+def _merge_audit_key(src):
+    """merge-audit 幂等键归一单点：仓段全名/短名/旧别名一律归一
+    稳定短名（仓改名不换键），非该形态或仓段不在注册表（含别名
+    表）者原样返回不猜。仓段可含连字符/点号，自右切号与头8。"""
+    s = src or ""
+    if not s.startswith("merge-audit-"):
+        return s
+    parts = s[len("merge-audit-"):].rsplit("-", 2)
+    if len(parts) != 3:
+        return s
+    token, number, head8 = parts
+    full = teamlib.repo_full_name(token)
+    if not full or not number.isdigit() \
+            or not re.fullmatch(r"[0-9a-fA-F]{8}", head8):
+        return s
+    return (f"merge-audit-{teamlib.REPO_SHORT[full]}"
+            f"-{int(number)}-{head8.lower()}")
+
+
+def _merge_audit_known_keys(rows, ev):
+    """已落 merge-audit 键集：活板任一状态（含 done 未归档）＋
+    归档 src＋归档行三面并集归一；归档两面同源双载，任一载入
+    路径缺席另一面兜底。"""
+    keys = {_merge_audit_key(r.get("src")) for r in rows}
+    keys.update(_merge_audit_key(s)
+                for s in ev.get("archived_srcs") or [])
+    keys.update(_merge_audit_key(r.get("src"))
+                for r in ev.get("archived_rows") or [])
+    return keys
+
+
 def reconcile_merged_verdict_audit(repo, data, rows, ev):
     """已合入 PR verdict 链对账（板行 3554 裁定旁门/板行 3555）：
     全队共用账号，merge 接口无法对个人封死，team merge 正门可
     被绕过——文员对裁定后合入的 PR 机械核合入头 verdict 链
     （derive.verdict_chain 唯一判据）与 merge-trace 痕迹，违规
     （链不齐/无痕迹/痕迹与链不符/豁免缺依据指针）自动落
-    decide 行进池请非当事人裁。幂等：src=merge-audit-<仓>-<号>-<头8>，同 src 行任一
-    状态在板或已归档即不重落。证据不全（评论/头/文件清单读不
+    decide 行进池请非当事人裁。幂等：src=merge-audit-<仓短名>-<号>-<头8>，同 PR
+    同头已有行任一状态（含 done 未归档/归档）即不重落，存量全名/旧别名仓段归一短名同判。证据不全（评论/头/文件清单读不
     到、merge commit message 读不到、verdict 时刻读不到）只
     noop 披露不判违规；verdict 只计合入时刻（merged_at）及
     之前者，合入后补发不补齐缺环、也不误判合规合入（板行
@@ -564,15 +596,14 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
     # 身份反查面＝活板＋归档行并集（板行 4682）：审查行合入后
     # 归档，对账天然在归档后跑，只传活板必误判无署名 verdict。
     id_rows = teamlib.identity_rows(rows, ev.get("archived_rows"))
-    known_srcs = {r.get("src") for r in rows}
-    known_srcs.update(ev.get("archived_srcs") or [])
+    known_srcs = _merge_audit_known_keys(rows, ev)
     for pr in data.get("merged_prs") or []:
         merged_epoch = _derive.parse_time(pr.get("merged_at")) or 0
         if merged_epoch < _derive.MERGE_AUDIT_EPOCH:
             continue
         n = pr.get("number")
         head = pr.get("head_sha") or ""
-        src = f"merge-audit-{repo}-{n}-{head[:8]}"
+        src = _merge_audit_key(f"merge-audit-{repo}-{n}-{head[:8]}")
         if src in known_srcs:
             continue
         ref = teamlib.make_ref(repo, n)
@@ -734,4 +765,5 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
             meta=teamlib.fmt_meta({
                 "parties": ",".join(parties), "no_default": "1",
                 "author": fact["author"]})))
+        known_srcs.add(src)  # 同轮快照重现同 PR 同头亦零重落
     return actions

@@ -645,6 +645,46 @@ class AuditTest(unittest.TestCase):
         pre = merged_pr(merged_at="2026-12-15T14:11:41Z")
         self.assertEqual(self.audit(pre), [])
 
+    def test_idempotent_across_repo_rename_alias(self):
+        # 板行 5988 本件形态：5930 落行时仓名 sw-2.5.1（src
+        # merge-audit-sw-2.5.1-4-af87163a），已裁 done 未归档；
+        # 注册表对齐改名 sword-world-2-5（板行 5935）后事件轮/
+        # 全量扫描同 PR 同头重扫，旧精确串比对失效致 5983 重落。
+        # 仓段全名/短名/旧别名归一短名同键：done 未归档、归档
+        # src、归档行三面任一在册零重落。
+        head = "af87163aeee1cdd1ed415b0b8cc13271c7610abd"
+        item = merged_pr(number=4, head_sha=head,
+                         merged_at="2026-12-20T22:33:57Z")
+        for old_src in ("merge-audit-sw-2.5.1-4-af87163a",
+                        "merge-audit-sword-world-2-5-4-af87163a",
+                        "merge-audit-sw-4-af87163a"):
+            done_row = [{"id": 5930, "owner": "bai4",
+                         "state": "done", "src": old_src,
+                         "kind": "decide", "ref": "sw#4",
+                         "title": "已裁"}]
+            self.assertEqual(
+                self.audit(item, rows=done_row,
+                           repo="sword-world-2-5"), [], old_src)
+            self.assertEqual(
+                self.audit(item, ev={"archived_srcs": [old_src]},
+                           repo="sword-world-2-5"), [], old_src)
+            self.assertEqual(
+                self.audit(item, ev={"archived_rows": done_row},
+                           repo="sword-world-2-5"), [], old_src)
+        # 正例：真新违规（无既有行）仍落 decide，新 src 仓段用
+        # 稳定短名；异号/异头的旧行不误挡本件。
+        rows = [a for a in self.audit(item, repo="sword-world-2-5")
+                if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["row"]["src"],
+                         "merge-audit-sw-4-af87163a")
+        for other in ("merge-audit-sw-2.5.1-5-af87163a",
+                      "merge-audit-sw-2.5.1-4-00000000"):
+            rows = [a for a in self.audit(
+                item, ev={"archived_srcs": [other]},
+                repo="sword-world-2-5") if a.get("row")]
+            self.assertEqual(len(rows), 1, other)
+
 
     def pings257_item(self, comments, trace_approvers="bai3",
                       head_commit="[bai11] 返工推头"):
