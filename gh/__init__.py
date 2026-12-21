@@ -26,7 +26,8 @@ from .transport import (call, call_api, call_graphql, call_root,
                         commit_stamp_delta, delete_contents, download,
                         ensure_ledger_file, get_sha, last_rate_signal,
                         last_response_remaining, ledger_file,
-                        peek_stamp_delta, put_contents, record_response,
+                        peek_stamp_delta, probe_core_reading, put_contents,
+                        record_response, single_doc_readings,
                         request_raw, response_message, route_bucket,
                         set_thread_auth, snapshot_counts)
 from .xrepo import PER_PAGE, XREPO_REPOS, XRepoSource
@@ -46,7 +47,8 @@ __all__ = [
     "commit_stamp_delta", "delete_contents", "download",
     "ensure_ledger_file", "get_sha", "last_rate_signal",
     "last_response_remaining", "ledger_file", "peek_stamp_delta",
-    "put_contents", "record_response", "request_raw",
+    "probe_core_reading", "put_contents", "record_response",
+    "request_raw", "single_doc_readings",
     "response_message", "route_bucket", "set_thread_auth",
     "snapshot_counts", "OWNER", "PER_PAGE", "XREPO_REPOS", "XRepoSource",
 ]

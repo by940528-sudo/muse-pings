@@ -242,20 +242,27 @@ def ci_files(facts, now):
 
 
 def _rest_counts_doc(snapshot, now):
-    """worldbuild REST 打点发射文档（ops#437/679）：分桶＋按
-    池/resource 分开的 readings（带 reset/记录时刻、补 source
-    工作流），旧 last_used 无池别无 reset 只作兼容保留。"""
+    """worldbuild REST 打点发射文档（ops#437/679/807）：分桶
+    计数照发；readings 只认 worldbuild 以 clerk-pat 凭据直读
+    /rate_limit 后经 single_doc_readings 校验的 doc_readings
+    单条，last_* 同源。快照包络 rb["readings"] 混有同池不同
+    端点族子桶与 graphql，禁止入档（ops#807 假曲线根因）；
+    无 doc_readings 时 readings 为空、last_* 为 None，不回退
+    包络或无池别裸标量。"""
     rb = snapshot.get("rest_buckets") or {}
+    readings = [dict(r) for r in (rb.get("doc_readings") or [])][:1]
+    only = readings[0] if readings else {}
     return {"generated_at": now, "source": "worldbuild",
             "rest": snapshot.get("rest"),
             "buckets": rb.get("buckets"), "total": rb.get("total"),
-            "last_used": rb.get("last_used"),
-            "last_remaining": rb.get("last_remaining"),
-            "last_reset": rb.get("last_reset"),
+            "pool": "clerk-pat",
+            "last_used": only.get("used"),
+            "last_remaining": only.get("remaining"),
+            "last_reset": only.get("reset"),
             "interval_start": rb.get("interval_start"),
             "interval_end": rb.get("interval_end"),
-            "readings": [dict(r, source="worldbuild")
-                         for r in (rb.get("readings") or [])]}
+            "readings": readings,
+            "readings_probe": rb.get("readings_probe") or "missing"}
 
 
 def build_world(snapshot, now, prev_state=None, latency_samples=None,

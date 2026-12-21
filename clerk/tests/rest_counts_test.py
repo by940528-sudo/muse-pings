@@ -309,8 +309,17 @@ class WorldbuildCountsTest(unittest.TestCase):
                 "content_hash": "abc123", "watermarks": {},
                 "degraded": [], "rest": {"total": 6},
                 "rest_buckets": {"buckets": {"clerk-pat|GET issues/{n}@muse-ops": 4},
-                                 "total": 4, "last_used": 200,
-                                 "last_remaining": 4800},
+                                 "total": 4,
+                                 "doc_readings": [{
+                                     "pool": "clerk-pat",
+                                     "resource": "core", "used": 200,
+                                     "remaining": 4800,
+                                     "reset": 1797113600,
+                                     "limit": 5000,
+                                     "at": 1797110000,
+                                     "source": "worldbuild",
+                                     "channel": "rate_limit"}],
+                                 "readings_probe": "ok"},
                 "facts": {"prs": [], "issues": [], "branches": []},
                 "board": [], "heartbeats": {}}
         files, _, digest = inbox.build_world(snap, 1797110000)
@@ -319,9 +328,7 @@ class WorldbuildCountsTest(unittest.TestCase):
         self.assertEqual(doc["total"], 4)
         self.assertEqual(doc["last_used"], 200)
         self.assertTrue(worldbuild._is_managed("metrics/rest-counts.json"))
-        snap2 = dict(snap, rest_buckets={"buckets": {}, "total": 0,
-                                         "last_used": 201,
-                                         "last_remaining": 4799})
+        snap2 = dict(snap, rest_buckets={"buckets": {}, "total": 0})
         _, _, digest2 = inbox.build_world(snap2, 1797110060)
         self.assertEqual(digest, digest2)  # 计数变化不单独触发发布
 
@@ -566,6 +573,139 @@ class PoolReadingsTest(unittest.TestCase):
         self.assertIsNone(rem)
         self.assertIsNone(snap["reset"])
         self.assertIsNone(snap["pool"])
+
+class SingleBucketDocTest(unittest.TestCase):
+    """ops#807 机检门：机器文档 readings 只许单池单 resource
+    单通道单条（rate_limit 直读），快照包络混桶永不入档；
+    无探针发空，不回退。覆盖 clerk/worldbuild 两发射端。"""
+
+    def _probe(self, source, used=906):
+        return {"pool": "clerk-pat", "resource": "core",
+                "used": used, "remaining": 5000 - used,
+                "reset": 1797693328, "limit": 5000,
+                "at": 1797691291, "source": source,
+                "channel": "rate_limit"}
+
+    def _mixed_envelope(self):
+        # 单据样例形态：同 pool 两条不同 used/reset（端点族
+        # 子桶）＋跨池 actions＋graphql，四桶混在包络里。
+        return [
+            {"pool": "clerk-pat", "resource": "core", "used": 906,
+             "remaining": 4094, "reset": 1797693328, "limit": 5000,
+             "at": 1797691291},
+            {"pool": "clerk-pat", "resource": "core", "used": 66,
+             "remaining": 4934, "reset": 1797694039, "limit": 5000,
+             "at": 1797691276},
+            {"pool": "actions-token", "resource": "core",
+             "used": 2, "remaining": 4998, "reset": 1797694891,
+             "limit": 5000, "at": 1797691290},
+            {"pool": "clerk-pat", "resource": "graphql",
+             "used": 26, "remaining": 4974, "reset": 1797694256,
+             "limit": 5000, "at": 1797691289}]
+
+    def test_single_doc_readings_gate(self):
+        ok, status = transport.single_doc_readings(
+            self._probe("clerk"), "clerk-pat", "clerk")
+        self.assertEqual((len(ok), status), (1, "ok"))
+        for bad in (None, {}, dict(self._probe("clerk"),
+                                   pool="actions-token"),
+                    dict(self._probe("clerk"), resource="graphql"),
+                    dict(self._probe("clerk"), channel="response"),
+                    dict(self._probe("worldbuild"))):
+            rows, status = transport.single_doc_readings(
+                bad, "clerk-pat", "clerk")
+            self.assertEqual(rows, [])
+            self.assertIn(status, ("missing", "rejected"))
+
+    def test_probe_parses_rate_limit_core_only(self):
+        body = json.dumps({"resources": {
+            "core": {"used": 906, "remaining": 4094,
+                     "reset": 1797693328, "limit": 5000},
+            "graphql": {"used": 26, "remaining": 4974,
+                        "reset": 1797694256, "limit": 5000}}})
+        with mock.patch.object(
+                transport, "request_raw",
+                return_value=(200, {}, body.encode())) as req:
+            row = transport.probe_core_reading(
+                "clerk-pat", "clerk", auth="env:CLERK_GH_TOKEN",
+                auth_label="clerk-pat")
+        self.assertEqual(req.call_args[0][:2],
+                         ("GET", "/rate_limit"))
+        self.assertEqual((row["pool"], row["resource"],
+                          row["used"], row["reset"],
+                          row["channel"]),
+                         ("clerk-pat", "core", 906, 1797693328,
+                          "rate_limit"))
+        with mock.patch.object(transport, "request_raw",
+                               return_value=(403, {}, b"{}")):
+            self.assertIsNone(transport.probe_core_reading(
+                "clerk-pat", "clerk"))
+
+    def test_worldbuild_doc_never_emits_envelope(self):
+        snap = {"rest": {"total": 9},
+                "rest_buckets": {
+                    "buckets": {}, "total": 9,
+                    "last_used": 66, "last_remaining": 4934,
+                    "last_reset": 1797694039,
+                    "readings": self._mixed_envelope(),
+                    "doc_readings": [self._probe("worldbuild")],
+                    "readings_probe": "ok"}}
+        doc = inbox._rest_counts_doc(snap, 1797691300)
+        self.assertEqual(len(doc["readings"]), 1)
+        self.assertEqual(doc["readings"][0]["used"], 906)
+        self.assertEqual(doc["last_used"], 906)
+        self.assertEqual(doc["last_reset"], 1797693328)
+        # 无探针：空 readings＋裸标量 None，不回退包络
+        snap["rest_buckets"].pop("doc_readings")
+        snap["rest_buckets"]["readings_probe"] = "missing"
+        doc = inbox._rest_counts_doc(snap, 1797691300)
+        self.assertEqual(doc["readings"], [])
+        self.assertIsNone(doc["last_used"])
+        self.assertIsNone(doc["last_reset"])
+
+    def test_clerk_doc_never_emits_envelope(self):
+        from reconciler import common
+        snap = {"buckets": {}, "total": 9, "last_used": 66,
+                "last_remaining": 4934, "last_reset": 1797694039,
+                "graphql_total": 42, "interval_start": 1,
+                "interval_end": 2,
+                "readings": self._mixed_envelope()}
+        with tempfile.TemporaryDirectory() as root, \
+                mock.patch.dict(os.environ,
+                                {"CLERK_GH_TOKEN": "dummy"}), \
+                mock.patch.object(transport, "snapshot_counts",
+                                  return_value=snap), \
+                mock.patch.object(
+                    transport, "probe_core_reading",
+                    return_value=self._probe("clerk")) as probe:
+            doc = common.emit_rest_counts(
+                root, "issues", "live", 1797691300,
+                full_scan=False)
+        probe.assert_called_once_with(
+            "clerk-pat", "clerk", auth="env:CLERK_GH_TOKEN",
+            auth_label="clerk-pat")
+        self.assertEqual(len(doc["readings"]), 1)
+        self.assertEqual(
+            {(r["pool"], r["resource"], r["channel"])
+             for r in doc["readings"]},
+            {("clerk-pat", "core", "rate_limit")})
+        self.assertEqual(doc["last_used"], 906)
+        self.assertEqual(doc["readings_probe"], "ok")
+        # 探针失败：空 readings，不回退包络
+        with tempfile.TemporaryDirectory() as root, \
+                mock.patch.dict(os.environ,
+                                {"CLERK_GH_TOKEN": "dummy"}), \
+                mock.patch.object(transport, "snapshot_counts",
+                                  return_value=snap), \
+                mock.patch.object(transport, "probe_core_reading",
+                                  return_value=None):
+            doc = common.emit_rest_counts(
+                root, "issues", "live", 1797691300,
+                full_scan=False)
+        self.assertEqual(doc["readings"], [])
+        self.assertIsNone(doc["last_used"])
+        self.assertEqual(doc["readings_probe"], "missing")
+
 
 if __name__ == "__main__":
     unittest.main()

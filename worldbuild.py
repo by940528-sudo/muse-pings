@@ -293,8 +293,29 @@ def run_publish(root=".", branch="world", event_name="", event_path="",
     snapshot = worldio.assemble_snapshot(api, repo_root=root, prev=prev,
                                          now=now)
     if transport_mod is not None:
-        # 收口分桶计数（ops#437）：纯本地读进程内计数，零 REST。
+        # 文档读数单桶契约（ops#807）：先以 clerk-pat 凭据直读
+        # /rate_limit 作唯一 readings（不计 core 额度），再收口
+        # 分桶计数（ops#437，探针自身调用进分桶）。快照包络
+        # readings 混子桶/graphql，只留进程内，不入文档。
+        probe = None
+        if os.environ.get("CLERK_GH_TOKEN"):
+            probe = transport_mod.probe_core_reading(
+                "clerk-pat", "worldbuild",
+                auth="env:CLERK_GH_TOKEN", auth_label="clerk-pat")
+        doc_readings, probe_status = \
+            transport_mod.single_doc_readings(
+                probe, "clerk-pat", "worldbuild")
         snapshot["rest_buckets"] = transport_mod.snapshot_counts()
+        # 包络与无池别裸标量不随快照入档（world.json 同样是
+        # 档案面），只留已校验单读数与分桶计数。
+        snapshot["rest_buckets"].pop("readings", None)
+        only = doc_readings[0] if doc_readings else {}
+        snapshot["rest_buckets"]["last_used"] = only.get("used")
+        snapshot["rest_buckets"]["last_remaining"] = \
+            only.get("remaining")
+        snapshot["rest_buckets"]["last_reset"] = only.get("reset")
+        snapshot["rest_buckets"]["doc_readings"] = doc_readings
+        snapshot["rest_buckets"]["readings_probe"] = probe_status
     snapshot["degraded"] = degraded + list(snapshot.get("degraded") or [])
     event_at = inbox.event_time_from_payload(event_name, payload)
     if event_at is not None:
