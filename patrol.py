@@ -68,6 +68,7 @@ import subprocess
 import sys
 import time
 
+import boardactivity  # 创建时刻落痕单点
 import boardio  # 活板孤儿分支机器面读板/物化/提交
 import inbox as inbox_mod  # world 分支文件读（判据层）
 import store  # world 发布单点（ops#647）
@@ -423,6 +424,7 @@ def apply_board(board_dir, archive_rows, wake, h, now, inputs=None):
                "branch": "", "next": nxt,
                "wo": "ops#286"}
         teamlib.with_origin_meta(row)  # ops#591 落行带入
+        boardactivity.stamp_created(row, now)
         os.makedirs(board_dir, exist_ok=True)
         path = os.path.join(board_dir, f"{row['id']}.tsv")
         if os.path.exists(path):
@@ -720,6 +722,7 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
                "due": now + spec["due_sec"] if spec.get("due_sec") else 0,
                "branch": "", "next": nxt, "wo": wo}
         teamlib.with_origin_meta(row)  # ops#591 落行带入
+        boardactivity.stamp_created(row, now)
         os.makedirs(board_dir, exist_ok=True)
         path = os.path.join(board_dir, f"{row['id']}.tsv")
         if os.path.exists(path):

@@ -13,7 +13,9 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
+import boardactivity  # noqa: E402
 import reconciler as clerk_mod  # noqa: E402
+import teamlib  # noqa: E402
 
 T0 = clerk_mod.ORIGIN_CHECK_T0
 NOW = T0 + 7200
@@ -164,6 +166,33 @@ class PlanOriginCheckScanTest(unittest.TestCase):
         row = check_row()
         row["ref"] = "ops#601"
         self.assertEqual(self.plan([], rows=[row]), [])
+
+
+class StampCreatedTest(unittest.TestCase):
+    """ops#841 板行 7324 回归：自动落行无 created_at 时新生
+    可行动行被 stale_entity 当作自单据 updated 起静默误报；
+    stamp_created 盖戳后起算自落行时刻，满阈值照报。"""
+
+    def test_stamp_and_stale_segment(self):
+        row = check_row()
+        boardactivity.stamp_created(row, NOW)
+        meta = teamlib.parse_meta(row["meta"])
+        self.assertEqual(meta["created_at"], str(NOW))
+        # 单据 updated 早于落行 2h：段起算取落行时刻，不误报
+        _, segs = boardactivity.stale_segments(
+            NOW - 7200, [row], {row["id"]: row}, (), NOW)
+        self.assertEqual(segs, [(row["id"], NOW)])
+        # 落行后静默满阈值：起算不变、照报（段龄超阈值）
+        _, segs = boardactivity.stale_segments(
+            NOW - 7200, [row], {row["id"]: row}, (), NOW + 7200)
+        self.assertEqual(segs, [(row["id"], NOW)])
+
+    def test_existing_created_at_not_overwritten(self):
+        row = check_row()
+        row["meta"] = "created_at=123"
+        boardactivity.stamp_created(row, NOW)
+        self.assertEqual(
+            teamlib.parse_meta(row["meta"])["created_at"], "123")
 
 
 if __name__ == "__main__":

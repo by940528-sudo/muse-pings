@@ -56,6 +56,24 @@ def substantive_activity_at(row, by_id=None, archived_ids=()):
             cands.append(prog["at"])
     return max(cands)
 
+
+def stamp_created(row, t):
+    """自动落行创建时刻落痕单点：meta 无 created_at 时补 t。
+
+    substantive_activity_at 只认 meta created_at（team add 机械
+    落），文员/巡查/整跳派生行此前不盖此戳，新生可行动行被
+    stale_entity 当作自单据 updated_at 起静默、落行即误报久未
+    更新（ops#841 板行 7324：主行 blocked_by 依赖表达完好，
+    唯一可行动行是刚落的 origin 检查行却无 created_at）。一切
+    自动落行路径（reconciler.apply/patrol/wholeskip）同调本
+    单点，已有 created_at 不覆盖。"""
+    meta = teamlib.parse_meta(row.get("meta") or "")
+    if not str(meta.get("created_at") or "").isdigit():
+        meta["created_at"] = str(int(t))
+        row["meta"] = teamlib.fmt_meta(meta)
+    return row
+
+
 def stamp_unblocked(row, t):
     """回收自动解除阻塞时落 meta unblocked_at（done 行不落）。
 
