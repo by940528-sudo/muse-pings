@@ -185,3 +185,90 @@ def merge_board_gate(pr, board, merger=None, registrations=None,
                     teamlib.is_second_review_row(r)
                     for r in rows))}
 
+
+
+# 直落豁免机读标记：用户亲令下由 bai0 直接合入、未走
+# team merge 正门时，正门痕迹行无从产生，对账只看 verdict
+# 链会把已授权的直落误派成违规决断。标记是独立机读行，
+# 可写在 PR 正文（作者须为 bai0，声明与作者同源）或
+# merge commit message（合入者控制合入文本，作者不限）：
+#   merge-exempt: exempt=user-direct basis=<依据指针> merger=bai0
+# 可选 head=<合入头 sha 前缀> 绑头，写了就须与合入头相符。
+# 类型与依据指针判据复用 derive 单点，不另写一份；标记
+# 缺字段、类型未知、指针不合式、merger 非 bai0、绑头不符、
+# 多处标记互相冲突，一律不豁免且专判缺环，无标记的跳审
+# 照旧由对账派生决断。非 bai0 的用户直达豁免仍走
+# team merge 正门痕迹，本标记只覆盖 bai0 直落这一类。
+_MARKER_LINE_RE = re.compile(r"^\s*merge-exempt:\s*(.*?)\s*$", re.M)
+_MARKER_KEYS = ("exempt", "basis", "merger", "head")
+
+
+def merge_exempt_marker_line(basis, merger="bai0", head=None,
+                             exempt="user-direct"):
+    """直落豁免机读行（生产者与对账共用同一形态）。"""
+    line = (f"merge-exempt: exempt={exempt} basis={basis} "
+            f"merger={merger}")
+    if head:
+        line += f" head={head}"
+    return line
+
+
+def _parse_exempt_markers(text, source):
+    markers = []
+    for m in _MARKER_LINE_RE.finditer(text or ""):
+        marker = {"source": source, "exempt": None, "basis": None,
+                  "merger": None, "head": None, "malformed": ""}
+        for token in m.group(1).split():
+            key, sep, value = token.partition("=")
+            if not sep or key not in _MARKER_KEYS or not value:
+                marker["malformed"] = token
+                break
+            if marker[key] is not None:
+                marker["malformed"] = token
+                break
+            marker[key] = value
+        markers.append(marker)
+    return markers
+
+
+def direct_merge_exempt(pr_body, merge_message, author, head):
+    """直落豁免标记判读单点：返回 (valid, 缺环说明, 标记)。
+
+    无标记时 valid=False 且说明为空（常规对账路径不变）；
+    有标记但不合式时说明专判缺环，供对账证据引用，不与
+    无标记混同。"""
+    import derive as _derive
+    markers = (_parse_exempt_markers(merge_message, "merge-commit")
+               + _parse_exempt_markers(pr_body, "pr-body"))
+    if not markers:
+        return False, "", None
+    marker = markers[0]
+    shapes = {(m["exempt"], m["basis"], m["merger"], m["head"],
+               m["malformed"]) for m in markers}
+    if len(shapes) > 1:
+        return False, ("直落豁免标记多处冲突（PR 正文与 merge "
+                       "commit 标记不一致），不豁免"), marker
+    if marker["malformed"]:
+        return False, (f"直落豁免标记不合式（字段 "
+                       f"{marker['malformed']}），不豁免"), marker
+    if marker["exempt"] not in _derive.MERGE_EXEMPT_TYPES:
+        return False, (f"直落豁免标记类型 {marker['exempt']} "
+                       "未知，不豁免"), marker
+    if not _derive.exempt_basis_ok(marker["basis"]):
+        return False, ("直落豁免标记缺依据指针（basis 缺位或"
+                       "不合式），不豁免"), marker
+    if marker["merger"] != "bai0":
+        return False, (f"直落豁免标记 merger={marker['merger']} "
+                       "非 bai0，不豁免（非 bai0 用户直达走 "
+                       "team merge 正门痕迹）"), marker
+    if marker["head"] and not (head or "").startswith(
+            marker["head"]):
+        return False, (f"直落豁免标记头 {marker['head'][:8]} "
+                       f"与合入头 {(head or '')[:8]} 不符，"
+                       "不豁免"), marker
+    if all(m["source"] == "pr-body" for m in markers) \
+            and author != "bai0":
+        return False, (f"PR 正文直落豁免标记作者 {author or '未知'} "
+                       "非 bai0，不豁免（他作者 PR 由 bai0 "
+                       "直落时标记写 merge commit）"), marker
+    return True, "", marker
