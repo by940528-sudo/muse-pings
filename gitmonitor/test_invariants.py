@@ -1,0 +1,145 @@
+"""Invariant test skeleton (by940528-sudo/muse-ops#810 req 6).
+
+Synthetic fixtures only. Run: python3 -m unittest gitmonitor.test_invariants
+The same check_windows() gates publishing; a violation here means the
+publisher must refuse the candidate payload.
+"""
+import unittest
+
+from .invariants import (
+    check_windows,
+    curve_segments,
+    derive_blocked,
+    select_windows,
+)
+from .model import AttributionStamp, Reading, Window
+
+RESET = 1_800_000_000  # arbitrary fixed epoch; window is [RESET-3600, RESET)
+
+
+def reading(at_offset, used, pool="members", reset_at=RESET):
+    return Reading(pool=pool, observed_at=reset_at + at_offset,
+                   reset_at=reset_at, limit=5000,
+                   remaining=5000 - used, used=used)
+
+
+def stamp(at_offset, actor="bai1", category="read", count=1,
+          pool="members", reset_at=RESET):
+    return AttributionStamp(ts=reset_at + at_offset, pool=pool,
+                            actor=actor, category=category, count=count)
+
+
+def good_window(reset_at=RESET, pool="members"):
+    return Window(
+        pool=pool, reset_at=reset_at,
+        readings=[reading(-3000, 10, pool, reset_at),
+                  reading(-1800, 40, pool, reset_at),
+                  reading(-60, 55, pool, reset_at)],
+        stamps=[stamp(-2900, count=20, pool=pool, reset_at=reset_at),
+                stamp(-1000, actor="bai2", category="write", count=15,
+                      pool=pool, reset_at=reset_at)],
+    ).aggregate()
+
+
+def codes(windows, **kw):
+    return [v.code for v in check_windows(windows, **kw)]
+
+
+class MainInvariants(unittest.TestCase):
+    def test_good_windows_pass(self):
+        ws = [good_window(RESET), good_window(RESET + 3600)]
+        self.assertEqual(check_windows(ws), [])
+        self.assertEqual(ws[0].total, 55)
+        self.assertEqual(ws[0].unattributed, 20)
+
+    def test_window_length_deviation(self):
+        ws = [good_window(RESET), good_window(RESET + 7200)]
+        self.assertIn("window_length", codes(ws))
+
+    def test_window_length_within_tolerance(self):
+        ws = [good_window(RESET), good_window(RESET + 3600 + 300)]
+        self.assertNotIn("window_length", codes(ws))
+
+    def test_used_not_monotonic(self):
+        w = good_window()
+        w.readings.append(reading(-30, 50))  # drops below previous 55
+        w.aggregate()
+        self.assertIn("used_not_monotonic", codes([w]))
+
+    def test_attribution_over_total_and_negative_unattributed(self):
+        w = good_window()
+        w.stamps.append(stamp(-500, count=100))
+        w.aggregate()
+        got = codes([w])
+        self.assertIn("attribution_over_total", got)
+        self.assertIn("unattributed_negative", got)
+        self.assertLess(w.unattributed, 0)  # never clamped to zero
+
+    def test_unattributed_exactly_zero_passes(self):
+        w = good_window()
+        w.stamps.append(stamp(-500, count=20))
+        w.aggregate()
+        self.assertEqual(w.unattributed, 0)
+        self.assertEqual(check_windows([w]), [])
+
+
+class ConsistencyChecks(unittest.TestCase):
+    def test_pool_isolation(self):
+        w = good_window()
+        w.stamps.append(stamp(-500, pool="clerk"))
+        w.aggregate()
+        self.assertIn("pool_isolation", codes([w]))
+
+    def test_dimension_mismatch(self):
+        w = good_window()
+        w.by_category["read"] += 1  # tamper after aggregation
+        self.assertIn("dimension_mismatch", codes([w]))
+
+    def test_total_must_be_max_used(self):
+        w = good_window()
+        w.total = 999
+        self.assertIn("total_not_max_used", codes([w]))
+
+    def test_sample_outside_window(self):
+        w = good_window()
+        w.readings.append(reading(-3601, 1))
+        w.aggregate()
+        self.assertIn("sample_outside_window", codes([w]))
+
+
+class CurveAndSelection(unittest.TestCase):
+    def test_first_sample_keeps_real_offset(self):
+        segs = curve_segments(good_window())
+        self.assertEqual(segs[0][0], (RESET - 3600, 0))
+        self.assertEqual(segs[0][1], (RESET - 3000, 10))  # not pulled to 0
+
+    def test_gap_breaks_segment_without_fill(self):
+        w = Window(pool="members", reset_at=RESET, readings=[
+            reading(-3500, 5), reading(-3200, 9), reading(-100, 30),
+        ]).aggregate()
+        segs = curve_segments(w)
+        self.assertEqual(len(segs), 2)
+        self.assertEqual(segs[1], [(RESET - 100, 30)])  # no fill points
+
+    def test_select_by_cycles_not_hours(self):
+        ws = [good_window(RESET + 3600 * i) for i in range(10)]
+        self.assertEqual(len(select_windows(ws, 8)), 8)
+        self.assertEqual(select_windows(ws, 1)[0].reset_at,
+                         RESET + 3600 * 9)
+        with self.assertRaises(ValueError):
+            select_windows(ws, 4)
+
+
+class SnapshotDerivation(unittest.TestCase):
+    def test_closed_blocker_does_not_block(self):
+        items = [
+            {"id": 1, "state": "closed"},
+            {"id": 2, "state": "open"},
+            {"id": 3, "state": "open", "blocked_by": [1, 2]},
+            {"id": 4, "state": "open", "blocked_by": [1]},
+        ]
+        self.assertEqual(derive_blocked(items), {3: [2]})
+
+
+if __name__ == "__main__":
+    unittest.main()

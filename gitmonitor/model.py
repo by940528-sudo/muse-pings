@@ -1,0 +1,79 @@
+"""Data model for the Git monitor rewrite (by940528-sudo/muse-ops#810).
+
+Pure data types only: no I/O, no reference to the previous implementation.
+See DESIGN.md for the governing requirements.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+# Nominal length of one rate-limit reset window, in seconds.
+WINDOW_SECONDS = 3600
+# Default tolerance for window-length deviation (DESIGN.md section 9:
+# final value is set by a decide row before the collector is built).
+DEFAULT_WINDOW_TOLERANCE = 300
+# Default gap threshold: samples further apart than this break the curve
+# segment instead of being joined (2.5x the ~5 minute collection period).
+DEFAULT_GAP_SECONDS = 750
+
+POOLS = ("members", "clerk", "org")
+
+
+@dataclass(frozen=True)
+class Reading:
+    """One authoritative /rate_limit reading for one pool."""
+
+    pool: str
+    observed_at: int  # epoch seconds
+    reset_at: int  # epoch seconds; window key together with pool
+    limit: int
+    remaining: int
+    used: int
+
+
+@dataclass(frozen=True)
+class AttributionStamp:
+    """One API call, bound to a pool by the credential actually used."""
+
+    ts: int  # epoch seconds, request time
+    pool: str
+    actor: str  # member code or clerk identity
+    category: str
+    count: int = 1
+
+
+@dataclass
+class Window:
+    """One reset window of one pool, with its readings and attribution."""
+
+    pool: str
+    reset_at: int
+    readings: list[Reading] = field(default_factory=list)
+    stamps: list[AttributionStamp] = field(default_factory=list)
+    # Filled by aggregation; kept explicit so the publish gate can verify
+    # the published numbers against the raw inputs.
+    total: int | None = None
+    by_actor: dict[str, int] = field(default_factory=dict)
+    by_category: dict[str, int] = field(default_factory=dict)
+    unattributed: int | None = None
+
+    @property
+    def start(self) -> int:
+        return self.reset_at - WINDOW_SECONDS
+
+    def aggregate(self) -> "Window":
+        """Derive total and attribution from raw inputs (DESIGN.md 2/4).
+
+        Total is the max used reading; attribution never modifies it.
+        Unattributed is the single residual, never clamped.
+        """
+        self.total = max((r.used for r in self.readings), default=0)
+        self.by_actor = {}
+        self.by_category = {}
+        for s in self.stamps:
+            self.by_actor[s.actor] = self.by_actor.get(s.actor, 0) + s.count
+            self.by_category[s.category] = (
+                self.by_category.get(s.category, 0) + s.count
+            )
+        self.unattributed = self.total - sum(self.by_actor.values())
+        return self
