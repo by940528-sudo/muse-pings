@@ -915,6 +915,27 @@ class GroupedResetTest(unittest.TestCase):
         self.assertGreaterEqual(
             out["error_bound"], out["floored_negative"])
 
+    def test_head_before_group_coverage_invalid(self):
+        # bai11/bai3 审查必改回归：窗首早于分组覆盖起点
+        # （cover=3600）且无 legacy 样本时，[0,3600] 段无
+        # 样本无覆盖，不得静默当 0 且 valid=True
+        samples = [(t, 0.1 * (t - 3600), 7200)
+                   for t in range(3600, 7201, 300)]
+        pt = reconcile.pool_total(samples, 0, 7200)
+        self.assertFalse(pt["valid"])
+        self.assertEqual(pt["uncovered_sec"], 3600)
+        self.assertGreaterEqual(pt["head_gap_sec"], 3600)
+        self.assertAlmostEqual(pt["pool_total"], 360, places=6)
+        out = reconcile.reconcile_series(samples, [], 0, 7200)
+        # 覆盖起点界无条件切：首窗单独 invalid 出声
+        self.assertEqual(out["boundaries"], [0, 3600, 7200])
+        self.assertFalse(out["windows"][0]["valid"])
+        self.assertEqual(out["windows"][0]["uncovered_sec"], 3600)
+        self.assertGreaterEqual(
+            out["windows"][0]["head_gap_sec"], 3600)
+        self.assertTrue(out["windows"][1]["valid"])
+        self.assertFalse(out["totals"]["valid"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -388,9 +388,10 @@ def _split_grouped(samples):
 
 def _group_coverage_start(groups, t0, t1):
     """分组时代起点：与 [t0,t1] 相交的组窗左端最小值；
-    无相交组时 None。"""
+    无相交组时 None。左端恰为 t1 亦算：整窗在覆盖之前时
+    仍走分组支计 uncovered，不落旧路 uncovered=0。"""
     starts = [ge - GROUP_WINDOW_SEC for ge in groups
-              if ge > t0 and ge - GROUP_WINDOW_SEC < t1]
+              if ge > t0 and ge - GROUP_WINDOW_SEC <= t1]
     return min(starts) if starts else None
 
 
@@ -514,7 +515,10 @@ def _boundary_details(samples, t0, t1):
                   if _coerce_samples([s])
                   and _coerce_samples([s])[0][0] < cover]
         out = []
-        if t0 < cover < t1 and legacy:
+        # 覆盖起点界无条件切（bai11/bai3 审查必改）：无 legacy
+        # 样本时窗首未覆盖段也须单独成窗出声，不得并入分组窗
+        # 静默当 0
+        if t0 < cover < t1:
             out.append((int(cover), None))
         grouped_times = [t for pts in groups.values()
                          for t, _u in pts]
@@ -635,20 +639,30 @@ def pool_total(samples, t0, t1, gap_max=GAP_MAX_SEC):
             kept, t0, min(t1, cover), gap_max))
     grouped = _grouped_pool(groups, max(t0, cover), t1, gap_max)
     parts.append(grouped)
+    # 窗首早于分组覆盖起点且无 legacy part 承载 [t0,cover]
+    # 段时，该段无任何样本与覆盖：计 uncovered、valid=False、
+    # head_gap 至少 cover−t0，不得静默当 0（bai11/bai3 必改；
+    # 同形旧路 valid=False、head_gap=cover−t0 为对照）
+    head_uncovered = (int(min(t1, cover) - t0)
+                      if t0 < cover and not kept else 0)
     out = {
         "pool_total": sum(p["pool_total"] for p in parts),
         "raw_positive": sum(p["raw_positive"] for p in parts),
         "correction": sum(p["correction"] for p in parts),
         "error_bound": sum(p["error_bound"] for p in parts),
         "resets": sum(p["resets"] for p in parts),
-        "max_gap_sec": max(p["max_gap_sec"] for p in parts),
-        "head_gap_sec": parts[0]["head_gap_sec"],
+        "max_gap_sec": max([p["max_gap_sec"] for p in parts]
+                           + [head_uncovered]),
+        "head_gap_sec": max(parts[0]["head_gap_sec"],
+                            head_uncovered),
         "tail_gap_sec": parts[-1]["tail_gap_sec"],
-        "valid": all(p["valid"] for p in parts),
+        "valid": (all(p["valid"] for p in parts)
+                  and not head_uncovered),
         "reset_groups": grouped["reset_groups"],
         "legacy_suppressed": suppressed,
         "suppressed_low": grouped["suppressed_low"],
-        "uncovered_sec": grouped["uncovered_sec"],
+        "uncovered_sec": (grouped["uncovered_sec"]
+                          + head_uncovered),
         "floored_negative": sum(
             p.get("floored_negative", 0.0) for p in parts),
     }
