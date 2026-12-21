@@ -25,7 +25,8 @@ def substantive_activity_at(row, by_id=None, archived_ids=()):
     单据时刻会在刚解除、刚认领时误报久未更新；同理派生/指名
     ready 行刚落行（推进义务刚有着落）时单据 updated_at 仍停在
     落行前，只看单据时刻会在新建数分钟后误报。只认机器落痕的
-    实质活动时刻——meta created_at（team add 落行时机械落、
+    实质活动时刻——meta created_at（一切落行路径机械落、
+    teamlib.with_origin_meta 单点，
     不可被 note/lease 刷新，创建后静默满阈值照报、不掩盖真
     静默）、meta unblocked_at（回收自动解除/gate 撤空门控时
     落）、doing 行的 claimed_at/dispatched/progress_at；明确
@@ -55,7 +56,6 @@ def substantive_activity_at(row, by_id=None, archived_ids=()):
         if prog:
             cands.append(prog["at"])
     return max(cands)
-
 ORIGIN_CHECK_SRC_PREFIX = "origin-check:"
 
 
@@ -80,17 +80,6 @@ def is_clerk_check_row(row):
             or teamlib.is_b_proposal_row(row)
             or teamlib.is_silence_row(row)
             or teamlib.is_norow_check_row(row))
-
-
-def with_created_meta(row, now):
-    """落行 created_at 机械落痕单点：meta 无合式 created_at
-    时按落行时刻补存，合式存量不覆盖。自动落行漏落会使
-    静默起算早于行存在时刻、行一创建即超阈值误报。"""
-    meta = teamlib.parse_meta(row.get("meta") or "")
-    if not str(meta.get("created_at") or "").isdigit():
-        meta["created_at"] = str(int(now))
-        row["meta"] = teamlib.fmt_meta(meta)
-    return row
 
 
 def stamp_unblocked(row, t):

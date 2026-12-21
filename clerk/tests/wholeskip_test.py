@@ -167,6 +167,9 @@ class ApplyRowsTest(unittest.TestCase):
                              len(epochs))
             self.assertEqual(int(meta["wholeskip_last"]),
                              epochs[-1])
+            # 自动落行 created_at 与 team add 同口径（静默起算
+            # 不早于行存在时刻，with_origin_meta 单点）
+            self.assertEqual(meta["created_at"], str(NOW))
             self.assertNotIn("戳档位", r["next"])
         self.assertNotEqual(rows["bai0"]["id"], rows["bai7"]["id"])
         # 未 done 不重落

@@ -335,9 +335,6 @@ class StaleEntityRowTest(unittest.TestCase):
         self.assertEqual(meta["stale_entity"], "1")
         self.assertEqual(meta["stale_ref"], "ops#465")
         self.assertEqual(meta["detected_at"], str(NOW))
-        # 自动落行 created_at 与 team add 同口径（静默起算不
-        # 早于行存在时刻）
-        self.assertEqual(meta["created_at"], str(NOW))
         self.assertIn("[久未更新归因]", r["title"])
         # 标题披露最早段判据/since/静默行，不称活动最后时刻超阈值
         self.assertIn("取最早段静默超", r["title"])

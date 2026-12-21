@@ -91,6 +91,7 @@ SINGLE_POINTS = {
     "waive_eligibility": "stuckloop.py",  # 广播份额超时豁免门
     "stale_signature": "stuckloop.py",  # 久未更新机读签名
     "is_attribution_row": "stuckloop.py",  # 归因行判读
+    "with_origin_meta": "teamlib.py",  # 落行 origin＋时刻带入单点
 }
 
 
@@ -261,14 +262,6 @@ class CloseAndSameKindBehaviorTest(unittest.TestCase):
             self.assertTrue(boardactivity.is_clerk_check_row(r), r)
         self.assertFalse(boardactivity.is_clerk_check_row(
             {"kind": "work", "src": "", "title": "origin 检查修复"}))
-        # created_at 落痕：缺失/坏值补落行时刻，合式存量不覆盖
-        row = {"meta": ""}
-        boardactivity.with_created_meta(row, 123)
-        self.assertEqual(teamlib.parse_meta(row["meta"])["created_at"],
-                         "123")
-        boardactivity.with_created_meta(row, 456)
-        self.assertEqual(teamlib.parse_meta(row["meta"])["created_at"],
-                         "123")
 
     def test_human_done_parse(self):
         meta = {"human_done": '[{"who": "user"}, 1, "x"]'}
