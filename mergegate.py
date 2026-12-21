@@ -324,10 +324,25 @@ def board_gate(me, repo, pr, board, chain):
     gate = mergeboard.merge_board_gate(
         pr, board, merger=me, registrations=regs,
         approvers=chain["approvers"])
-    if gate["derived_big"] and chain["big"] is False:
-        chain = dict(chain, big=True,
-                     big_reason="板行派生大件（待复核/维护人型）")
     missing = list(chain["missing"])
+    if gate["derived_big"] and chain["big"] is False:
+        chain = dict(chain, big=True, need=2,
+                     big_reason="板行派生大件（复核行/维护人型"
+                                "/板面未知）")
+        # chain 缺环按一般件算过，升大件后双审规则随之
+        # 生效（维护人型让位登记面，见下）；复核 done
+        # 后推新头单审不得合入。
+        if not gate["maintainer_type"]:
+            approvers = chain["approvers"]
+            if len(approvers) < 2:
+                missing.append(
+                    "缺第二审 approve（板行派生大件须双人，"
+                    "当前头适格 approver："
+                    f"{'、'.join(approvers) or '无'}）")
+            elif me != approvers[1]:
+                missing.append(
+                    f"大件合入者须为第二审者 {approvers[1]}，"
+                    f"不是 {me}")
     if gate["ok"] and gate["maintainer_type"]:
         missing = [m for m in missing if not m.startswith(
             ("大件合入者须为第二审者", "合入者须为审查者"))]

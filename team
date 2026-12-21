@@ -1071,10 +1071,10 @@ def begin(me):
         rows_all, stamps_all, _, meta = read_state()
         prev = meta.get(me, {})
         prev_epoch = stamps_all.get(me)
-        BEGIN_INFO["rows_at_begin"] = rows_all
+        BEGIN_INFO.update(rows_at_begin=rows_all, board_unknown=bool(LAST_BAD_FILES))  # 坏行排除＝板面未知
         BEGIN_INFO["stamp_meta"] = meta
     except Exception:
-        prev, prev_epoch = {}, None
+        BEGIN_INFO["board_unknown"] = True; prev, prev_epoch = {}, None
     used = prev.get("used_pct") or "unknown"
     quota = prev.get("quota_rem") or "unknown"
     reset = prev.get("reset_at") or "unknown"
@@ -3126,7 +3126,7 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
             + "，拒绝合入")
     head = pr.get("head_sha") or ""
     gate, chain, chain_missing = mergegate.board_gate(
-        me, repo, pr, BEGIN_INFO.get("rows_at_begin") or [], chain)  # 板行派生门
+        me, repo, pr, None if BEGIN_INFO.get("board_unknown") or "rows_at_begin" not in BEGIN_INFO else BEGIN_INFO["rows_at_begin"], chain)  # 板行派生门；板面未知传 None
     if exempt:
         if gate["missing"]:
             print("板行派生门缺环（豁免下不拦，留痕）：" + "；".join(gate["missing"]))

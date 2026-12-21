@@ -101,7 +101,8 @@ def merge_board_gate(pr, board, merger=None, registrations=None,
     maintainers/foundation_dirs/derived_big（板行派生大件：
     有待复核或维护人型即 True，痕迹 big 不再自报 no）。"""
     pr = pr or {}
-    rows = pr_board_rows(pr, board)
+    board_unknown = board is None
+    rows = [] if board_unknown else pr_board_rows(pr, board)
     live = [r for r in rows
             if r.get("state") not in ("done", "archived")]
     pending_second = [r for r in live
@@ -116,6 +117,11 @@ def merge_board_gate(pr, board, merger=None, registrations=None,
         "维护人合入" in (r.get("title") or "")
         or "维护人型" in (r.get("title") or "") for r in rows)
     missing = []
+    if board_unknown:
+        missing.append(
+            "板面未知（活板读不到或有坏行文件被排除）："
+            "待复核/维护人行不可见，派生门 fail-closed，"
+            "板面可读后重跑（不以空板放行）")
     for r in pending_second:
         missing.append(
             f"同 PR 待复核板行 {r.get('id')} 未终局"
@@ -172,6 +178,10 @@ def merge_board_gate(pr, board, merger=None, registrations=None,
             "maintainer_type": maintainer_type,
             "maintainers": maintainers,
             "foundation_dirs": fdirs or [],
-            "derived_big": bool(pending_second
-                                or maintainer_type)}
+            # 复核行含 done 即派生大件：办结后不回落
+            # big=no，双审绑新头（bai15 首审必改 3）。
+            "derived_big": bool(
+                board_unknown or maintainer_type or any(
+                    teamlib.is_second_review_row(r)
+                    for r in rows))}
 

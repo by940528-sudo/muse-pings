@@ -920,7 +920,8 @@ class AuditTest(unittest.TestCase):
 class TeamMergeTest(unittest.TestCase):
     def run_merge(self, fact, me="bai1", snapshot="fact",
                   live="fact", live_calls=None, board=None,
-                  reg_text=None, ref="ops#512", **kw):
+                  reg_text=None, ref="ops#512",
+                  board_unknown=False, **kw):
         calls = []
         snap = (fact, "") if snapshot == "fact" else snapshot
 
@@ -979,7 +980,8 @@ class TeamMergeTest(unittest.TestCase):
                                   side_effect=fake_api), \
                 mock.patch.object(
                     team, "BEGIN_INFO",
-                    {"rows_at_begin": board or []}):
+                    {"rows_at_begin": board or [],
+                     "board_unknown": board_unknown}):
             rc = team.cmd_merge(me, ref, **kw)
         return rc, calls
 
@@ -1573,6 +1575,62 @@ class MergeBoardGateTest(unittest.TestCase):
         out = buf.getvalue()
         self.assertIn("6088", out)
         self.assertIn("登记维护人 bai2", out)
+
+    def test_board_unknown_fail_closed(self):
+        # 板面未知（None）≠板面为空：派生门报缺环，
+        # 一般件待复核拦截不被空板静默绕过。
+        fact = pr(changed_files=["team"], author="bai1",
+                  head_pusher="bai1",
+                  verdicts=[v("approve", "bai2")])
+        gate = MB.merge_board_gate(
+            fact, None, merger="bai2", registrations={},
+            approvers=["bai2"])
+        self.assertFalse(gate["ok"])
+        self.assertTrue(gate["derived_big"])
+        self.assertTrue(any("板面未知" in m
+                            for m in gate["missing"]))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc, calls = TeamMergeTest().run_merge(
+                fact, me="bai2", board_unknown=True)
+        self.assertEqual(rc, 1)
+        self.assertFalse(any(c[0] == "PUT" for c in calls))
+        self.assertIn("板面未知", buf.getvalue())
+
+    def test_second_done_still_derived_big(self):
+        # 复核行 done 后 derived_big 不回落：trace
+        # big=yes，新头仅一审 approve 不得合入，双审
+        # 齐且合入者为第二审者才放行。
+        board = [{"id": 7001, "owner": "bai3",
+                  "state": "done", "ref": "ops#512",
+                  "kind": "review",
+                  "title": "[复核] ops#512"}]
+        fact = pr(changed_files=["team"], author="bai1",
+                  head_pusher="bai1",
+                  verdicts=[v("approve", "bai2")])
+        gate = MB.merge_board_gate(
+            fact, board, merger="bai2", registrations={},
+            approvers=["bai2"])
+        self.assertTrue(gate["ok"], gate["missing"])
+        self.assertTrue(gate["derived_big"])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc, calls = TeamMergeTest().run_merge(
+                fact, me="bai2", board=board)
+        self.assertEqual(rc, 1)
+        self.assertFalse(any(c[0] == "PUT" for c in calls))
+        self.assertIn("缺第二审", buf.getvalue())
+        fact2 = pr(changed_files=["team"], author="bai1",
+                   head_pusher="bai1",
+                   verdicts=[v("approve", "bai2", at=OLD),
+                             v("approve", "bai3",
+                               at=OLD + 60)])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc, calls = TeamMergeTest().run_merge(
+                fact2, me="bai3", board=board, dry_run=True)
+        self.assertEqual(rc, 0, buf.getvalue())
+        self.assertIn("big=yes", buf.getvalue())
 
     def test_cmd_merge_maintainer_passes_big_trace(self):
         fact = self.sw_fact(verdicts=[
