@@ -45,8 +45,10 @@ def prepare_sync(sync_files, error_cls):
     """--sync-file <仓内路径>=<本地路径> 列表 -> {仓内路径:
     文本}；合入前先全量校验并读入，任一非法/读不到在 merge
     接口调用前拒绝，不许合入后才发现同步料缺失。路径限
-    SYNC_BASENAMES 白名单、仓内相对路径、无 .. 段、至多
-    两件；manifest 须为 {件名: v<主>.<次>} JSON。"""
+    SYNC_BASENAMES 白名单、仓内相对规范路径（段非空、非
+    ./..、无空白/控制字符，保证 sync-trace 登记可回读）、
+    每种 basename 至多一件、至多两件；manifest 须为
+    {件名: v<主>.<次>} JSON。"""
     if not sync_files:
         return None
     if len(sync_files) > SYNC_MAX_FILES:
@@ -61,15 +63,26 @@ def prepare_sync(sync_files, error_cls):
             raise error_cls(
                 f"--sync-file 形态须为 <仓内路径>=<本地路径>："
                 f"{spec!r}")
+        segs = path.split("/")
         if os.path.basename(path) not in SYNC_BASENAMES \
                 or path.startswith("/") \
-                or ".." in path.split("/"):
+                or any(not s or s in (".", "..")
+                       or any(c.isspace() or ord(c) < 32
+                              or ord(c) == 127 for c in s)
+                       for s in segs):
             raise error_cls(
                 f"--sync-file 只许登记类文件"
-                f"（{'/'.join(SYNC_BASENAMES)}）的仓内相对路径："
-                f"{path!r}；提案本体走 PR 审查，不借同步夹带")
+                f"（{'/'.join(SYNC_BASENAMES)}）的仓内相对"
+                f"规范路径（段非空、非 ./..、无空白/控制"
+                f"字符）：{path!r}；提案本体走 PR 审查，"
+                "不借同步夹带")
         if path in out:
             raise error_cls(f"--sync-file 路径重复：{path}")
+        if any(os.path.basename(p)
+               == os.path.basename(path) for p in out):
+            raise error_cls(
+                "--sync-file 每种登记文件至多一件"
+                f"（manifest.json＋CHANGELOG.md 各一）：{path}")
         try:
             with open(local, encoding="utf-8") as f:
                 content = f.read()

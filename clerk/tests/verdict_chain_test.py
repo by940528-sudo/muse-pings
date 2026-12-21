@@ -1147,6 +1147,29 @@ class TeamMergeTest(unittest.TestCase):
                 self.run_merge(fact, me="bai1", sync_files=[
                     f"sw25/foundation/manifest.json={mf}"])
 
+    def test_sync_rejects_noncanonical_and_dup_basename(self):
+        # 非规范路径（空格/空段/. 段）使 sync-trace 登记
+        # 读不回、重复检查可绕开；同名两件与正文至多两件
+        # （manifest＋CHANGELOG 各一）口径不符，均拒绝。
+        import mergegate
+        with tempfile.TemporaryDirectory() as tmp:
+            mf = os.path.join(tmp, "manifest.json")
+            with open(mf, "w", encoding="utf-8") as f:
+                f.write('{"a": "v1.0"}\n')
+            for bad_path in ("a b/manifest.json",
+                             "./a/manifest.json",
+                             "a//manifest.json",
+                             "a/./manifest.json"):
+                with self.assertRaises(team.BusinessError):
+                    mergegate.prepare_sync(
+                        [f"{bad_path}={mf}"],
+                        team.BusinessError)
+            with self.assertRaises(team.BusinessError):
+                mergegate.prepare_sync(
+                    [f"a/manifest.json={mf}",
+                     f"b/manifest.json={mf}"],
+                    team.BusinessError)
+
     def test_sync_only_requires_registered_trace(self):
         # 历史已合入 PR 无 sync-trace 登记：补同步拒绝，
         # 不开后门。
