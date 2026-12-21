@@ -645,6 +645,40 @@ class AuditTest(unittest.TestCase):
         pre = merged_pr(merged_at="2026-12-15T14:11:41Z")
         self.assertEqual(self.audit(pre), [])
 
+    def test_idempotent_across_repo_rename(self):
+        # 板行 5975：sw 仓注册表对齐改名（sw-2.5.1->
+        # sword-world-2-5，板行 5935）后，旧 src 仓段与新仓名
+        # 不同，逐字比 src 把已裁定违规再生 decide 行（存量
+        # 5983-5987）。规范键（短名#号＋头8）下旧全名/别名/
+        # 新全名/短名 src 均认同一件，不重落；新落行 src 用短名。
+        item = merged_pr(number=1)
+        for legacy in ("merge-audit-sw-2.5.1-1-" + HEAD[:8],
+                       "merge-audit-sword-world-2-5-1-" + HEAD[:8],
+                       "merge-audit-sw-1-" + HEAD[:8]):
+            rows = [{"id": 5933, "owner": "bai13", "state": "done",
+                     "src": legacy, "kind": "decide", "ref": "sw#1",
+                     "title": "x"}]
+            self.assertEqual(
+                self.audit(item, rows=rows,
+                           repo="sword-world-2-5"), [], legacy)
+            self.assertEqual(
+                self.audit(item, ev={"archived_srcs": [legacy]},
+                           repo="sword-world-2-5"), [], legacy)
+        # 对照：无存量行仍落 decide，且 src 为规范短名形态
+        rows = [a for a in self.audit(item, repo="sword-world-2-5")
+                if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["row"]["src"],
+                         "merge-audit-sw-1-" + HEAD[:8])
+        # 对照：同号不同头不误认幂等（新合入头照常对账）
+        rows = [{"id": 5933, "owner": "bai13", "state": "done",
+                 "src": "merge-audit-sw-2.5.1-1-deadbeef",
+                 "kind": "decide", "ref": "sw#1", "title": "x"}]
+        self.assertEqual(
+            len([a for a in self.audit(item, rows=rows,
+                                       repo="sword-world-2-5")
+                 if a.get("row")]), 1)
+
 
     def pings257_item(self, comments, trace_approvers="bai3",
                       head_commit="[bai11] 返工推头"):

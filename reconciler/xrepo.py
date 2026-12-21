@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import sys
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -546,14 +547,34 @@ def reconcile_review_dedup(rows):
     return actions
 
 
+_MERGE_AUDIT_SRC_RE = re.compile(
+    r"^merge-audit-(.+)-(\d+)-([0-9a-f]{8})$")
+
+
+def _merge_audit_key(src):
+    """merge-audit src -> 规范键 (短名#号, 头8) 或 None。
+
+    仓改名/注册表对齐（板行 5975：sw-2.5.1->sword-world-2-5）
+    前后同一 PR 的 src 仓段不同（旧全名/旧别名/新全名/短名），
+    逐字比 src 会把已裁定的违规再生一遍 decide 行（存量
+    5983-5987）。幂等键只认规范 ref＋合入头，仓段写法不计。
+    """
+    m = _MERGE_AUDIT_SRC_RE.match(str(src or ""))
+    if not m:
+        return None
+    return (teamlib.make_ref(m.group(1), int(m.group(2))),
+            m.group(3))
+
+
 def reconcile_merged_verdict_audit(repo, data, rows, ev):
     """已合入 PR verdict 链对账（板行 3554 裁定旁门/板行 3555）：
     全队共用账号，merge 接口无法对个人封死，team merge 正门可
     被绕过——文员对裁定后合入的 PR 机械核合入头 verdict 链
     （derive.verdict_chain 唯一判据）与 merge-trace 痕迹，违规
     （链不齐/无痕迹/痕迹与链不符/豁免缺依据指针）自动落
-    decide 行进池请非当事人裁。幂等：src=merge-audit-<仓>-<号>-<头8>，同 src 行任一
-    状态在板或已归档即不重落。证据不全（评论/头/文件清单读不
+    decide 行进池请非当事人裁。幂等：src=merge-audit-<短名>-<号>-<头8>，同规范键
+    （短名#号＋头8，旧全名/别名 src 同认，板行 5975）行任一
+    状态在板或已归档即不重落，仓改名不再生。证据不全（评论/头/文件清单读不
     到、merge commit message 读不到、verdict 时刻读不到）只
     noop 披露不判违规；verdict 只计合入时刻（merged_at）及
     之前者，合入后补发不补齐缺环、也不误判合规合入（板行
@@ -564,18 +585,20 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
     # 身份反查面＝活板＋归档行并集（板行 4682）：审查行合入后
     # 归档，对账天然在归档后跑，只传活板必误判无署名 verdict。
     id_rows = teamlib.identity_rows(rows, ev.get("archived_rows"))
-    known_srcs = {r.get("src") for r in rows}
-    known_srcs.update(ev.get("archived_srcs") or [])
+    known_keys = {_merge_audit_key(r.get("src")) for r in rows}
+    known_keys.update(_merge_audit_key(x)
+                      for x in ev.get("archived_srcs") or [])
+    known_keys.discard(None)
     for pr in data.get("merged_prs") or []:
         merged_epoch = _derive.parse_time(pr.get("merged_at")) or 0
         if merged_epoch < _derive.MERGE_AUDIT_EPOCH:
             continue
         n = pr.get("number")
         head = pr.get("head_sha") or ""
-        src = f"merge-audit-{repo}-{n}-{head[:8]}"
-        if src in known_srcs:
-            continue
         ref = teamlib.make_ref(repo, n)
+        src = f"merge-audit-{ref.split('#')[0]}-{n}-{head[:8]}"
+        if _merge_audit_key(src) in known_keys:
+            continue
         if pr.get("comments") is None or not head \
                 or "changed_files" not in pr \
                 or pr.get("merge_commit_message") is None:
