@@ -310,5 +310,65 @@ class NoteExpectedWaitTest(unittest.TestCase):
         self.assertNotIn("expected_wait_evidence", meta)
 
 
+class AttributionLoopTest(unittest.TestCase):
+    """久未更新归因回路判据单点（ops#803）。"""
+
+    def test_signature_shapes(self):
+        sig = stuckloop.stale_signature
+        self.assertEqual(sig({"category": "stale_entity",
+                              "entity_kind": "issue",
+                              "stale_row_ids": []}),
+                         "stale_entity:issue:no-actionable-row")
+        self.assertEqual(sig({"category": "stale_entity",
+                              "entity_kind": "pr",
+                              "stale_row_ids": [7]}),
+                         "stale_entity:pr:actionable-silent")
+        self.assertEqual(sig({"category": "stale_unblocked",
+                              "owner": "pool"}),
+                         "stale_unblocked:pool-unclaimed")
+        self.assertEqual(sig({"category": "stale_unblocked",
+                              "owner": "bai3"}),
+                         "stale_unblocked:named-owner-silent")
+        self.assertEqual(sig({"category": "stale_unblocked",
+                              "owner": "pool",
+                              "attribution_row": 1}),
+                         "stale_unblocked:attribution-row")
+        self.assertEqual(sig({"category": "blocker_idle"}), "")
+
+    def test_note_gap_validation(self):
+        for cat, ev in (("missing_state", ""),
+                        ("", "https://e.com/x"),
+                        ("忘了看", "https://e.com/x"),
+                        ("missing_state", "不是链接")):
+            with self.assertRaises(ValueError):
+                stuckloop.note_gap({}, cat, ev, ValueError)
+        meta = stuckloop.note_gap({}, "missing_reminder",
+                                  "https://e.com/x", ValueError,
+                                  now=T)
+        self.assertEqual(meta["gap_category"], "missing_reminder")
+        self.assertEqual(meta["gap_at"], str(T))
+        meta = stuckloop.note_gap(meta, "", "", ValueError)
+        self.assertNotIn("gap_category", meta)
+
+    def test_note_gap_row_only_attribution_rows(self):
+        plain = mkrow(id=9, src="")
+        with self.assertRaises(ValueError):
+            stuckloop.note_gap_row({}, plain, "missing_state",
+                                   "https://e.com/x", ValueError)
+        attr = mkrow(id=10, src="patrol-stale-row:7")
+        meta = stuckloop.note_gap_row({}, attr, "missing_state",
+                                      "https://e.com/x", ValueError,
+                                      now=T)
+        self.assertEqual(meta["gap_category"], "missing_state")
+
+    def test_duty_text_close_conditions(self):
+        duty = stuckloop.ATTRIBUTION_DUTY
+        self.assertIn("不是归因终点", duty)
+        self.assertIn("原单恢复更新不构成", duty)
+        self.assertIn("--gap-category", duty)
+        for cat in stuckloop.GAP_CATEGORIES:
+            self.assertIn(cat, duty)
+
+
 if __name__ == "__main__":
     unittest.main()

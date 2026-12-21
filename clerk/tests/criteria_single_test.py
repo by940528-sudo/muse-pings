@@ -83,6 +83,8 @@ SINGLE_POINTS = {
     "detect_loop": "stuckloop.py",  # 卡死循环判定
     "add_loop_guard": "stuckloop.py",  # add 卡点去重门
     "waive_eligibility": "stuckloop.py",  # 广播份额超时豁免门
+    "stale_signature": "stuckloop.py",  # 久未更新机读签名
+    "is_attribution_row": "stuckloop.py",  # 归因行判读
 }
 
 

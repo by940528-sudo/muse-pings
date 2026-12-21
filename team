@@ -3419,7 +3419,7 @@ def cmd_retype(me, tid, kind):
     return 0
 
 
-def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_until=None, wait_evidence=None):
+def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_until=None, wait_evidence=None, gap_category=None, gap_evidence=None):
     """给本人行写交接现状三列（ops#261 Phase 0）：branch 在办分支／
     next 下一步一句话／wo 工单 ref。只许本人未 done 行（交接现状
     只有行主写得准，别人写就是替人报状态）；至少给一列，空串＝
@@ -3428,9 +3428,9 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_
     updated，doing 行同动作续租（lease_until 沿 claim 口径
     now+LEASE，真动手信号），ready 行无租约可续、只更新 updated。"""
     stuckloop.note_expected_wait({}, wait_until, wait_evidence, BusinessError)
-    if branch is None and next_step is None and wo is None \
-            and progress is None and wait_until is None:
-        raise BusinessError('note 至少给一列：--branch/--next/--wo/--progress/--wait-until+--wait-evidence')
+    stuckloop.note_gap({}, gap_category, gap_evidence, BusinessError)
+    if all(v is None for v in (branch, next_step, wo, progress, wait_until, gap_category)):
+        raise BusinessError('note 至少给一列：--branch/--next/--wo/--progress/--wait-until+--wait-evidence/--gap-category+--gap-evidence')
     if wo and teamlib.parse_ref(wo) is None:
         raise BusinessError(
             f"wo 非法：{wo!r}（须为工单 ref，如 ops#261）")
@@ -3464,6 +3464,8 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_
                 teamlib.clear_progress_meta(_m)
             r["meta"] = teamlib.fmt_meta(_m)
         if wait_until is not None: r["meta"] = teamlib.fmt_meta(stuckloop.note_expected_wait(teamlib.parse_meta(r.get("meta") or ""), wait_until, wait_evidence, BusinessError))
+        if gap_category is not None:  # 归因登记单点 stuckloop.note_gap_row
+            r["meta"] = teamlib.fmt_meta(stuckloop.note_gap_row(teamlib.parse_meta(r.get("meta") or ""), r, gap_category, gap_evidence, BusinessError, now=t))
         r["updated"] = t
         if r["state"] == "doing":
             r["lease_until"] = t + LEASE
@@ -5117,17 +5119,12 @@ def _run_note(ctx):
     vals = cli.parse_value_opts(
         rest, {"--branch": None, "--next": None, "--wo": None,
                "--progress": None, "--wait-until": None,
-               "--wait-evidence": None})
+               "--wait-evidence": None, "--gap-category": None,
+               "--gap-evidence": None})
     if vals is None:
-        print('usage: team note <行号> [--branch X] '
-              '[--next "一句话"] [--wo ops#261] '
-              '[--progress <进度文件路径>] --as <代号>',
-              file=sys.stderr)
+        print('usage: team note <行号> [--branch X] [--next "一句话"] [--wo ops#261] [--progress <路径>] [--gap-category <类别> --gap-evidence <url>] --as <代号>', file=sys.stderr)
         return 2
-    return cmd_note(me, tid, branch=vals["--branch"],
-                    next_step=vals["--next"], wo=vals["--wo"],
-                    progress=vals["--progress"], wait_until=vals["--wait-until"],
-                    wait_evidence=vals["--wait-evidence"])
+    return cmd_note(me, tid, branch=vals["--branch"], next_step=vals["--next"], wo=vals["--wo"], progress=vals["--progress"], wait_until=vals["--wait-until"], wait_evidence=vals["--wait-evidence"], gap_category=vals["--gap-category"], gap_evidence=vals["--gap-evidence"])
 
 
 def _run_gate(ctx):
@@ -5292,9 +5289,9 @@ COMMANDS = cli.Registry([
         example='team merge pings#123 --dry-run',
         value_flags=('--exempt', '--basis', '--sync-file'), bool_flags=('--dry-run',),
         mutator=_run_merge, positional='ref'),
-    cli.Command('note', usage='team note <行号> [--branch X] [--next "一句话"] [--wo ops#N] [--progress <path>] [--wait-until <epoch> --wait-evidence <url>]',
+    cli.Command('note', usage='team note <行号> [--branch X] [--next "一句话"] [--wo ops#N] [--progress <path>] [--wait-until <epoch> --wait-evidence <url>] [--gap-category <类别> --gap-evidence <url>]',
         example="team note 4245 --branch work/bai5/x --next '跑夹具'",
-        value_flags=('--branch', '--next', '--wo', '--progress', '--wait-until', '--wait-evidence'), bool_flags=(), mutator=_run_note, positional='row'),
+        value_flags=('--branch', '--next', '--wo', '--progress', '--wait-until', '--wait-evidence', '--gap-category', '--gap-evidence'), bool_flags=(), mutator=_run_note, positional='row'),
     cli.Command('gate', usage='team gate <行号> [--blocked-by 1,2] [--unblocked-by 1,2] --reason <出处> [--as <代号>]',
         example='team gate 4245 --blocked-by 4244 --reason <出处链接>',
         value_flags=('--blocked-by', '--unblocked-by', '--reason', '--not-before', '--not-before-approved'), bool_flags=(),

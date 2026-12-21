@@ -707,7 +707,7 @@ class EvidenceAnchorStuckTest(unittest.TestCase):
 
 class StaleRowCooldownTest(unittest.TestCase):
     """stale_unblocked 自动落行配套（ops#537）：检查行人工
-    done 后冷却、巡查机制行不自触发。"""
+    done 后冷却；归因行自指一层（ops#803）。"""
 
     def _res(self, rows, arch=()):
         snap = snap_of(rows, arch=arch)
@@ -724,10 +724,19 @@ class StaleRowCooldownTest(unittest.TestCase):
         self.assertEqual(len(stale), 1)
         self.assertEqual(stale[0]["ref"], "ops#537")
 
-    def test_patrol_check_row_not_self_triggering(self):
+    def test_attribution_row_self_triggers_depth_capped(self):
+        # ops#803 回路自指：归因行自己久未更新同样被命中；
+        # 深度 1 的归因的归因行封顶不套娃，其余巡查行不自触发。
         rows = [mkrow(8, owner="pool", state="ready", ref="ops#537",
                       kind="check", src="patrol-stale-row:7",
                       updated=NOW - 9 * 3600)]
+        res = self._res(rows)
+        stale = [f for f in res["findings"]
+                 if f["category"] == "stale_unblocked"]
+        self.assertEqual([f["row_id"] for f in stale], [8])
+        self.assertEqual(stale[0]["attribution_row"], 1)
+        rows[0]["meta"] = teamlib.fmt_meta(
+            {"attribution_depth": "1"})
         res = self._res(rows)
         self.assertNotIn("stale_unblocked",
                          [f["category"] for f in res["findings"]])
@@ -798,7 +807,7 @@ class StaleEntityTest(unittest.TestCase):
         stale = self._stale(res)
         self.assertEqual([(f["ref"], f["entity_kind"]) for f in stale],
                          [("ops#465", "pr"), ("ops#499", "issue")])
-        self.assertIn("工具问题", stale[0]["action"])
+        self.assertIn("归因＋修工具", stale[0]["action"])
         self.assertEqual(
             res["disclosures"]["stale_entity_unknown_updated"], 1)
         self.assertIn("久未更新", "\n".join(render.fmt_stuck(res)))

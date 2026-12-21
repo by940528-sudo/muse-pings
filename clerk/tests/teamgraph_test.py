@@ -579,7 +579,34 @@ class PureWaitAndStaleTest(unittest.TestCase):
                          ["stale_unblocked"])
         act = [x["action"] for x in f
                if x["category"] == "stale_unblocked"][0]
-        self.assertIn("禁止为销账", act)
+        self.assertIn("归因＋修工具", act)
+
+
+class AttributionSelfTriggerTest(unittest.TestCase):
+    """归因行自指（ops#803 回路自指）：归因行自己久未更新
+    同样被 stale_unblocked 命中，深度封顶一层防套娃；其余
+    巡查机制行仍不自触发。"""
+
+    def test_attribution_row_stale_self_triggers_once(self):
+        rows = [
+            mkrow(1, owner="pool", kind="check",
+                  src="patrol-stale-entity:ops#900",
+                  ref="ops#900", updated=NOW - 2 * 3600),
+            mkrow(2, owner="pool", kind="check",
+                  src="patrol-stale-row:1", ref="ops#900",
+                  updated=NOW - 2 * 3600,
+                  meta=teamlib.fmt_meta(
+                      {"attribution_depth": "1"})),
+            mkrow(3, owner="pool", kind="check", src="patrol-stuck",
+                  ref="ops#286", updated=NOW - 2 * 3600),
+        ]
+        f = teamgraph.board_findings(
+            teamgraph.build_index(rows), rows, {}, NOW)
+        stale = {x["row_id"]: x for x in f
+                 if x["category"] == "stale_unblocked"}
+        self.assertEqual(set(stale), {1})
+        self.assertEqual(stale[1]["attribution_row"], 1)
+        self.assertIn("归因＋修工具", stale[1]["action"])
 
 
 if __name__ == "__main__":
