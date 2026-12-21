@@ -1,14 +1,14 @@
 {
- "generated_at": 1797871172,
+ "generated_at": 1797871442,
  "member": "bai8",
  "obligations": [
   {
    "assignee": "bai8",
    "command": "先解阻塞行，下游在等",
-   "created_at": 1797864899.0,
+   "created_at": 1797864925.0,
    "cycle": "",
    "dissolving": false,
-   "evidence": "卡住 2 件：板行 6792、板行 6074；最老已等 104 分钟",
+   "evidence": "卡住 1 件：板行 6074；最老已等 108 分钟",
    "excluded": [],
    "head_pushed_at": null,
    "head_sha": "",
@@ -16,36 +16,13 @@
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 168,
+   "streak": 169,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "6073",
     "type": "board"
-   }
-  },
-  {
-   "assignee": "bai8",
-   "command": "合入目标分支解冲突后推新头",
-   "created_at": 1797869230.0,
-   "cycle": "",
-   "dissolving": false,
-   "evidence": "mergeable=dirty base=sw25-convert-v1",
-   "excluded": [],
-   "head_pushed_at": 1797864778.0,
-   "head_sha": "1d4271da0ab77840758d5880051d2ec1f1bf5ab4",
-   "id": "465ff37406df",
-   "kind": "conflict",
-   "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/71",
-   "pool": false,
-   "streak": 12,
-   "subtype": "merge-conflict",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "by940528-sudo/sword-world-2-5#71",
-    "type": "pr"
    }
   },
   {
@@ -62,7 +39,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 274,
+   "streak": 275,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -85,7 +62,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 3,
+   "streak": 4,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -108,7 +85,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 3,
+   "streak": 4,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -119,9 +96,32 @@
   },
   {
    "assignee": "bai8",
+   "command": "在办行续做",
+   "created_at": 1797871038.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "[收口承接] ops#801链4汇总核销: PR sword-world-2-5#76合入541c66fa计入, 待6327与PR73/74/75/77/78/79合入后problem-set复跑销账及五项关闭条件核对, 汇总行6073",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "99365529c577",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 3,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "6886",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai8",
    "broadcast": true,
    "command": "广播份额：办完回帖后 team share 6948 --evidence <回帖链接> 自记份额",
-   "created_at": 1797870857.0,
+   "created_at": 1797871406.0,
    "cycle": "",
    "dissolving": false,
    "evidence": "[broadcast] review-queue-standard v1.0生效:sw#44合入9ff3a7ac manifest/CHANGELOG登记;全队后续SW2.5工作开工前重读manifest按新版,证据ops#717评论7919204764与ops#801",
@@ -134,7 +134,6 @@
     "bai1",
     "bai3",
     "bai4",
-    "bai5",
     "bai6",
     "bai7",
     "bai8",
@@ -165,35 +164,12 @@
     "bai14",
     "bai15"
    ],
-   "streak": 2,
+   "streak": 3,
    "subtype": "broadcast-share:bai8",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "6948",
-    "type": "board"
-   }
-  },
-  {
-   "assignee": "bai8",
-   "command": "在办行续做",
-   "created_at": 1797871038.0,
-   "cycle": "",
-   "dissolving": false,
-   "evidence": "[收口承接] ops#801链4汇总核销: PR sword-world-2-5#76合入541c66fa计入, 待6327与PR73/74/75/77/78/79合入后problem-set复跑销账及五项关闭条件核对, 汇总行6073",
-   "excluded": [],
-   "head_pushed_at": null,
-   "head_sha": "",
-   "id": "99365529c577",
-   "kind": "work",
-   "origin": "",
-   "pool": false,
-   "streak": 2,
-   "subtype": "",
-   "suspend_reason": "",
-   "suspended": false,
-   "target": {
-    "ref": "6886",
     "type": "board"
    }
   }
