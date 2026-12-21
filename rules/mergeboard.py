@@ -23,8 +23,11 @@ def _member_sort_key(name):
 # 登记都不在链内，合入者以一般件（big=no）即可绕过未终局
 # 复核与非维护人合入。本节判据只认板行与登记面事实，不认
 # 合入者自报：同 PR 有未终局第二审/复核行即拦；改动面触
-# foundation/（维护人提案路径）或同 PR 有维护人合入行即
-# 维护人型，合入者须为登记维护人、且维护人本人当前头
+# foundation/（维护人提案路径）或同 PR 有首标记维护人行
+# （标题首标记核心词属维护人行类，板行 6604/ops#801 裁定
+# 收窄：标题正文提及他行「维护人合入/维护人型」字样只是
+# 提及、不派生分类）即维护人型，合入者须为登记维护人、
+# 且维护人本人当前头
 # approve 在链、且另有一名非合入者 approver（提案审查不
 # 被维护人自审替代）。登记面文本由调用方现读
 # <foundation>/README.md 首部「维护人：baiN」登记行喂入
@@ -107,15 +110,18 @@ def merge_board_gate(pr, board, merger=None, registrations=None,
             if r.get("state") not in ("done", "archived")]
     pending_second = [r for r in live
                       if teamlib.is_second_review_row(r)]
+    # 维护人行只认首标记（6604 收窄）：标题提及他行字样
+    # 不触发。done 行仍派生分类（与复核行 derived_big 不
+    # 回落同理，done 不得洗掉维护人型），其 owner 进下方
+    # 维护人集合兜底，done 后登记判定不死锁；archived
+    # 行随归档清板解除派生。
     maintainer_rows = [
-        r for r in live
-        if teamlib.leading_mark_core(r.get("title") or "")
-        in _MAINTAINER_ROW_CORES
-        or "维护人合入" in (r.get("title") or "")]
+        r for r in rows
+        if r.get("state") != "archived"
+        and teamlib.leading_mark_core(r.get("title") or "")
+        in _MAINTAINER_ROW_CORES]
     fdirs = foundation_dirs(pr.get("changed_files", []))
-    maintainer_type = bool(fdirs) or bool(maintainer_rows) or any(
-        "维护人合入" in (r.get("title") or "")
-        or "维护人型" in (r.get("title") or "") for r in rows)
+    maintainer_type = bool(fdirs) or bool(maintainer_rows)
     missing = []
     if board_unknown:
         missing.append(
