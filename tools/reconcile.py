@@ -68,15 +68,21 @@ import reconcile 实算，不再另写一套。
    是交错读数噪声，不切界、不记不可观测段，按普通段净额
    计入（ops#690）；实质回落（跌破半峰且坐实）或低段带
    reset_epoch 真重置证据者才切界。无 reset_epoch 真证据
-   的回落段另加保守门（by940528-sudo/muse-ops#795）：
-   相邻样本间隔 ≤360 秒且 used 回落幅度 ≥1000（等价于
-   remaining 升幅 ≥1000）才认重置，无回落、间隔超限或
-   回落幅度不足者一律不切界——成员池样本只有 (ts, used)、
-   16 人交错含陈旧读数时，累积浅回落跌破半峰即可打出
-   碎片窗，保守门把这类无证据回落留在窗内按普通段净额
-   计；带 reset_epoch 真证据的段不受保守门限制，证据
-   定界优先。已知局限：首个重置后
-   读数已爬回半峰之上（或已爬过段首）且无 reset_epoch
+   的回落段另加保守门（by940528-sudo/muse-ops#795，门槛
+   按 2026-12-21 真实分布重定）：相邻样本间隔 ≤360 秒且
+   used 回落幅度 ≥200（等价于 remaining 升幅 ≥200）才认
+   重置候选；回落 ≥1000 为强形状证据、直接认重置，弱
+   形状证据（200≤回落<1000）还须距上一已认重置 ≥2700
+   秒——真实成员回落中位约 393、最大 990，1000 单门槛
+   把真重置全漏切（欠切），而限额窗为小时级、弱证据
+   在上一重置后 45 分钟内再现只可能是交错碎片。无回落、
+   间隔超限或回落幅度不足者一律不切界；带 reset_epoch
+   真证据的段不受保守门限制，证据定界优先。文员包络
+   样本（envelope_series 输出，带 segment/reset）可直接
+   喂 window_boundaries/reconcile_series/pool_total，段
+   变更在入口处转成 reset_epoch 证据、不被剥成二元组；
+   亦可用 envelope_boundary_samples 显式转换。已知局限：
+   首个重置后读数已爬回半峰之上（或已爬过段首）且无 reset_epoch
    时重置不可见；清洗层至多隔 3 读数爬回峰值者无条件
    判噪声、与时间无关，真重置在 3 读数内爬回亦不可见。
    低段带 reset_epoch 真重置证据者
@@ -103,11 +109,19 @@ import reconcile 实算，不再另写一套。
 import statistics
 
 GAP_MAX_SEC = 900  # 采样间隔超 15 分钟的窗不可观测，不计入连续窗
-# 无 reset_epoch 真证据时认重置的保守门（ops#795）：相邻
-# 样本间隔与 used 回落幅度（remaining 升幅等价量）双门槛，
-# 任一不满足不切界；带真证据的段不经此门。
+# 无 reset_epoch 真证据时认重置的保守门（ops#795，真实
+# 分布重定）：相邻样本间隔 ≤360 秒、used 回落幅度
+# （remaining 升幅等价量）≥200 才成候选；回落 ≥1000
+# 为强形状证据直接认，弱证据（<1000）还须距上一已认
+# 重置 ≥2700 秒（小时级限额窗内弱回落再现是交错碎片，
+# 不是新重置）。真实成员回落中位约 393、p25 约 306、
+# 最大 990：200 在 p25 之下保低用量时段真重置不漏，
+# 碎片由最小重置间隔结构性抑制，不靠抬门槛。带真证据
+# 的段不经此门。
 NO_EVIDENCE_MAX_INTERVAL_SEC = 360
-NO_EVIDENCE_MIN_DROP = 1000
+NO_EVIDENCE_MIN_DROP = 200
+NO_EVIDENCE_STRONG_DROP = 1000
+NO_EVIDENCE_MIN_RESET_GAP_SEC = 2700
 # 占成员共享池的凭据桶前缀白名单（ops#677）：只有 member
 # 桶占共享池；clerk-pat（自成一池）、actions-token、
 # collector 及任何未登记的未知凭据前缀一律 non_shared。
@@ -135,6 +149,64 @@ def _bucket_pool(bucket):
     return head if sep else "member"
 
 
+def _coerce_samples(samples):
+    """样本入口归一 -> [(epoch, used, reset_epoch|None)]。
+
+    认三形态：(epoch, used)、(epoch, used, reset_epoch) 元组，
+    与 dict 样本（envelope_series 输出：at/used/segment/reset，
+    或 epoch|t/used/reset_epoch）。dict 带 segment 时段变更
+    即重置证据：转成 reset_epoch（上一段 reset 若落在
+    (上一读数, 本读数] 内取它、否则取本读数时刻），使文员
+    包络证据在切界入口不被剥成 (at, used) 二元组而误过
+    保守门（ops#795 验收打回：文员 25 窗被切成 3 窗）。
+    dict 无 segment 但 reset（下次重置时刻）变新同理。"""
+    raw = []
+    for s in samples or []:
+        if isinstance(s, dict):
+            t = s.get("at", s.get("epoch", s.get("t")))
+            if t is None or s.get("used") is None:
+                continue
+            raw.append((int(t), float(s["used"]),
+                        s.get("reset_epoch"), s.get("segment"),
+                        s.get("reset")))
+        else:
+            raw.append((int(s[0]), float(s[1]),
+                        s[2] if len(s) > 2 else None, None, None))
+    raw.sort(key=lambda x: x[0])
+    out, prev = [], None
+    for t, u, reset_epoch, segment, reset in raw:
+        evidence = (int(reset_epoch)
+                    if reset_epoch is not None else None)
+        if prev is not None and evidence is None:
+            seg_changed = (segment is not None
+                           and prev[3] is not None
+                           and segment != prev[3])
+            reset_changed = (reset is not None
+                             and prev[4] is not None
+                             and int(reset) > int(prev[4]))
+            if seg_changed or reset_changed:
+                prev_reset = prev[4]
+                evidence = (int(prev_reset)
+                            if prev_reset is not None
+                            and prev[0] < int(prev_reset) <= t
+                            else t)
+        out.append((t, u, evidence))
+        prev = (t, u, reset_epoch, segment, reset)
+    return out
+
+
+def envelope_boundary_samples(envelope):
+    """envelope_series 输出（或其 samples 列表）-> 切界样本
+    [(epoch, used, reset_epoch|None)]：段首样本带 reset_epoch
+    真证据，喂 window_boundaries/reconcile_series 时不经
+    保守门。采集器文员路径应传本函数结果（或直接传
+    envelope samples dict 列表，入口同口径归一），不得
+    剥成 (at, used) 二元组（ops#795）。"""
+    samples = (envelope.get("samples")
+               if isinstance(envelope, dict) else envelope)
+    return _coerce_samples(samples)
+
+
 def _clean_samples(samples):
     """戳样本清洗（池总量与窗边界共用同一序列，ops#684）：
     按时刻排序、同刻多读数取最大 used（同刻最新池状态）；
@@ -150,12 +222,10 @@ def _clean_samples(samples):
     旧窗陈旧戳的古 reset_epoch 不算证据）者是真重置证据，
     整段永不清洗——旧格式戳与新格式戳混排时上一读数常无
     reset_epoch，不得因此不认证据。
-    样本可为 (epoch, used) 或 (epoch, used, reset_epoch)，
+    样本形态见 _coerce_samples（元组或包络 dict），
     reset_epoch 为造成该读数所属窗的重置时刻。"""
     by_t = {}
-    for s in samples:
-        t, u = int(s[0]), float(s[1])
-        reset = int(s[2]) if len(s) > 2 and s[2] is not None else None
+    for t, u, reset in _coerce_samples(samples):
         by_t.setdefault(t, []).append((u, reset))
     pts = []
     for t in sorted(by_t):
@@ -200,21 +270,34 @@ def _reset_segments(pts):
     且 900 秒内无读数爬回峰值；envelope_series 坐实窗
     1800 秒会把重置后快速爬升误杀为噪声，故取半窗）。
     浅回落/爬回峰值者是交错噪声，不切界。无 reset_epoch
-    真证据的回落段另须过保守门（ops#795）：相邻间隔
-    ≤NO_EVIDENCE_MAX_INTERVAL_SEC 且回落幅度 ua-ub
-    ≥NO_EVIDENCE_MIN_DROP；无回落段（ub>=ua）永不切界，
-    带真证据的段不受保守门限制。"""
-    out, peak = set(), 0.0
-    for idx, ((ta, ua, _ra), (tb, ub, rb)) in enumerate(
+    真证据的回落段另须过保守门（ops#795 真实分布重定）：
+    相邻间隔 ≤NO_EVIDENCE_MAX_INTERVAL_SEC 且回落幅度
+    ua-ub ≥NO_EVIDENCE_MIN_DROP；弱形状证据（回落
+    <NO_EVIDENCE_STRONG_DROP）还须距上一已认重置
+    ≥NO_EVIDENCE_MIN_RESET_GAP_SEC，强回落与带真证据的
+    段不受最小间隔限制；无回落段仅带新 reset_epoch
+    证据时切界。"""
+    out, peak, last_reset_t = set(), 0.0, None
+    for idx, ((ta, ua, ra), (tb, ub, rb)) in enumerate(
             zip(pts, pts[1:])):
         peak = max(peak, ua)
-        if ub >= ua:
-            continue
         seg_lo = pts[idx - 1][0] if idx else ta
         exact = rb is not None and seg_lo < rb <= tb
-        if not exact:
+        if ub >= ua:
+            # 无回落但带新 reset_epoch 证据（重置后首读数
+            # 已爬过前峰）：证据定界，不靠形状猜（ops#795
+            # 文员包络段首形态）。同窗样本 reset_epoch 相同
+            # 者不重复切。
+            if not (exact and rb != ra and rb > ta):
+                continue
+        elif not exact:
             if (tb - ta > NO_EVIDENCE_MAX_INTERVAL_SEC
                     or ua - ub < NO_EVIDENCE_MIN_DROP):
+                continue
+            if (ua - ub < NO_EVIDENCE_STRONG_DROP
+                    and last_reset_t is not None
+                    and tb - last_reset_t
+                    < NO_EVIDENCE_MIN_RESET_GAP_SEC):
                 continue
             if ub > peak / 2:
                 continue
@@ -224,6 +307,7 @@ def _reset_segments(pts):
                 continue
         out.add(idx)
         peak = ub
+        last_reset_t = rb if exact else tb
     return out
 
 
@@ -695,13 +779,16 @@ def envelope_series(readings, confirm_lookahead=12,
     confirm_window_sec 内）读数无一回到下降前包络，才认
     重置；交错低读数（下一条即跳回包络之上）抑制并计数
     suppressed_low，不进样本。返回 {samples, resets,
-    suppressed_low}，samples 每条带 segment 段号，段内 used
-    单调，可直接作图/切窗。已知局限：legacy 下重置后用量在
+    suppressed_low}，samples 每条带 segment 段号、段首带
+    reset_epoch 证据，段内 used 单调，可直接喂
+    window_boundaries/reconcile_series 切窗（入口归一
+    保留证据），或经 envelope_boundary_samples 转换；
+    不得剥成 (at, used) 二元组再切界（ops#795）。已知局限：legacy 下重置后用量在
     坐实窗内爬回旧包络之上时重置不可见、实际消耗低估，
     新文档带 reset 后此局限消失。"""
     pts = sorted(readings or [], key=lambda r: (r["at"], r["used"]))
     samples, resets, suppressed = [], 0, 0
-    seg, env, seg_reset = -1, None, None
+    seg, env, seg_reset, seg_epoch = -1, None, None, None
     for i, pt in enumerate(pts):
         used, reset = float(pt["used"]), pt.get("reset")
         new_seg = False
@@ -731,6 +818,15 @@ def envelope_series(readings, confirm_lookahead=12,
             seg += 1
             if seg > 0:
                 resets += 1
+            # 段首证据：上一段已知 reset 落在界内取它，
+            # 否则取段首读数时刻；随样本带出，消费端剥
+            # 二元组时亦可保留第三元（ops#795）。
+            seg_epoch = (int(seg_reset)
+                         if seg > 0 and seg_reset is not None
+                         and samples
+                         and samples[-1]["at"] < int(seg_reset)
+                         <= int(pt["at"])
+                         else int(pt["at"]) if seg > 0 else None)
             env, seg_reset = used, reset
         else:
             env = max(env, used)
@@ -738,6 +834,7 @@ def envelope_series(readings, confirm_lookahead=12,
                 seg_reset = reset
         samples.append({"at": int(pt["at"]), "used": env,
                         "remaining": pt.get("remaining"),
+                        "reset_epoch": seg_epoch if new_seg else None,
                         "reset": reset if reset is not None
                         else seg_reset,
                         "source": pt.get("source"),
