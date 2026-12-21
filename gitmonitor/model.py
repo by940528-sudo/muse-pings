@@ -30,6 +30,7 @@ class Reading:
     limit: int
     remaining: int
     used: int
+    run_id: str = ""  # collection round id (DESIGN.md section 2)
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,8 @@ class AttributionStamp:
     actor: str  # member code or clerk identity
     category: str
     count: int = 1
+    event_id: str = ""  # inbox event id; collector dedupes on it
+    credential_label: str = ""  # bucket label the pool was bound from
 
 
 @dataclass
