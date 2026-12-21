@@ -88,6 +88,7 @@ SINGLE_POINTS = {
     "waive_eligibility": "stuckloop.py",  # 广播份额超时豁免门
     "stale_signature": "stuckloop.py",  # 久未更新机读签名
     "is_attribution_row": "stuckloop.py",  # 归因行判读
+    "with_origin_meta": "teamlib.py",  # 落行 origin＋时刻带入单点
 }
 
 
