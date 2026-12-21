@@ -60,7 +60,7 @@ def _archived_candidate_rows(clone, main_rows, orphan_rows,
 
 def stale_archive_copies(face_rows, face_shas, archived_rows):
     """一面（main/board）上可物理删除的已归档旧副本
-    [(id, path, sha)]（板行 5981，5978 裁定治根面）。
+    [(id, path, sha)]（治根面）。
 
     判据：archive 正本存在且终结态、(gen, updated) 不低于
     副本（gen 倒挂 archive>副本与同 gen 同刻皆含），且副本
@@ -231,7 +231,7 @@ def machine_snapshot(clone, main_rows, main_shas, archived_ids,
     同源 main 快照（rows 与 sha 同一快照，CAS 配对不破）；
     分支在则合并行＋shas 配孤儿树、main 独有行 id 单列
     （写时在孤儿新建物化）；stale_copies 为双面已归档旧
-    副本物理删除清单 {branch: [(id, path, sha)]}（5981：
+    副本物理删除清单 {branch: [(id, path, sha)]}（
     归档同批删双面＋文员每轮清扫存量，判据
     stale_archive_copies）；main_copy_shas 为 main 面全部
     board 文件 sha（归档同批删 main 副本 CAS 用，不限 main

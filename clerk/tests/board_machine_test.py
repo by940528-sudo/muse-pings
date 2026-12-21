@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """活板迁孤儿分支第二步 2b 机器面断言：写目标随 board 分支
 在/缺席、unknown fail-closed、main 独有行物化/归档、巡查
-提交只碰触碰路径、FakeBackend 分支维度；5981 已归档旧
+提交只碰触碰路径、FakeBackend 分支维度；已归档旧
 副本双面清扫与归档同批删 main 副本。断言钉行为不钉
 形状。"""
 import os
@@ -321,7 +321,7 @@ if __name__ == "__main__":
     unittest.main(verbosity=2)
 
 class StaleArchiveCopiesTest(unittest.TestCase):
-    """5981（5978 裁定）：已归档行旧副本物理清理判据与
+    """已归档行旧副本物理清理判据与
     归档同批删双面、存量清扫。"""
 
     def test_stale_copies_judgement(self):

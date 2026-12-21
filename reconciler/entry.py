@@ -517,6 +517,18 @@ def reconcile(ev, rows, now, seen, stamps=None):
     return actions
 
 
+
+def _sweep_stale_copies(applier, board_snap):
+    """存量清扫：双面已归档旧副本（archive 正本 gen/updated
+    不低于副本）整批删，失败下轮重算重试；规划行已墓碑
+    剔除，清扫不影响本轮动作。"""
+    applier.main_copy_shas = board_snap.get("main_copy_shas") or {}
+    swept, sweep_failed = applier.sweep_stale_copies(
+        board_snap.get("stale_copies"))
+    if swept or sweep_failed:
+        log(f"已归档旧副本清扫：deleted={swept} "
+            f"failed={sweep_failed}")
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="文员（ops #27）：默认 dry-run，workflow 自动事件 live")
     ap.add_argument("--event-name", required=True,
@@ -761,19 +773,10 @@ def main(argv=None):
         log("board 分支状态已翻转：整轮放弃下轮重做"); return 1
     applier = apply_mod.ActionApplier(
         store.Store(store.GitBackend(repo_root, ident="clerk"), repo=repo_full),
-        issues=store.RestBackend(), repo=repo_full,
-        board_branch=board_snap["write_branch"])
+        issues=store.RestBackend(), repo=repo_full, board_branch=board_snap["write_branch"])
     applier.archived_ids = archiveio.archived_ids_branch(repo_root, fetch=True); applier.main_only_ids = board_snap["main_only_ids"]
     applier.main_won_ids, applier.main_shas = board_snap.get("main_won_ids") or set(), board_snap.get("main_shas") or {}
-    applier.main_copy_shas = board_snap.get("main_copy_shas") or {}
-    # 存量清扫（5981）：双面已归档旧副本（archive 正本
-    # gen/updated 不低于副本）整批删，失败下轮重算重试；
-    # 规划行已墓碑剔除，清扫不影响本轮动作。
-    swept, sweep_failed = applier.sweep_stale_copies(
-        board_snap.get("stale_copies"))
-    if swept or sweep_failed:
-        log(f"已归档旧副本清扫：deleted={swept} "
-            f"failed={sweep_failed}")
+    _sweep_stale_copies(applier, board_snap)  # 存量清扫（见 helper）
     result = applier.apply(kept, rows, shas, now)
     log(f"{mode} 执行：written={result['written']} skipped_dup={result['skipped_dup']} "
         f"failed={result['failed']} "
