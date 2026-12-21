@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .model import (
+    CATEGORIES,
     DEFAULT_GAP_SECONDS,
     DEFAULT_WINDOW_TOLERANCE,
     WINDOW_SECONDS,
@@ -89,6 +90,13 @@ def check_windows(
                 violations.append(Violation(
                     "sample_outside_window", w.pool, w.reset_at,
                     f"stamp at {s.ts} outside [{w.start}, {w.reset_at})",
+                ))
+            # Category enum (decide row 6709): a stamp outside the
+            # 8-class enum is refused, never given an invented slice.
+            if s.category not in CATEGORIES:
+                violations.append(Violation(
+                    "unknown_category", w.pool, w.reset_at,
+                    f"stamp category {s.category!r} not in enum",
                 ))
 
         # 2. Used is non-decreasing within the window; conflicting
@@ -189,15 +197,18 @@ def curve_segments(
 
     The segment starts at (window start, 0); samples keep their real
     offsets. A gap longer than gap_seconds breaks the line into a new
-    segment: no zero-fill, no carry-forward, no extrapolation.
+    segment: no zero-fill, no carry-forward, no extrapolation. The
+    start-to-first-sample gap counts too (decide row 6709): over the
+    threshold the origin stands alone and the first sample opens its
+    own segment, so no line is drawn across missing measurements.
     """
     samples = sorted(window.readings, key=lambda r: r.observed_at)
     if not samples:
         return []
     segments: list[list[tuple[int, int]]] = [[(window.start, 0)]]
-    prev_at: int | None = None
+    prev_at: int = window.start
     for r in samples:
-        if prev_at is not None and r.observed_at - prev_at > gap_seconds:
+        if r.observed_at - prev_at > gap_seconds:
             segments.append([])
         segments[-1].append((r.observed_at, r.used))
         prev_at = r.observed_at

@@ -19,6 +19,21 @@ DEFAULT_GAP_SECONDS = 750
 
 POOLS = ("members", "clerk", "org")
 
+# Category enum, fixed by decide row 6709 (DESIGN.md section 9). The
+# emission side (collector) and the publish gate (invariants) share
+# this one list; unattributed is a separate residual field, never a
+# category. A stamp outside this enum is a gate violation.
+CATEGORIES = (
+    "issues_pulls_read",
+    "issues_pulls_write",
+    "repo_read",
+    "repo_write",
+    "other_read",
+    "other_write",
+    "other",
+    "unclassified",  # reserved defect signal; normally always zero
+)
+
 
 @dataclass(frozen=True)
 class Reading:

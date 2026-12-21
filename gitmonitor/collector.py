@@ -31,20 +31,12 @@ import urllib.parse
 import uuid
 from dataclasses import asdict, dataclass, field
 
-from .model import POOLS, WINDOW_SECONDS, AttributionStamp, Reading
-
-# Category enum, fixed by decide row 6709 (DESIGN.md section 9). The
-# emission side and the pie chart share this one list; unattributed is
-# a separate residual field, never a category.
-CATEGORIES = (
-    "issues_pulls_read",
-    "issues_pulls_write",
-    "repo_read",
-    "repo_write",
-    "other_read",
-    "other_write",
-    "other",
-    "unclassified",  # reserved defect signal; normally always zero
+from .model import (
+    CATEGORIES,
+    POOLS,
+    WINDOW_SECONDS,
+    AttributionStamp,
+    Reading,
 )
 
 _READ_METHODS = ("GET", "HEAD")

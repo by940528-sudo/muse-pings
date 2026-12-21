@@ -1,0 +1,249 @@
+"""Aggregation and publish gate (by940528-sudo/muse-ops#810).
+
+Implements DESIGN.md sections 2, 4, 6 and 7 (implementation step 2/5,
+board row 6712), on top of the collector's append-only store:
+
+- Window aggregation: readings group by (pool, reset_at); a stamp joins
+  the window of its own pool whose [reset_at-3600, reset_at) contains
+  its ts. A stamp outside every known window of its pool is a
+  violation, never moved across windows and never silently dropped.
+- Curve segmentation, payload assembly and the invariant gate reuse
+  invariants.py: the same check_windows() that the tests exercise is
+  the publish criterion (DESIGN.md section 7). Category stamps outside
+  the 8-class enum fixed by decide row 6709 are refused here.
+- Atomic publish: the candidate payload is built and gated first; only
+  a clean candidate replaces the live payload, via a same-directory
+  temp file, fsync and os.replace. Any violation: nothing is
+  published, the previous payload stays byte-identical, and the detail
+  goes to the program log (stderr / return value), never the payload.
+  The frontend therefore only ever receives qualified data.
+
+Every number in the payload is derived once from the same window
+aggregation (DESIGN.md section 6): curve segments, totals, both
+attribution dimensions and the unattributed residual all read the one
+aggregated Window, so no two places can disagree. Cycle selection
+(8/1) is a slice of the published window list, not a second compute.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from dataclasses import dataclass, field
+
+from .collector import Store
+from .invariants import Violation, check_windows, curve_segments
+from .model import (
+    DEFAULT_GAP_SECONDS,
+    DEFAULT_WINDOW_TOLERANCE,
+    POOLS,
+    WINDOW_SECONDS,
+    Window,
+)
+
+SCHEMA_VERSION = 1
+
+
+def build_windows(readings, stamps, cutover_epoch=0):
+    """Group raw readings/stamps into aggregated windows per pool.
+
+    Returns (windows_by_pool, violations). Readings and stamps before
+    the cutover epoch are not read (DESIGN.md section 5: history is
+    not migrated). Unknown pools and stamps outside every known window
+    of their pool come back as violations for the gate to refuse on,
+    rather than being dropped or guessed into a pool/window.
+    """
+    violations: list[Violation] = []
+    by_key: dict[tuple[str, int], Window] = {}
+    for r in readings:
+        if r.observed_at < cutover_epoch:
+            continue
+        if r.pool not in POOLS:
+            violations.append(Violation(
+                "unknown_pool", r.pool, r.reset_at,
+                f"reading for unregistered pool {r.pool!r}"))
+            continue
+        key = (r.pool, r.reset_at)
+        if key not in by_key:
+            by_key[key] = Window(pool=r.pool, reset_at=r.reset_at)
+        by_key[key].readings.append(r)
+    for s in stamps:
+        if s.ts < cutover_epoch:
+            continue
+        if s.pool not in POOLS:
+            violations.append(Violation(
+                "unknown_pool", s.pool, None,
+                f"stamp for unregistered pool {s.pool!r}"))
+            continue
+        # Window interval is [reset_at-3600, reset_at); the only
+        # candidate key for ts is the smallest reset_at > ts on the
+        # pool's grid, found by direct key lookup over known windows.
+        target = None
+        for (pool, reset_at), w in by_key.items():
+            if pool == s.pool and reset_at - WINDOW_SECONDS <= s.ts < reset_at:
+                target = w
+                break
+        if target is None:
+            violations.append(Violation(
+                "stamp_outside_window", s.pool, None,
+                f"stamp at {s.ts} (actor={s.actor} "
+                f"category={s.category}) outside every known "
+                f"{s.pool} window"))
+            continue
+        target.stamps.append(s)
+    windows_by_pool: dict[str, list[Window]] = {p: [] for p in POOLS}
+    for w in by_key.values():
+        w.aggregate()
+        windows_by_pool[w.pool].append(w)
+    for pool in windows_by_pool:
+        windows_by_pool[pool].sort(key=lambda w: w.reset_at)
+    return windows_by_pool, violations
+
+
+def gate(windows_by_pool, extra_violations=(),
+         window_tolerance=DEFAULT_WINDOW_TOLERANCE):
+    """All invariant violations across pools; empty means publishable."""
+    violations = list(extra_violations)
+    for pool in POOLS:
+        violations.extend(check_windows(
+            windows_by_pool.get(pool, []),
+            window_tolerance=window_tolerance))
+    return violations
+
+
+def build_payload(windows_by_pool, generated_at,
+                  gap_seconds=DEFAULT_GAP_SECONDS):
+    """Assemble the publish payload from aggregated windows.
+
+    One derivation per fact (DESIGN.md section 6): each window entry
+    carries total, both attribution dimensions, the unattributed
+    residual and the curve segments of the same Window. Windows are
+    in reset_at order; 8/1 cycle selection slices this list.
+    """
+    pools = {}
+    for pool in POOLS:
+        windows = sorted(windows_by_pool.get(pool, []),
+                         key=lambda w: w.reset_at)
+        last_reading_at = max(
+            (r.observed_at for w in windows for r in w.readings),
+            default=None)
+        pools[pool] = {
+            "last_reading_at": last_reading_at,
+            "windows": [{
+                "reset_at": w.reset_at,
+                "start": w.start,
+                "total": w.total,
+                "unattributed": w.unattributed,
+                "by_actor": dict(sorted(w.by_actor.items())),
+                "by_category": dict(sorted(w.by_category.items())),
+                "segments": [
+                    [[t, used] for t, used in segment]
+                    for segment in curve_segments(w, gap_seconds)
+                ],
+            } for w in windows],
+        }
+    return {
+        "schema": SCHEMA_VERSION,
+        "generated_at": int(generated_at),
+        "pools": pools,
+    }
+
+
+@dataclass
+class PublishResult:
+    published: bool
+    out_path: str
+    generated_at: int
+    violations: list = field(default_factory=list)
+    windows: dict = field(default_factory=dict)  # pool -> window count
+
+    @property
+    def ok(self):
+        return self.published
+
+
+def _atomic_write_json(path, payload):
+    """Replace path with payload atomically (same-dir tmp + replace).
+
+    The temp file lives beside the target so os.replace is a rename
+    within one filesystem; fsync before and after makes the new
+    payload durable before any reader can be pointed at it. A crash
+    mid-write leaves the previous payload intact.
+    """
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    tmp = os.path.join(directory, f".{os.path.basename(path)}.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, sort_keys=True)
+        f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    dir_fd = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
+
+
+def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
+            window_tolerance=DEFAULT_WINDOW_TOLERANCE,
+            gap_seconds=DEFAULT_GAP_SECONDS):
+    """Aggregate the store, gate it, publish only if clean.
+
+    On any violation the live payload at out_path is left untouched
+    (byte-identical) and the violations are returned for the program
+    log; the payload itself never carries an error state.
+    """
+    generated_at = int(time.time()) if generated_at is None \
+        else int(generated_at)
+    store = Store(data_dir)
+    windows_by_pool, build_violations = build_windows(
+        store.load_readings(), store.load_stamps(),
+        cutover_epoch=cutover_epoch)
+    violations = gate(windows_by_pool, build_violations,
+                      window_tolerance=window_tolerance)
+    counts = {p: len(windows_by_pool[p]) for p in POOLS}
+    if violations:
+        return PublishResult(False, out_path, generated_at,
+                             violations, counts)
+    payload = build_payload(windows_by_pool, generated_at,
+                            gap_seconds=gap_seconds)
+    _atomic_write_json(out_path, payload)
+    return PublishResult(True, out_path, generated_at, [], counts)
+
+
+def main(argv=None):
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Git monitor aggregate + publish gate "
+                    "(by940528-sudo/muse-ops#810).")
+    parser.add_argument("--data-dir", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--cutover-epoch", type=int, default=0)
+    args = parser.parse_args(argv)
+    result = publish(args.data_dir, args.out,
+                     cutover_epoch=args.cutover_epoch)
+    if not result.published:
+        for v in result.violations:
+            print(f"violation {v.code} pool={v.pool} "
+                  f"reset_at={v.reset_at}: {v.detail}",
+                  file=sys.stderr)
+    print(json.dumps({
+        "published": result.published,
+        "out": result.out_path,
+        "generated_at": result.generated_at,
+        "windows": result.windows,
+        "violations": [
+            {"code": v.code, "pool": v.pool,
+             "reset_at": v.reset_at, "detail": v.detail}
+            for v in result.violations
+        ],
+    }, ensure_ascii=False, sort_keys=True))
+    return 0 if result.published else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
