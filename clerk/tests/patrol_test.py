@@ -506,7 +506,7 @@ class ClosedIssueStaleRowTest(unittest.TestCase):
         r = teamlib.load_board_dir(self.board)[0]
         self.assertIn("patrol_closed=stale_row_resolved", r["meta"])
 
-    def test_zombie_closeout_rows_cleaned_not_created(self):
+    def test_zombie_rows_cleaned_not_created(self):
         # ops#559：zombie 落行机制已删——巡查不再按单落收尾行，
         # 存量未认领收尾行清理收尾，doing 不抢。
         self.assertNotIn("zombie_issue", patrol.ROW_CATEGORIES)

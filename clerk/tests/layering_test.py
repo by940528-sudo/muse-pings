@@ -33,7 +33,6 @@ LAYER = {
     "teamlib": 2, "derive": 2, "predicates": 2, "scans": 2,
     "wholeskip": 2, "boardactivity": 2,
     "inbox": 2, "close": 2,  # rules/close.py 关单判据包（by940528-sudo/muse-ops#639）
-    "closeout": 2,  # rules/closeout.py 关联判读/合入收口（by940528-sudo/muse-ops#689）
     "lease": 2,  # rules/lease.py 租约判读单函数（ops#655）
     "reviewhold": 2,  # rules/reviewhold.py 挂起续审判据（板行 4767）
     "mergeboard": 2,  # rules/mergeboard.py 合入板行/登记面派生门

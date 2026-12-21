@@ -23,21 +23,104 @@ derive.eval_all，gate_pr_evidence 由注入方按原调用口径带上）；
 import hashlib
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 import teamlib  # noqa: E402 判据层同层单点（ref/meta/行形态）
 from schema import parse_time  # noqa: E402 事实层单点（时刻解析）
-from rules.closeout import (  # noqa: E402 关联判读/合入收口子模块（体量拆分，判读单点不变）
-    MERGED_CLOSEOUT_SRC_PREFIX,  # noqa: F401 复出供判读面引用
-    _REF, _index, _issue_of,
-    _merged_closeout_actions, _pr_linked_issues, _substantive,
-)
 
 REJECT_RATE_LIMIT = 0.30     # B 级驳回率超 30% 降 C
 REJECT_MIN_SAMPLE = 10       # 样本 ≥10 才判降级
 RULE_LINKED_MERGED_PR = "linked-merged-pr"
+
+# 关单关联判读（PR↔单显式关联、实质行、事实面索引）：
+# 待关判据/B 级提议/直关共用同一关联口径，不各写一份。
+_REF = re.compile(r"^([\w.-]+/[\w.-]+)#(\d+)$")
+_CLOSES_RE = re.compile(r"\b(?:closes|fixes|resolves)\s+"
+                        r"(?:([\w.-]+/[\w.-]+)#(\d+)|#(\d+))", re.I)
+_ASSOC_RE = re.compile(r"^关联\s*[:：]\s*([\w.-]+/[\w.-]+)#(\d+)\s*$", re.M)
+# 机读行代次声明：首部「代次：板行 N」经板行 ref 派生交付单
+# （跨仓 PR 无「关联：」行时靠此）；只认首部区、板上查得到的行。
+_ROW_DECL_RE = re.compile(r"代次\s*[:：]\s*板行\s*(\d+)")
+
+
+def _index(facts):
+    """事实面索引：prs/issues 按 (repo 全称, number) 建表。"""
+    facts = facts or {}
+    prs = {(p.get("repo"), p.get("number")): p for p in facts.get("prs") or []}
+    issues = {(i.get("repo"), i.get("number")): i
+              for i in facts.get("issues") or []}
+    return prs, issues
+
+
+def _issue_of(issues, ref):
+    m = _REF.match(str(ref or ""))
+    return issues.get((m.group(1), int(m.group(2)))) if m else None
+
+
+def _pr_linked_issues(pr, rows=None):
+    """PR 显式关联的工单 ref 集：Closes/Fixes/Resolves、模板
+    「关联：owner/repo#N」整行、首部锚定「单：」声明（解析单点
+    teamlib.parse_head_single_declaration），及机读行「代次：
+    板行 N」经 rows 查得的行 ref。顺带提及不算关联。"""
+    text = f"{pr.get('title') or ''}\n{pr.get('body') or ''}"
+    out = set()
+    for repo, num, short in _CLOSES_RE.findall(text):
+        if repo:
+            out.add(f"{repo}#{num}")
+        elif pr.get("repo"):
+            out.add(f"{pr['repo']}#{short}")
+    for repo, num in _ASSOC_RE.findall(text):
+        out.add(f"{repo}#{num}")
+    decl = teamlib.parse_head_single_declaration(pr.get("body"))
+    if decl:
+        repo, num = decl
+        if repo:
+            out.add(f"{repo}#{num}")
+        elif pr.get("repo"):
+            pr_repo = str(pr["repo"])
+            if "/" not in pr_repo:
+                full = teamlib.repo_full_name(pr_repo)
+                if full:
+                    pr_repo = f"{teamlib.ACCOUNT_LOGIN}/{full}"
+            out.add(f"{pr_repo}#{num}")
+    if rows:
+        by_id = {r.get("id"): r for r in rows}
+        for _ln, line in teamlib.head_decl_lines(pr.get("body"), limit=6):
+            if line.startswith(">"):
+                continue
+            m = _ROW_DECL_RE.search(line)
+            if not m:
+                continue
+            row = by_id.get(int(m.group(1))) or {}
+            parsed = teamlib.parse_ref(row.get("ref") or "")
+            full = teamlib.repo_full_name(parsed[0]) if parsed else None
+            if not full:
+                continue
+            ref = f"{teamlib.ACCOUNT_LOGIN}/{full}#{parsed[1]}"
+            if ref != f"{pr.get('repo')}#{pr.get('number')}":
+                out.add(ref)
+            break
+    return out
+
+
+def _substantive(row):
+    """行是否计入待关判读的实质行集：巡查机制行、文员静默行永不
+    计；文员自建待判行（b-proposal 提议行、无板行检出行、origin
+    检查行）未认领（ready/done）不计——否则自家 check 行挡死
+    待关或冒充实质行触发；已认领（doing）计入且其未终结态挡
+    待关，留认领者收口。"""
+    row = row or {}
+    if teamlib.is_patrol_row(row) or teamlib.is_silence_row(row):
+        return False
+    src = row.get("src") or ""
+    if (teamlib.is_b_proposal_row(row)
+            or teamlib.is_norow_check_row(row)
+            or src.startswith("origin-check:")):
+        return row.get("state") == "doing"
+    return True
 
 def _noop(text):
     return {"kind": "noop", "text": text, "writes": 0, "draft": None}
@@ -80,8 +163,7 @@ def _verdicts(facts, board, archived_rows):
     for (repo, num), pr in sorted(
             prs.items(),
             key=lambda kv: (str(kv[0][0]), kv[0][1] or 0)):
-        for ref in _pr_linked_issues(
-                {**pr, "repo": repo},
+        for ref in _pr_linked_issues({**pr, "repo": repo},
                 list(board or ()) + list(archived_rows or ())):
             linked_by_issue.setdefault(ref, []).append(
                 {**pr, "repo": repo, "number": num})
@@ -230,8 +312,7 @@ def _proposal_stats(records):
     return out
 
 
-def _proposals(facts, contracts, board, records,
-               archived_rows=()):
+def _proposals(facts, contracts, board, records, archived_rows=()):
     """无合同旧单 B 级提议：开放单无 close_when、显式关联 PR 已
     合入其目标分支、无活板行覆盖 -> 提议关单（不自动关）。规则
     已降 C 时不提议、只在 stats 里留数。返回 (proposals, stats)。
@@ -260,8 +341,7 @@ def _proposals(facts, contracts, board, records,
             prs.items(), key=lambda kv: (str(kv[0][0]), kv[0][1])):
         if not pr.get("merged_at"):
             continue
-        for ref in _pr_linked_issues(
-                {**pr, "repo": repo},
+        for ref in _pr_linked_issues({**pr, "repo": repo},
                 list(board or ()) + list(archived_rows or ())):
             merged_by_issue.setdefault(ref, []).append(
                 {"repo": repo, "number": num,
@@ -413,7 +493,7 @@ def _scan_actions(scan, facts, board, contracts, contract_close,
                   proposals, stats, verdicts, planned,
                   archived_rows):
     """文员定时扫描的关单动作：close_when A 级自动关单＋无合同
-    旧单 B 级提议回路＋合入收口落行＋板行全终结直关，同函数内按原序产出，
+    旧单 B 级提议回路＋板行全终结直关，同函数内按原序产出，
     直关抑制同轮 B 级提议、斜杠 /close 已办的同轮去重。
 
     scan 为调用方组装的快照事实 {owner, ops_repo, ops_ok,
@@ -433,11 +513,6 @@ def _scan_actions(scan, facts, board, contracts, contract_close,
         actions += _close_when_actions(
             scan, facts, rows, contracts, contract_close,
             proposals, stats)
-    # 合入收口落行：只认事实面明示的已合入 PR＋open 关联单＋
-    # 作者未终结相关行，事实缺席不触发，不另设完整性门。
-    actions += _merged_closeout_actions(
-        facts, rows, archived_rows,
-        list(planned or ()) + actions)
     if scan.get("board_done_ok"):
         actions += _board_done_actions(
             scan, facts, rows, verdicts,
@@ -671,9 +746,8 @@ def _close_when_actions(scan, facts, rows, contracts,
             continue
         if teamlib.make_ref(ops_repo, n) in live_refs:
             continue  # 有活行：交 /close 行主口径，不代关
-        open_prs = _open_linked_prs(
-            (facts or {}).get("prs"), f"{owner}/{ops_repo}#{n}",
-            rows)
+        open_prs = _open_linked_prs((facts or {}).get("prs"),
+                                    f"{owner}/{ops_repo}#{n}", rows)
         if open_prs:
             actions.append(_noop(
                 f"B 级采纳关单 {ops_repo}#{n} 暂缓：关联 PR 未终结"
@@ -813,8 +887,7 @@ def _board_done_actions(scan, facts, rows, verdicts, planned,
         full_ref = f"{owner}/{repo}#{n}"
         pr_evidence = []
         for pr in (facts or {}).get("prs") or []:
-            if full_ref not in _pr_linked_issues(
-                    pr, list(rows) + archived):
+            if full_ref not in _pr_linked_issues(pr, list(rows) + archived):
                 continue
             pr_ref = teamlib.make_ref(
                 pr["repo"].split("/")[-1], pr["number"])
@@ -863,7 +936,7 @@ def close_rule(facts=None, board=(), contracts=(), *, now=0,
 
     可选输入决定动作面（判读同源，不另设入口）：
     - command：/close 命令事实 -> actions 为销行/关单动作；
-    - scan：文员扫描快照事实 -> actions 为 A 级/B 级/合入收口落行/直关动作；
+    - scan：文员扫描快照事实 -> actions 为 A 级/B 级/直关动作；
     - ref：单目标 ref -> work_block 与 open_linked_prs（短称）。
     两者皆无时 actions 为空，只出判读面（面板/派生/claim 用）。
 
@@ -882,8 +955,7 @@ def close_rule(facts=None, board=(), contracts=(), *, now=0,
     contract_close = {}
     open_linked_by_ref = {
         f"{c.get('repo')}#{c.get('number')}": _open_linked_prs(
-            (facts or {}).get("prs"),
-            f"{c.get('repo')}#{c.get('number')}",
+            (facts or {}).get("prs"), f"{c.get('repo')}#{c.get('number')}",
             rows + archived)
         for c in contracts or []}
     for contract in contracts or []:
@@ -904,8 +976,7 @@ def close_rule(facts=None, board=(), contracts=(), *, now=0,
     records = proposal_records
     if records is None and scan is not None:
         records = scan.get("records")
-    proposals, stats = _proposals(
-        facts, contracts, rows, records, archived)
+    proposals, stats = _proposals(facts, contracts, rows, records, archived)
     actions = []
     if command is not None:
         actions = _command_actions(command, rows, now)
@@ -922,9 +993,7 @@ def close_rule(facts=None, board=(), contracts=(), *, now=0,
         "work_block": (_work_block(facts, rows, archived, ref,
                                    verdicts)
                        if ref else None),
-        "open_linked_prs": (_open_linked_prs(
-                                (facts or {}).get("prs"), ref,
-                                rows + archived)
-                            if ref else []),
+        "open_linked_prs": (_open_linked_prs((facts or {}).get("prs"), ref,
+                                rows + archived) if ref else []),
         "open_linked_by_ref": open_linked_by_ref,
     }

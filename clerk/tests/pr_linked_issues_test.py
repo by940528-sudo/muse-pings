@@ -139,5 +139,27 @@ class CrossConsumerSameVerdictTest(unittest.TestCase):
                 self.assertEqual(linked, {f"{decl[0]}#{decl[1]}"}, body)
 
 
+class MachineLineRowRefTest(unittest.TestCase):
+    """机读行「代次：板行 N」经板行 ref 派生关联单
+    （by940528-sudo/muse-ops#798 复盘，main 侧原落
+    扫描落行测试，随其退役移至本文件钉关联判读单点）。"""
+
+    ROWS = [{"id": 5194, "ref": "ops#689"}]
+
+    def test_machine_line_row_ref_derives_linked_issue(self):
+        body = ("Agent: bai1\n审查者：pool\n"
+                "代次：板行 5194 gen=2\n\n"
+                "实施单 by940528-sudo/muse-ops#689，散文提及。")
+        self.assertEqual(linked_issues(pr(body), self.ROWS),
+                         {"by940528-sudo/muse-ops#689"})
+
+    def test_machine_line_unknown_row_no_derivation(self):
+        body = "Agent: bai1\n审查者：pool\n代次：板行 9999 gen=2\n"
+        self.assertEqual(linked_issues(pr(body), self.ROWS), set())
+
+    def test_machine_line_without_rows_no_derivation(self):
+        body = "Agent: bai1\n审查者：pool\n代次：板行 5194 gen=2\n"
+        self.assertEqual(linked_issues(pr(body)), set())
+
 if __name__ == "__main__":
     unittest.main()
