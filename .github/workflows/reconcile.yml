@@ -106,7 +106,12 @@ jobs:
           path: ${{ github.event_path }}
           retention-days: 14
       - name: Sync board snapshot (sync)
-        # board 双读面：main 快照同步到工作区，孤儿分支 board
+        # board 双读面：main 快照同步到工作区（main 无 board/
+        # 时跳过 restore 只建空目录——活板迁孤儿分支后 main
+        # 删残留行文件即无此路径，裸 restore 以 pathspec 不
+        # 匹配整步失败、文员/巡查/world 三腿全停，by940528-sudo/muse-ops#798
+        # 复盘实证；板面正本在孤儿分支，reconciler 显式 fetch
+        # 双读），孤儿分支 board
         # 在时由 reconciler/patrol/worldio 各自显式 fetch 后
         # 双读合并（写目标随分支在/缺席、unknown fail-closed）；
         # stamps 正本在孤儿分支 stamps：运行时
@@ -118,7 +123,12 @@ jobs:
         # 不暂存。
         run: |
           git fetch -q origin main stamps
-          git restore -q --source=origin/main --worktree -- board metrics/rest-clerk.json
+          git restore -q --source=origin/main --worktree -- metrics/rest-clerk.json
+          if git ls-tree -d --name-only origin/main board | grep -qx board; then
+            git restore -q --source=origin/main --worktree -- board
+          else
+            mkdir -p board
+          fi
           git restore -q --source=origin/main --worktree -- metrics/last-full-scan.json || true
           git restore -q --source=origin/stamps --worktree -- stamps
       - name: Run reconciler (derive + apply)
@@ -166,7 +176,11 @@ jobs:
           TEAM_CLONE: ${{ runner.temp }}/team-clone
         run: |
           git fetch -q origin main stamps
-          git restore -q --source=origin/main --worktree -- board
+          if git ls-tree -d --name-only origin/main board | grep -qx board; then
+            git restore -q --source=origin/main --worktree -- board
+          else
+            mkdir -p board
+          fi
           git restore -q --source=origin/stamps --worktree -- stamps
           set +e
           python3 patrol.py --emit-row | tee patrol.out
@@ -211,7 +225,11 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           git fetch -q origin main stamps
-          git restore -q --source=origin/main --worktree -- board
+          if git ls-tree -d --name-only origin/main board | grep -qx board; then
+            git restore -q --source=origin/main --worktree -- board
+          else
+            mkdir -p board
+          fi
           git restore -q --source=origin/stamps --worktree -- stamps
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
