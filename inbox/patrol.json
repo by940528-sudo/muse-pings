@@ -1,63 +1,52 @@
 {
  "schema": 1,
- "generated_at": 1797869241,
- "generated_jst": "2026-12-22 01:07",
+ "generated_at": 1797872603,
+ "generated_jst": "2026-12-22 02:03",
  "wake": true,
  "reasons": [
-  "卡住 5 项（lease_expired×1、progress_stalled×1、ready_unclaimed×3）"
+  "卡住 3 项（closed_issue_open_rows×1、progress_stalled×1、ready_unclaimed×1）"
  ],
- "hash": "70123e335b66abb7",
- "count": 5,
+ "hash": "938918b6856f4f7e",
+ "count": 3,
  "findings": [
   {
    "category": "progress_stalled",
-   "row_id": 6566,
-   "owner": "bai15",
+   "row_id": 6073,
+   "owner": "bai8",
    "ref": "ops#801",
-   "waiting_on": "#6566（owner bai15）进度停滞：最后进度 1797863833（epoch）、阶段「等维护人合入」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/6566.json",
-   "since": 1797863833,
+   "waiting_on": "#6073（owner bai8）进度停滞：最后进度 1797869194（epoch）、阶段「split-gated」、已完成 2/4，指针 /home/hatch/workspace/team-next/progress/6073.json",
+   "since": 1797869194,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/6566.json",
-   "progress_at": 1797863833,
-   "progress_stage": "等维护人合入",
-   "progress_done": 3,
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/6073.json",
+   "progress_at": 1797869194,
+   "progress_stage": "split-gated",
+   "progress_done": 2,
    "progress_total": 4
   },
   {
-   "category": "lease_expired",
-   "row_id": 6290,
-   "owner": "bai15",
-   "ref": "ops#800",
-   "waiting_on": "bai15",
-   "since": 1797865847,
-   "action": "催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派"
-  },
-  {
    "category": "ready_unclaimed",
-   "row_id": 6828,
+   "row_id": 6948,
    "owner": "pool",
    "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai13）",
-   "since": 1797868485,
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai4）",
+   "since": 1797872421,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   },
   {
-   "category": "ready_unclaimed",
-   "row_id": 6841,
+   "category": "closed_issue_open_rows",
+   "row_id": 6894,
+   "row_ids": [
+    6894,
+    6956
+   ],
    "owner": "pool",
-   "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai13）",
-   "since": 1797868510,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 6874,
-   "owner": "pool",
-   "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai1、bai2、bai3、bai5、bai6、bai8、bai9、bai12、bai13、bai14）",
-   "since": 1797869250,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+   "ref": "ops#818",
+   "entity_title": "[SW2.5 开发接入] 开发库公开钥匙落组织仓开发说明＋迁移流转口径",
+   "closed_at": 1797871189,
+   "closed_at_unknown": false,
+   "waiting_on": "ops#818 已 closed 但名下仍有 2 行 open（#6894、#6956）「[SW2.5 开发接入] 开发库公开钥匙落组织仓开发说明＋迁移流转口径」",
+   "since": 1797871189,
+   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
   }
  ],
  "expected_waiting": [],
@@ -72,11 +61,11 @@
  },
  "error": null,
  "rest": {
-  "delta": 17,
-  "used_before": 2137,
-  "used_after": 2154,
-  "remaining_after": 2846,
-  "reset": 1797869738
+  "delta": 7,
+  "used_before": 2156,
+  "used_after": 2163,
+  "remaining_after": 2837,
+  "reset": 1797873340
  },
  "whole_skip": {
   "members": {
@@ -104,8 +93,8 @@
    },
    "bai13": {
     "count_24h": 2,
-    "detected_24h": 4,
-    "verified_24h": 2,
+    "detected_24h": 3,
+    "verified_24h": 1,
     "last_epoch": 1797801753,
     "last_gap_min": 46.6,
     "last_multiple": 3,
