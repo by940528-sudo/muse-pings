@@ -84,6 +84,8 @@ def emit_rest_counts(repo_root, ev_type, mode, now, full_scan=True):
            "last_reset": snap.get("last_reset"),
            "readings": [dict(r, source="clerk") for r in
                         (snap.get("readings") or [])],
+           # 按 reset 分段累计：同 worldbuild 面。
+           "segments": snap.get("segments"),
            # 上次全量跨仓扫描时刻（ops#563 冷却去重时钟）：本轮
            # 真跑了全量才推进；冷却跳过轮沿用旧值，防常驻 push
            # 把全量扫描无限顺延。旧文件无此键时读侧退 generated_at。

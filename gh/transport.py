@@ -131,7 +131,8 @@ def _apply_auth(request, raw=None):
 _COUNT_LOCK = threading.Lock()
 _PROC = {"buckets": {}, "last_used": None, "last_remaining": None,
          "last_reset": None, "graphql_total": 0, "first_at": None,
-         "last_at": None, "last_signal": None, "readings": {}}
+         "last_at": None, "last_signal": None, "readings": {},
+         "segments": {}}
 
 
 def _auth_label(raw=None):
@@ -236,14 +237,16 @@ def _load_count_file():
             for k, v in (("reset", None), ("buckets", {}),
                          ("reported", {}), ("pending", {}),
                          ("last_used", None), ("last_remaining", None),
-                         ("readings", {})):
+                         ("readings", {}), ("segments", {}),
+                         ("segments_migrated", False)):
                 d.setdefault(k, v)
             return d
     except (OSError, ValueError):
         pass
     return {"reset": None, "buckets": {}, "reported": {},
             "pending": {}, "last_used": None, "last_remaining": None,
-            "readings": {}}
+            "readings": {}, "segments": {},
+            "segments_migrated": False}
 
 
 class _CountFileLock:
@@ -274,6 +277,89 @@ def _save_count_file(d):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False, sort_keys=True)
     os.replace(tmp, path)
+
+
+def _segment_key(resource, reset):
+    return f"{resource or 'core'}|{reset if reset is not None else ''}"
+
+
+def _bump_segment(segments, resource, reset, bucket, at):
+    """按回包头 reset 分段计数：每笔调用在发生当下
+    就知道自己属哪个限额窗（reset=该窗结束时刻），计数时分开
+    记，归因入窗即按构造精确——戳批量落点后只剩区间总量，
+    事后按时长比例分摊会把重置前突发摊进重置后窗、单窗
+    已归因可超过该窗总量（未归因为负）。reset 缺失记 unknown
+    段（reset=None），消费端只能按区间分摊并披露，不得冒充
+    精确段。段带首/末记时刻供外层范围裁剪。"""
+    key = _segment_key(resource, reset)
+    seg = segments.get(key)
+    if seg is None:
+        seg = segments[key] = {
+            "reset": reset, "resource": resource or "core",
+            "first_at": at, "last_at": at, "buckets": {},
+            "reported": {}}
+    seg["buckets"][bucket] = seg["buckets"].get(bucket, 0) + 1
+    if seg.get("first_at") is None or at < seg["first_at"]:
+        seg["first_at"] = at
+    if seg.get("last_at") is None or at > seg["last_at"]:
+        seg["last_at"] = at
+    return seg
+
+
+def _ensure_segments(d):
+    """旧账本迁移：无分段的存量未报增量（pending＋
+    buckets-reported）合成一段 unknown 段承接，不丢不重；此后
+    新调用只进真实 reset 段。segments_migrated 落盘防重复合成
+    （段销账修剪后不得把旧 buckets 差额复活）。返回是否改动。"""
+    if d.get("segments_migrated"):
+        return False
+    legacy = dict(d.get("pending") or {})
+    for k, v in (d.get("buckets") or {}).items():
+        left = v - (d.get("reported") or {}).get(k, 0)
+        if left > 0:
+            legacy[k] = legacy.get(k, 0) + left
+    if legacy:
+        seg = {"reset": None, "resource": "core",
+               "first_at": None, "last_at": None,
+               "buckets": dict(legacy), "reported": {}}
+        d.setdefault("segments", {})[_segment_key("core", None)] = seg
+    d["segments_migrated"] = True
+    return True
+
+
+def _segment_deltas(d):
+    """账本分段 -> (未报增量段列表, 段累计快照)：增量段只含
+    未报部分（buckets-reported），累计快照供 commit 销账。"""
+    out, cumulative = [], {}
+    for key, seg in sorted((d.get("segments") or {}).items()):
+        buckets = seg.get("buckets") or {}
+        cumulative[key] = dict(buckets)
+        delta = {k: v - (seg.get("reported") or {}).get(k, 0)
+                 for k, v in buckets.items()
+                 if v - (seg.get("reported") or {}).get(k, 0) > 0}
+        if delta:
+            out.append({"reset": seg.get("reset"),
+                        "resource": seg.get("resource") or "core",
+                        "first_at": seg.get("first_at"),
+                        "last_at": seg.get("last_at"),
+                        "buckets": dict(sorted(delta.items()))})
+    out.sort(key=lambda s: (s["reset"] is None, s["reset"] or 0,
+                            s["resource"]))
+    return out, cumulative
+
+
+def _prune_segments(d, now):
+    """修剪已全报且 reset 早于 7 天前的段，账本不无界增长；
+    未报段永不修剪（离线再久增量不丢）。"""
+    segs = d.get("segments") or {}
+    for key in list(segs):
+        seg = segs[key]
+        reset = seg.get("reset")
+        if reset is None or reset >= now - 7 * 86400:
+            continue
+        if all(v <= (seg.get("reported") or {}).get(k, 0)
+               for k, v in (seg.get("buckets") or {}).items()):
+            del segs[key]
 
 
 def _header_int(headers, name):
@@ -388,6 +474,8 @@ def record_response(method, url, headers, auth_label=None,
         with _COUNT_LOCK, _CountFileLock():
             _PROC["buckets"][bucket] = _PROC["buckets"].get(bucket, 0) + 1
             _now = time.time()
+            _bump_segment(_PROC.setdefault("segments", {}),
+                          resource, reset, bucket, int(_now))
             if _PROC.get("first_at") is None:
                 _PROC["first_at"] = _now
             _PROC["last_at"] = _now
@@ -407,6 +495,10 @@ def record_response(method, url, headers, auth_label=None,
                 if reset is not None:
                     _PROC["last_reset"] = reset
             d = _load_count_file()
+            _ensure_segments(d)
+            _bump_segment(d.setdefault("segments", {}),
+                          resource, reset, bucket, int(_now))
+            _prune_segments(d, _now)
             _merge_reading(d.setdefault("readings", {}), pool,
                            resource, used, rem, reset, limit,
                            int(_now))
@@ -471,7 +563,18 @@ def snapshot_counts():
                 # 增量所属区间（ops#488 板行 3679）：采集侧按区间
                 # 分摊归窗，不按落戳/快照时刻整段归窗。
                 "interval_start": _PROC.get("first_at"),
-                "interval_end": _PROC.get("last_at")}
+                "interval_end": _PROC.get("last_at"),
+                # 进程累计按 reset 分段：跨重置的进程
+                # 快照靠段精确入窗，不按区间时长分摊。
+                "segments": [
+                    {"reset": s.get("reset"),
+                     "resource": s.get("resource") or "core",
+                     "first_at": s.get("first_at"),
+                     "last_at": s.get("last_at"),
+                     "buckets": dict(sorted(
+                         (s.get("buckets") or {}).items()))}
+                    for _k, s in sorted(
+                        (_PROC.get("segments") or {}).items())]}
 
 
 def peek_stamp_delta():
@@ -480,11 +583,16 @@ def peek_stamp_delta():
     才销账，写戳自身的 GET/PUT 留到下一戳增量。"""
     with _COUNT_LOCK, _CountFileLock():
         d = _load_count_file()
-        delta = dict(d.get("pending") or {})
-        for k, v in (d.get("buckets") or {}).items():
-            left = v - (d.get("reported") or {}).get(k, 0)
-            if left > 0:
-                delta[k] = delta.get(k, 0) + left
+        if _ensure_segments(d):
+            _save_count_file(d)
+        # 增量以分段未报为准：总量 delta 与分段
+        # segments 同源求和，恒等；旧 pending/buckets 只作
+        # 迁移承接与兼容销账，不再单独算增量防双计。
+        seg_deltas, seg_cumulative = _segment_deltas(d)
+        delta = {}
+        for seg in seg_deltas:
+            for k, v in seg["buckets"].items():
+                delta[k] = delta.get(k, 0) + v
         # used/remaining/reset 只认 member|core 包络读数：本机
         # 零星其它凭据池支出不许顶掉成员池读数，无 member 读数
         # 时回 None，不回退无池别的 last_* 裸标量（最近一次
@@ -500,7 +608,9 @@ def peek_stamp_delta():
                 "reset": _m.get("reset"),
                 "cum_member": (int(d["cum_member"])
                                if d.get("cum_member") is not None
-                               else None)}
+                               else None),
+                "segments": seg_deltas,
+                "segment_cumulative": seg_cumulative}
         return (dict(sorted(delta.items())), _m.get("used"),
                 _m.get("remaining"), snap)
 
@@ -519,6 +629,18 @@ def commit_stamp_delta(snap):
                 if v <= (d.get("buckets") or {}).get(k, 0):
                     d["reported"][k] = max(
                         (d.get("reported") or {}).get(k, 0), v)
+            # 分段销账同口径：reported 推进到 peek 时段累计，
+            # peek 后新到的调用（写戳自身等）不误销。
+            _ensure_segments(d)
+            for key, buckets in ((snap or {}).get(
+                    "segment_cumulative") or {}).items():
+                seg = (d.get("segments") or {}).get(key)
+                if seg is None:
+                    continue
+                reported = seg.setdefault("reported", {})
+                for k, v in buckets.items():
+                    if v <= (seg.get("buckets") or {}).get(k, 0):
+                        reported[k] = max(reported.get(k, 0), v)
             _save_count_file(d)
     except Exception:
         pass
@@ -564,7 +686,7 @@ def _reset_counts_for_test():
                       "last_reset": None,
                       "graphql_total": 0, "first_at": None,
                       "last_at": None, "last_signal": None,
-                      "readings": {}})
+                      "readings": {}, "segments": {}})
 
 
 def _is_retryable_read(method, url, body):

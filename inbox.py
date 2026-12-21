@@ -255,7 +255,10 @@ def _rest_counts_doc(snapshot, now):
             "interval_start": rb.get("interval_start"),
             "interval_end": rb.get("interval_end"),
             "readings": [dict(r, source="worldbuild")
-                         for r in (rb.get("readings") or [])]}
+                         for r in (rb.get("readings") or [])],
+            # 按 reset 分段累计：跨重置进程快照
+            # 靠段精确入窗，不按区间时长分摊。
+            "segments": rb.get("segments")}
 
 
 def build_world(snapshot, now, prev_state=None, latency_samples=None,

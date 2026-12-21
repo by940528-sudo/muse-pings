@@ -115,6 +115,21 @@ import reconcile 实算，不再另写一套。
    历史无池别标量（rest_used/rest_rem/rest_reset）不得再作
    池总量样本或窗界证据喂入本模块——多凭据桶读数与过期
    样本拼出的多组 reset 是观测假象，不是子池。
+8. 归因按 reset 分段精确入窗：transport 每笔调用
+   看得见回包头 x-ratelimit-reset，计数当下即按所属限额窗
+   分段（戳 rest_delta_seg、快照 segments），段带
+   reset/resource/首末记时刻/分桶。带段记录在 accounted/
+   pool_attributed 内展开逐段入账：段的 reset 定其所属窗，
+   窗界与 reset 对齐时整段精确归一窗（exact_assigned 披露），
+   不按落戳时刻整段归窗、也不按区间时长比例分摊——比例
+   分摊假设调用均匀分布，重置前突发会被摊进重置后窗，
+   单窗已归因可超过该窗总量、未归因为负。仅当分析范围
+   外层裁剪切进段内部（范围界不对齐 reset）时才按段区间
+   重叠比例分摊，量记 prorated_assigned 披露；无段的存量
+   记录（旧戳/旧快照）同走比例分摊并同披露，历史数据
+   不足以精确切分时不钳制、不编造，负残差照常报错。
+   段桶求和与记录总量不一致即 ValueError（测量坏了就报，
+   不静默降级分摊）。
 """
 import statistics
 
@@ -460,6 +475,82 @@ def _record_total(rec):
     return total, 0.0, {}
 
 
+def _expand_segments(rec):
+    """带段记录 -> 逐段子记录；无段原样单条。
+    段桶求和须等于记录总量（桶求和优先、无桶取 total），
+    不一致 ValueError。子记录带 window_reset/resource，
+    区间取段首/末记（缺失回退记录区间），key 带父记录
+    身份＋段身份，重复读入同一戳/快照逐段恰入账一次。"""
+    segments = rec.get("segments")
+    if segments is None:
+        return [rec]
+    buckets = rec.get("buckets") or {}
+    expected = (sum(buckets.values()) if buckets
+                else float(rec.get("total") or 0))
+    got = sum(sum((s.get("buckets") or {}).values())
+              for s in segments)
+    if got != expected:
+        raise ValueError(
+            f"分段总量与记录总量不一致：source={rec.get('source')} "
+            f"segments={got} record={expected}（"
+            "测量坏了就报错，不静默比例分摊）")
+    parent = (rec.get("key") or (rec.get("source"),
+              rec.get("interval_start"), rec.get("interval_end"),
+              tuple(sorted(buckets.items()))))
+    out = []
+    for seg in segments:
+        seg_buckets = dict(seg.get("buckets") or {})
+        if not seg_buckets:
+            continue
+        start = seg.get("first_at")
+        if start is None:
+            start = rec.get("interval_start")
+        end = seg.get("last_at")
+        if end is None:
+            end = rec.get("interval_end")
+        out.append({
+            "source": rec.get("source"),
+            "interval_start": start, "interval_end": end,
+            "buckets": seg_buckets,
+            "window_reset": seg.get("reset"),
+            "resource": seg.get("resource") or "core",
+            "key": (parent, seg.get("reset"),
+                    seg.get("resource") or "core",
+                    start, end,
+                    tuple(sorted(seg_buckets.items())))})
+    return out
+
+
+def _record_frac(rec, start, end, t0, t1, end_inclusive=False,
+                 untimed=False):
+    """记录入窗比 (frac, exact)：带 window_reset 的段按所属
+    限额窗精确归窗——reset 不晚于窗首者整段在
+    窗前、段首记不早于窗首且 reset 不晚于窗尾（或段末记
+    不晚于窗尾）者整段入窗、段首记不早于窗尾者整段在
+    窗后；仅外层裁剪切进段内部时按区间重叠比例分摊
+    （exact=False，调用方披露 prorated 量）。无段记录
+    区间比例分摊、点记录按 [t0,t1)（end_inclusive 含 t1）。"""
+    wr = rec.get("window_reset")
+    if wr is not None:
+        if wr <= t0 or start >= t1:
+            return 0.0, True
+        if start >= t0 and (wr <= t1 or end <= t1):
+            return 1.0, True
+        if end > start:
+            return (max(0, min(end, t1) - max(start, t0))
+                    / (end - start), False)
+        return (1.0 if t0 <= end < t1 else 0.0), False
+    if end > start:
+        frac = max(0, min(end, t1) - max(start, t0)) / (end - start)
+        return frac, frac in (0.0, 1.0)
+    if untimed:
+        return 1.0, False
+    frac = 1.0 if (t0 <= end < t1
+                   or (end_inclusive and end == t1)
+                   or end == t1 == t0) else 0.0
+    return frac, True
+
+
 def _span_frac(rec, t0, t1):
     """记录区间与窗重叠分摊比（accounted 同口径单点）。"""
     _s, _e = rec.get("interval_start"), rec.get("interval_end")
@@ -471,10 +562,7 @@ def _span_frac(rec, t0, t1):
         start = end = int(_s)
     else:
         start, end = int(_s), int(_e)
-    if end > start:
-        frac = max(0, min(end, t1) - max(start, t0)) / (end - start)
-    else:
-        frac = 1.0 if t0 <= end < t1 or (end == t1 == t0) else 0.0
+    frac, _exact = _record_frac(rec, start, end, t0, t1)
     return start, end, frac
 
 
@@ -517,7 +605,10 @@ def accounted(records, t0, t1, end_inclusive=False,
     by_category = {}
     non_by_bucket = {}
     untimed = point_assigned = 0.0
-    for rec in records:
+    exact_assigned = prorated_assigned = 0.0
+    expanded = [sub for rec in records
+                for sub in _expand_segments(rec)]
+    for rec in expanded:
         _s = next((rec[k] for k in
                    ("interval_start", "prev_ts", "span_start")
                    if rec.get(k) is not None), None)
@@ -543,15 +634,15 @@ def accounted(records, t0, t1, end_inclusive=False,
             dup += 1
             continue
         seen.add(key)
-        if end > start:
-            frac = max(0, min(end, t1) - max(start, t0)) / (end - start)
-        elif _s is None and _e is None:
-            frac = 1.0  # 无时刻行按窗首计（count_untimed 已门控）
-        else:
-            frac = 1.0 if (t0 <= end < t1
-                           or (end_inclusive and end == t1)
-                           or end == t1 == t0) else 0.0
+        frac, exact = _record_frac(
+            rec, start, end, t0, t1,
+            end_inclusive=end_inclusive,
+            untimed=(_s is None and _e is None))
         if frac:
+            if exact:
+                exact_assigned += shared * frac
+            else:
+                prorated_assigned += shared * frac
             total += shared * frac
             non_shared += non * frac
             for pool, v in non_buckets.items():
@@ -572,6 +663,8 @@ def accounted(records, t0, t1, end_inclusive=False,
             "by_source": by_source, "by_member": dict(by_source),
             "by_category": by_category, "untimed": untimed,
             "point_assigned": point_assigned,
+            "exact_assigned": exact_assigned,
+            "prorated_assigned": prorated_assigned,
             "duplicates_dropped": dup}
 
 
@@ -594,10 +687,13 @@ def snapshot_record(doc, prev_generated_at=None):
         _e = _s if _s is not None else 0
     if _s is None:
         _s = _e
-    return {"source": doc.get("source") or "?",
-            "interval_start": int(_s), "interval_end": int(_e),
-            "buckets": doc.get("buckets") or {},
-            "total": doc.get("total")}
+    rec = {"source": doc.get("source") or "?",
+           "interval_start": int(_s), "interval_end": int(_e),
+           "buckets": doc.get("buckets") or {},
+           "total": doc.get("total")}
+    if doc.get("segments") is not None:
+        rec["segments"] = doc["segments"]
+    return rec
 
 
 def snapshot_increment(prev_doc, doc):
@@ -638,9 +734,12 @@ def snapshot_increment(prev_doc, doc):
         if total is None and buckets:
             total = sum(buckets.values())
         start = int(_ds) if _ds is not None else prev_rec["interval_end"]
-        return {"source": rec["source"], "interval_start": start,
-                "interval_end": rec["interval_end"],
-                "buckets": diff, "total": total}
+        out = {"source": rec["source"], "interval_start": start,
+               "interval_end": rec["interval_end"],
+               "buckets": diff, "total": total}
+        if rec.get("segments") is not None:
+            out["segments"] = rec["segments"]
+        return out
     if buckets:
         diff = {k: v - prev_buckets.get(k, 0)
                 for k, v in buckets.items()
@@ -651,22 +750,73 @@ def snapshot_increment(prev_doc, doc):
         _pt, _t = prev_rec.get("total"), rec.get("total")
         total = (_t - _pt) if (_t is not None and _pt is not None
                                 and _t >= _pt) else _t
-    return {"source": rec["source"],
-            "interval_start": prev_rec["interval_end"],
-            "interval_end": rec["interval_end"],
-            "buckets": diff, "total": total}
+    out = {"source": rec["source"],
+           "interval_start": prev_rec["interval_end"],
+           "interval_end": rec["interval_end"],
+           "buckets": diff, "total": total}
+    # 分段差分：两份 doc 都带 segments 才逐段
+    # 相减（段身份 reset/resource）；prev 无段时累计前段
+    # 切分不可知，不编造——整份走区间分摊并以
+    # prorated_assigned 披露。段差求和与桶差不一致同样
+    # 不附段（accounted 对附段记录会报错，此处先自检）。
+    if rec.get("segments") is not None \
+            and prev_rec.get("segments") is not None:
+        prev_segs = {(s.get("resource") or "core", s.get("reset")): s
+                     for s in prev_rec["segments"]}
+        seg_diff = []
+        for seg in rec["segments"]:
+            prev_seg = prev_segs.get(
+                (seg.get("resource") or "core", seg.get("reset")))
+            prev_b = (prev_seg or {}).get("buckets") or {}
+            d = {k: v - prev_b.get(k, 0)
+                 for k, v in (seg.get("buckets") or {}).items()
+                 if v - prev_b.get(k, 0) > 0}
+            if d:
+                seg_diff.append({
+                    "reset": seg.get("reset"),
+                    "resource": seg.get("resource") or "core",
+                    "first_at": ((prev_seg or {}).get("last_at")
+                                 if prev_seg else
+                                 seg.get("first_at")),
+                    "last_at": seg.get("last_at"),
+                    "buckets": d})
+        if sum(sum(s["buckets"].values())
+               for s in seg_diff) == sum(diff.values()):
+            out["segments"] = seg_diff
+    return out
 
 
-def stamp_record(member, prev_epoch, epoch, delta):
+def stamp_record(member, prev_epoch, epoch, delta, segments=None):
     """成员戳 rest_delta -> 对账记录：区间为（上一戳, 本戳]，
     桶键补 member 前缀与计数文件同形；已带凭据前缀的桶
     （成员戳里混入的 clerk-pat| 行，ops#677）原样保留，
-    accounted 按前缀单列 non_shared，不混进成员切片。"""
+    accounted 按前缀单列 non_shared，不混进成员切片。
+    segments 为戳 rest_delta_seg 解析结果：
+    附段后 accounted 逐段按 reset 精确入窗；段桶求和与
+    delta 不一致由 _expand_segments 报错。采集侧读新戳
+    必须传 segments，只传 delta 的旧路走区间分摊并披露
+    prorated_assigned，不得再整段按落戳时刻入窗。"""
     buckets = {}
     for k, v in (delta or {}).items():
         buckets[k if "|" in k else f"member|{k}"] = v
-    return {"source": member, "interval_start": int(epoch if prev_epoch is None else prev_epoch),
-            "interval_end": int(epoch), "buckets": buckets}
+    rec = {"source": member,
+           "interval_start": int(epoch if prev_epoch is None
+                                 else prev_epoch),
+           "interval_end": int(epoch), "buckets": buckets}
+    if segments is not None:
+        norm = []
+        for seg in segments:
+            seg_buckets = {}
+            for k, v in (seg.get("buckets") or {}).items():
+                key = k if "|" in k else f"member|{k}"
+                seg_buckets[key] = seg_buckets.get(key, 0) + v
+            norm.append({"reset": seg.get("reset"),
+                         "resource": seg.get("resource") or "core",
+                         "first_at": seg.get("first_at"),
+                         "last_at": seg.get("last_at"),
+                         "buckets": seg_buckets})
+        rec["segments"] = norm
+    return rec
 
 
 def reconcile_window(samples, records, t0, t1, gap_max=GAP_MAX_SEC,
@@ -866,7 +1016,9 @@ def pool_attributed(records, t0, t1, pool="clerk-pat"):
     seen, dup = set(), 0
     total = stray = 0.0
     by_source, by_endpoint = {}, {}
-    for rec in records or []:
+    expanded = [sub for rec in (records or [])
+                for sub in _expand_segments(rec)]
+    for rec in expanded:
         start, end, frac = _span_frac(rec, t0, t1)
         buckets = rec.get("buckets") or {}
         key = rec.get("key") or (rec.get("source"), start, end,
@@ -1075,6 +1227,10 @@ def reconcile_series(samples, records, t0, t1, gap_max=GAP_MAX_SEC):
     totals["untimed"] = sum(w["untimed"] for w in windows)
     totals["point_assigned"] = sum(
         w["point_assigned"] for w in windows)
+    totals["exact_assigned"] = sum(
+        w.get("exact_assigned", 0.0) for w in windows)
+    totals["prorated_assigned"] = sum(
+        w.get("prorated_assigned", 0.0) for w in windows)
     # 去重在逐窗各报一次，totals 取最大值不求和防虚增
     totals["duplicates_dropped"] = max(
         (w["duplicates_dropped"] for w in windows), default=0)
@@ -1113,4 +1269,8 @@ def sum_windows(windows, t0, t1, expand=False):
     out["windows"] = len(sel)
     out["covered"] = ([sel[0]["start"], sel[-1]["end"]]
                       if sel else None)
+    out["exact_assigned"] = sum(
+        w.get("exact_assigned", 0.0) for w in sel)
+    out["prorated_assigned"] = sum(
+        w.get("prorated_assigned", 0.0) for w in sel)
     return out

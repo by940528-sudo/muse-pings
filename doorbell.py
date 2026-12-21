@@ -478,7 +478,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
             from gh import transport as _transport
             _delta, _used, _rem, rest_snap = _transport.peek_stamp_delta()
             rest_lines = teamlib.rest_stamp_lines(
-                _delta, rest_cum=(rest_snap or {}).get("cum_member"))
+                _delta, rest_cum=(rest_snap or {}).get("cum_member"), segments=(rest_snap or {}).get("segments"))
         except Exception:
             rest_snap = None
         known_sha = _heartbeat_pre_read(member, report, transport)
