@@ -270,10 +270,25 @@ def reconcile_bookkeep_scan(ev, rows, now):
             sb = status_block_action(repo, n, it.get("body") or "",
                                      mine, used)
             if sb is not None:
-                candidates.append(sb)
+                candidates.append((_iso_epoch(it.get("updated_at")), sb))
     if candidates:
-        rot = (now // 1800) % len(candidates)
-        candidates = candidates[rot:] + candidates[:rot]
+        # 久未更新单优先：状态块是单面
+        # 唯一机械回写，单面静默越久越先补，免得轮转+上限把已超
+        # stale 阈值的单继续排在队尾、单面与活板脱节被误读停滞。
+        # 无 stale 候选时保留原轮转（持续失败前排不堵后排，S3）；
+        # updated_at 缺失/坏值不猜时刻，按非 stale 处理。
+        stale = sorted((c for c in candidates if c[0]
+                        and now - c[0] > teamlib.STALE_ENTITY_SEC),
+                       key=lambda c: c[0])
+        if stale:
+            stale_ids = {id(c[1]) for c in stale}
+            rest = [c for c in candidates if id(c[1]) not in stale_ids]
+            rot = (now // 1800) % len(rest) if rest else 0
+            candidates = stale + rest[rot:] + rest[:rot]
+        else:
+            rot = (now // 1800) % len(candidates)
+            candidates = candidates[rot:] + candidates[:rot]
+        candidates = [sb for _upd, sb in candidates]
     actions += candidates[:BOOKKEEP_PER_RUN]
     capped = len(candidates) - BOOKKEEP_PER_RUN
     if capped > 0:
