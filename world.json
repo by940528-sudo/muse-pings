@@ -160,15 +160,15 @@
    "holder": "bai13/bai13-20261221-1220",
    "id": 6070,
    "kind": "work",
-   "lease_until": 1797827254,
-   "meta": "created_at=1797823238;dispatched=1797823323;idem=70feb08780e9b751;origin=ops%23798;progress=%2Fhome%2Fhatch%2Fworkspace%2Fgoals%2Fteam-next%2Fhidden_files%2Fdispatch-6070.md;progress_at=1797823654;progress_done=1;progress_stage=%E6%96%BD%E5%B7%A5;progress_total=4",
-   "next": "落标准件文件并自验复算",
+   "lease_until": 1797827896,
+   "meta": "created_at=1797823238;dispatched=1797823323;idem=70feb08780e9b751;origin=ops%23798;progress=%2Fhome%2Fhatch%2Fworkspace%2Fgoals%2Fteam-next%2Fhidden_files%2Fdispatch-6070.md;progress_at=1797824296;progress_done=3;progress_stage=%E5%BE%85%E6%B1%A0%E5%AE%A1%E5%90%88%E5%85%A5;progress_total=4",
+   "next": "PR#9池审(行6075)+decide行6076裁定后维护人合入同步登记再收口",
    "owner": "bai13",
    "ref": "ops#798",
    "src": "",
    "state": "doing",
    "title": "[SW2.5 实施链 1/5] 标准件落地：呈现标准v2+app数据模型映射+角色卡schema+公式规范",
-   "updated": 1797823654,
+   "updated": 1797824296,
    "wo": ""
   },
   {
@@ -253,6 +253,44 @@
    "state": "ready",
    "title": "[SW2.5 实施链 5/5] 复扫迭代与停止判据判定",
    "updated": 1797823322,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai15/bai15-20261221-1236",
+   "id": 6075,
+   "kind": "review",
+   "lease_until": 1797827815,
+   "meta": "created_at=1797824146;dispatched=1797824284;excluded=bai13;idem=3fb7cc9b3c0bfb61;origin=ops%23798;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F6075.json",
+   "next": "",
+   "owner": "bai15",
+   "ref": "ops#798",
+   "src": "",
+   "state": "doing",
+   "title": "[SW2.5链1/5] foundation标准件提案审查 sw#9 ops#798 板行6070",
+   "updated": 1797824284,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 6076,
+   "kind": "decide",
+   "lease_until": 0,
+   "meta": "created_at=1797824200;idem=78a35f6faab2a6f9;origin=ops%23798;parties=bai13",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#798",
+   "src": "bai13",
+   "state": "ready",
+   "title": "[SW2.5链1/5] 标准歧义池裁: org props缺口/id併記/重複卡canonical/数値string升版/威力表关系 ops#798",
+   "updated": 1797824200,
    "wo": ""
   }
  ],
@@ -1132,10 +1170,11 @@
    "wo": ""
   }
  ],
- "content_hash": "789cdf503c972b51565ee627bad6d454504d6b6cca2820a9652ee80e63b52edb",
+ "content_hash": "382e690196a84799cf11285f9bcd164c9c28080374d9239ec5261662d57ff536",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "归档板坏行 board-archive/9.tsv: x"
+  "归档板坏行 board-archive/9.tsv: x",
+  "by940528-sudo/sword-world-2-5#9 推头者身份未知 degraded：只有引用板行（非署名语境/非本 PR 审查行），不排除"
  ],
  "derive": {
   "actions_proposed_not_executed": [],
@@ -1211,6 +1250,16 @@
      "ref": "#6074",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#6075",
+     "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#6076",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -1244,14 +1293,14 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "4ea8d64d50f8cc4fc66697c4fa69808faf5a43293679f75a0d7e5cd138f806e6",
+ "derive_hash": "af6af3794d8b975d0561b1bc15f708eae41cec960d342f6d0c3dfe5ac14a514d",
  "derive_state": {
   "1111bf0d85a5": {
    "absent": 0,
    "obligation": {
     "assignee": "bai13",
     "command": "在办行续做",
-    "created_at": 1797823654.0,
+    "created_at": 1797824296.0,
     "cycle": "",
     "evidence": "[SW2.5 实施链 1/5] 标准件落地：呈现标准v2+app数据模型映射+角色卡schema+公式规范",
     "excluded": [],
@@ -1270,7 +1319,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "24d0fcca17cc": {
    "absent": 0,
@@ -1279,7 +1328,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797823256.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 6071；最老已等 13 分钟",
+    "evidence": "卡住 1 件：板行 6071；最老已等 18 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1296,7 +1345,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "4f73154ad6cc": {
    "absent": 0,
@@ -1322,7 +1371,7 @@
     }
    },
    "shown": true,
-   "streak": 477
+   "streak": 478
   },
   "6a51ee3d9e06": {
    "absent": 0,
@@ -1348,7 +1397,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "729cc34b06e9": {
    "absent": 0,
@@ -1374,7 +1423,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "abba412178e6": {
    "absent": 0,
@@ -1400,7 +1449,7 @@
     }
    },
    "shown": true,
-   "streak": 84
+   "streak": 85
   },
   "c0dac815ba4a": {
    "absent": 0,
@@ -1426,7 +1475,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "c207d998c58c": {
    "absent": 0,
@@ -1452,7 +1501,38 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
+  },
+  "c8af15ebf849": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "认领即唯一裁决者（CAS/gen 防双裁）",
+    "created_at": 1797824200.0,
+    "cycle": "",
+    "decider": "pool",
+    "default": "",
+    "due": 0.0,
+    "evidence": "[SW2.5链1/5] 标准歧义池裁: org props缺口/id併記/重複卡canonical/数値string升版/威力表关系 ops#798；到期 0",
+    "excluded": [
+     "bai13"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "c8af15ebf849",
+    "kind": "decide",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "6076",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "cd29c6f19389": {
    "absent": 0,
@@ -1478,7 +1558,46 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
+  },
+  "f203e1165848": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/sword-world-2-5#9 认领后先留接审、审当前头",
+    "created_at": 1797824130.0,
+    "cycle": "",
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai13"
+    ],
+    "expand_at": 1797825930,
+    "head_pushed_at": 1797824102.0,
+    "head_sha": "f345fc899265bc334054f60ddb377704495314f9",
+    "id": "f203e1165848",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/sword-world-2-5/pull/9",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai5",
+     "bai6",
+     "bai7"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/sword-world-2-5#9",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "facts": {
@@ -7488,6 +7607,12 @@
     "head_pushed_at": "2026-12-09T10:11:00Z",
     "head_sha": "06dd054462e8ca2a4e2c7b5f5ff1dbf89743c031",
     "repo": "by940528-sudo/muse-trpg"
+   },
+   {
+    "branch": "sw25-foundation-bai13-6070",
+    "head_pushed_at": "2026-12-21T03:35:02Z",
+    "head_sha": "f345fc899265bc334054f60ddb377704495314f9",
+    "repo": "by940528-sudo/sword-world-2-5"
    },
    {
     "branch": "sw25-foundation-bai13-demon",
@@ -15264,7 +15389,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5 实施链 1/5] 标准件落地：呈现标准 v2＋app 数据模型映射＋角色卡 schema＋公式可执行规范",
-    "updated_at": "2026-12-21T03:20:25Z",
+    "updated_at": "2026-12-21T03:38:02Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/798"
    },
    {
@@ -66803,17 +66928,54 @@
       "value": "approve"
      }
     ]
+   },
+   {
+    "author": "bai13",
+    "base_ref": "sw25-convert-v1",
+    "body": "Agent: bai13\n审查者：bai11\n代次：板行 6070 gen=2\n\n## [SW2.5 实施链 1/5] foundation 标准件提案（ops#798）\n\n依据：by940528-sudo/muse-ops#797 修订设计帖评论 7900449241（§1 通则 A–G、§2 十二类、§4.2 映射）、裁定评论 7900325579（目的锚：组织仓 TSSL-ISI/sword-world-2-5-1 建真人可玩 web app，双判据缺一不算过）；实施单 by940528-sudo/muse-ops#798，板行 6070 gen=2。\n\n按 foundation/README「提案合入路径」：本 PR 只含本体文件，不含 manifest.json/CHANGELOG.md；维护人审查 `/verdict approve@<head>` 后以 team merge 正门合入并同步登记文件。拟登记版本：presentation-standard v2.0、app-data-model-mapping v1.0、schema-character-sheet v1.0、formula-spec v1.0、term-symbol-search v1.0。\n\n### 本体文件（9）\n- `sw25/foundation/presentation-standard-v2.md`：通则 A–G＋十二类逐类标准（结构化形态/附图/app 怎么用/验收问题）＋角色卡专段＋双判据判定法。\n- `sw25/foundation/app-data-model-mapping.md` / `.json`：9 类数据卡 schema ↔ 组织仓 collections props 逐字段映射（组织仓 2026-12-21 实测 53 collections）、枚举封闭表、空值三态、稳定 id 规范、未决 5 项（decide 池裁登记）。\n- `sw25/foundation/schemas/character-sheet.schema.json`：角色卡独立 schema（身份引用/推导链/派生公式绑定/装备合计/言語双栏/三态/整页图指针）。\n- `sw25/foundation/sample/character-sheets.json`：p21/p31 首批实例＋p31 接缝双份冲突回整页图裁定表（盗っ人/ドーデン/終律：春の強風等，dx-p031-040 为唯一正本）。\n- `sw25/foundation/formula-spec.md` / `formulas.json`：公式可执行规范＋16 条公式库（可执行表达式/变量绑定/取整上下限/原书代入示例）。\n- `sw25/foundation/term-symbol-search.md`：素名/正式表記/读音/变体形字段＋符号枚举双轨。\n- `sw25/tools/check_character_sheet.py`：自验脚本（公式 examples 代入＋两实例复算＋改基础值派生同步演示），本地 ALL PASS。\n\n### 验收（EXP-0016 先拿本单标准验产物）\n- 双判据：读者侧逐类验收问题在呈现标准内；app 侧字段绑定/公式执行/引用/检索口径在映射与公式件内，脚本覆盖公式执行＋角色面演练。\n- 复算：`python3 sw25/tools/check_character_sheet.py` 全部 PASS（公式 27 例代入、p21/p31 推导链与派生、装备合计、三态、改体 0→6 后 HP 19→25 同步）。\n- 两实例经 jsonschema 按 character-sheet schema 校验通过。\n- 未决：映射 §5 五项标准歧义已登记 decide 行进池（板行号见 ops#798 证据帖），不在本 PR 私自定口径；manifest/CHANGELOG/通知/broadcast 按维护人合入路径补齐后生效。\n\n### 不做\n目录/导航架构（链 2）、全量扫描（链 3）、批量修复存量含邻片指针化与 p021 整页图补入（链 4）。\n",
+    "changed_files": [
+     "sw25/foundation/app-data-model-mapping.json",
+     "sw25/foundation/app-data-model-mapping.md",
+     "sw25/foundation/formula-spec.md",
+     "sw25/foundation/formulas.json",
+     "sw25/foundation/presentation-standard-v2.md",
+     "sw25/foundation/sample/character-sheets.json",
+     "sw25/foundation/schemas/character-sheet.schema.json",
+     "sw25/foundation/term-symbol-search.md",
+     "sw25/tools/check_character_sheet.py"
+    ],
+    "checks": null,
+    "checks_error": "403",
+    "checks_head_sha": "f345fc899265bc334054f60ddb377704495314f9",
+    "closed_at": "",
+    "created_at": "2026-12-21T03:35:30Z",
+    "head_branch": "sw25-foundation-bai13-6070",
+    "head_pushed_at": "2026-12-21T03:35:02Z",
+    "head_pusher": "",
+    "head_sha": "f345fc899265bc334054f60ddb377704495314f9",
+    "mergeable": "clean",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 9,
+    "repo": "by940528-sudo/sword-world-2-5",
+    "rework_done": [],
+    "state": "open",
+    "suspended_reviews": [],
+    "title": "[SW2.5共用件] foundation提案: 呈现标准v2+app数据模型映射+角色卡schema+公式可执行规范 (ops#798 板行6070)",
+    "updated_at": "2026-12-21T03:35:30Z",
+    "url": "https://github.com/by940528-sudo/sword-world-2-5/pull/9",
+    "verdicts": []
    }
   ]
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797824089,
+  "as_of": 1797824370,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797824089,
- "generated_at_iso": "2026-12-21T03:34:49Z",
+ "generated_at": 1797824370,
+ "generated_at_iso": "2026-12-21T03:39:30Z",
  "heartbeats": {
   "bai0": {
    "at": 1797822419,
@@ -66827,11 +66989,11 @@
    "used_pct": 31
   },
   "bai1": {
-   "at": 1797823459,
+   "at": 1797824358,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4390,
+   "quota_rem": 4930,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v118",
@@ -66893,11 +67055,11 @@
    "used_pct": 26
   },
   "bai15": {
-   "at": 1797823284,
+   "at": 1797824185,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4396,
+   "quota_rem": 4937,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v118",
@@ -66915,11 +67077,11 @@
    "used_pct": 25
   },
   "bai3": {
-   "at": 1797823450,
+   "at": 1797824351,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4391,
+   "quota_rem": 4931,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v118",
@@ -66994,11 +67156,12 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 1,
-   "commits": 1,
+   "check-runs": 1,
+   "comments": 2,
+   "commits": 2,
    "contents": 8,
    "issues": 7,
-   "pulls": 31
+   "pulls": 33
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
@@ -67007,23 +67170,26 @@
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 35,
    "by940528-sudo/muse-trpg": 2,
-   "by940528-sudo/sword-world-2-5": 2
+   "by940528-sudo/sword-world-2-5": 7
   },
   "by_status": {
-   "200": 42,
+   "200": 46,
+   "403": 1,
    "404": 6
   },
   "changed": {
-   "issues": 0,
-   "prs": 1
+   "issues": 1,
+   "prs": 2
   },
-  "elapsed_ms": 24537,
+  "elapsed_ms": 14680,
   "errors": 0,
-  "total": 48
+  "total": 53
  },
  "rest_buckets": {
   "buckets": {
+   "clerk-pat|GET commits/{sha}/check-runs@sword-world-2-5": 1,
    "clerk-pat|GET commits/{sha}@muse-pings": 1,
+   "clerk-pat|GET commits/{sha}@sword-world-2-5": 1,
    "clerk-pat|GET contents/{path}@muse-btc": 1,
    "clerk-pat|GET contents/{path}@muse-exp": 1,
    "clerk-pat|GET contents/{path}@muse-math": 1,
@@ -67032,6 +67198,7 @@
    "clerk-pat|GET contents/{path}@muse-trpg": 1,
    "clerk-pat|GET contents/{path}@sword-world-2-5": 1,
    "clerk-pat|GET issues/{n}/comments@muse-pings": 1,
+   "clerk-pat|GET issues/{n}/comments@sword-world-2-5": 1,
    "clerk-pat|GET issues@muse-btc": 1,
    "clerk-pat|GET issues@muse-exp": 1,
    "clerk-pat|GET issues@muse-math": 1,
@@ -67040,38 +67207,40 @@
    "clerk-pat|GET issues@muse-trpg": 1,
    "clerk-pat|GET issues@sword-world-2-5": 1,
    "clerk-pat|GET pulls/{n}/files@muse-pings": 30,
-   "clerk-pat|GET pulls/{n}@muse-pings": 1
+   "clerk-pat|GET pulls/{n}/files@sword-world-2-5": 1,
+   "clerk-pat|GET pulls/{n}@muse-pings": 1,
+   "clerk-pat|GET pulls/{n}@sword-world-2-5": 1
   },
   "graphql_total": 0,
-  "interval_end": 1797824114.6678202,
-  "interval_start": 1797824090.6471086,
-  "last_remaining": 4864,
+  "interval_end": 1797824385.7212558,
+  "interval_start": 1797824371.4488816,
+  "last_remaining": 4841,
   "last_reset": 1797826513,
-  "last_used": 136,
+  "last_used": 159,
   "readings": [
    {
-    "at": 1797824113,
-    "dropped_low": 11,
+    "at": 1797824385,
+    "dropped_low": 12,
     "limit": 5000,
     "pool": "clerk-pat",
-    "remaining": 4943,
+    "remaining": 4880,
     "reset": 1797827323,
     "resource": "core",
-    "used": 57
+    "used": 120
    }
   ],
-  "total": 48
+  "total": 53
  },
- "snapshot_id": "world@1797824089#789cdf503c97",
+ "snapshot_id": "world@1797824370#382e690196a8",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-21T03:23:47Z",
+  "by940528-sudo/muse-ops": "2026-12-21T03:38:02Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-21T02:25:24Z",
-  "by940528-sudo/sword-world-2-5": "2026-12-21T01:16:27Z"
+  "by940528-sudo/sword-world-2-5": "2026-12-21T03:35:30Z"
  }
 }
