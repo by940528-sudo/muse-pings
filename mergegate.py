@@ -5,27 +5,232 @@
 合并提交标题/注记走 schema.merge_commit_text 单点。判据（verdict
 链/就绪）在 team/derive/teamlib，本模块只执行已判定的合入。
 """
+import hashlib
+import json
+import os
+import re
 import sys
 from urllib.parse import quote
 
 import localfacts
 import schema
+from gh import batch as gh_batch
 from gh import transport
 
 
+
+# 维护人同步文件白名单：合入后随正门附带的一笔同步提交只许
+# 登记类文件（版本清单/变更日志），防借正门夹带未审代码；
+# 提案本体仍须走 PR＋verdict 链审查。
+SYNC_BASENAMES = ("manifest.json", "CHANGELOG.md")
+SYNC_MAX_FILES = 2
+SYNC_MAX_BYTES = 262144
+_SYNC_TRACE_RE = re.compile(
+    r"^sync-trace:\s+(\S+)\s+sha256=([0-9a-f]{64})\s*$",
+    re.M)
+
+
+def sync_hashes(sync):
+    return {p: hashlib.sha256(c.encode()).hexdigest()
+            for p, c in sorted((sync or {}).items())}
+
+
+def sync_trace_lines(sync):
+    return "\n".join(
+        f"sync-trace: {p} sha256={h}"
+        for p, h in sync_hashes(sync).items())
+
+
+def prepare_sync(sync_files, error_cls):
+    """--sync-file <仓内路径>=<本地路径> 列表 -> {仓内路径:
+    文本}；合入前先全量校验并读入，任一非法/读不到在 merge
+    接口调用前拒绝，不许合入后才发现同步料缺失。路径限
+    SYNC_BASENAMES 白名单、仓内相对路径、无 .. 段、至多
+    两件；manifest 须为 {件名: v<主>.<次>} JSON。"""
+    if not sync_files:
+        return None
+    if len(sync_files) > SYNC_MAX_FILES:
+        raise error_cls(
+            f"--sync-file 至多 {SYNC_MAX_FILES} 件"
+            "（manifest.json＋CHANGELOG.md）")
+    out = {}
+    for spec in sync_files:
+        path, sep, local = str(spec).partition("=")
+        path, local = path.strip(), local.strip()
+        if not sep or not path or not local:
+            raise error_cls(
+                f"--sync-file 形态须为 <仓内路径>=<本地路径>："
+                f"{spec!r}")
+        if os.path.basename(path) not in SYNC_BASENAMES \
+                or path.startswith("/") \
+                or ".." in path.split("/"):
+            raise error_cls(
+                f"--sync-file 只许登记类文件"
+                f"（{'/'.join(SYNC_BASENAMES)}）的仓内相对路径："
+                f"{path!r}；提案本体走 PR 审查，不借同步夹带")
+        if path in out:
+            raise error_cls(f"--sync-file 路径重复：{path}")
+        try:
+            with open(local, encoding="utf-8") as f:
+                content = f.read()
+        except (OSError, UnicodeDecodeError) as e:
+            raise error_cls(
+                f"--sync-file 本地文件读不到 {local}：{e}"
+                "（未合入，备齐同步料后重跑）")
+        if not content.strip() \
+                or len(content.encode()) > SYNC_MAX_BYTES:
+            raise error_cls(
+                f"--sync-file 内容为空或超 {SYNC_MAX_BYTES} "
+                f"字节：{path}")
+        if os.path.basename(path) == "manifest.json":
+            try:
+                data = json.loads(content)
+            except ValueError:
+                data = None
+            if not isinstance(data, dict) or not data or any(
+                    not isinstance(v, str)
+                    or not re.fullmatch(r"v\d+\.\d+", v)
+                    for v in data.values()):
+                raise error_cls(
+                    "--sync-file manifest.json 须为"
+                    " {件名: v<主>.<次>} JSON 对象")
+        out[path] = content
+    return out
+
+
+def _sync_expect_shas(repo, base_ref, sync):
+    """合入前捕获同步文件在 base 上的 blob sha 期望：合入
+    本身不触登记文件，同步提交时以此核对，期间 base 上
+    登记文件被并发改动即零写入失败、维护人重读合并再跑，
+    不静默覆盖他人同步。文件在 base 不存在即拒绝，不借
+    正门新建路径。"""
+    expect = {}
+    for path in sync:
+        st, d = transport.call_api(
+            "GET", repo,
+            f"contents/{quote(path, safe='/')}"
+            f"?ref={quote(base_ref, safe='')}")
+        if st == 200 and isinstance(d, dict) and d.get("sha"):
+            expect[path] = d["sha"]
+        elif st == 404:
+            raise RuntimeError(
+                f"同步文件 {path} 在 base 上不存在："
+                "只许同步既有登记文件，不借正门新建路径")
+        else:
+            raise RuntimeError(
+                f"读 base 同步文件 {path} 失败 status={st}")
+    return expect
+
+
+def apply_sync(me, norm, repo, base_ref, sync, expect=None,
+               num=None):
+    """维护人同步提交：以当前 base 头为父、整树一次提交
+    同步文件并读回；内容已在位不建空提交（重跑幂等）。
+    失败在 PR 落待办评论（意图已登记于 merge commit
+    sync-trace）。返回 0 成功、1 失败。"""
+    msg = (f"[{me}] 维护人同步 "
+           f"{'、'.join(sorted(sync))}（{norm} 合入后同步）"
+           f"\n\n{sync_trace_lines(sync)}")
+    try:
+        r = gh_batch.batch_commit(
+            repo, base_ref, dict(sync), msg,
+            expect_shas=expect)
+    except Exception as e:
+        print(f"警告：{norm} 同步提交失败（{e}）；合入本身"
+              "已完成，manifest/CHANGELOG 同步待办未清，"
+              "重读 base 合并后重跑同一 team merge 命令"
+              "（带相同 --sync-file）只补同步、不重复合入",
+              file=sys.stderr)
+        if num:
+            try:
+                transport.call_api(
+                    "POST", repo, f"issues/{num}/comments",
+                    {"body": f"[{me}] 维护人同步待办：{norm} "
+                             "已合入但同步提交失败"
+                             f"（{e}）；同步意图已登记于 "
+                             "merge commit sync-trace"
+                             f"（{sync_trace_lines(sync)}），"
+                             "重跑同一 team merge 命令只补同步。"})
+            except Exception:
+                pass
+        return 1
+    if r["changed"]:
+        print(f"维护人同步已提交 {base_ref} "
+              f"{r['commit'][:8]}（{'、'.join(sorted(sync))}）")
+    else:
+        print(f"维护人同步内容已在位 {base_ref} "
+              f"{r['commit'][:8]}，不建空提交")
+    return 0
+
+
+def apply_sync_only(me, norm, repo, num, pr, sync, error_cls):
+    """已合入 PR 补同步的一次性授权核：merge commit 须带
+    与本次内容哈希逐件相符的 sync-trace（合入时登记的
+    意图），无登记/哈希不符一律拒绝——历史 PR 不得借
+    补同步向 base 推新内容，内容变更走新 PR。"""
+    sha = pr.get("merge_commit_sha") or ""
+    if not sha:
+        raise error_cls(
+            f"{norm} merge commit sha 未取到，拒绝补同步")
+    st, d = transport.call_api("GET", repo, f"commits/{sha}")
+    msg = ((d.get("commit") or {}).get("message") or "") \
+        if st == 200 and isinstance(d, dict) else ""
+    registered = dict(_SYNC_TRACE_RE.findall(msg))
+    if registered != sync_hashes(sync):
+        raise error_cls(
+            f"{norm} merge commit 无相符 sync-trace 登记"
+            f"（登记 {registered or '无'}，本次 "
+            f"{sync_hashes(sync)}）：拒绝补同步，"
+            "登记内容变更走新 PR 审查合入")
+    return apply_sync(me, norm, repo, pr.get("base_ref"),
+                      sync, num=num)
+
+
+def exempt_error(norm, exempt, basis, derive_mod):
+    """豁免形态入参先于链核校验：类型未知/缺依据指针/
+    指针不合式返回拒绝文案（merge 接口不调用）；
+    --basis 无 --exempt 同拒，防半截豁免。合式返回 None。"""
+    if exempt is None and basis is None:
+        return None
+    if exempt not in derive_mod.MERGE_EXEMPT_TYPES:
+        return (f"拒绝合入 {norm}：豁免类型 {exempt!r} 未知"
+                f"（现行仅 {'/'.join(derive_mod.MERGE_EXEMPT_TYPES)}，"
+                "用法 team merge <仓>#<PR号> --exempt user-direct "
+                "--basis <指派留痕指针>）")
+    if not derive_mod.exempt_basis_ok(basis):
+        return (f"拒绝合入 {norm}：用户直达豁免缺依据指针"
+                "（--basis 须为指派留痕的 GitHub 评论/单据 URL "
+                "或仓#号，如 ops#525 或 "
+                "https://github.com/<owner>/<repo>/pull/<号>"
+                "#issuecomment-<id>）；缺指针不合入，"
+                "补留痕后重跑 team merge")
+    return None
+
+
 def merge_via_api(me, norm, repo, num, pr, head, trace,
-                  error_cls, exempt=False):
+                  error_cls, exempt=False, sync=None):
     """team merge 合入执行段（常规/豁免两形态共用）：调 merge
     接口带 merge-trace 痕迹、删源分支读回、合入读回确认。
     合并提交标题/注记走 schema.merge_commit_text 单点（按
     PR 所在仓 REPO_LANG，ja 仓日语模板）。"""
+    expect = None
+    if sync:
+        try:
+            expect = _sync_expect_shas(
+                repo, pr.get("base_ref"), sync)
+        except Exception as e:
+            raise error_cls(
+                f"{norm} 同步期望捕获失败（{e}）：未合入，"
+                "核对后重跑 team merge")
     title, note = schema.merge_commit_text(
         repo, norm, pr.get("base_ref"), me, exempt=exempt)
     status, data = transport.call_api(
         "PUT", repo, f"pulls/{num}/merge",
         {"sha": head, "merge_method": "merge",
          "commit_title": title,
-         "commit_message": trace + "\n\n" + note})
+         "commit_message": trace
+         + (("\n" + sync_trace_lines(sync)) if sync else "")
+         + "\n\n" + note})
     if status != 200 or not isinstance(data, dict) \
             or not data.get("merged"):
         raise error_cls(
@@ -71,4 +276,7 @@ def merge_via_api(me, norm, repo, num, pr, head, trace,
         # merge 接口已回 merged+sha 为合入确认；world 滞后只披露。
         print(f"合入已由 merge 接口确认（merge commit "
               f"{merge_sha[:8]}；world 读回 status={st} 未刷新）")
+    if sync:
+        rc = apply_sync(me, norm, repo, pr.get("base_ref"),
+                        sync, expect=expect, num=num) or rc
     return rc

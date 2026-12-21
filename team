@@ -3062,7 +3062,8 @@ def _merge_live_facts(norm, id_rows):
         transport.call_api, norm, board_rows=id_rows)
 
 
-def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
+def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
+              sync_files=None):
     """合入正门：唯一合规合入路径。先以 world 快照事实机械核
     当前头 verdict 链（derive.verdict_chain 唯一判据）；快照未
     收录/滞后无法证明链齐时，有界改走 API 现读同一判据加就绪
@@ -3070,31 +3071,20 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
     并明示缺环。合入带 merge-trace 痕迹供对账，合入后删源分支
     读回。--dry-run 只核不合。用户直达豁免仍走正门：
     --exempt user-direct --basis <指派留痕指针>，链缺环不拦、
-    痕迹标注豁免与依据；缺指针/类型未知当场拒绝。"""
+    痕迹标注豁免与依据；缺指针/类型未知当场拒绝。维护人型
+    合入可带 --sync-file 附带登记文件同步提交（mergegate）。"""
     if teamlib.parse_ref(ref or "") is None:
         raise BusinessError(f"merge ref 不可解析：{ref!r}"
                             "（须如 ops#512）")
     norm = teamlib.normalize_ref(ref)
     repo, num = teamlib.ref_target(norm)
+    sync = mergegate.prepare_sync(sync_files, BusinessError)
     import derive as derive_mod
-    if exempt is not None or basis is not None:
-        # 豁免形态入参先于链核校验：类型未知/缺依据指针/指针
-        # 不合式一律正门拒绝，merge 接口不调用（板行 3673
-        # 验收夹具③）。--basis 无 --exempt 同拒，防半截豁免。
-        if exempt not in derive_mod.MERGE_EXEMPT_TYPES:
-            print(f"拒绝合入 {norm}：豁免类型 {exempt!r} 未知"
-                  f"（现行仅 {'/'.join(derive_mod.MERGE_EXEMPT_TYPES)}，"
-                  "用法 team merge <仓>#<PR号> --exempt user-direct "
-                  "--basis <指派留痕指针>）")
-            return 1
-        if not derive_mod.exempt_basis_ok(basis):
-            print(f"拒绝合入 {norm}：用户直达豁免缺依据指针"
-                  "（--basis 须为指派留痕的 GitHub 评论/单据 URL "
-                  "或仓#号，如 ops#525 或 "
-                  "https://github.com/<owner>/<repo>/pull/<号>"
-                  "#issuecomment-<id>）；缺指针不合入，"
-                  "补留痕后重跑 team merge")
-            return 1
+    _exempt_err = mergegate.exempt_error(
+        norm, exempt, basis, derive_mod)
+    if _exempt_err:
+        print(_exempt_err)
+        return 1
     begin(me)
     try:
         id_rows = _identity_rows(BEGIN_INFO.get("rows_at_begin") or [])
@@ -3128,6 +3118,11 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
     if pr.get("not_pr"):
         raise BusinessError(f"{norm} 不是 PR，拒绝合入")
     if pr.get("state") != "open":
+        if sync and pr.get("merged_at") and not dry_run:
+            print(f"{norm} 已合入（{pr['merged_at']}），"
+                  "只补维护人同步提交")
+            return mergegate.apply_sync_only(
+                me, norm, repo, num, pr, sync, BusinessError)
         raise BusinessError(
             f"{norm} state={pr.get('state') or 'unknown'}"
             + (f" merged_at={pr['merged_at']}"
@@ -3146,7 +3141,7 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
             return 0
         return mergegate.merge_via_api(
             me, norm, repo, num, pr, head, trace, BusinessError,
-            exempt=True)
+            exempt=True, sync=sync)
     if not chain["ok"]:
         print(f"拒绝合入 {norm}（当前头 {head[:8]}，"
               f"{'大件' if chain['big'] else '一般件'}"
@@ -3176,10 +3171,13 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None):
           f"{'大件' if chain['big'] else '一般件'}，approver "
           f"{'、'.join(chain['approvers'])}，合入者 {me}")
     if dry_run:
-        print(f"dry-run：未合入。{trace}")
+        print(f"dry-run：未合入。{trace}"
+              + (f"；合入后同步 {mergegate.sync_trace_lines(sync)}"
+                 if sync else ""))
         return 0
     return mergegate.merge_via_api(
-        me, norm, repo, num, pr, head, trace, BusinessError)
+        me, norm, repo, num, pr, head, trace, BusinessError,
+        sync=sync)
 
 
 
@@ -5015,36 +5013,17 @@ def _run_claim(ctx):
 
 def _run_merge(ctx):
     me, args = ctx.me, ctx.args
-    rest, exempt, basis, i = [], None, None, 1
-    while i < len(args):
-        a = args[i]
-        if a in ("--exempt", "--basis") and i + 1 < len(args):
-            if a == "--exempt":
-                exempt = args[i + 1]
-            else:
-                basis = args[i + 1]
-            i += 2
-        elif a in ("--exempt", "--basis"):
-            # flag 在而值缺位：以空串传入，cmd_merge
-            # 正门拒绝明示（缺指针夹具走此路亦可）。
-            if a == "--exempt":
-                exempt = ""
-            else:
-                basis = ""
-            i += 1
-        elif a.startswith("--"):
-            i += 1
-        else:
-            rest.append(a)
-            i += 1
+    rest, exempt, basis, sync = cli.parse_merge_args(args)
     if not rest:
         print("usage: team merge <仓>#<PR号> [--dry-run] "
               "[--exempt user-direct --basis <依据指针>] "
+              "[--sync-file <仓内路径>=<本地路径>] "
               "--as <代号>", file=sys.stderr)
         return 2
     return cmd_merge(me, rest[0],
                      dry_run="--dry-run" in args,
-                     exempt=exempt, basis=basis)
+                     exempt=exempt, basis=basis,
+                     sync_files=sync)
 
 
 def _run_dispatch(ctx):
@@ -5235,7 +5214,7 @@ COMMANDS = cli.Registry([
         example='team next',
         value_flags=(), bool_flags=(),
         mutator=_run_next, positional=''),
-    cli.Command('quota', usage='team quota [--live] [--as <代号>]（顶部配额一句话：区分 core 耗尽/二级限流；--live 现查 /rate_limit，缺省用本人戳并标截至时刻）',
+    cli.Command('quota', usage='team quota [--live] [--as <代号>]（配额一句话）',
         example='team quota',
         value_flags=(), bool_flags=('--live',),
         mutator=_run_quota, positional=''),
@@ -5293,7 +5272,7 @@ COMMANDS = cli.Registry([
         example='team stuck --json',
         value_flags=(), bool_flags=('--json', '--strict'),
         mutator=_run_stuck, positional='', identity="optional"),
-    cli.Command('handoff', usage='team handoff <行号> --action <待执行动作> [--tried <已试路径>] [--file <相关文件>] [--json] [--out <文件>] [--as <代号>]（拦停现场打包，只引远端读回字段值）',
+    cli.Command('handoff', usage='team handoff <行号> --action <待执行动作> [--tried <已试路径>] [--file <相关文件>] [--json] [--out <文件>] [--as <代号>]（拦停现场打包）',
         example="team handoff 4245 --action '推新头'",
         value_flags=('--action', '--tried', '--file', '--out'), bool_flags=('--json',),
         mutator=_run_handoff, positional='row'),
@@ -5309,9 +5288,9 @@ COMMANDS = cli.Registry([
         example='team done 4245',
         value_flags=(), bool_flags=('--takeover',),
         mutator=_run_done, positional='row'),
-    cli.Command('merge', usage='team merge <仓>#<PR号> [--dry-run] [--exempt user-direct --basis <依据指针>] [--as <代号>]',
+    cli.Command('merge', usage='team merge <仓>#<PR号> [--dry-run] [--exempt user-direct --basis <指针>] [--sync-file <路径>=<本地>] [--as <代号>]',
         example='team merge pings#123 --dry-run',
-        value_flags=('--exempt', '--basis'), bool_flags=('--dry-run',),
+        value_flags=('--exempt', '--basis', '--sync-file'), bool_flags=('--dry-run',),
         mutator=_run_merge, positional='ref'),
     cli.Command('note', usage='team note <行号> [--branch X] [--next "一句话"] [--wo ops#N] [--progress <path>] [--wait-until <epoch> --wait-evidence <url>]',
         example="team note 4245 --branch work/bai5/x --next '跑夹具'",

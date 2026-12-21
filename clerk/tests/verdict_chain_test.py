@@ -817,6 +817,26 @@ class TeamMergeTest(unittest.TestCase):
 
         def fake_api(method, repo, path, body=None):
             calls.append((method, path, body))
+            if path.startswith("contents/"):
+                return 200, {"sha": "oldblob1"}
+            if path == "git/ref/heads/main":
+                return 200, {"object": {"sha": "base1111"}}
+            if path == "git/commits/base1111":
+                return 200, {"tree": {"sha": "tree0000"}}
+            if path.startswith("git/trees/tree0000"):
+                return 200, {"tree": [
+                    {"path": "sw25/foundation/manifest.json",
+                     "mode": "100644", "type": "blob",
+                     "sha": "oldblob1"},
+                    {"path": "sw25/foundation/CHANGELOG.md",
+                     "mode": "100644", "type": "blob",
+                     "sha": "oldblob1"}]}
+            if (method, path) == ("POST", "git/trees"):
+                return 201, {"sha": "tree1111"}
+            if (method, path) == ("POST", "git/commits"):
+                return 201, {"sha": "sync1111"}
+            if method == "PATCH" and path.startswith("git/refs/"):
+                return 200, {}
             if method == "PUT":
                 return 200, {"merged": True, "sha": "abc123"}
             if method == "DELETE":
@@ -1086,6 +1106,75 @@ class TeamMergeTest(unittest.TestCase):
         self.assertEqual(trace["basis"], basis)
         self.assertEqual(trace["approvers"], [])
         self.assertTrue(D.merge_exempt_valid(trace)[0])
+
+    def _sync_files(self, tmp):
+        mf = os.path.join(tmp, "manifest.json")
+        with open(mf, "w", encoding="utf-8") as f:
+            f.write('{"schema-x": "v1.0"}\n')
+        return [f"sw25/foundation/manifest.json={mf}"]
+
+    def test_maintainer_sync_merge_with_trace(self):
+        # 维护人型合入：链齐正门合入＋登记文件同步提交，
+        # merge commit 带 sync-trace 哈希登记。
+        fact = self._general()
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, calls = self.run_merge(
+                fact, me="bai1",
+                sync_files=self._sync_files(tmp))
+        self.assertEqual(rc, 0)
+        put = [c for c in calls if c[0] == "PUT"][0]
+        self.assertIn("merge-trace:", put[2]["commit_message"])
+        self.assertIn("sync-trace: sw25/foundation/"
+                      "manifest.json sha256=",
+                      put[2]["commit_message"])
+        self.assertTrue(any(
+            c[0] == "PATCH" and c[1].startswith("git/refs/")
+            for c in calls))
+
+    def test_sync_rejects_non_registry_and_bad_manifest(self):
+        fact = self._general()
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = os.path.join(tmp, "x.py")
+            with open(bad, "w") as f:
+                f.write("x=1\n")
+            with self.assertRaises(team.BusinessError):
+                self.run_merge(fact, me="bai1", sync_files=[
+                    f"sw25/foundation/x.py={bad}"])
+            mf = os.path.join(tmp, "manifest.json")
+            with open(mf, "w") as f:
+                f.write('{"a": "not-a-version"}')
+            with self.assertRaises(team.BusinessError):
+                self.run_merge(fact, me="bai1", sync_files=[
+                    f"sw25/foundation/manifest.json={mf}"])
+
+    def test_sync_only_requires_registered_trace(self):
+        # 历史已合入 PR 无 sync-trace 登记：补同步拒绝，
+        # 不开后门。
+        import mergegate
+        with tempfile.TemporaryDirectory() as tmp:
+            sync = mergegate.prepare_sync(
+                self._sync_files(tmp), team.BusinessError)
+            fact = self._general(
+                state="closed",
+                merged_at="2026-12-21T00:00:00Z",
+                merge_commit_sha="merge111")
+            calls = []
+
+            def fake_api(method, repo, path, body=None):
+                calls.append((method, path, body))
+                if path == "commits/merge111":
+                    return 200, {"commit": {"message":
+                                             "no trace"}}
+                return 200, {}
+
+            with mock.patch.object(
+                    mergegate.transport, "call_api",
+                    side_effect=fake_api):
+                with self.assertRaises(team.BusinessError):
+                    mergegate.apply_sync_only(
+                        "bai1", "sw#9", "sword-world-2-5", 9,
+                        fact, sync, team.BusinessError)
+            self.assertFalse(any(c[0] == "PUT" for c in calls))
 
 
 class ArchivedLiveEntryTest(unittest.TestCase):
