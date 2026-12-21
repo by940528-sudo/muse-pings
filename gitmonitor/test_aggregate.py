@@ -1,0 +1,232 @@
+"""Aggregation + publish gate tests (by940528-sudo/muse-ops#810).
+
+Synthetic fixtures shaped like the collector's store. Run:
+python3 -m unittest gitmonitor.test_aggregate
+Covers DESIGN.md sections 2/4/6/7 and the decide-row-6709 rulings:
+k>=2 whole missing windows publish, unknown categories refuse,
+first-sample gaps break the curve, violations never replace the
+live payload.
+"""
+import json
+import os
+import tempfile
+import unittest
+
+from .aggregate import build_payload, build_windows, gate, publish
+from .collector import Store
+from .model import AttributionStamp, Reading
+
+RESET = 1_800_000_000
+
+
+def reading(at_offset, used, pool="members", reset_at=RESET):
+    return Reading(pool=pool, observed_at=reset_at + at_offset,
+                   reset_at=reset_at, limit=5000,
+                   remaining=5000 - used, used=used, run_id="t")
+
+
+def stamp(at_offset, actor="bai1", category="repo_read", count=1,
+          pool="members", reset_at=RESET):
+    return AttributionStamp(ts=reset_at + at_offset, pool=pool,
+                            actor=actor, category=category, count=count)
+
+
+def seed_store(data_dir, readings, stamps):
+    store = Store(data_dir)
+    for r in readings:
+        store.append_reading(r)
+    for s in stamps:
+        store.append_stamp(s)
+    return store
+
+
+def good_readings(pool="members", reset_at=RESET):
+    return [reading(-3000, 10, pool, reset_at),
+            reading(-1800, 40, pool, reset_at),
+            reading(-60, 55, pool, reset_at)]
+
+
+def good_stamps(pool="members", reset_at=RESET):
+    return [stamp(-2900, count=20, pool=pool, reset_at=reset_at),
+            stamp(-1000, actor="bai2", category="repo_write", count=15,
+                  pool=pool, reset_at=reset_at)]
+
+
+class Aggregation(unittest.TestCase):
+    def test_window_aggregation_single_derivation(self):
+        windows, violations = build_windows(
+            good_readings(), good_stamps())
+        self.assertEqual(violations, [])
+        self.assertEqual(gate(windows), [])
+        w = windows["members"][0]
+        self.assertEqual(w.total, 55)  # max used, attribution aside
+        self.assertEqual(w.by_actor, {"bai1": 20, "bai2": 15})
+        self.assertEqual(w.by_category,
+                         {"repo_read": 20, "repo_write": 15})
+        self.assertEqual(w.unattributed, 20)  # residual, not clamped
+        self.assertEqual(windows["clerk"], [])
+        self.assertEqual(windows["org"], [])
+
+    def test_pools_never_mix(self):
+        windows, violations = build_windows(
+            good_readings("members") + good_readings("org"),
+            good_stamps("members") + good_stamps("org"))
+        self.assertEqual(violations, [])
+        self.assertEqual(gate(windows), [])
+        self.assertEqual(windows["members"][0].total, 55)
+        self.assertEqual(windows["org"][0].total, 55)
+
+    def test_stamp_outside_known_window_refused_not_dropped(self):
+        windows, violations = build_windows(
+            good_readings(),
+            good_stamps() + [stamp(100, reset_at=RESET)])  # next window
+        self.assertEqual([v.code for v in violations],
+                         ["stamp_outside_window"])
+        self.assertTrue(gate(windows, violations))
+
+    def test_unknown_pool_refused(self):
+        windows, violations = build_windows(
+            [reading(-60, 5, pool="mystery")], [])
+        self.assertEqual([v.code for v in violations], ["unknown_pool"])
+
+    def test_cutover_excludes_history(self):
+        windows, violations = build_windows(
+            good_readings(), good_stamps(),
+            cutover_epoch=RESET + 1)
+        self.assertEqual(violations, [])
+        self.assertEqual(windows["members"], [])
+
+
+class Payload(unittest.TestCase):
+    def test_payload_shape_and_cycle_slice_consistency(self):
+        readings, stamps = [], []
+        for i in range(10):
+            reset_at = RESET + 3600 * i
+            readings += good_readings(reset_at=reset_at)
+            stamps += good_stamps(reset_at=reset_at)
+        windows, violations = build_windows(readings, stamps)
+        self.assertEqual(gate(windows, violations), [])
+        payload = build_payload(windows, generated_at=RESET + 40000)
+        self.assertEqual(payload["schema"], 1)
+        self.assertEqual(payload["generated_at"], RESET + 40000)
+        members = payload["pools"]["members"]
+        self.assertEqual(members["last_reading_at"],
+                         RESET + 3600 * 9 - 60)
+        self.assertEqual(len(members["windows"]), 10)
+        # 8/1 selection is a slice of this one list; every number in
+        # the slice still reconciles with the same window entry.
+        for cycles in (8, 1):
+            for entry in members["windows"][-cycles:]:
+                self.assertEqual(
+                    sum(entry["by_actor"].values())
+                    + entry["unattributed"], entry["total"])
+                self.assertEqual(
+                    sum(entry["by_category"].values()),
+                    sum(entry["by_actor"].values()))
+                last_point = entry["segments"][-1][-1]
+                self.assertEqual(last_point[1], entry["total"])
+        self.assertEqual(payload["pools"]["clerk"]["windows"], [])
+        self.assertIsNone(payload["pools"]["clerk"]["last_reading_at"])
+
+    def test_missing_window_absent_not_fabricated(self):
+        # k=2 interval (one whole window missing) publishes; the
+        # payload simply has no entry for the absent window.
+        readings = (good_readings(reset_at=RESET)
+                    + good_readings(reset_at=RESET + 7200))
+        stamps = (good_stamps(reset_at=RESET)
+                  + good_stamps(reset_at=RESET + 7200))
+        windows, violations = build_windows(readings, stamps)
+        self.assertEqual(gate(windows, violations), [])
+        payload = build_payload(windows, generated_at=RESET + 8000)
+        resets = [w["reset_at"]
+                  for w in payload["pools"]["members"]["windows"]]
+        self.assertEqual(resets, [RESET, RESET + 7200])
+
+
+class PublishGate(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data_dir = os.path.join(self.tmp.name, "data")
+        self.out = os.path.join(self.tmp.name, "live", "payload.json")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_publish_clean_data_atomically(self):
+        seed_store(self.data_dir, good_readings(), good_stamps())
+        result = publish(self.data_dir, self.out,
+                         generated_at=RESET + 100)
+        self.assertTrue(result.published)
+        self.assertEqual(result.windows,
+                         {"members": 1, "clerk": 0, "org": 0})
+        with open(self.out, encoding="utf-8") as f:
+            payload = json.load(f)
+        entry = payload["pools"]["members"]["windows"][0]
+        self.assertEqual(entry["total"], 55)
+        self.assertEqual(entry["unattributed"], 20)
+        # No temp file is left beside the live payload.
+        self.assertEqual(os.listdir(os.path.dirname(self.out)),
+                         ["payload.json"])
+
+    def test_violation_keeps_previous_payload_byte_identical(self):
+        seed_store(self.data_dir, good_readings(), good_stamps())
+        self.assertTrue(publish(self.data_dir, self.out,
+                                generated_at=RESET + 100).published)
+        with open(self.out, "rb") as f:
+            before = f.read()
+        # 892s fake window: structural bad grid, must not publish.
+        store = Store(self.data_dir)
+        for r in good_readings(reset_at=RESET + 892):
+            store.append_reading(r)
+        result = publish(self.data_dir, self.out,
+                         generated_at=RESET + 200)
+        self.assertFalse(result.published)
+        self.assertIn("window_length",
+                      [v.code for v in result.violations])
+        with open(self.out, "rb") as f:
+            self.assertEqual(f.read(), before)
+
+    def test_unknown_category_never_publishes(self):
+        seed_store(self.data_dir, good_readings(),
+                   good_stamps() + [stamp(-500, category="invented",
+                                          count=1)])
+        result = publish(self.data_dir, self.out,
+                         generated_at=RESET + 100)
+        self.assertFalse(result.published)
+        self.assertIn("unknown_category",
+                      [v.code for v in result.violations])
+        self.assertFalse(os.path.exists(self.out))
+
+    def test_attribution_over_total_never_publishes(self):
+        seed_store(self.data_dir, good_readings(),
+                   good_stamps() + [stamp(-500, count=100)])
+        result = publish(self.data_dir, self.out,
+                         generated_at=RESET + 100)
+        self.assertFalse(result.published)
+        codes = [v.code for v in result.violations]
+        self.assertIn("attribution_over_total", codes)
+        self.assertIn("unattributed_negative", codes)
+        self.assertFalse(os.path.exists(self.out))
+
+    def test_real_shaped_reading_publishes(self):
+        # Shape of a live /rate_limit core reading as the collector
+        # stores it (limit/remaining/used/reset from the real body).
+        seed_store(self.data_dir,
+                   [Reading(pool="members", observed_at=RESET - 120,
+                            reset_at=RESET, limit=5000, remaining=3173,
+                            used=1827, run_id="real-shape")],
+                   [])
+        result = publish(self.data_dir, self.out,
+                         generated_at=RESET - 60)
+        self.assertTrue(result.published)
+        with open(self.out, encoding="utf-8") as f:
+            entry = json.load(f)["pools"]["members"]["windows"][0]
+        self.assertEqual(entry["total"], 1827)
+        self.assertEqual(entry["unattributed"], 1827)
+        # First sample 3480s after window start: origin stands alone.
+        self.assertEqual(entry["segments"][0], [[RESET - 3600, 0]])
+        self.assertEqual(entry["segments"][1], [[RESET - 120, 1827]])
+
+
+if __name__ == "__main__":
+    unittest.main()

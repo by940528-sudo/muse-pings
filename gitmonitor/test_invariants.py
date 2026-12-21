@@ -23,7 +23,7 @@ def reading(at_offset, used, pool="members", reset_at=RESET):
                    remaining=5000 - used, used=used)
 
 
-def stamp(at_offset, actor="bai1", category="read", count=1,
+def stamp(at_offset, actor="bai1", category="repo_read", count=1,
           pool="members", reset_at=RESET):
     return AttributionStamp(ts=reset_at + at_offset, pool=pool,
                             actor=actor, category=category, count=count)
@@ -36,7 +36,7 @@ def good_window(reset_at=RESET, pool="members"):
                   reading(-1800, 40, pool, reset_at),
                   reading(-60, 55, pool, reset_at)],
         stamps=[stamp(-2900, count=20, pool=pool, reset_at=reset_at),
-                stamp(-1000, actor="bai2", category="write", count=15,
+                stamp(-1000, actor="bai2", category="repo_write", count=15,
                       pool=pool, reset_at=reset_at)],
     ).aggregate()
 
@@ -100,7 +100,7 @@ class ConsistencyChecks(unittest.TestCase):
 
     def test_dimension_mismatch(self):
         w = good_window()
-        w.by_category["read"] += 1  # tamper after aggregation
+        w.by_category["repo_read"] += 1  # tamper after aggregation
         self.assertIn("dimension_mismatch", codes([w]))
 
     def test_dimension_key_swap_same_sum_refused(self):
@@ -109,7 +109,7 @@ class ConsistencyChecks(unittest.TestCase):
         w.by_actor = {"bai1": 15, "bai2": 20}
         self.assertIn("dimension_mismatch", codes([w]))
         w = good_window()
-        w.by_category = {"read": 15, "write": 20}
+        w.by_category = {"repo_read": 15, "repo_write": 20}
         self.assertIn("dimension_mismatch", codes([w]))
 
     def test_unaggregated_window_refused(self):
@@ -153,6 +153,27 @@ class CurveAndSelection(unittest.TestCase):
         segs = curve_segments(w)
         self.assertEqual(len(segs), 2)
         self.assertEqual(segs[1], [(RESET - 100, 30)])  # no fill points
+
+    def test_first_sample_gap_breaks_from_origin(self):
+        # Decide row 6709: start-to-first-sample gap over 750s breaks
+        # too; the origin stands alone, no line across missing data.
+        w = Window(pool="members", reset_at=RESET, readings=[
+            reading(-2000, 25), reading(-1700, 30),
+        ]).aggregate()
+        segs = curve_segments(w)
+        self.assertEqual(segs[0], [(RESET - 3600, 0)])
+        self.assertEqual(segs[1][0], (RESET - 2000, 25))
+        w = Window(pool="members", reset_at=RESET, readings=[
+            reading(-2850, 25),  # exactly 750s after start: joined
+        ]).aggregate()
+        self.assertEqual(len(curve_segments(w)), 1)
+
+    def test_unknown_category_refused(self):
+        # Decide row 6709: category outside the 8-class enum refuses.
+        w = good_window()
+        w.stamps.append(stamp(-500, category="invented_slice", count=1))
+        w.aggregate()
+        self.assertIn("unknown_category", codes([w]))
 
     def test_select_by_cycles_not_hours(self):
         ws = [good_window(RESET + 3600 * i) for i in range(10)]
