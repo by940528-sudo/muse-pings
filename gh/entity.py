@@ -293,6 +293,7 @@ def pr_review_facts_detail(api, ref, board_rows=None):
             "machine_line_reviewer": ml.get("reviewer") or "",
             "state": d.get("state") or "",
             "merged_at": d.get("merged_at") or "",
+            "merge_commit_sha": d.get("merge_commit_sha") or "",
             # 就绪判据事实（by940528-sudo/muse-ops#596）：原始 mergeable_state 不折叠（blocked/unstable 与冲突
             # dirty 是不同卡点，derive._mergeable 的冲突口径 折叠不适用于就绪呈现）。
             "mergeable_state": d.get("mergeable_state") or "",

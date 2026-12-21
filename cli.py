@@ -314,3 +314,27 @@ def parse_value_opts(rest, defaults, start=1, bool_flags=()):
         else:
             return None
     return vals
+
+
+def parse_merge_args(args):
+    """team merge 参数解析：返回 (rest, exempt, basis,
+    sync_files)；flag 在而值缺位以空串传入，由 cmd_merge
+    正门拒绝明示。--sync-file 可重复收集。"""
+    rest, exempt, basis, sync, i = [], None, None, [], 1
+    while i < len(args):
+        a = args[i]
+        if a in ("--exempt", "--basis", "--sync-file"):
+            val = args[i + 1] if i + 1 < len(args) else ""
+            if a == "--exempt":
+                exempt = val
+            elif a == "--basis":
+                basis = val
+            else:
+                sync.append(val)
+            i += 2 if i + 1 < len(args) else 1
+        elif a.startswith("--"):
+            i += 1
+        else:
+            rest.append(a)
+            i += 1
+    return rest, exempt, basis, sync
