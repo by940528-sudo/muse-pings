@@ -1,0 +1,238 @@
+"""Invariant checks and curve segmentation (by940528-sudo/muse-ops#810 req 6).
+
+These pure functions are both the program-side test target and the publish
+gate: the publisher calls check_windows() on the candidate payload and
+refuses to publish when the returned violation list is non-empty. Error
+detail stays in program logs; the frontend only ever receives clean data.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .model import (
+    DEFAULT_GAP_SECONDS,
+    DEFAULT_WINDOW_TOLERANCE,
+    WINDOW_SECONDS,
+    Window,
+)
+
+
+@dataclass(frozen=True)
+class Violation:
+    code: str
+    pool: str
+    reset_at: int | None
+    detail: str
+
+
+def check_windows(
+    windows: list[Window],
+    window_tolerance: int = DEFAULT_WINDOW_TOLERANCE,
+) -> list[Violation]:
+    """Run every invariant over one pool's windows (any order).
+
+    Main invariants (DESIGN.md section 7, items 1-4):
+      window_length, used_not_monotonic, attribution_over_total,
+      unattributed_negative.
+    Consistency checks: pool_isolation, dimension_mismatch,
+    total_not_max_used, sample_outside_window, unattributed_mismatch,
+    not_aggregated.
+    Windows must already be aggregated (Window.aggregate()); a window
+    whose total or unattributed is still None is refused, never read
+    as zero. Whole missing windows are allowed: a reset interval of
+    about k*3600s (integer k >= 1) is conforming, k >= 2 meaning the
+    intervening windows are simply absent.
+    """
+    violations: list[Violation] = []
+    if not windows:
+        return violations
+    pool = windows[0].pool
+    ordered = sorted(windows, key=lambda w: w.reset_at)
+
+    # 1. Window length: consecutive reset_at values about k*3600s
+    # apart for some integer k >= 1; k >= 2 is whole missing windows,
+    # which stay absent rather than being fabricated (DESIGN.md 2).
+    for prev, cur in zip(ordered, ordered[1:]):
+        length = cur.reset_at - prev.reset_at
+        k = round(length / WINDOW_SECONDS)
+        if length <= 0 or k < 1 or abs(
+                length - k * WINDOW_SECONDS) > window_tolerance:
+            violations.append(Violation(
+                "window_length", pool, cur.reset_at,
+                f"reset interval {length}s is not within "
+                f"{window_tolerance}s of a whole number of "
+                f"{WINDOW_SECONDS}s windows",
+            ))
+
+    for w in ordered:
+        # Pool isolation: nothing from another pool inside this window.
+        for r in w.readings:
+            if r.pool != w.pool or r.reset_at != w.reset_at:
+                violations.append(Violation(
+                    "pool_isolation", w.pool, w.reset_at,
+                    f"reading pool={r.pool} reset_at={r.reset_at} "
+                    f"inside window pool={w.pool} reset_at={w.reset_at}",
+                ))
+            if not (w.start <= r.observed_at < w.reset_at):
+                violations.append(Violation(
+                    "sample_outside_window", w.pool, w.reset_at,
+                    f"reading at {r.observed_at} outside "
+                    f"[{w.start}, {w.reset_at})",
+                ))
+        for s in w.stamps:
+            if s.pool != w.pool:
+                violations.append(Violation(
+                    "pool_isolation", w.pool, w.reset_at,
+                    f"stamp pool={s.pool} inside window pool={w.pool}",
+                ))
+            if not (w.start <= s.ts < w.reset_at):
+                violations.append(Violation(
+                    "sample_outside_window", w.pool, w.reset_at,
+                    f"stamp at {s.ts} outside [{w.start}, {w.reset_at})",
+                ))
+
+        # 2. Used is non-decreasing within the window; conflicting
+        # readings at the same instant are a violation too.
+        samples = sorted(w.readings, key=lambda r: r.observed_at)
+        for a, b in zip(samples, samples[1:]):
+            if b.used < a.used:
+                violations.append(Violation(
+                    "used_not_monotonic", w.pool, w.reset_at,
+                    f"used {a.used} at {a.observed_at} then "
+                    f"{b.used} at {b.observed_at}",
+                ))
+            elif b.observed_at == a.observed_at and b.used != a.used:
+                violations.append(Violation(
+                    "used_not_monotonic", w.pool, w.reset_at,
+                    f"conflicting used {a.used}/{b.used} "
+                    f"at {a.observed_at}",
+                ))
+
+        # Publish gate refuses unaggregated windows: None total or
+        # unattributed is a violation, never silently read as zero.
+        if w.total is None or w.unattributed is None:
+            missing = [name for name, value in
+                       (("total", w.total),
+                        ("unattributed", w.unattributed))
+                       if value is None]
+            violations.append(Violation(
+                "not_aggregated", w.pool, w.reset_at,
+                f"window not aggregated: {', '.join(missing)} is None",
+            ))
+
+        total = w.total
+        expected_total = max((r.used for r in w.readings), default=0)
+        if total is not None and total != expected_total:
+            violations.append(Violation(
+                "total_not_max_used", w.pool, w.reset_at,
+                f"total {total} != max used {expected_total}",
+            ))
+
+        actor_sum = sum(w.by_actor.values())
+        category_sum = sum(w.by_category.values())
+        if actor_sum != category_sum:
+            violations.append(Violation(
+                "dimension_mismatch", w.pool, w.reset_at,
+                f"by_actor sum {actor_sum} != by_category sum "
+                f"{category_sum}",
+            ))
+
+        # Both dimensions must equal a recomputation from the stamps,
+        # key for key: equal sums with swapped keys are still refused.
+        expected_actor: dict[str, int] = {}
+        expected_category: dict[str, int] = {}
+        for s in w.stamps:
+            expected_actor[s.actor] = (
+                expected_actor.get(s.actor, 0) + s.count)
+            expected_category[s.category] = (
+                expected_category.get(s.category, 0) + s.count)
+        for name, got, expected in (
+                ("by_actor", w.by_actor, expected_actor),
+                ("by_category", w.by_category, expected_category)):
+            if got != expected:
+                violations.append(Violation(
+                    "dimension_mismatch", w.pool, w.reset_at,
+                    f"{name} {got} != recomputed from stamps {expected}",
+                ))
+
+        # 3. Attribution never exceeds the authoritative total.
+        if total is not None:
+            for name, s in (("by_actor", actor_sum),
+                            ("by_category", category_sum)):
+                if s > total:
+                    violations.append(Violation(
+                        "attribution_over_total", w.pool, w.reset_at,
+                        f"{name} sum {s} > total {total}",
+                    ))
+
+        # 4. Unattributed is a single, non-negative residual.
+        if w.unattributed is not None and total is not None:
+            if w.unattributed < 0:
+                violations.append(Violation(
+                    "unattributed_negative", w.pool, w.reset_at,
+                    f"unattributed {w.unattributed} < 0",
+                ))
+            if w.unattributed != total - actor_sum:
+                violations.append(Violation(
+                    "unattributed_mismatch", w.pool, w.reset_at,
+                    f"unattributed {w.unattributed} != total - "
+                    f"attribution {total - actor_sum}",
+                ))
+    return violations
+
+
+def curve_segments(
+    window: Window,
+    gap_seconds: int = DEFAULT_GAP_SECONDS,
+) -> list[list[tuple[int, int]]]:
+    """Curve points for one window (DESIGN.md section 2).
+
+    The segment starts at (window start, 0); samples keep their real
+    offsets. A gap longer than gap_seconds breaks the line into a new
+    segment: no zero-fill, no carry-forward, no extrapolation.
+    """
+    samples = sorted(window.readings, key=lambda r: r.observed_at)
+    if not samples:
+        return []
+    segments: list[list[tuple[int, int]]] = [[(window.start, 0)]]
+    prev_at: int | None = None
+    for r in samples:
+        if prev_at is not None and r.observed_at - prev_at > gap_seconds:
+            segments.append([])
+        segments[-1].append((r.observed_at, r.used))
+        prev_at = r.observed_at
+    return segments
+
+
+def select_windows(windows: list[Window], cycles: int) -> list[Window]:
+    """Most recent `cycles` windows by reset_at (8 or 1, DESIGN.md 2).
+
+    Range is by cycle count, never by hours; missing windows stay absent.
+    """
+    if cycles not in (1, 8):
+        raise ValueError(f"cycles must be 1 or 8, got {cycles}")
+    return sorted(windows, key=lambda w: w.reset_at)[-cycles:]
+
+
+def derive_blocked(items: list[dict]) -> dict[int, list[int]]:
+    """Blocked-by map from the single top-level item list (DESIGN.md 8).
+
+    Only open blockers block; a closed item never constitutes a block.
+    Counts elsewhere are len() of filtered views of this same list.
+    A blocked_by id missing from the list is a data error and raises
+    ValueError naming the item and the unknown blocker: unknown
+    blockers are never silently dropped.
+    """
+    by_id = {it["id"]: it for it in items}
+    blocked: dict[int, list[int]] = {}
+    for it in items:
+        blockers = []
+        for bid in it.get("blocked_by", []):
+            if bid not in by_id:
+                raise ValueError(
+                    f"item {it['id']} blocked_by unknown item {bid}")
+            if by_id[bid].get("state") != "closed":
+                blockers.append(bid)
+        if blockers:
+            blocked[it["id"]] = blockers
+    return blocked
