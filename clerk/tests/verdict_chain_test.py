@@ -1744,6 +1744,71 @@ class MergeBoardGateTest(unittest.TestCase):
         self.assertEqual(rc, 0, buf.getvalue())
         self.assertIn("big=yes", buf.getvalue())
 
+    def test_title_mention_not_maintainer_type(self):
+        # 板行 6604（ops#801 裁定，6568/sw#56 形态）：标题
+        # 正文提及他行「维护人合入行/维护人型/foundation」
+        # 字样只是提及，不派生维护人分类；该行 done 后亦
+        # 不得残留分类致登记判不准死锁。
+        fact = pr(changed_files=["sw25/magic/magic.json"],
+                  author="bai8", head_pusher="bai8",
+                  verdicts=[v("approve", "bai9")])
+        for state in ("doing", "done"):
+            board = [{"id": 6568, "owner": "bai9",
+                      "state": state, "ref": "ops#512",
+                      "kind": "review",
+                      "title": "[复核] ops#512 本PR一审，"
+                               "维护人合入行6560 与维护人型、"
+                               "foundation 字样仅提及"}]
+            gate = MB.merge_board_gate(
+                fact, board, merger="bai9", registrations={},
+                approvers=["bai9", "bai10"])
+            self.assertFalse(gate["maintainer_type"], state)
+            self.assertEqual(gate["maintainers"], [], state)
+            self.assertNotIn("登记维护人判不准",
+                             " ".join(gate["missing"]), state)
+            if state == "done":
+                self.assertTrue(gate["ok"], gate["missing"])
+
+    def test_leading_mark_maintainer_row_triggers(self):
+        # 首标记维护人行仍派生维护人型（无 foundation 改
+        # 动面）；done 后分类不回落、owner 兜底维护人集合，
+        # 登记判定不死锁：维护人本人可过、他人仍拦。
+        fact = pr(changed_files=["sw25/magic/magic.json"],
+                  author="bai8", head_pusher="bai8",
+                  verdicts=[v("approve", "bai9")])
+        for state in ("doing", "done"):
+            board = [{"id": 6560, "owner": "bai2",
+                      "state": state, "ref": "ops#512",
+                      "kind": "work",
+                      "title": "[维护人合入] ops#512"}]
+            gate = MB.merge_board_gate(
+                fact, board, merger="bai2", registrations={},
+                approvers=["bai9", "bai2"])
+            self.assertTrue(gate["maintainer_type"], state)
+            self.assertEqual(gate["maintainers"], ["bai2"],
+                             state)
+            self.assertTrue(gate["ok"], gate["missing"])
+            gate = MB.merge_board_gate(
+                fact, board, merger="bai9", registrations={},
+                approvers=["bai9", "bai2"])
+            self.assertFalse(gate["ok"], state)
+            self.assertTrue(any("登记维护人 bai2" in m
+                                for m in gate["missing"]),
+                            state)
+
+    def test_foundation_surface_still_maintainer_type(self):
+        # 真实 foundation 改动面仍触发维护人型，与标题无
+        # 关；登记面给维护人时他人合入仍拦。
+        gate = MB.merge_board_gate(
+            self.sw_fact(), [], merger="bai10",
+            registrations={"sw25/foundation": "bai2"},
+            approvers=["bai10", "bai2"])
+        self.assertTrue(gate["maintainer_type"])
+        self.assertEqual(gate["maintainers"], ["bai2"])
+        self.assertFalse(gate["ok"])
+        self.assertTrue(any("登记维护人 bai2" in m
+                            for m in gate["missing"]))
+
     def test_cmd_merge_maintainer_passes_big_trace(self):
         fact = self.sw_fact(verdicts=[
             v("approve", "bai10", at=OLD),
