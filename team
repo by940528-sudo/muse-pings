@@ -3053,13 +3053,7 @@ def cmd_done(me, tid, takeover=False):
     return 0
 
 
-def _merge_live_facts(norm, id_rows):
-    """world 快照无法证明可合入时的 API 现读（有界例外）：只读
-    单 PR 的 pulls/评论 verdict/头提交/改动文件/check-runs，
-    判据仍走 verdict_chain 与 pr_ready_verdict 单点。快照已能
-    证明链齐时不调用，成员侧零 REST 读常态不变。"""
-    return gh.entity.pr_readiness_facts_detail(
-        transport.call_api, norm, board_rows=id_rows)
+_merge_live_facts = mergegate.live_facts  # 合入现读单点在 mergegate
 
 
 def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
@@ -3070,10 +3064,11 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
     fail-closed。--dry-run 只核不合；豁免 --exempt user-direct
     --basis <指针>；维护人型可带 --sync-file。"""
     if teamlib.parse_ref(ref or "") is None:
-        raise BusinessError(f"merge ref 不可解析：{ref!r}"
-                            "（须如 ops#512）")
+        raise BusinessError(f"merge ref 不可解析：{ref!r}（须如 ops#512）")
     norm = teamlib.normalize_ref(ref)
     repo, num = teamlib.ref_target(norm)
+    org = teamlib.is_org_repo(repo)
+    mergegate.org_sync_guard(norm, repo, sync_files, BusinessError)
     sync = mergegate.prepare_sync(sync_files, BusinessError)
     import derive as derive_mod
     _exempt_err = mergegate.exempt_error(
@@ -3087,9 +3082,10 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
     except Exception as e:
         raise BusinessError(f"{norm} 归档板行读取失败（{e}）："
                             "拒绝合入，稍后重试")
-    pr, _ferr = _GH.pr_review_detail(norm, id_rows)
-    chain = (derive_mod.verdict_chain(pr, merger=me)
-             if pr and not pr.get("not_pr") else None)
+    # 组织仓不进 world 快照，恒走 API 现读
+    pr, _ferr = ((None, "组织仓不在 world 快照") if org
+                 else _GH.pr_review_detail(norm, id_rows))
+    chain = derive_mod.verdict_chain(pr, merger=me) if pr and not pr.get("not_pr") else None
     live = False
     if (pr is None or pr.get("not_pr")
             or pr.get("state") != "open"
@@ -3099,8 +3095,7 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
             print(f"world 快照未收录/滞后（{_ferr or '快照判读未齐'}），"
                   f"已改走 API 现读 {norm} verdict 链与 checks")
             pr, live = live_pr, True
-            chain = (derive_mod.verdict_chain(pr, merger=me)
-                     if not pr.get("not_pr") else None)
+            chain = derive_mod.verdict_chain(pr, merger=me) if not pr.get("not_pr") else None
         elif pr is None:
             raise BusinessError(
                 f"{norm} world 快照事实现查失败"
@@ -3125,13 +3120,13 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
                if pr.get("merged_at") else "")
             + "，拒绝合入")
     head = pr.get("head_sha") or ""
+    mergegate.org_base_guard(norm, repo, pr, BusinessError)
     gate, chain, chain_missing = mergegate.board_gate(
         me, repo, pr, None if BEGIN_INFO.get("board_unknown") or "rows_at_begin" not in BEGIN_INFO else BEGIN_INFO["rows_at_begin"], chain)  # 板行派生门；板面未知传 None
     if exempt:
         if gate["missing"]:
             print("板行派生门缺环（豁免下不拦，留痕）：" + "；".join(gate["missing"]))
-        trace = derive_mod.merge_trace_line(
-            pr, me, chain, exempt=exempt, basis=basis)
+        trace = derive_mod.merge_trace_line(pr, me, chain, exempt=exempt, basis=basis)
         print(f"用户直达豁免合入 {norm}（当前头 {head[:8]}，"
               f"{'大件' if chain['big'] else '一般件'}，"
               f"verdict 链{'齐' if chain['ok'] else '缺环：' + '；'.join(chain['missing'])}；"
@@ -3160,7 +3155,7 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
               "不许直调 merge 接口绕过。")
         return 1
     if live:
-        ready = teamlib.pr_ready_verdict(pr, chain)
+        ready = teamlib.pr_ready_verdict(pr, chain, org=org)
         print(f"API 现读就绪判读：{ready['summary']}")
         if ready["kind"] != "ready":
             print("处置：清掉上述卡点/未核实项后重跑 team merge；"
@@ -4020,7 +4015,11 @@ def cmd_ready(me, ref, as_json=False):
         print(f"{ref} PR 事实现查失败（归档板行读取失败：{e}），"
               "不报就绪结论；稍后重试")
         return 1
-    pr_facts, _ferr = _GH.pr_readiness_detail(ref, board_rows=id_rows)
+    _tgt = teamlib.ref_target(ref) if ref else None
+    if _tgt and teamlib.is_org_repo(_tgt[0]):  # 组织仓走 API 现读
+        pr_facts, _ferr = _merge_live_facts(teamlib.normalize_ref(ref), id_rows)
+    else:
+        pr_facts, _ferr = _GH.pr_readiness_detail(ref, board_rows=id_rows)
     if pr_facts is None:
         print(f"{ref} PR 事实现查失败（读不到：{_ferr or '原因未记录'}，"
               "不报就绪结论）；稍后重试或先查配额 team quota --live")

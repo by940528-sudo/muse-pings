@@ -152,8 +152,9 @@ class Client:
         读不到 err 非空（fail-closed，不凭缺失放行）。"""
         def fetch():
             prs = []
+            # 只扫团队仓：组织仓不进快照/巡查面
             for name in _facts.REPO_NAMES:
-                repo = f"by940528-sudo/{name}"
+                repo = _facts.repo_full_target(name)
                 page = 1
                 while True:
                     try:
@@ -193,9 +194,11 @@ class Client:
         if parsed is None:
             return None, f"{ref} ref 不可解析"
         short, num = parsed
-        repo = "by940528-sudo/" + _facts.REPO_FULL[short]
+        repo = _facts.repo_full_target(short)
         try:
-            status, data = self._api("GET", repo, f"issues/{num}")
+            with transport.auth_scope(_facts.repo_auth(repo)):
+                status, data = self._api(
+                    "GET", repo, f"issues/{num}")
         except Exception as e:
             return None, f"{repo}#{num} 单据现查失败（{e}）"
         if status != 200 or not isinstance(data, dict) \

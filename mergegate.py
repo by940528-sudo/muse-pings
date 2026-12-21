@@ -15,6 +15,7 @@ from urllib.parse import quote
 import localfacts
 import schema
 from gh import batch as gh_batch
+from gh import entity as gh_entity
 from gh import transport
 
 
@@ -220,8 +221,53 @@ def exempt_error(norm, exempt, basis, derive_mod):
     return None
 
 
+def live_facts(norm, id_rows):
+    """world 快照无法证明可合入时的 API 现读（有界例外）：只读
+    单 PR 的 pulls/评论 verdict/头提交/改动文件/check-runs，
+    判据仍走 verdict_chain 与 pr_ready_verdict 单点。快照已能
+    证明链齐时不调用，成员侧零 REST 读常态不变。组织仓按
+    注册表凭据路由（线程级覆盖完后恢复）。"""
+    repo = schema.repo_full_target(schema.parse_ref(norm)[0])
+    with transport.auth_scope(schema.repo_auth(repo)):
+        return gh_entity.pr_readiness_facts_detail(
+            transport.call_api, norm, board_rows=id_rows)
+
+
+def org_sync_guard(norm, repo, sync_files, error_cls):
+    """组织仓不支持 --sync-file 维护人同步（登记面同步只
+    适用于团队仓），合入前恒拒。"""
+    if sync_files and schema.is_org_repo(repo):
+        raise error_cls(
+            f"{norm} 组织仓不支持 --sync-file 维护人同步"
+            "（登记面同步只适用于团队仓），未合入")
+
+
+def org_base_guard(norm, repo, pr, error_cls):
+    """组织仓 base 只许注册 base：main 一 push 自动部署
+    生产，正门恒拒直合。团队仓不拦。"""
+    if not schema.is_org_repo(repo):
+        return
+    want = schema.REPO_BASE[schema.repo_full_name(repo)]
+    if pr.get("base_ref") != want:
+        raise error_cls(
+            f"{norm} base={pr.get('base_ref') or 'unknown'}"
+            f" 不是组织仓注册 base {want}"
+            "，拒绝合入（main 自动部署生产，不经正门直合）")
+
+
 def merge_via_api(me, norm, repo, num, pr, head, trace,
                   error_cls, exempt=False, sync=None):
+    """凭据路由：组织仓全程切其注册凭据（线程级覆盖，完后
+    恢复），团队仓缺省不变。"""
+    org_sync_guard(norm, repo, sync, error_cls)
+    with transport.auth_scope(schema.repo_auth(repo)):
+        return _merge_via_api(me, norm, repo, num, pr, head,
+                              trace, error_cls, exempt=exempt,
+                              sync=sync)
+
+
+def _merge_via_api(me, norm, repo, num, pr, head, trace,
+                   error_cls, exempt=False, sync=None):
     """team merge 合入执行段（常规/豁免两形态共用）：调 merge
     接口带 merge-trace 痕迹、删源分支读回、合入读回确认。
     合并提交标题/注记走 schema.merge_commit_text 单点（按
@@ -264,7 +310,10 @@ def merge_via_api(me, norm, repo, num, pr, head, trace,
         st, _d = transport.call_api( "DELETE", repo,
             "git/refs/heads/" + quote(branch, safe="/"))
         try:
-            st2, _d2 = localfacts.api(
+            # 组织仓不在 world 快照，读回走 API 现读
+            _read = (transport.call_api if schema.is_org_repo(repo)
+                     else localfacts.api)
+            st2, _d2 = _read(
                 "GET", repo, "branches/" + quote(branch, safe=""))
         except Exception:
             st2 = None  # world 未刷新不谎报未删，DELETE 结果为准
@@ -280,7 +329,9 @@ def merge_via_api(me, norm, repo, num, pr, head, trace,
                   "请手工删并读回", file=sys.stderr)
             rc = 1
     try:
-        st, d = localfacts.api("GET", repo, f"pulls/{num}")
+        _read = (transport.call_api if schema.is_org_repo(repo)
+                 else localfacts.api)
+        st, d = _read("GET", repo, f"pulls/{num}")
     except Exception:
         st, d = None, None  # world 未刷新，merge 接口响应为准
     if st == 200 and isinstance(d, dict) and d.get("merged"):
@@ -296,6 +347,12 @@ def merge_via_api(me, norm, repo, num, pr, head, trace,
 
 
 def board_gate(me, repo, pr, board, chain):
+    """登记面现读凭据路由同 merge_via_api。"""
+    with transport.auth_scope(schema.repo_auth(repo)):
+        return _board_gate(me, repo, pr, board, chain)
+
+
+def _board_gate(me, repo, pr, board, chain):
     """板行/登记面派生门执行面：登记面现读＋判据单点
     rules.mergeboard.merge_board_gate。返回 (gate, chain,
     chain_missing)：派生大件时 chain.big 升 True（痕迹

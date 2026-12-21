@@ -75,6 +75,22 @@ def _read_body(resp):
 _AUTH_LOCAL = threading.local()
 
 
+def auth_scope(raw):
+    """线程级凭据覆盖上下文：raw 为 None 时不切换；退出恢复
+    旧值。组织仓按注册表凭据路由的共用收口。"""
+    import contextlib
+
+    @contextlib.contextmanager
+    def _scope():
+        old = set_thread_auth(raw) if raw else None
+        try:
+            yield
+        finally:
+            if raw:
+                set_thread_auth(old)
+    return _scope()
+
+
 def set_thread_auth(raw):
     """线程级 TEAM_AUTH 覆盖（ops#563 文员按仓并行快照）：env 是
     进程全局、并行切换会串凭据；覆盖只作用当前线程，传 None 清除。

@@ -329,8 +329,9 @@ def assemble_snapshot(api, repo_root=None, prev=None, now=None,
                                           fetch=git_fetch)
         for row in board:
             parsed = schema.parse_ref(row.get("ref") or "")
-            if parsed:
-                wanted.append((f"{owner}/{schema.REPO_FULL[parsed[0]]}",
+            # 组织仓不进 world 快照 wanted 回填
+            if parsed and not schema.is_org_repo(parsed[0]):
+                wanted.append((schema.repo_full_target(parsed[0]),
                                parsed[1]))
     got = gh.Client(api).sync(prev=prev, repos=repos,
                               owner=owner, now=now,
