@@ -134,13 +134,23 @@ _PROC = {"buckets": {}, "last_used": None, "last_remaining": None,
          "last_at": None, "last_signal": None, "readings": {}}
 
 
+# 组织共用连接 -> 它自己桶的标签：组织令牌是独立限额桶（独立
+# 重置时刻），哪个进程用它都记它自己的池，不许随进程主人落进
+# member/clerk-pat。键是连接名（凭据标识本身），不按仓名判。
+_ORG_CONN_LABELS = {"custom.github-tssl": "tssl-org"}
+
+
 def _auth_label(raw=None):
     """凭据身份标签：成员令牌与 Actions 的 github.token 不在同一
     限额池，文员两把凭据必须分开计数，否则残差对账失真。
     raw 为调用点明示 auth（ops#679）：明示凭据优先于环境推断，
     免显式 auth 的调用被环境标签错归池；bearer 明示须同时给
-    auth_label（令牌值本身判不出池），未给时回退环境推断。"""
+    auth_label（令牌值本身判不出池），未给时回退环境推断。
+    surrogate 按连接名分池：组织共用连接（_ORG_CONN_LABELS）
+    是它自己桶的独立标签，不随进程主人变。"""
     kind, val = _auth_mode(raw)
+    if kind == "surrogate" and val in _ORG_CONN_LABELS:
+        return _ORG_CONN_LABELS[val]
     if kind == "surrogate":
         return "member"
     if kind == "env" and val == "CLERK_GH_TOKEN":

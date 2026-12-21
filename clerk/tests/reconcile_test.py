@@ -277,6 +277,8 @@ class AccountedTest(unittest.TestCase):
         for b in ("clerk-pat|GET rate_limit@-",
                   "actions-token|PUT contents/{path}@muse-pings",
                   "collector|GET rate_limit@-",
+                  # 组织共用令牌桶：独立标签、非成员共享池。
+                  "tssl-org|GET pulls/{n}@sword-world-2-5",
                   # 白名单：未登记的未知凭据前缀同样 non_shared，
                   # 不静默混入成员共享池（bai2 首审必改）。
                   "future-pool|GET x"):
