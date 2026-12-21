@@ -9,11 +9,12 @@ from dataclasses import dataclass, field
 
 # Nominal length of one rate-limit reset window, in seconds.
 WINDOW_SECONDS = 3600
-# Default tolerance for window-length deviation (DESIGN.md section 9:
-# final value is set by a decide row before the collector is built).
+# Window-length tolerance, fixed value (DESIGN.md section 9, decide
+# row 6709).
 DEFAULT_WINDOW_TOLERANCE = 300
-# Default gap threshold: samples further apart than this break the curve
-# segment instead of being joined (2.5x the ~5 minute collection period).
+# Gap threshold, fixed value (DESIGN.md section 9, decide row 6709):
+# samples further apart than this break the curve segment instead of
+# being joined (2.5x the ~5 minute collection period).
 DEFAULT_GAP_SECONDS = 750
 
 POOLS = ("members", "clerk", "org")

@@ -35,8 +35,13 @@ def check_windows(
       window_length, used_not_monotonic, attribution_over_total,
       unattributed_negative.
     Consistency checks: pool_isolation, dimension_mismatch,
-    total_not_max_used, sample_outside_window, unattributed_mismatch.
-    Windows must already be aggregated (Window.aggregate()).
+    total_not_max_used, sample_outside_window, unattributed_mismatch,
+    not_aggregated.
+    Windows must already be aggregated (Window.aggregate()); a window
+    whose total or unattributed is still None is refused, never read
+    as zero. Whole missing windows are allowed: a reset interval of
+    about k*3600s (integer k >= 1) is conforming, k >= 2 meaning the
+    intervening windows are simply absent.
     """
     violations: list[Violation] = []
     if not windows:
@@ -44,14 +49,19 @@ def check_windows(
     pool = windows[0].pool
     ordered = sorted(windows, key=lambda w: w.reset_at)
 
-    # 1. Window length: consecutive reset_at values about 3600s apart.
+    # 1. Window length: consecutive reset_at values about k*3600s
+    # apart for some integer k >= 1; k >= 2 is whole missing windows,
+    # which stay absent rather than being fabricated (DESIGN.md 2).
     for prev, cur in zip(ordered, ordered[1:]):
         length = cur.reset_at - prev.reset_at
-        if abs(length - WINDOW_SECONDS) > window_tolerance:
+        k = round(length / WINDOW_SECONDS)
+        if length <= 0 or k < 1 or abs(
+                length - k * WINDOW_SECONDS) > window_tolerance:
             violations.append(Violation(
                 "window_length", pool, cur.reset_at,
-                f"reset interval {length}s deviates from "
-                f"{WINDOW_SECONDS}s by more than {window_tolerance}s",
+                f"reset interval {length}s is not within "
+                f"{window_tolerance}s of a whole number of "
+                f"{WINDOW_SECONDS}s windows",
             ))
 
     for w in ordered:
@@ -98,9 +108,21 @@ def check_windows(
                     f"at {a.observed_at}",
                 ))
 
-        total = w.total if w.total is not None else 0
+        # Publish gate refuses unaggregated windows: None total or
+        # unattributed is a violation, never silently read as zero.
+        if w.total is None or w.unattributed is None:
+            missing = [name for name, value in
+                       (("total", w.total),
+                        ("unattributed", w.unattributed))
+                       if value is None]
+            violations.append(Violation(
+                "not_aggregated", w.pool, w.reset_at,
+                f"window not aggregated: {', '.join(missing)} is None",
+            ))
+
+        total = w.total
         expected_total = max((r.used for r in w.readings), default=0)
-        if total != expected_total:
+        if total is not None and total != expected_total:
             violations.append(Violation(
                 "total_not_max_used", w.pool, w.reset_at,
                 f"total {total} != max used {expected_total}",
@@ -115,17 +137,36 @@ def check_windows(
                 f"{category_sum}",
             ))
 
-        # 3. Attribution never exceeds the authoritative total.
-        for name, s in (("by_actor", actor_sum),
-                        ("by_category", category_sum)):
-            if s > total:
+        # Both dimensions must equal a recomputation from the stamps,
+        # key for key: equal sums with swapped keys are still refused.
+        expected_actor: dict[str, int] = {}
+        expected_category: dict[str, int] = {}
+        for s in w.stamps:
+            expected_actor[s.actor] = (
+                expected_actor.get(s.actor, 0) + s.count)
+            expected_category[s.category] = (
+                expected_category.get(s.category, 0) + s.count)
+        for name, got, expected in (
+                ("by_actor", w.by_actor, expected_actor),
+                ("by_category", w.by_category, expected_category)):
+            if got != expected:
                 violations.append(Violation(
-                    "attribution_over_total", w.pool, w.reset_at,
-                    f"{name} sum {s} > total {total}",
+                    "dimension_mismatch", w.pool, w.reset_at,
+                    f"{name} {got} != recomputed from stamps {expected}",
                 ))
 
+        # 3. Attribution never exceeds the authoritative total.
+        if total is not None:
+            for name, s in (("by_actor", actor_sum),
+                            ("by_category", category_sum)):
+                if s > total:
+                    violations.append(Violation(
+                        "attribution_over_total", w.pool, w.reset_at,
+                        f"{name} sum {s} > total {total}",
+                    ))
+
         # 4. Unattributed is a single, non-negative residual.
-        if w.unattributed is not None:
+        if w.unattributed is not None and total is not None:
             if w.unattributed < 0:
                 violations.append(Violation(
                     "unattributed_negative", w.pool, w.reset_at,
@@ -178,14 +219,20 @@ def derive_blocked(items: list[dict]) -> dict[int, list[int]]:
 
     Only open blockers block; a closed item never constitutes a block.
     Counts elsewhere are len() of filtered views of this same list.
+    A blocked_by id missing from the list is a data error and raises
+    ValueError naming the item and the unknown blocker: unknown
+    blockers are never silently dropped.
     """
     by_id = {it["id"]: it for it in items}
     blocked: dict[int, list[int]] = {}
     for it in items:
-        blockers = [
-            bid for bid in it.get("blocked_by", [])
-            if bid in by_id and by_id[bid].get("state") != "closed"
-        ]
+        blockers = []
+        for bid in it.get("blocked_by", []):
+            if bid not in by_id:
+                raise ValueError(
+                    f"item {it['id']} blocked_by unknown item {bid}")
+            if by_id[bid].get("state") != "closed":
+                blockers.append(bid)
         if blockers:
             blocked[it["id"]] = blockers
     return blocked

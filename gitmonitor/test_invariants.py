@@ -53,12 +53,20 @@ class MainInvariants(unittest.TestCase):
         self.assertEqual(ws[0].unattributed, 20)
 
     def test_window_length_deviation(self):
-        ws = [good_window(RESET), good_window(RESET + 7200)]
+        # 892s is not within tolerance of any whole number of windows.
+        ws = [good_window(RESET), good_window(RESET + 892)]
         self.assertIn("window_length", codes(ws))
+
+    def test_whole_missing_window_allowed(self):
+        # A 7200s interval is one whole window absent, not a violation.
+        ws = [good_window(RESET), good_window(RESET + 7200)]
+        self.assertEqual(check_windows(ws), [])
 
     def test_window_length_within_tolerance(self):
         ws = [good_window(RESET), good_window(RESET + 3600 + 300)]
         self.assertNotIn("window_length", codes(ws))
+        ws = [good_window(RESET), good_window(RESET + 3600 + 301)]
+        self.assertIn("window_length", codes(ws))
 
     def test_used_not_monotonic(self):
         w = good_window()
@@ -94,6 +102,31 @@ class ConsistencyChecks(unittest.TestCase):
         w = good_window()
         w.by_category["read"] += 1  # tamper after aggregation
         self.assertIn("dimension_mismatch", codes([w]))
+
+    def test_dimension_key_swap_same_sum_refused(self):
+        # Equal sums, swapped keys: recomputation from stamps refuses.
+        w = good_window()
+        w.by_actor = {"bai1": 15, "bai2": 20}
+        self.assertIn("dimension_mismatch", codes([w]))
+        w = good_window()
+        w.by_category = {"read": 15, "write": 20}
+        self.assertIn("dimension_mismatch", codes([w]))
+
+    def test_unaggregated_window_refused(self):
+        w = Window(pool="members", reset_at=RESET,
+                   readings=[reading(-60, 55)],
+                   stamps=[stamp(-50, count=20)])
+        self.assertIn("not_aggregated", codes([w]))
+
+    def test_none_total_refused(self):
+        w = good_window()
+        w.total = None
+        self.assertIn("not_aggregated", codes([w]))
+
+    def test_none_unattributed_refused(self):
+        w = good_window()
+        w.unattributed = None
+        self.assertIn("not_aggregated", codes([w]))
 
     def test_total_must_be_max_used(self):
         w = good_window()
@@ -139,6 +172,11 @@ class SnapshotDerivation(unittest.TestCase):
             {"id": 4, "state": "open", "blocked_by": [1]},
         ]
         self.assertEqual(derive_blocked(items), {3: [2]})
+
+    def test_unknown_blocker_raises(self):
+        items = [{"id": 3, "state": "open", "blocked_by": [99]}]
+        with self.assertRaises(ValueError):
+            derive_blocked(items)
 
 
 if __name__ == "__main__":
