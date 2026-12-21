@@ -1,74 +1,22 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 23:24 JST（epoch 1797863051）
+- 生成：2026-12-22 01:07 JST（epoch 1797869241）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：4（used 240→244，remaining 4756）
-- 卡住 25 项（blocker_idle×6、ready_unclaimed×5、stale_unblocked×14）
-- GitHub 侧 1 处读不到（unknown 不当干净）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：17（used 2137→2154，remaining 2846）
+- 卡住 5 项（lease_expired×1、progress_stalled×1、ready_unclaimed×3）
 
-## 卡住 25 项
+## 卡住 5 项
 
-- [stale_unblocked] 板行 6309 （ops#801）#6309（owner pool）无未满足前置，静默起算=1797848854（max(updated=1797848854, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 6310 （ops#801）#6310（owner pool）无未满足前置，静默起算=1797848537（max(updated=1797848537, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 6316 （ops#801）#6316（owner pool）无未满足前置，静默起算=1797848604（max(updated=1797848604, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 6327 （ops#801）#6327（owner pool）无未满足前置，静默起算=1797848854（max(updated=1797848854, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 6331 （ops#801）#6331（owner pool）无未满足前置，静默起算=1797848724（max(updated=1797848724, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 6504 （ops#801）#6504（owner pool）无未满足前置，静默起算=1797855417（max(updated=1797855417, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 6505 （ops#801）#6505（owner pool）无未满足前置，静默起算=1797855417（max(updated=1797855417, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 6506 （ops#801）#6506（owner pool）无未满足前置，静默起算=1797855417（max(updated=1797855417, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 6507 （ops#801）#6507（owner pool）无未满足前置，静默起算=1797855417（max(updated=1797855417, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 6508 （ops#801）#6508（owner pool）无未满足前置，静默起算=1797855417（max(updated=1797855417, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 6509 （ops#801）#6509（owner pool）无未满足前置，静默起算=1797855417（max(updated=1797855417, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 6510 （ops#801）#6510（owner pool）无未满足前置，静默起算=1797855417（max(updated=1797855417, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 6511 （ops#801）#6511（owner pool）无未满足前置，静默起算=1797855417（max(updated=1797855417, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 6512 （ops#801）#6512（owner pool）无未满足前置，静默起算=1797855417（max(updated=1797855417, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [blocker_idle] 板行 6073 #6073（owner bai8）等 #6309（owner pool，ready）已 207 分钟，#6309 自 updated 起静默 237 分钟；下游共 3 行受影响（#6073、#6074、#6320）（owner pool）
-  - 建议：催 pool 推进或收口 #6309（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 6073 #6073（owner bai8）等 #6310（owner pool，ready）已 207 分钟，#6310 自 updated 起静默 242 分钟；下游共 2 行受影响（#6073、#6074）（owner pool）
-  - 建议：催 pool 推进或收口 #6310（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 6073 #6073（owner bai8）等 #6316（owner pool，ready）已 207 分钟，#6316 自 updated 起静默 241 分钟；下游共 2 行受影响（#6073、#6074）（owner pool）
-  - 建议：催 pool 推进或收口 #6316（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 6073 #6073（owner bai8）等 #6327（owner pool，ready）已 207 分钟，#6327 自 updated 起静默 237 分钟；下游共 2 行受影响（#6073、#6074）（owner pool）
-  - 建议：催 pool 推进或收口 #6327（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 6073 #6073（owner bai8）等 #6331（owner pool，ready）已 207 分钟，#6331 自 updated 起静默 239 分钟；下游共 2 行受影响（#6073、#6074）（owner pool）
-  - 建议：催 pool 推进或收口 #6331（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 6320 #6320（owner pool）等 #6309（owner pool，ready）已 240 分钟，#6309 自 updated 起静默 237 分钟；下游共 3 行受影响（#6073、#6074、#6320）（owner pool）
-  - 建议：催 pool 推进或收口 #6309（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [ready_unclaimed] 板行 6618 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai2）（owner pool）
+- [progress_stalled] 板行 6566 （ops#801）#6566（owner bai15）进度停滞：最后进度 1797863833（epoch）、阶段「等维护人合入」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/6566.json（owner bai15）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [lease_expired] 板行 6290 （ops#800）bai15（owner bai15）
+  - 建议：催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派
+- [ready_unclaimed] 板行 6828 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai13）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
-- [ready_unclaimed] 板行 6655 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；份额已齐）（owner pool）
+- [ready_unclaimed] 板行 6841 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai13）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
-- [ready_unclaimed] 板行 6665 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；份额已齐）（owner pool）
+- [ready_unclaimed] 板行 6874 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai1、bai2、bai3、bai5、bai6、bai8、bai9、bai12、bai13、bai14）（owner pool）
   - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
-- [ready_unclaimed] 板行 6673 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；份额已齐）（owner pool）
-  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
-- [ready_unclaimed] 板行 6677 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；份额已齐）（owner pool）
-  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
-
-## 久未更新归因计数
-
-- stale_unblocked:attribution-row ×9
-- stale_unblocked:pool-unclaimed ×5
-- 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
-
-## 读不到（不当干净）
-
-- 1 个 ref 的 GitHub 状态读不到
-- sw#66：issues/66 HTTP 404: by940528-sudo/sword-world-2-5#66 不在 world facts（generated_at=1797862903）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
