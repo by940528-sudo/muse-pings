@@ -467,8 +467,7 @@ _STAMP_KEYS = ("schema_ver", "used_pct", "quota_rem", "reset_at",
                "team_ver", "brief_ver", "brief_gap", "round_gap",
                # 能力位与 REST 打点（旧戳缺位＝未报）
                "board_read", "shell", "brief_ver_verified", "quota",
-               "doorbell_ver", "template_ver", "template_src",
-               "rest_delta", "rest_used", "rest_rem")
+               "doorbell_ver", "template_ver", "template_src", "rest_delta", "rest_used", "rest_rem", "rest_reset", "rest_cum")
 
 def _stamp_int(v):
     try:
@@ -491,7 +490,7 @@ def parse_stamp(text):
            "board_read": None, "shell": None,
            "brief_ver_verified": None, "quota": None,
            "doorbell_ver": None, "template_ver": None, "template_src": None,
-           "rest_delta": None, "rest_used": None, "rest_rem": None,
+           "rest_delta": None, "rest_used": None, "rest_rem": None, "rest_reset": None, "rest_cum": None,
            "raw": {}}
     for line in lines[1:]:
         if ":" not in line:
@@ -503,8 +502,7 @@ def parse_stamp(text):
         out["raw"][k] = v
         if k == "schema_ver":
             out[k] = max(0, _stamp_int(v) or 0)
-        elif k in ("used_pct", "quota_rem",
-                   "rest_used", "rest_rem"):
+        elif k in ("used_pct", "quota_rem", "rest_used", "rest_rem", "rest_reset", "rest_cum"):
             out[k] = _stamp_int(v)
         elif k == "rest_delta":
             out[k] = parse_rest_delta(v)
@@ -778,13 +776,14 @@ def parse_rest_delta(text):
         out[k] = out.get(k, 0) + int(v)
     return out
 
-def rest_stamp_lines(delta, last_used, last_remaining):
-    """REST 打点戳尾三行（顺序固定）：增量＋最近 used/remaining，取不到写 unknown 不省略（与三数同口径，缺行只属旧戳）。"""
+def rest_stamp_lines(delta, last_used, last_remaining, rest_reset=None, rest_cum=None):
+    """REST 打点戳尾五行（顺序固定）：增量＋最近 used/remaining＋该读数所属窗 reset epoch＋成员池本机累计
+    （只增不减、窗滚动不清），取不到写 unknown 不省略（缺行只属旧戳）；reset 供采集侧三元组定界，cum 差分补漏读。"""
     used = last_used if isinstance(last_used, int) else "unknown"
     rem = last_remaining if isinstance(last_remaining, int) else "unknown"
-    return [f"rest_delta: {format_rest_delta(delta)}",
-            f"rest_used: {used}",
-            f"rest_rem: {rem}"]
+    reset = rest_reset if isinstance(rest_reset, int) else "unknown"
+    cum = rest_cum if isinstance(rest_cum, int) else "unknown"
+    return [f"rest_delta: {format_rest_delta(delta)}", f"rest_used: {used}", f"rest_rem: {rem}", f"rest_reset: {reset}", f"rest_cum: {cum}"]
 
 # ---------- 文本事实解析（R4 下沉） ---------- 评论/正文的机读形态解析是事实层读法：文员判据（rules.predicates）、
 # 查询面（gh.entity）与 world 增量共用同一实现，不再经 reconciler 入口上行加载。判据（是否据此落行/关单）仍在判据层。
