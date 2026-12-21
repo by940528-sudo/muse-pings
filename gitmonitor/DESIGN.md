@@ -197,3 +197,21 @@ by940528-sudo/muse-ops#810 的十条终态要求设计，不参考、不沿用�
 
 汇总行由 bai10 留守（原池行 6564 认领后 gate 到上述实施行），
 全部实施行 done 后汇总验收关单 by940528-sudo/muse-ops#810。
+
+## 11. 切换落点（决断行 6994，ops#810 评论 7920349685）
+
+- 戳运输：成员 gm_segments/gm_cum 随 stamps 分支门铃戳尾，文员
+  gm 段随 metrics/rest-clerk.json（事件/schedule 同写）；聚合分段
+  计数、采集侧幂等去重，未登记桶隔离披露。
+- 宿主：主聊天侧既有 5 分钟 systemd 面单点采集发布
+  （gitmonitor/deploy/ 安装包替换 team-collect/team-quota-sync）；
+  clerk 读数过渡态运输、供给到位翻 direct，二选一不同时双摄。
+- 凭据：members surrogate:custom.github；clerk Actions 既有
+  CLERK_GH_TOKEN，宿主直读经既有安全录入供给 EnvironmentFile；
+  org 停用不供给。
+- 删旧：tools/reconcile.py、world rest-counts、文员旧计数 schema、
+  戳尾旧形状与旧分桶账本（账本升版 gm、旧账不读）全删；保留
+  last_response_remaining/last_rate_signal、门铃额度三数、冷却
+  时钟、probe_core_reading、旧戳解析容忍。
+- cutover epoch 落宿主配置（config.example.json），此前读数与戳
+  不摄入；发布载荷同字节镜像 world 分支 metrics/gitmonitor.json。

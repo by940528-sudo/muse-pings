@@ -9,15 +9,15 @@ env:<变量名>，后两形态以 Bearer 发送。
 接口：request_raw(method, path, ...) -> (status, headers, bytes)；
 download(url) -> bytes（签名地址、无凭据不入账）；call/call_api/
 call_root/call_graphql -> (status, data)；get_sha/put_contents/
-delete_contents；ledger_file/ensure_ledger_file/snapshot_counts/
+delete_contents；ledger_file/ensure_ledger_file/gm_snapshot/
 probe_core_reading/single_doc_readings/
-peek_stamp_delta/commit_stamp_delta/last_rate_signal/
-last_response_remaining/route_bucket/record_response/set_thread_auth。
+peek_gm_delta/commit_gm_delta/last_rate_signal/
+last_response_remaining/record_response/set_thread_auth。
 HTTP 错误照常返回并入账，网络层失败抛异常（_request 形态回
 (0, 说明)）且不入账；无副作用读瞬时失败重试至多 2 次，写不重试。
 GET 带 ETag 缓存：同进程重复读发 If-None-Match，304 回缓存体
 不重拉全量；写请求清 ETag 缓存防读到写前状态。
-REST 打点按方法＋路由模板＋仓＋凭据身份分桶，GraphQL 单列。
+归因打点按（凭据标签、类别枚举、core reset 段）聚合（Git 监控切换裁定一），账本带版本、cutover 升版旧账不读。
 """
 import base64
 import hashlib
@@ -130,9 +130,9 @@ def _apply_auth(request, raw=None):
 # ---------- REST 打点（ops#437 行 A） ----------
 
 _COUNT_LOCK = threading.Lock()
-_PROC = {"buckets": {}, "last_used": None, "last_remaining": None,
-         "last_reset": None, "graphql_total": 0, "first_at": None,
-         "last_at": None, "last_signal": None, "readings": {}}
+_PROC = {"last_remaining": None, "last_remaining_at": None,
+         "first_at": None, "last_at": None, "last_signal": None}
+GM_LEDGER_VERSION = 2
 
 
 # 组织共用连接 -> 它自己桶的标签：组织令牌是独立限额桶（独立
@@ -161,50 +161,6 @@ def _auth_label(raw=None):
     return "member"
 
 
-_SHA_SEG = re.compile(r"^[0-9a-f]{7,40}$")
-
-
-def route_bucket(method, url, auth_label=None):
-    """(method, url) -> 分桶键「<auth>|<METHOD> <模板>@<仓>」。
-    模板 ID 归一：数字段->{n}、sha 段->{sha}、contents/ 后路径
-    折叠 {path}、branches/ 后折叠 {branch}、git/refs/ 与
-    git/ref/ 后折叠 {ref}；非仓路径（rate_limit、search/code）
-    仓记 -。auth_label 缺省按 TEAM_AUTH 环境推断（现行行为）；
-    连接器路径由调用点明示 member，不靠环境猜（ops#486）。"""
-    path = urllib.parse.urlparse(url).path.strip("/")
-    segs = [urllib.parse.unquote(s) for s in path.split("/") if s]
-    repo = "-"
-    if len(segs) >= 3 and segs[0] == "repos":
-        repo = segs[2]
-        segs = segs[3:]
-    out, i = [], 0
-    while i < len(segs):
-        s = segs[i]
-        if s == "contents" and i + 1 < len(segs):
-            out += ["contents", "{path}"]
-            break
-        if s == "branches" and i + 1 < len(segs):
-            out += ["branches", "{branch}"]
-            break
-        if s == "refs" and i + 1 < len(segs) and out[-1:] == ["git"]:
-            out += ["refs", "{ref}"]
-            break
-        if s == "ref" and i + 1 < len(segs) and out[-1:] == ["git"]:
-            # GET git/ref/heads/<分支>（单数，批量提交读 ref 用，
-            # by940528-sudo/muse-ops#487）：与 git/refs/ 同口径折叠，
-            # 防分支名逐段进桶。
-            out += ["ref", "{ref}"]
-            break
-        if s.isdigit():
-            out.append("{n}")
-        elif _SHA_SEG.match(s):
-            out.append("{sha}")
-        else:
-            out.append(s)
-        i += 1
-    template = "/".join(out) or "(root)"
-    return f"{auth_label or _auth_label()}|{method.upper()} {template}@{repo}"
-
 
 def _count_file():
     # 账本落点唯一解析 ledger_file()（首审必改 3）：原此处自有一套
@@ -223,12 +179,12 @@ def ledger_file():
         return flags.get("TEAM_REST_COUNT_FILE")
     clone = flags.get("TEAM_CLONE")
     if clone:
-        return os.path.join(clone, ".rest-counts.json")
+        return os.path.join(clone, ".gm-ledger.json")
     main_clone = os.path.expanduser("~/workspace/muse-pings")
     if os.path.isdir(main_clone):
-        return os.path.join(main_clone, ".rest-counts.json")
+        return os.path.join(main_clone, ".gm-ledger.json")
     return os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        ".rest-counts.json")
+                        ".gm-ledger.json")
 
 
 def ensure_ledger_file():
@@ -239,23 +195,23 @@ def ensure_ledger_file():
     return flags.get("TEAM_REST_COUNT_FILE")
 
 
+def _gm_fresh():
+    return {"version": GM_LEDGER_VERSION, "gm": {}, "gm_reported": {},
+            "gm_cum": 0, "gm_quarantine": 0,
+            "first_at": None, "last_at": None}
+
+
 def _load_count_file():
     try:
         with open(_count_file(), encoding="utf-8") as f:
             d = json.load(f)
-        if isinstance(d, dict):
-            for k, v in (("reset", None), ("buckets", {}),
-                         ("reported", {}), ("pending", {}),
-                         ("last_used", None), ("last_remaining", None),
-                         ("readings", {}), ("seg_buckets", {}),
-                         ("seg_reported", {})):
+        if isinstance(d, dict) and d.get("version") == GM_LEDGER_VERSION:
+            for k, v in _gm_fresh().items():
                 d.setdefault(k, v)
             return d
     except (OSError, ValueError):
         pass
-    return {"reset": None, "buckets": {}, "reported": {},
-            "pending": {}, "last_used": None, "last_remaining": None,
-            "readings": {}, "seg_buckets": {}, "seg_reported": {}}
+    return _gm_fresh()  # 旧版账本不读：历史不迁移在源头执行
 
 
 class _CountFileLock:
@@ -296,35 +252,6 @@ def _header_int(headers, name):
         return None
 
 
-def _merge_reading(readings, pool, resource, used, rem, reset, limit,
-                   at):
-    """读数按 (凭据池, resource) 分开记（ops#679）：旧口径全进程
-    只有一个 last_used，clerk 进程里 clerk-pat 与 actions-token
-    两池、core 与 search/graphql 两 resource 的响应头互相覆盖，
-    序列分钟内大幅摆动、不可切窗。每条读数带池/resource/reset/
-    记录时刻；同一 reset 窗内只升不降（并行响应乱序到达、或
-    同池交错低读数不得把包络拉低，低读数计数 dropped_low 披露
-    不静默吞），reset 变新才换窗。返回是否更新了包络。"""
-    if used is None and rem is None:
-        return False
-    key = f"{pool}|{resource}"
-    prev = readings.get(key)
-    if prev is not None and reset is not None \
-            and prev.get("reset") is not None:
-        if reset < prev["reset"]:
-            prev["dropped_low"] = prev.get("dropped_low", 0) + 1
-            return False
-        if reset == prev["reset"] and used is not None \
-                and prev.get("used") is not None \
-                and used < prev["used"]:
-            prev["dropped_low"] = prev.get("dropped_low", 0) + 1
-            return False
-    readings[key] = {"pool": pool, "resource": resource,
-                     "used": used, "remaining": rem,
-                     "reset": reset, "limit": limit, "at": at,
-                     "dropped_low": (prev or {}).get("dropped_low", 0)}
-    return True
-
 
 def response_message(data):
     """响应体 -> message 文本（dict 的 message 字段或原文截断）；
@@ -356,10 +283,9 @@ def record_response(method, url, headers, auth_label=None,
     """记一次已收到响应的 REST 调用（成功与 HTTP 错误都记，网络层
     失败未达 GitHub 不记）。纯本地计数＋文件落盘，零 REST；
     任何计数异常都吞掉，绝不影响请求结果。GraphQL 与 REST
-    分池计额（by940528-sudo/muse-ops#452）：/graphql 只记 graphql_total，不进
-    REST 分桶、不覆盖 REST 的 used/remaining/reset 最新值，
-    免残差对账把 GraphQL 池读数误记进 REST 池。auth_label 见
-    route_bucket（连接器明示 member，ops#486）。
+    gm 聚合（Git 监控切换裁定一）：classify_call 排除 /rate_limit、
+    search/graphql、非 core、304；无响应进隔离计数。auth_label
+    为凭据标签（连接器明示 member）。
     status/message（by940528-sudo/muse-ops#596）：限流信号事实
     捕获——403/429 或 x-ratelimit-remaining=0 时记 last_signal
     （含 retry-after），供 teamlib.rate_limit_verdict 区分 core
@@ -383,82 +309,42 @@ def record_response(method, url, headers, auth_label=None,
                         if headers is not None else None) or "core"
         except Exception:
             resource = "core"
-        used = _header_int(headers, "x-ratelimit-used")
         rem = _header_int(headers, "x-ratelimit-remaining")
         reset = _header_int(headers, "x-ratelimit-reset")
-        limit = _header_int(headers, "x-ratelimit-limit")
-        if urllib.parse.urlparse(url).path.rstrip("/") == "/graphql":
-            with _COUNT_LOCK:
-                _PROC["graphql_total"] = _PROC.get("graphql_total", 0) + 1
-                # GraphQL 读数单列 resource=graphql（ops#679），
-                # 不覆盖 core 的 last_used/remaining/reset。
-                _merge_reading(_PROC.setdefault("readings", {}), pool,
-                               "graphql", used, rem, reset, limit,
-                               int(time.time()))
-            return
-        bucket = route_bucket(method, url, auth_label=pool)
+        path = urllib.parse.urlparse(url).path
+        from gitmonitor.collector import classify_call
+        try:
+            kind, value = classify_call(method, path, status, resource)
+        except Exception:
+            kind, value = "count", "unclassified"
         with _COUNT_LOCK, _CountFileLock():
-            _PROC["buckets"][bucket] = _PROC["buckets"].get(bucket, 0) + 1
             _now = time.time()
             if _PROC.get("first_at") is None:
                 _PROC["first_at"] = _now
             _PROC["last_at"] = _now
-            _merge_reading(_PROC.setdefault("readings", {}), pool,
-                           resource, used, rem, reset, limit,
-                           int(_now))
-            # 旧字段 last_used/last_remaining/last_reset 只认
-            # core resource（ops#679）：search 等独立桶读数不再
-            # 覆盖 core 序列；多池进程里它仍是最近 core 响应，
-            # 池别以 readings 为准，消费者不得再拿它当某池读数。
-            if resource == "core":
-                if used is not None:
-                    _PROC["last_used"] = used
-                if rem is not None:
-                    _PROC["last_remaining"] = rem
-                    _PROC["last_remaining_at"] = time.time()
-                if reset is not None:
-                    _PROC["last_reset"] = reset
-            d = _load_count_file()
-            _merge_reading(d.setdefault("readings", {}), pool,
-                           resource, used, rem, reset, limit,
-                           int(_now))
-            # 按限额窗滚动：窗已过且见到新 reset 时，未上报增量先
-            # 折进 pending 携带，累计清零，不丢窗尾计数。
-            if (resource == "core" and reset is not None
-                    and d.get("reset") is not None
-                    and reset != d["reset"] and time.time() >= d["reset"]):
-                for k, v in (d.get("buckets") or {}).items():
-                    left = v - (d.get("reported") or {}).get(k, 0)
-                    if left > 0:
-                        d["pending"][k] = d["pending"].get(k, 0) + left
-                d["buckets"], d["reported"] = {}, {}
-            if resource == "core" and reset is not None:
-                d["reset"] = reset
-            d["buckets"][bucket] = d["buckets"].get(bucket, 0) + 1
-            if reset is not None:
-                # 按 (resource, 该桶当前 reset) 分开累计：
-                # reset 只在响应到达的这一刻可见，戳区间跨重置点
-                # 时唯有此处能精确切分；戳写出按段给出，对账按段
-                # 整段入窗，不再按区间时长分摊。
-                seg_key = f"{resource}|{int(reset)}|{bucket}"
-                d.setdefault("seg_buckets", {})[seg_key] = \
-                    d["seg_buckets"].get(seg_key, 0) + 1
-            if pool == "member":
-                # 成员池本机累计：只增不减、窗滚动不清，
-                # 随戳 rest_cum 上报，采集漏读中间戳可差分补回。
-                d["cum_member"] = int(d.get("cum_member") or 0) + 1
-            if resource == "core" and used is not None:
-                d["last_used"] = used
             if resource == "core" and rem is not None:
-                d["last_remaining"] = rem
+                _PROC["last_remaining"] = rem
+                _PROC["last_remaining_at"] = _now
+            if kind == "exclude":
+                return
+            d = _load_count_file()
+            if d.get("first_at") is None:
+                d["first_at"] = int(_now)
+            d["last_at"] = int(_now)
+            if kind == "quarantine" or reset is None:
+                d["gm_quarantine"] = int(d.get("gm_quarantine") or 0) + 1
+            else:
+                key = f"{int(reset)}|{pool}|{value}"
+                d["gm"][key] = int(d["gm"].get(key) or 0) + 1
+                if pool in ("member", "tssl-org"):
+                    d["gm_cum"] = int(d.get("gm_cum") or 0) + 1
             _save_count_file(d)
     except Exception:
         pass
 
-
 def last_response_remaining(max_age_sec=120):
     """本进程最近一次 REST 响应头 x-ratelimit-remaining（无/过期
-    则 None）。与 snapshot_counts 不同：不读计数文件——文件里的
+    则 None）。不读计数文件——文件里的
     last_remaining 可能是数小时前别的进程留下的，拿它冒充新鲜
     quota_rem 会冻结数字（板行 3270 审计时单测抓到）；本进程值
     也只认 max_age_sec 内（next 路径 BRIEF 响应在数秒前）。"""
@@ -469,47 +355,22 @@ def last_response_remaining(max_age_sec=120):
     return rem
 
 
-def snapshot_counts():
-    """本进程累计计数（文员/worldbuild 随既有提交捎带用）：
-    {buckets, total, last_used, last_remaining, last_reset,
-    graphql_total, interval_start, interval_end}。total 只算
-    REST 分桶，GraphQL 单列；interval_start/end 为本进程首/末
-    记时刻（未记过为 None），buckets 为进程累计——对账侧同一
-    进程 successive 快照须只取末份或先差分（reconcile 契约）。"""
-    with _COUNT_LOCK:
-        buckets = dict(sorted(_PROC["buckets"].items()))
-        return {"buckets": buckets, "total": sum(buckets.values()),
-                "last_used": _PROC["last_used"],
-                "last_remaining": _PROC["last_remaining"],
-                "last_reset": _PROC["last_reset"],
-                "graphql_total": _PROC.get("graphql_total", 0),
-                # 按池/resource 分开的读数包络（ops#679），每条
-                # 带 pool/resource/used/remaining/reset/limit/at；
-                # 发射端补 source 即成单一口径读数序列。
-                # 包络只作进程内观测：同池同 resource 的响应头
-                # 仍可来自不同端点族、报不同 used/reset，整包
-                # 不是单一桶序列，禁止整包写进机器文档；文档
-                # readings 只许 probe_core_reading 的单条读数。
-                "readings": [dict(v) for _k, v in sorted(
-                    (_PROC.get("readings") or {}).items())],
-                # 增量所属区间（ops#488 板行 3679）：采集侧按区间
-                # 分摊归窗，不按落戳/快照时刻整段归窗。
-                "interval_start": _PROC.get("first_at"),
-                "interval_end": _PROC.get("last_at")}
+def gm_snapshot():
+    """本机 gm 聚合账本快照（文员发射用）：累计分段计数＋累计数＋
+    隔离计数＋区间。累计口径，采集侧按累计差分幂等去重。"""
+    with _COUNT_LOCK, _CountFileLock():
+        d = _load_count_file()
+        return {"version": GM_LEDGER_VERSION,
+                "segments": dict(sorted((d.get("gm") or {}).items())),
+                "cum": int(d.get("gm_cum") or 0),
+                "quarantine": int(d.get("gm_quarantine") or 0),
+                "interval_start": d.get("first_at"),
+                "interval_end": d.get("last_at")}
 
 
 def probe_core_reading(pool, source, auth=None, auth_label=None):
-    """机器文档的唯一读数通道：以文档 pool 对应凭据直读
-    GET /rate_limit 一次（该端点不计 core 额度），只取 core
-    段，返回单条 reading dict；失败或形态不合回 None，发射端
-    据此发空 readings，不许回退响应头包络。
-
-    为什么不用响应头包络：同一凭据、同一 resource=core 的
-    响应头按端点族分成两套 used/reset（实测 pulls/contents/
-    commits 一套、issues/comments/git/trees 另一套），包络按
-    (pool, resource) 合并后天然是双重置链，与 /rate_limit
-    直读的单链不一致。固定凭据＋固定观测通道才是一个桶的
-    读数。pool/source/auth 由发射端明示，不靠环境推断。"""
+    """以指定凭据直读 GET /rate_limit 一次取 core 段单条读数；
+    失败回 None。文员过渡读数运输与供给到位对账用（Git 监控切换裁定三）。"""
     try:
         status, _headers, payload = request_raw(
             "GET", "/rate_limit", auth=auth,
@@ -533,10 +394,7 @@ def probe_core_reading(pool, source, auth=None, auth_label=None):
 
 
 def single_doc_readings(probe, pool, source):
-    """文档 readings 契约门：只许 probe 单读数入档，且 pool/
-    resource/source/channel 须与文档声明一致；不合或无 probe
-    一律回空列表（集合只许变小，不回退包络）。
-    返回 (readings, probe_status)。"""
+    """文档 readings 契约门：只许 probe 单读数入档且声明一致。"""
     if not isinstance(probe, dict):
         return [], "missing"
     if (probe.get("pool") != pool
@@ -550,86 +408,44 @@ def single_doc_readings(probe, pool, source):
     return [dict(probe)], "ok"
 
 
-def peek_stamp_delta():
-    """自上次落戳以来的增量（不销账）：({桶: 增量}, last_used,
-    last_remaining, 销账快照)。写戳成功后 commit_stamp_delta(快照)
-    才销账，写戳自身的 GET/PUT 留到下一戳增量。"""
+def peek_gm_delta():
+    """自上次成功写戳以来的 gm 分段增量（不销账）：
+    (segments, gm_cum, 销账快照)。"""
     with _COUNT_LOCK, _CountFileLock():
         d = _load_count_file()
-        delta = dict(d.get("pending") or {})
-        for k, v in (d.get("buckets") or {}).items():
-            left = v - (d.get("reported") or {}).get(k, 0)
-            if left > 0:
-                delta[k] = delta.get(k, 0) + left
-        # used/remaining/reset 只认 member|core 包络读数：本机
-        # 零星其它凭据池支出不许顶掉成员池读数，无 member 读数
-        # 时回 None，不回退无池别的 last_* 裸标量（最近一次
-        # core 响应可能属任何凭据桶，拿它当成员池读数正是
-        # 测量假象来源）。快照带 pool/resource/reading_at，
-        # 消费端凭池别判读；戳本身只带归因两行，不带池级字段。
-        _m = (d.get("readings") or {}).get("member|core") or {}
-        # 分段增量：seg_buckets 按 (resource, reset)
-        # 累计、seg_reported 为已随戳上报水位；增量按段成形，
-        # 各段之和恒等于同期平桶增量（带 reset 的调用全入段）。
-        _seg_by_key = {}
-        for k, v in (d.get("seg_buckets") or {}).items():
-            left = v - (d.get("seg_reported") or {}).get(k, 0)
-            if left > 0:
-                _seg_by_key[k] = left
-        _seg_grouped = {}
-        for k in sorted(_seg_by_key):
-            _res, _rst, _bkt = k.split("|", 2)
-            _seg_grouped.setdefault((int(_rst), _res), {})[_bkt] = \
-                _seg_by_key[k]
-        segments = [{"reset": r, "resource": res, "buckets": b}
-                    for (r, res), b in sorted(_seg_grouped.items())]
-        snap = {"buckets": dict(d.get("buckets") or {}),
-                "pending": dict(d.get("pending") or {}),
-                "segments": segments,
-                "seg_buckets": dict(d.get("seg_buckets") or {}),
-                "pool": "member" if _m else None,
-                "resource": "core" if _m else None,
-                "reading_at": _m.get("at"),
-                "reset": _m.get("reset"),
-                "cum_member": (int(d["cum_member"])
-                               if d.get("cum_member") is not None
-                               else None)}
-        return (dict(sorted(delta.items())), _m.get("used"),
-                _m.get("remaining"), snap)
+        grouped = {}
+        for k, v in (d.get("gm") or {}).items():
+            left = int(v) - int((d.get("gm_reported") or {}).get(k) or 0)
+            if left <= 0:
+                continue
+            reset, _, rest = k.partition("|")
+            grouped.setdefault(int(reset), {})[rest] = left
+        segments = [{"reset": r, "counts": dict(sorted(c.items()))}
+                    for r, c in sorted(grouped.items())]
+        snap = {"gm": dict(d.get("gm") or {}),
+                "gm_cum": int(d.get("gm_cum") or 0)}
+        return segments, snap["gm_cum"], snap
 
 
-def commit_stamp_delta(snap):
-    """落戳成功后销账：reported 推进到 peek 时的累计，pending 清空；
-    peek 之后新到的调用（写戳自身等）不销，留下一戳。"""
+def commit_gm_delta(snap):
+    """写戳成功后销账：gm_reported 推进到 peek 时累计。"""
     try:
         with _COUNT_LOCK, _CountFileLock():
             d = _load_count_file()
-            # 窗滚动已清累计时旧快照作废：pending 已携带未报增量，
-            # 只清与快照一致的 pending，避免误销新窗计数。
-            if d.get("pending") == (snap or {}).get("pending"):
-                d["pending"] = {}
-            for k, v in ((snap or {}).get("buckets") or {}).items():
-                if v <= (d.get("buckets") or {}).get(k, 0):
-                    d["reported"][k] = max(
-                        (d.get("reported") or {}).get(k, 0), v)
-            # 分段销账：seg_reported 推进到 peek 时的
-            # 分段累计；已全报且窗早已结束的段顺手清掉，免计数
-            # 文件随窗数无限增长。
-            for k, v in ((snap or {}).get("seg_buckets") or {}).items():
-                if v <= (d.get("seg_buckets") or {}).get(k, 0):
-                    d.setdefault("seg_reported", {})[k] = max(
-                        d["seg_reported"].get(k, 0), v)
-            _seg_cutoff = int(time.time()) - 7200
-            for k in list((d.get("seg_buckets") or {}).keys()):
+            for k, v in ((snap or {}).get("gm") or {}).items():
+                if int(v) <= int((d.get("gm") or {}).get(k) or 0):
+                    d["gm_reported"][k] = max(
+                        int(d["gm_reported"].get(k) or 0), int(v))
+            cutoff = int(time.time()) - 7200
+            for k in list((d.get("gm") or {}).keys()):
                 try:
-                    _seg_reset = int(k.split("|", 2)[1])
-                except (IndexError, ValueError):
+                    reset = int(k.split("|", 1)[0])
+                except ValueError:
                     continue
-                if _seg_reset < _seg_cutoff and \
-                        (d.get("seg_reported") or {}).get(k, 0) >= \
-                        d["seg_buckets"].get(k, 0):
-                    d["seg_buckets"].pop(k, None)
-                    d["seg_reported"].pop(k, None)
+                if reset < cutoff and int(
+                        d["gm_reported"].get(k) or 0) >= int(d["gm"][k]):
+                    d["gm"].pop(k, None)
+                    d["gm_reported"].pop(k, None)
             _save_count_file(d)
     except Exception:
         pass
@@ -670,12 +486,9 @@ def _etag_clear():
 def _reset_counts_for_test():
     _etag_clear()
     with _COUNT_LOCK:
-        _PROC.update({"buckets": {}, "last_used": None,
-                      "last_remaining": None, "last_remaining_at": None,
-                      "last_reset": None,
-                      "graphql_total": 0, "first_at": None,
-                      "last_at": None, "last_signal": None,
-                      "readings": {}})
+        _PROC.update({"last_remaining": None,
+                      "last_remaining_at": None, "first_at": None,
+                      "last_at": None, "last_signal": None})
 
 
 def _is_retryable_read(method, url, body):

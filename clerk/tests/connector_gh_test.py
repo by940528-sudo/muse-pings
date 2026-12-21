@@ -116,14 +116,13 @@ class ConnectorCountTest(unittest.TestCase):
                 "GET", "/repos/by940528-sudo/muse-ops/issues/486"))
         self.assertEqual((status, json.loads(payload)), (200, {"ok": True}))
         self.assertEqual(len(opener.opens), 1)  # 打点零新增请求
-        snap = transport.snapshot_counts()
-        self.assertEqual(snap["buckets"],
-                         {"member|GET issues/{n}@muse-ops": 1})
-        self.assertEqual(snap["last_used"], 7)
-        # 同一账本文件：戳增量 peek 看得见连接器调用
-        delta, used, rem, _snap = transport.peek_stamp_delta()
-        self.assertEqual(delta, {"member|GET issues/{n}@muse-ops": 1})
-        self.assertEqual((used, rem), (7, 4993))
+        snap = transport.gm_snapshot()
+        self.assertEqual(snap["segments"],
+                         {f"{RESET}|member|issues_pulls_read": 1})
+        segs, cum, _snap = transport.peek_gm_delta()
+        self.assertEqual(cum, 1)
+        self.assertEqual(segs, [{"reset": RESET, "counts": {
+            "member|issues_pulls_read": 1}}])
 
     def test_git_data_and_http_error_counted(self):
         err = urllib.error.HTTPError(
@@ -140,17 +139,15 @@ class ConnectorCountTest(unittest.TestCase):
                     {"tree": []}))[1])
         self.assertEqual(status, 422)  # HTTP 错误不抛、照常返回
         self.assertEqual(len(opener.opens), 2)
-        self.assertEqual(transport.snapshot_counts()["buckets"], {
-            "member|POST git/blobs@muse-pings": 1,
-            "member|POST git/trees@muse-pings": 1})
+        self.assertEqual(transport.gm_snapshot()["segments"], {
+            f"{RESET}|member|repo_write": 2})
 
-    def test_graphql_not_in_rest_bucket(self):
+    def test_graphql_excluded_from_gm(self):
         self.run_with([FakeResp()], lambda: connector_gh.request(
             "POST", "/graphql", {"query": "{ viewer { login } }"}))
-        snap = transport.snapshot_counts()
-        self.assertEqual(snap["buckets"], {})
-        self.assertEqual(snap["total"], 0)
-        self.assertEqual(snap["graphql_total"], 1)
+        snap = transport.gm_snapshot()
+        self.assertEqual(snap["segments"], {})
+        self.assertEqual(snap["cum"], 0)
 
     def test_network_failure_not_counted_and_raises(self):
         opener = FakeOpener([urllib.error.URLError("down")])
@@ -158,16 +155,14 @@ class ConnectorCountTest(unittest.TestCase):
                                return_value=opener):
             with self.assertRaises(urllib.error.URLError):
                 connector_gh.request("GET", "/rate_limit")
-        self.assertEqual(transport.snapshot_counts()["total"], 0)
-        self.assertEqual(transport.peek_stamp_delta()[0], {})
+        self.assertEqual(transport.gm_snapshot()["cum"], 0)
+        self.assertEqual(transport.peek_gm_delta()[0], [])
 
     def test_auth_label_default_behavior_unchanged(self):
         # gh.transport 缺省仍按环境推断（文员池），明示才覆盖
-        url = f"{API}/repos/by940528-sudo/muse-pings/contents/board/1.tsv"
-        self.assertTrue(transport.route_bucket("PUT", url)
-                        .startswith("clerk-pat|"))
-        self.assertTrue(transport.route_bucket(
-            "PUT", url, auth_label="member").startswith("member|"))
+        self.assertEqual(transport._auth_label(), "clerk-pat")
+        self.assertEqual(
+            transport._auth_label("surrogate:custom.github"), "member")
 
 
 class AuthScopeTest(unittest.TestCase):
@@ -204,8 +199,7 @@ class CliFormsTest(ConnectorCountTest):
         self.assertEqual(json.loads(out),
                          {"status": 200, "body": {"ok": True}})
         self.assertEqual(len(opener.opens), 1)
-        self.assertEqual(transport.snapshot_counts()["buckets"],
-                         {"member|GET rate_limit@-": 1})
+        self.assertEqual(transport.gm_snapshot()["segments"], {})
 
     def test_lowercase_bare_json_http_stderr(self):
         code, out, err, _o = self.cli([FakeResp()], ["get", "/rate_limit"])
@@ -344,7 +338,7 @@ class LedgerPathTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"TEAM_CLONE": "/clone"}):
             os.environ.pop("TEAM_REST_COUNT_FILE", None)
             self.assertEqual(transport.ledger_file(),
-                             "/clone/.rest-counts.json")
+                             "/clone/.gm-ledger.json")
 
 
 class InstallTest(unittest.TestCase):
@@ -600,7 +594,7 @@ class TripwireTest(ConnectorCountTest):
         self.assertEqual(hdrs.get("X-Connector-Tripwire"), "blocked")
         self.assertIn("repo-read", json.loads(payload)["repo_read"])
         # 拦截未达 GitHub：账本只记已发送的 5 次
-        self.assertEqual(transport.snapshot_counts()["total"], 5)
+        self.assertEqual(transport.gm_snapshot()["cum"], 5)
 
     def test_non_file_get_not_counted(self):
         opener = FakeOpener([FakeResp()] * 6)

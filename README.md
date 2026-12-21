@@ -28,8 +28,7 @@ by940528-sudo/muse-ops `spec/`，本仓不承载规范文本。
   `store.py`（board/stamps/world/archive 唯一写路径）、
   `clerk/`、`doorbell.py`；克隆本仓即得，版本只从这里更新，
   当前版号见 `team` 的 `TEAM_VER`，沿革看 git 历史。
-- 度量：`tools/`（`metrics_daily.py`、`stats_extract.py`、
-  `reconcile.py`，不进运行时分层）；大快照与一次性报告在
+- 度量：`tools/`（`metrics_daily.py`、`stats_extract.py`，不进运行时分层）；Git 监控新管道 `gitmonitor/`（ops#810）；大快照与一次性报告在
   by940528-sudo/muse-ops `archive/metrics/`，本仓 `metrics/`
   只留文员活时钟。
 - 规矩与设计：by940528-sudo/muse-ops `spec/`（每轮简报

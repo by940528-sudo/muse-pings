@@ -23,7 +23,7 @@ from datetime import datetime, timezone, timedelta
 from urllib.parse import quote, unquote
 import flags # 开关统一登记入口
 from langrules import REPO_LANG, repo_lang  # 语言规矩单点转出
-from reststamp import (format_rest_delta, format_rest_segments, parse_rest_delta, parse_rest_segments, rest_stamp_lines)  # noqa: F401 戳尾形状单点转出
+from reststamp import (format_gm_segments, gm_stamp_lines, parse_gm_segments)  # noqa: F401 戳尾形状单点转出
 
 JST = timezone(timedelta(hours=9))
 
@@ -468,7 +468,7 @@ _STAMP_KEYS = ("schema_ver", "used_pct", "quota_rem", "reset_at",
                "team_ver", "brief_ver", "brief_gap", "round_gap",
                # 能力位与 REST 打点（旧戳缺位＝未报）
                "board_read", "shell", "brief_ver_verified", "quota",
-               "doorbell_ver", "template_ver", "template_src", "rest_delta", "rest_used", "rest_rem", "rest_reset", "rest_cum", "rest_segments")
+               "doorbell_ver", "template_ver", "template_src", "gm_cum", "gm_segments")  # 旧 rest_* 行不在键表：解析容忍忽略
 
 def _stamp_int(v):
     try:
@@ -491,8 +491,7 @@ def parse_stamp(text):
            "board_read": None, "shell": None,
            "brief_ver_verified": None, "quota": None,
            "doorbell_ver": None, "template_ver": None, "template_src": None,
-           "rest_delta": None, "rest_used": None, "rest_rem": None, "rest_reset": None, "rest_cum": None,
-           "rest_segments": None,
+           "gm_cum": None, "gm_segments": None,
            "raw": {}}
     for line in lines[1:]:
         if ":" not in line:
@@ -504,12 +503,10 @@ def parse_stamp(text):
         out["raw"][k] = v
         if k == "schema_ver":
             out[k] = max(0, _stamp_int(v) or 0)
-        elif k in ("used_pct", "quota_rem", "rest_used", "rest_rem", "rest_reset", "rest_cum"):
+        elif k in ("used_pct", "quota_rem", "gm_cum"):
             out[k] = _stamp_int(v)
-        elif k == "rest_delta":
-            out[k] = parse_rest_delta(v)
-        elif k == "rest_segments":
-            out[k] = parse_rest_segments(v)
+        elif k == "gm_segments":
+            out[k] = parse_gm_segments(v)
         elif k == "reset_at":
             try:
                 out[k] = int(datetime.strptime(

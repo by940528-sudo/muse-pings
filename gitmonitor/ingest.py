@@ -1,0 +1,146 @@
+"""Transport ingest for the Git monitor (ops#810 decide row 6994).
+
+Member stamps arrive as gm_segments/gm_cum lines on the existing
+stamps branch; clerk counts arrive as the gm segment of
+metrics/rest-clerk.json (cumulative). Both expand to
+AttributionStamp(count=N); dedupe is by (actor, gm_cum) for members
+and by cumulative segment diff for clerk. Unregistered credential
+labels are quarantined, never pooled. Pre-cutover data is skipped.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+
+from .collector import DEFAULT_POOL_BY_LABEL, Store
+from .model import CATEGORIES, WINDOW_SECONDS, AttributionStamp
+
+
+def _state_path(data_dir):
+    return os.path.join(data_dir, "ingest-state.json")
+
+
+def load_state(data_dir):
+    try:
+        with open(_state_path(data_dir), encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            d.setdefault("member_cum", {})
+            d.setdefault("clerk_segments", {})
+            d.setdefault("clerk_reading_at", 0)
+            return d
+    except (OSError, ValueError):
+        pass
+    return {"member_cum": {}, "clerk_segments": {},
+            "clerk_reading_at": 0}
+
+
+def save_state(data_dir, state):
+    tmp = _state_path(data_dir) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, sort_keys=True)
+    os.replace(tmp, _state_path(data_dir))
+
+
+def _ts(flush_ts, reset):
+    return max(reset - WINDOW_SECONDS, min(int(flush_ts), reset - 1))
+
+
+def _expand(store, result, *, actor, flush_ts, segments, cutover,
+            pool_by_label):
+    """segments: [(reset, label, category, count)] -> stamps."""
+    for reset, label, category, count in segments:
+        if count <= 0 or reset - WINDOW_SECONDS < cutover \
+                and flush_ts < cutover:
+            continue
+        pool = pool_by_label.get(label)
+        event_id = hashlib.sha256(
+            f"{actor}|{reset}|{label}|{category}|{flush_ts}|{count}"
+            .encode()).hexdigest()
+        if pool is None or category not in CATEGORIES:
+            store.append_quarantine({
+                "event_id": event_id,
+                "reason": "unregistered_credential" if pool is None
+                else "unknown_category",
+                "actor": actor, "label": label,
+                "category": category, "count": count})
+            result["quarantined"] += count
+            result["errors"].append(
+                f"{actor}: label {label!r} category {category!r} "
+                f"quarantined x{count}")
+            continue
+        store.append_stamp(AttributionStamp(
+            ts=_ts(flush_ts, reset), pool=pool, actor=actor,
+            category=category, count=count, event_id=event_id,
+            credential_label=label))
+        result["stamps"] += count
+
+
+def ingest_member_stamp(store, state, *, actor, epoch, gm_cum,
+                        gm_segments, cutover_epoch=0,
+                        pool_by_label=None):
+    """One member stamp. gm_segments from reststamp.parse_gm_segments.
+    Returns result dict; state mutated only on acceptance."""
+    result = {"stamps": 0, "quarantined": 0, "errors": [],
+              "duplicate": False, "gap": 0}
+    if gm_cum is None or epoch < cutover_epoch:
+        result["duplicate"] = True
+        return result
+    seen = int(state["member_cum"].get(actor) or 0)
+    if gm_cum <= seen:
+        result["duplicate"] = True
+        return result
+    segments = []
+    total = 0
+    for seg in gm_segments or []:
+        for key, count in (seg.get("counts") or {}).items():
+            label, _, category = key.partition("|")
+            segments.append((int(seg["reset"]), label, category,
+                             int(count)))
+            total += int(count)
+    if gm_cum - seen > total:
+        # Missed intermediate stamps: disclose, never fabricate the
+        # category composition of the gap.
+        result["gap"] = gm_cum - seen - total
+        result["errors"].append(
+            f"{actor}: gm_cum gap {result['gap']} "
+            f"(seen {seen} -> {gm_cum}, segments {total})")
+    _expand(store, result, actor=actor, flush_ts=epoch,
+            segments=segments, cutover=cutover_epoch,
+            pool_by_label=pool_by_label or DEFAULT_POOL_BY_LABEL)
+    state["member_cum"][actor] = gm_cum
+    return result
+
+
+def ingest_clerk_doc(store, state, doc, *, cutover_epoch=0,
+                     pool_by_label=None):
+    """rest-clerk.json new schema: gm cumulative segments diffed
+    against state; returns (result, clerk_reading_or_None)."""
+    result = {"stamps": 0, "quarantined": 0, "errors": [],
+              "duplicate": False, "gap": 0}
+    gm = (doc or {}).get("gm") or {}
+    flush_ts = int((doc or {}).get("generated_at") or 0)
+    if flush_ts < cutover_epoch:
+        result["duplicate"] = True
+        return result, None
+    segments = []
+    new_state = dict(state["clerk_segments"])
+    for key, cum in sorted((gm.get("segments") or {}).items()):
+        reset_s, _, rest = key.partition("|")
+        label, _, category = rest.partition("|")
+        prev = int(state["clerk_segments"].get(key) or 0)
+        if int(cum) > prev:
+            segments.append((int(reset_s), label, category,
+                             int(cum) - prev))
+        new_state[key] = max(prev, int(cum))
+    _expand(store, result, actor="clerk", flush_ts=flush_ts,
+            segments=segments, cutover=cutover_epoch,
+            pool_by_label=pool_by_label or DEFAULT_POOL_BY_LABEL)
+    state["clerk_segments"] = new_state
+    reading = (doc or {}).get("clerk_reading")
+    if reading and int(reading.get("at") or 0) > int(
+            state.get("clerk_reading_at") or 0):
+        state["clerk_reading_at"] = int(reading["at"])
+        return result, reading
+    return result, None

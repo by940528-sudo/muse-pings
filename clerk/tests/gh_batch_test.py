@@ -2,7 +2,7 @@
 """gh.batch 打点夹具（by940528-sudo/muse-ops#487 子单 C，板行 3213）。
 
 覆盖验收口径：已知次数的 gh.batch 调用（含一次 Git Data 批量
-提交）后，戳增量 peek_stamp_delta 与调用数逐桶对账一致；打点
+提交）后，戳增量 peek_gm_delta 与调用数对账一致；打点
 零新增 REST（一次调用只发一次请求）；同一调用只入一账（gh.batch
 不另记）；批量提交重跑幂等（新树同基树不建空提交）；新建分支
 路径（含新树同基树 changed=True）；保留基树既有 mode 不剥
@@ -137,16 +137,10 @@ class GhclientTest(unittest.TestCase):
         # 读 ref＋读 commit＋读基树＋建树＋建 commit＋更新 ref
         # ＝6 次请求，打点零新增（请求数即调用数），逐桶对账：
         self.assertEqual(len(fake.opens), 6)
-        delta, _, _, _ = transport.peek_stamp_delta()
-        self.assertEqual(delta, {
-            "member|GET git/ref/{ref}@muse-pings": 1,
-            "member|GET git/commits/{sha}@muse-pings": 1,
-            "member|GET git/trees/{sha}@muse-pings": 1,
-            "member|POST git/trees@muse-pings": 1,
-            "member|POST git/commits@muse-pings": 1,
-            "member|PATCH git/refs/{ref}@muse-pings": 1,
-        })
-        self.assertEqual(sum(delta.values()), len(fake.opens))
+        segs, cum, _ = transport.peek_gm_delta()
+        self.assertEqual(cum, len(fake.opens))
+        self.assertEqual(segs[0]["counts"], {"member|repo_read": 3,
+                                             "member|repo_write": 3})
         # a.md 基树为 100755、未显式给 mode：原样保留不剥；
         # b.md 删除条目带基树 mode。
         entries = {e["path"]: e for e in fake.bodies[3]["tree"]}
@@ -164,8 +158,10 @@ class GhclientTest(unittest.TestCase):
             fake, lambda: transport.call_api("GET", REPO, "issues/487"))
         self.assertEqual(status, 200)
         self.assertEqual(len(fake.opens), 1)
-        delta, _, _, _ = transport.peek_stamp_delta()
-        self.assertEqual(delta, {"member|GET issues/{n}@muse-pings": 1})
+        segs, cum, _ = transport.peek_gm_delta()
+        self.assertEqual(cum, 1)
+        self.assertEqual(segs[0]["counts"],
+                         {"member|issues_pulls_read": 1})
 
     def test_rerun_idempotent_no_empty_commit(self):
         fake = FakeGitHub(tree_sha=BASE_TREE)
@@ -176,8 +172,8 @@ class GhclientTest(unittest.TestCase):
         # 停在 trees 步：4 次请求，无 commits/refs 写调用。
         self.assertEqual([m for m, _ in fake.opens],
                          ["GET", "GET", "GET", "POST"])
-        delta, _, _, _ = transport.peek_stamp_delta()
-        self.assertEqual(sum(delta.values()), 4)
+        _segs, cum, _ = transport.peek_gm_delta()
+        self.assertEqual(cum, 4)
 
     def test_new_branch_from_base(self):
         fake = FakeGitHub(branch_exists=False)
@@ -187,10 +183,10 @@ class GhclientTest(unittest.TestCase):
         # 读目标 ref(404 也入账)＋读基 ref＋读 commit＋读基树＋
         # 建树＋建 commit＋建 ref＝7 次，逐次入账不漏 404。
         self.assertEqual(len(fake.opens), 7)
-        delta, _, _, _ = transport.peek_stamp_delta()
-        self.assertEqual(delta["member|GET git/ref/{ref}@muse-pings"], 2)
-        self.assertEqual(delta["member|POST git/refs@muse-pings"], 1)
-        self.assertEqual(sum(delta.values()), 7)
+        segs, cum, _ = transport.peek_gm_delta()
+        self.assertEqual(segs[0]["counts"]["member|repo_read"], 4)
+        self.assertEqual(segs[0]["counts"]["member|repo_write"], 3)
+        self.assertEqual(cum, 7)
 
     def test_error_step_raises_not_silent(self):
         fake = FakeGitHub(branch_exists=False)
@@ -236,8 +232,8 @@ class GhclientTest(unittest.TestCase):
         self.assertEqual(result, {"changed": True, "commit": BASE_SHA,
                                   "tree": BASE_TREE, "branch": "work/x"})
         self.assertEqual(len(fake.opens), 6)
-        delta, _, _, _ = transport.peek_stamp_delta()
-        self.assertEqual(sum(delta.values()), 6)
+        _segs, cum, _ = transport.peek_gm_delta()
+        self.assertEqual(cum, 6)
 
     def test_cli_missing_args_no_traceback(self):
         self.assertEqual(gh.batch.main(["gh.py", "batch"]), 2)

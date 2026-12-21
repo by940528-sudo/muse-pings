@@ -241,28 +241,6 @@ def ci_files(facts, now):
     return files
 
 
-def _rest_counts_doc(snapshot, now):
-    """worldbuild REST 打点发射文档：分桶计数照发；readings
-    只认构建侧以 clerk-pat 凭据直读 /rate_limit 后经契约门
-    校验的 doc_readings 单条，last_* 同源。快照包络 readings
-    混有同池不同端点族与 graphql 的读数，禁止入档；无
-    doc_readings 时 readings 为空、last_* 为 None，不回退
-    包络或无池别裸标量。"""
-    rb = snapshot.get("rest_buckets") or {}
-    readings = [dict(r) for r in (rb.get("doc_readings") or [])][:1]
-    only = readings[0] if readings else {}
-    return {"generated_at": now, "source": "worldbuild",
-            "rest": snapshot.get("rest"),
-            "buckets": rb.get("buckets"), "total": rb.get("total"),
-            "pool": "clerk-pat",
-            "last_used": only.get("used"),
-            "last_remaining": only.get("remaining"),
-            "last_reset": only.get("reset"),
-            "interval_start": rb.get("interval_start"),
-            "interval_end": rb.get("interval_end"),
-            "readings": readings,
-            "readings_probe": rb.get("readings_probe") or "missing"}
-
 
 def build_world(snapshot, now, prev_state=None, latency_samples=None,
                  proposal_records=None, daily_pages=None,
@@ -346,13 +324,6 @@ def build_world(snapshot, now, prev_state=None, latency_samples=None,
         "generated_at": now, "samples": samples,
         "summary": latency_summary(samples)})
     files["metrics/stale-lease.json"] = _json_text(derive_doc)
-    # REST 打点计数随既有提交捎带（ops#437 行 A）：worldio RestMeter
-    # 汇总＋transport 收口分桶（方法+模板+仓+凭据身份）与最近
-    # used/remaining，同批进 world 分支提交，不进内容哈希（同
-    # latency 口径：只有计数变化不单独发布）。消费者为采集器
-    # team-quota-sync（行 B）。
-    files["metrics/rest-counts.json"] = _json_text(
-        _rest_counts_doc(snapshot, now))
     # 每日五个数页（ops#493）：只带本轮新页，已有页非受管保留；
     # 不进 digest（否则次轮无新页哈希翻转多发一提交）。
     if daily_pages:

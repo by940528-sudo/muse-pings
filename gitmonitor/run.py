@@ -1,0 +1,161 @@
+"""Host round for the Git monitor (ops#810 decide row 6994).
+
+Single host (main-chat systemd surface): fetch stamps branch +
+rest-clerk doc, ingest gm transport, direct-read members (and clerk
+when clerk_reading_source=direct; transport otherwise, never both),
+snapshot, aggregate, gate, atomic publish, mirror the same bytes to
+world branch metrics/gitmonitor.json. Config JSON keys: data_dir,
+out_path, clone, cutover_epoch, clerk_reading_source
+(transport|direct), repos, mirror (bool). Credential values never
+appear here: members via surrogate:custom.github, clerk direct via
+env:CLERK_GH_TOKEN from the host EnvironmentFile.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__))))
+
+from gitmonitor.aggregate import publish          # noqa: E402
+from gitmonitor.collector import (               # noqa: E402
+    Collector, Store, default_fetcher)
+from gitmonitor.ingest import (                  # noqa: E402
+    ingest_clerk_doc, ingest_member_stamp, load_state, save_state)
+from gitmonitor.model import Reading             # noqa: E402
+from gitmonitor.snapshot import (                # noqa: E402
+    default_fetcher as snapshot_fetcher, fetch_github_items)
+from reststamp import parse_gm_segments          # noqa: E402
+
+
+def _git(clone, *args):
+    return subprocess.run(["git", "-C", clone, *args],
+                          capture_output=True, text=True)
+
+
+def _show(clone, ref_path):
+    r = _git(clone, "show", ref_path)
+    return r.stdout if r.returncode == 0 else None
+
+
+def _parse_stamp(text):
+    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
+    if not lines or not lines[0].isdigit():
+        return None
+    out = {"epoch": int(lines[0]), "gm_cum": None, "gm_segments": []}
+    for line in lines[1:]:
+        k, _, v = line.partition(":")
+        k, v = k.strip(), v.strip()
+        if k == "gm_cum" and v.isdigit():
+            out["gm_cum"] = int(v)
+        elif k == "gm_segments":
+            out["gm_segments"] = parse_gm_segments(v)
+    return out
+
+
+def run_round(cfg, now=None):
+    now = int(time.time()) if now is None else int(now)
+    clone = cfg["clone"]
+    cutover = int(cfg.get("cutover_epoch") or 0)
+    source = cfg.get("clerk_reading_source") or "transport"
+    if source not in ("transport", "direct"):
+        raise ValueError(f"clerk_reading_source {source!r}")
+    store = Store(cfg["data_dir"])
+    state = load_state(cfg["data_dir"])
+    errors = []
+    _git(clone, "fetch", "--quiet", "origin", "stamps", "main")
+    listing = _git(clone, "ls-tree", "--name-only", "origin/stamps",
+                   "stamps/")
+    for name in listing.stdout.splitlines():
+        if not name.endswith(".txt"):
+            continue
+        actor = os.path.basename(name)[:-4]
+        stamp = _parse_stamp(_show(clone, f"origin/stamps:{name}"))
+        if stamp:
+            r = ingest_member_stamp(
+                store, state, actor=actor, epoch=stamp["epoch"],
+                gm_cum=stamp["gm_cum"],
+                gm_segments=stamp["gm_segments"],
+                cutover_epoch=cutover)
+            errors += r["errors"]
+    clerk_reading = None
+    doc_text = _show(clone, "origin/main:metrics/rest-clerk.json")
+    if doc_text:
+        try:
+            r, clerk_reading = ingest_clerk_doc(
+                store, state, json.loads(doc_text),
+                cutover_epoch=cutover)
+            errors += r["errors"]
+        except ValueError as e:
+            errors.append(f"rest-clerk parse: {e}")
+    save_state(cfg["data_dir"], state)
+    pools = ("members", "clerk") if source == "direct" else ("members",)
+    collector = Collector(store, cutover_epoch=cutover)
+    result = collector.collect(default_fetcher, now=now, pools=pools)
+    errors += result.errors
+    if source == "transport" and clerk_reading:
+        store.append_reading(Reading(
+            pool="clerk", observed_at=int(clerk_reading["at"]),
+            reset_at=int(clerk_reading["reset"]),
+            limit=int(clerk_reading["limit"]),
+            remaining=int(clerk_reading["remaining"]),
+            used=int(clerk_reading["used"]), run_id=result.run_id))
+    items = None
+    repos = cfg.get("repos") or []
+    if repos:
+        try:
+            items = fetch_github_items(snapshot_fetcher(), repos)
+        except Exception as e:
+            errors.append(f"snapshot fetch: {type(e).__name__}: {e}")
+    pub = publish(cfg["data_dir"], cfg["out_path"], generated_at=now,
+                  cutover_epoch=cutover, snapshot_items=items)
+    mirrored = False
+    if pub.published and cfg.get("mirror"):
+        mirrored = _mirror(cfg, pub)
+        if not mirrored:
+            errors.append("world mirror write failed")
+    return {"generated_at": now, "published": pub.published,
+            "windows": pub.windows, "mirrored": mirrored,
+            "clerk_reading_source": source,
+            "violations": [{"code": v.code, "pool": v.pool,
+                            "detail": v.detail}
+                           for v in pub.violations],
+            "errors": errors}
+
+
+def _mirror(cfg, pub):
+    import store as store_mod
+    with open(cfg["out_path"], encoding="utf-8") as f:
+        text = f.read()
+    try:
+        store_mod.Store(store_mod.RestBackend(),
+                        repo=cfg.get(
+                            "repo", "by940528-sudo/muse-pings")
+                        ).write_file(
+            "metrics/gitmonitor.json", text,
+            "[gitmonitor] payload mirror (ops#810)",
+            branch="world", retries=1, on_retry=lambda *a: None)
+        return True
+    except Exception:
+        return False
+
+
+def main(argv=None):
+    import argparse
+    parser = argparse.ArgumentParser(
+        description="Git monitor host round (ops#810).")
+    parser.add_argument("--config", required=True)
+    args = parser.parse_args(argv)
+    with open(args.config, encoding="utf-8") as f:
+        cfg = json.load(f)
+    out = run_round(cfg)
+    print(json.dumps(out, ensure_ascii=False, sort_keys=True))
+    return 0 if out["published"] and not out["errors"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

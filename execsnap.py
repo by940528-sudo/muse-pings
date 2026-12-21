@@ -51,6 +51,14 @@ SELFCHECK_FILES = (
     "rules/predicates.py",
     "rules/registry.py", "rules/reviewhold.py", "rules/scans.py", "rules/lease.py",
     "rules/policy.py", "rules/command.py", "rules/mergeboard.py",
+    "gitmonitor/__init__.py", "gitmonitor/aggregate.py",
+    "gitmonitor/collector.py", "gitmonitor/ingest.py",
+    "gitmonitor/invariants.py", "gitmonitor/model.py",
+    "gitmonitor/panel.py", "gitmonitor/run.py",
+    "gitmonitor/snapshot.py", "gitmonitor/test_aggregate.py",
+    "gitmonitor/test_collector.py", "gitmonitor/test_ingest.py",
+    "gitmonitor/test_invariants.py", "gitmonitor/test_panel.py",
+    "gitmonitor/test_snapshot.py",
     "reconciler/__init__.py", "reconciler/__main__.py",
     "reconciler/apply.py", "reconciler/close.py",
     "reconciler/commands.py", "reconciler/common.py",
@@ -334,7 +342,7 @@ def reexec(entry_path, argv, clone=None):
     # REST 打点账本原落执行目录旁（gh.transport 缺省口径）；
     # 快照是临时目录，明示回原目录防账本随快照销毁丢失。
     env.setdefault("TEAM_REST_COUNT_FILE",
-                   os.path.join(origin, ".rest-counts.json"))
+                   os.path.join(origin, ".gm-ledger.json"))
     entry = os.path.join(snap, os.path.basename(entry_path))
     try:
         return subprocess.run(
