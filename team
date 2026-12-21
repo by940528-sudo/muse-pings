@@ -2681,7 +2681,7 @@ def _derived_row(nid, me, t, norm, title, kind, src, meta,
            "src": src, "due": due, "holder": my_holder(me),
            "meta": teamlib.fmt_meta(meta), "branch": "",
            "next": next_step, "wo": ""}
-    teamlib.with_origin_meta(row)
+    teamlib.with_origin_meta(row, t)
     return row
 
 

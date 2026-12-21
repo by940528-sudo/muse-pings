@@ -760,7 +760,7 @@ class ActionApplier(StaleCopyCleanup):
                 new["meta"] = teamlib.fmt_meta(_m)
         # origin 机械带入（ops#591）：文员一切落行 ref
         # 明确即存 meta origin，单点 teamlib。
-        teamlib.with_origin_meta(new)
+        teamlib.with_origin_meta(new, ctx.now)
         new["id"] = teamlib.next_row_id(ctx.rows, self.archived_ids)
         new.setdefault("state", "ready")
         new.setdefault("blocked_by", [])

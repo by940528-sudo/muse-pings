@@ -422,7 +422,7 @@ def apply_board(board_dir, archive_rows, wake, h, now, inputs=None):
                "meta": teamlib.fmt_meta(meta),
                "branch": "", "next": nxt,
                "wo": "ops#286"}
-        teamlib.with_origin_meta(row)  # ops#591 落行带入
+        teamlib.with_origin_meta(row, now)  # 落行带入
         os.makedirs(board_dir, exist_ok=True)
         path = os.path.join(board_dir, f"{row['id']}.tsv")
         if os.path.exists(path):
@@ -719,7 +719,7 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
                "holder": "", "meta": teamlib.fmt_meta(meta),
                "due": now + spec["due_sec"] if spec.get("due_sec") else 0,
                "branch": "", "next": nxt, "wo": wo}
-        teamlib.with_origin_meta(row)  # ops#591 落行带入
+        teamlib.with_origin_meta(row, now)  # 落行带入
         os.makedirs(board_dir, exist_ok=True)
         path = os.path.join(board_dir, f"{row['id']}.tsv")
         if os.path.exists(path):
