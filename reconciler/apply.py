@@ -761,6 +761,15 @@ class ActionApplier(StaleCopyCleanup):
         # origin 机械带入（ops#591）：文员一切落行 ref
         # 明确即存 meta origin，单点 teamlib。
         teamlib.with_origin_meta(new)
+        # created_at 机械落痕（出处见 rules.registry）：与
+        # team add 同口径，文员自动行同样落落行时刻。缺此戳
+        # 时 substantive_activity_at=0，静默起算回退单据
+        # updated_at，自动行出生即继承单据全部历史静默、
+        # 未满阈值即误报久未更新。已有值不覆盖。
+        _m = teamlib.parse_meta(new.get("meta") or "")
+        if not _m.get("created_at"):
+            _m["created_at"] = str(ctx.now)
+            new["meta"] = teamlib.fmt_meta(_m)
         new["id"] = teamlib.next_row_id(ctx.rows, self.archived_ids)
         new.setdefault("state", "ready")
         new.setdefault("blocked_by", [])

@@ -23,6 +23,7 @@ from reconciler import apply as iolive  # noqa: E402
 import store  # noqa: E402
 import patrol  # noqa: E402
 import teamlib  # noqa: E402
+import boardactivity  # noqa: E402
 
 NOW = 1797000000
 
@@ -135,6 +136,47 @@ class IoliveDedupDoubleWriteTest(unittest.TestCase):
         self.assertEqual(res["written"], [])
         self.assertEqual(res["skipped_dup"], ["other-src"])
         self.assertEqual(ft.files, {})
+
+    def test_clerk_new_row_stamps_created_at(self):
+        # 板行 7338 归因回归：文员自动行须机械落 created_at
+        # （与 team add 同口径），否则 substantive_activity_at=0、
+        # 静默起算回退单据 updated_at，新生检查行出生即被判
+        # 静默超阈值。已有 created_at 不覆盖。
+        ft = FakeTransport()
+        act = {"kind": "x", "text": "x", "writes": 1, "draft": None,
+               "row": {"owner": "pool", "state": "ready",
+                       "ref": "ops#856", "kind": "check",
+                       "src": "origin-check-856",
+                       "title": "[检] origin 机读头缺失"}}
+        res = iolive.ActionApplier(
+            store.Store(ft), board_branch="main").apply(
+                [act], [], {}, NOW)
+        self.assertEqual(len(res["written"]), 1)
+        landed = res["rows"][-1]
+        self.assertEqual(
+            teamlib.parse_meta(landed["meta"]).get("created_at"),
+            str(NOW))
+        self.assertIn(f"created_at={NOW}",
+                      list(ft.files.values())[0])
+        # 静默起算认落行时刻，不回退到单据旧 updated_at
+        activity, since = boardactivity.stale_baseline(
+            NOW - 7200, [landed], {landed["id"]: landed}, (), NOW)
+        self.assertEqual((activity, since), (NOW, NOW))
+        # 载荷自带 created_at 时保留原值
+        ft2 = FakeTransport()
+        act2 = {"kind": "x", "text": "x", "writes": 1, "draft": None,
+                "row": {"owner": "pool", "state": "ready",
+                        "ref": "ops#857", "kind": "check",
+                        "src": "origin-check-857",
+                        "title": "[检] origin 机读头缺失二",
+                        "meta": f"created_at={NOW - 60}"}}
+        res2 = iolive.ActionApplier(
+            store.Store(ft2), board_branch="main").apply(
+                [act2], [], {}, NOW)
+        self.assertEqual(
+            teamlib.parse_meta(
+                res2["rows"][-1]["meta"]).get("created_at"),
+            str(NOW - 60))
 
     def test_double_write_row_and_comment_together(self):
         ft = FakeTransport()
