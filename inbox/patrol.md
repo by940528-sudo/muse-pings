@@ -1,22 +1,22 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-21 12:53 JST（epoch 1797825186）
+- 生成：2026-12-21 13:56 JST（epoch 1797829005）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：7（used 288→295，remaining 4705）
-- 卡住 2 项（progress_stalled×2）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：1（used 624→625，remaining 4375）
+- 卡住 2 项（ready_unclaimed×2）
 
 ## 卡住 2 项
 
-- [progress_stalled] 板行 5971 （sw#4）#5971（owner bai12）进度停滞：最后进度 1797814591（epoch）、阶段「三件返工处置毕等复审合入」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/5971.json（owner bai12）
-  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [progress_stalled] 板行 6054 （ops#796）#6054（owner bai0）进度停滞：最后进度 1797819909（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/6054.json（owner bai0）
-  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [ready_unclaimed] 板行 6096 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai13、bai14）（owner pool）
+  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
+- [ready_unclaimed] 板行 6102 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai0、bai13、bai14）（owner pool）
+  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
 - bai11：未核销整跳 2 次/24h，已核销 6 次（核销行 #5783），未达落行阈值、无新义务，不落核查行、不指名当事人
 - bai13：未核销整跳 2 次/24h，已核销 2 次（核销行 #5713），未达落行阈值、无新义务，不落核查行、不指名当事人
-- bai2：未核销整跳 0 次/24h，已核销 3 次（核销行 #6061），未达落行阈值、无新义务，不落核查行、不指名当事人
+- bai2：未核销整跳 1 次/24h，已核销 3 次（核销行 #6061），未达落行阈值、无新义务，不落核查行、不指名当事人
 - bai7：未核销整跳 2 次/24h，已核销 3 次（核销行 #5722），未达落行阈值、无新义务，不落核查行、不指名当事人
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
