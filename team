@@ -3,7 +3,7 @@
 derive/inbox 等下层单点，by940528-sudo/muse-ops#614）。
 
 唯一真相 = muse-pings 仓的分片表：
-  board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞（main 分支）；
+  board/<id>.tsv    一行一文件（表头＋一行），跨行写永不互撞（board 孤儿分支）；
   stamps/<代号>.txt 一人一存活戳文件，只有本人门铃脚本心跳写
     （doorbell.py 唯一写戳路径），team 命令只读戳不写戳；住孤儿
     分支 `stamps`。戳三数（used_pct/quota_rem/reset_at）由门铃
@@ -4304,11 +4304,11 @@ def doctor_checks(me):
     _doctor_run(checks, "BRIEF可达性", c_brief)
 
     def c_board():
-        tree = git("ls-tree", "-r", "--name-only", "origin/main",
+        tree = git("ls-tree", "-r", "--name-only", "origin/board",
                    check=False).stdout.splitlines()
         board = [x for x in tree if x.startswith("board/") and x.endswith(".tsv")]
         if not board:
-            return "FAIL", "origin/main 上 board/ 无行文件（板环异常）"
+            return "FAIL", "origin/board 上 board/ 无行文件（板环异常）"
         return "PASS", f"板可读，board/ 共 {len(board)} 行文件"
     _doctor_run(checks, "板连通性", c_board)
 
@@ -4457,8 +4457,8 @@ def cmd_accept(me, ref):
         if not m:
             raise RuntimeError(f"落行无行号回显：{buf.getvalue()[:200]}")
         tid = int(m.group(1))
-        git(*teamlib.fetch_args("main"), check=False)
-        row_text = git("show", f"origin/main:board/{tid}.tsv",
+        git(*teamlib.fetch_args("board"), check=False)
+        row_text = git("show", f"origin/board:board/{tid}.tsv",
                        check=False).stdout
         if idem not in row_text:
             raise RuntimeError(f"测试行 {tid} 读回无 idem={idem}")
@@ -4489,9 +4489,9 @@ def cmd_accept(me, ref):
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 cmd_done(me, tid)
-            git(*teamlib.fetch_args("main", schema.ARCHIVE_BRANCH),
+            git(*teamlib.fetch_args("board", schema.ARCHIVE_BRANCH),
                 check=False)
-            row_text = git("show", f"origin/main:board/{tid}.tsv",
+            row_text = git("show", f"origin/board:board/{tid}.tsv",
                            check=False).stdout
             arch = git("show",
                        f"origin/{schema.ARCHIVE_BRANCH}:"
