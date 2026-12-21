@@ -686,6 +686,83 @@ class AuditTest(unittest.TestCase):
             self.assertEqual(len(rows), 1, other)
 
 
+    def _decide_row(self, rid, state="done", owner="bai4",
+                    src="", meta="", title=None, kind="decide"):
+        return {"id": rid, "owner": owner, "state": state,
+                "src": src, "kind": kind, "ref": "ops#512",
+                "meta": meta,
+                "title": title or (
+                    "[决断] ops#512 合入 verdict 链对账状态"
+                    "（转手），实体待非当事人裁定")}
+
+    def test_no_rederive_when_done_decide_or_anchor(self):
+        # 板行 5989 已裁态：手工转手 decide 已 done（src 非
+        # merge-audit）、归档 done、裁定证据锚行，任一在位
+        # 均不重派生同义 decide，只 noop 披露锚行。
+        cases = [
+            ([self._decide_row(5977)], None),
+            ([], {"archived_rows": [self._decide_row(5977)]}),
+            ([self._decide_row(
+                5978, state="ready", owner="pool",
+                meta="ref_anchor=evidence")], None),
+        ]
+        for rows, ev in cases:
+            actions = self.audit(merged_pr(), rows=rows, ev=ev)
+            self.assertFalse(
+                any(a.get("row") for a in actions), actions)
+            self.assertTrue(any(
+                "防重派生" in a.get("text", "")
+                for a in actions), actions)
+
+    def test_no_rederive_while_decide_open_and_unruled_derives(self):
+        # 未裁态两分：同题决断未结在办不双落；无任何覆盖行
+        # 照旧落 decide 进池（真新违规不误吞）。
+        open_row = self._decide_row(5977, state="doing")
+        actions = self.audit(merged_pr(), rows=[open_row])
+        self.assertFalse(any(a.get("row") for a in actions))
+        rows = [a for a in self.audit(merged_pr())
+                if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["row"]["kind"], "decide")
+        # 同 ref 无关决断已 done 不误吞 verdict 链违规
+        unrelated = self._decide_row(
+            5900, title="[决断] ops#512 标题措辞请裁")
+        rows = [a for a in self.audit(
+            merged_pr(), rows=[unrelated]) if a.get("row")]
+        self.assertEqual(len(rows), 1)
+
+    def test_stock_duplicate_rows_cancelled_or_disclosed(self):
+        # 存量重复：已裁后再生未认领自动行自动销；已认领
+        # 重复行不强销只出声；多张未结无已裁保留一张、
+        # 冗余未认领自动行销，均不新落 decide。再生行 src
+        # 为异头键（同键行已被幂等键挡下、不再生）。
+        auto = lambda rid, state="ready", owner="pool": \
+            self._decide_row(
+                rid, state=state, owner=owner,
+                src="merge-audit-ops-512-00000000",
+                title="[决断] ops#512 合入 verdict 链对账违规")
+        actions = self.audit(merged_pr(), rows=[
+            self._decide_row(5977), auto(5985)])
+        self.assertFalse(any(a.get("row") for a in actions))
+        self.assertEqual(
+            [a["done"] for a in actions
+             if a.get("kind") == "row-done"], [5985])
+        actions = self.audit(merged_pr(), rows=[
+            self._decide_row(5977),
+            auto(5987, state="doing", owner="bai8")])
+        self.assertFalse(any(a.get("row") for a in actions))
+        self.assertFalse(any(
+            a.get("kind") == "row-done" for a in actions))
+        self.assertTrue(any(
+            "待让路" in a.get("text", "") for a in actions))
+        actions = self.audit(merged_pr(), rows=[
+            auto(5985), auto(5986)])
+        self.assertFalse(any(a.get("row") for a in actions))
+        self.assertEqual(
+            [a["done"] for a in actions
+             if a.get("kind") == "row-done"], [5986])
+
+
     def pings257_item(self, comments, trace_approvers="bai3",
                       head_commit="[bai11] 返工推头"):
         head = "525cdc218f68bdc69440b9855e842b7625d3b68f"

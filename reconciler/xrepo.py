@@ -578,6 +578,113 @@ def _merge_audit_known_keys(rows, ev):
     return keys
 
 
+def _merged_verdict_violations(fact, chain, trace, head, exempt_gap):
+    """verdict 链缺环与 merge-trace 痕迹不符项汇总。"""
+    violations = list(chain["missing"])
+    if trace is None:
+        violations.append(
+            "merge commit 无 merge-trace 痕迹（未经 team "
+            "merge 正门合入）")
+    else:
+        if exempt_gap:
+            violations.append(exempt_gap)
+        if not head.startswith(trace["head"]):
+            violations.append(
+                f"merge-trace 头 {trace['head'][:8]} 与合入头 "
+                f"{head[:8]} 不符")
+        if not trace.get("exempt"):
+            merger_chain = _derive.verdict_chain(
+                fact, merger=trace["merger"])
+            for m in merger_chain["missing"]:
+                if m not in violations:
+                    violations.append(m)
+        if trace["approvers"] != chain["approvers"]:
+            violations.append(
+                f"merge-trace approvers "
+                f"{'、'.join(trace['approvers']) or '无'} 与现查"
+                f"链 {'、'.join(chain['approvers']) or '无'} 不符")
+    return violations
+
+
+def _merged_verdict_dedup_actions(ref, rows, archived_rows):
+    """同 ref 同题决断覆盖判据，返回动作列表（空＝无覆盖）。
+
+    src 幂等只认同一 merge-audit 来源键，手工转手 decide 行、
+    仓名别名 src、异头 src 均不在 known_srcs 内，实体已裁或
+    在办仍会再生同义 decide。派生前按 ref 查活板加归档的同题
+    决断覆盖：已 done、带裁定证据锚（meta ref_anchor=evidence）、
+    或未结在办，任一成立即不重派生。同题判据收窄为
+    src=merge-audit-* 或标题含 verdict 链，防同 ref 无关决断
+    误吞真违规。存量重复未结行同轮收尾：已有 done 或证据锚时
+    未认领自动行自动销、已认领或手工行只出声待让路；无 done
+    时多张未结保留一张（doing 优先、其次最早），冗余未认领
+    自动行销、其余出声。无覆盖时返回空，调用方照旧落 decide。
+    """
+    def _audit_related(r):
+        if teamlib.normalize_ref(r.get("ref") or "") != ref:
+            return False
+        title = r.get("title") or ""
+        topical = ((r.get("src") or "").startswith("merge-audit-")
+                   or "verdict 链" in title
+                   or "verdict链" in title)
+        if not topical:
+            return False
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        return (r.get("kind") == "decide"
+                or meta.get("ref_anchor") == "evidence")
+
+    related = [r for r in list(rows) + list(archived_rows)
+               if _audit_related(r)]
+    settled = [r for r in related if r.get("state") == "done"
+               or teamlib.parse_meta(
+                   r.get("meta") or "").get(
+                       "ref_anchor") == "evidence"]
+    open_related = [r for r in related
+                    if r.get("state") in ("ready", "doing")]
+    if not (settled or open_related):
+        return []
+    actions = []
+    if settled:
+        anchor = min(settled, key=lambda r: r["id"])
+        why = (f"同 ref 已有决断/证据锚行 #{anchor['id']}"
+               f"（{anchor.get('state')}）")
+        settled_ids = {r["id"] for r in settled}
+        redundant = [r for r in open_related
+                     if r["id"] not in settled_ids]
+    else:
+        keeper = min(open_related, key=lambda r: (
+            r.get("state") != "doing", r["id"]))
+        why = (f"同 ref verdict 链决断行 #{keeper['id']}"
+               f"（{keeper.get('owner')} "
+               f"{keeper.get('state')}）未结在办")
+        redundant = [r for r in open_related
+                     if r["id"] != keeper["id"]]
+    actions.append(noop(
+        f"verdict 链对账防重派生 {ref}：{why}，不重落 "
+        "decide 行（板行 5989，5977 裁定）"))
+    for r in sorted(redundant, key=lambda x: x["id"]):
+        if (r.get("state") == "ready"
+                and r.get("owner") == "pool"
+                and (r.get("src") or "").startswith(
+                    "merge-audit-")):
+            actions.append({
+                "kind": "row-done",
+                "text": (f"verdict 链对账存量重复销行："
+                         f"{ref} {why}，未认领自动决断行 "
+                         f"#{r['id']}（src={r.get('src')}）"
+                         "自动置 done，防双裁"),
+                "writes": 1, "draft": None,
+                "done": r["id"]})
+        else:
+            actions.append(noop(
+                f"verdict 链对账存量重复待让路：{ref} "
+                f"{why}，重复决断行 #{r['id']}"
+                f"（{r.get('owner')} {r.get('state')}）"
+                "已认领或手工行，文员不强销，请认领者"
+                "读回后让路销账/escape close"))
+    return actions
+
+
 def reconcile_merged_verdict_audit(repo, data, rows, ev):
     """已合入 PR verdict 链对账（板行 3554 裁定旁门/板行 3555）：
     全队共用账号，merge 接口无法对个人封死，team merge 正门可
@@ -585,7 +692,8 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
     （derive.verdict_chain 唯一判据）与 merge-trace 痕迹，违规
     （链不齐/无痕迹/痕迹与链不符/豁免缺依据指针）自动落
     decide 行进池请非当事人裁。幂等：src=merge-audit-<仓短名>-<号>-<头8>，同 PR
-    同头已有行任一状态（含 done 未归档/归档）即不重落，存量全名/旧别名仓段归一短名同判。证据不全（评论/头/文件清单读不
+    同头已有行任一状态（含 done 未归档/归档）即不重落，存量全名/旧别名仓段归一短名同判；
+    同 ref 同题决断已裁/在办亦不重派生、存量重复未认领自动行自动销。证据不全（读不
     到、merge commit message 读不到、verdict 时刻读不到）只
     noop 披露不判违规；verdict 只计合入时刻（merged_at）及
     之前者，合入后补发不补齐缺环、也不误判合规合入（板行
@@ -679,29 +787,8 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
                 f"合入头 {head[:8]}），结构化豁免痕迹完整，"
                 "不落 decide（板行 3673 裁定）"))
             continue
-        violations = list(chain["missing"])
-        if trace is None:
-            violations.append(
-                "merge commit 无 merge-trace 痕迹（未经 team "
-                "merge 正门合入）")
-        else:
-            if exempt_gap:
-                violations.append(exempt_gap)
-            if not head.startswith(trace["head"]):
-                violations.append(
-                    f"merge-trace 头 {trace['head'][:8]} 与合入头 "
-                    f"{head[:8]} 不符")
-            if not trace.get("exempt"):
-                merger_chain = _derive.verdict_chain(
-                    fact, merger=trace["merger"])
-                for m in merger_chain["missing"]:
-                    if m not in violations:
-                        violations.append(m)
-            if trace["approvers"] != chain["approvers"]:
-                violations.append(
-                    f"merge-trace approvers "
-                    f"{'、'.join(trace['approvers']) or '无'} 与现查"
-                    f"链 {'、'.join(chain['approvers']) or '无'} 不符")
+        violations = _merged_verdict_violations(
+            fact, chain, trace, head, exempt_gap)
         # 机读行判据生效时点门（板行 4119，4110 裁定，实证
         # by940528-sudo/muse-pings#181）：4083 生效前合入、
         # 唯一缺环为机读行者降知悉不落 decide——violations
@@ -725,6 +812,11 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
                 "by940528-sudo/muse-pings#181）"))
             continue
         if not violations:
+            continue
+        dedup = _merged_verdict_dedup_actions(
+            ref, rows, ev.get("archived_rows") or ())
+        if dedup:
+            actions.extend(dedup)
             continue
         # 当事人全集（板行 4116）：作者、推头者、合入前全部
         # verdict 作者（不限当前头/适格——旧头打回首审同为
