@@ -506,6 +506,82 @@ class ReviewChainTest(unittest.TestCase):
             ob["origin"],
             "https://github.com/by940528-sudo/muse-pings/pull/1")
 
+    def maintainer_pr(self, approvers=("bai8",)):
+        return pr(90, repo="by940528-sudo/sword-world-2-5",
+                  author="bai3", head_sha="d75f51ec123",
+                  base_ref="sw25-convert-v1",
+                  changed_files=["sw25/foundation/x.md"],
+                  verdicts=[{"value": "approve", "by": by,
+                             "head_sha": "d75f51ec",
+                             "at": OLD + i * 60}
+                            for i, by in enumerate(approvers)])
+
+    def maintainer_row(self, **kw):
+        base = {"id": 7570, "owner": "bai2", "state": "ready",
+                "ref": "sw#90", "kind": "work", "updated": OLD,
+                "title": "[维护人合入] sword-world-2-5#90 "
+                         "approve@d75f51ec team merge合入"}
+        base.update(kw)
+        return base
+
+    def test_maintainer_live_row_suppresses_approver_merge(self):
+        # 板行 7580（sw#90 实证）：维护人型 PR 单审 approve
+        # by bai8、维护人合入行 7570 已 ready 归 bai2——
+        # approver 收件箱不得再得 team merge 必拒的合入
+        # 义务，维护人义务由既有行承接不丢失。
+        r = run({"prs": [self.maintainer_pr()]},
+                board=[self.maintainer_row()])
+        self.assertFalse(any(o["subtype"] == "merge-ready"
+                             for o in r["obligations"]))
+        self.assertNotIn("bai8", r["inbox"])
+        self.assertTrue(any("7570" in n and "维护人" in n
+                            for n in r["notes"]), r["notes"])
+
+    def test_maintainer_done_row_merge_ready_to_maintainer(self):
+        # 无未结维护人行时改派维护人（done 行 owner 兜底
+        # 维护人集合，同合入正门判据）：双 approve 含维护
+        # 人时合入义务归维护人、不归第二审者；仅他人单审
+        # 时维护人义务保留（先落本人 approve 再合入）。
+        row = self.maintainer_row(state="done")
+        r = run({"prs": [self.maintainer_pr(("bai8", "bai2"))]},
+                board=[row])
+        obs = [o for o in r["obligations"]
+               if o["subtype"] == "merge-ready"]
+        self.assertEqual([o["assignee"] for o in obs], ["bai2"])
+        r = run({"prs": [self.maintainer_pr()]}, board=[row])
+        obs = [o for o in r["obligations"]
+               if o["subtype"] == "merge-ready"]
+        self.assertEqual([o["assignee"] for o in obs], ["bai2"])
+        self.assertIn("维护人", obs[0]["evidence"])
+        self.assertNotIn("bai8", r["inbox"])
+
+    def test_maintainer_unknown_pool_not_approver_inbox(self):
+        # foundation 面但派生面无维护人行可认维护人：
+        # 合入义务进池待登记维护人，不进 approver 收件箱，
+        # approver 亦不可认领（正门必拒）。
+        r = run({"prs": [self.maintainer_pr()]})
+        self.assertNotIn("bai8", r["inbox"])
+        pool = [o for o in r["pool"]
+                if o["subtype"] == "merge-ready"]
+        self.assertEqual(len(pool), 1)
+        self.assertIn("登记维护人", pool[0]["evidence"])
+        self.assertFalse(D.claimable_by(pool[0], "bai8", NOW))
+        self.assertFalse(D.claimable_by(pool[0], "bai3", NOW))
+
+    def test_maintainer_sole_approver_needs_other_review(self):
+        # 维护人自审不替代提案审查：仅维护人 approve 时
+        # 不派 merge-ready，改派第二审进池（排除作者/
+        # 维护人）。
+        r = run({"prs": [self.maintainer_pr(("bai2",))]},
+                board=[self.maintainer_row(state="done")])
+        self.assertFalse(any(o["subtype"] == "merge-ready"
+                             for o in r["obligations"]))
+        pool = [o for o in r["pool"]
+                if o["subtype"] == "second-review"]
+        self.assertEqual(len(pool), 1)
+        self.assertFalse(D.claimable_by(pool[0], "bai2", NOW))
+        self.assertTrue(D.claimable_by(pool[0], "bai8", NOW))
+
     def second_row(self, **kw):
         base = {"id": 2968, "owner": "pool", "state": "ready",
                 "ref": "pings#1", "kind": "review", "updated": OLD,

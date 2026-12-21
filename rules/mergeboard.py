@@ -122,6 +122,107 @@ def trace_approvers_consistent(chain, trace, require_prefix=True):
             and trace.get("merger") in trace_approvers)
 
 
+def maintainer_classification(pr, board):
+    """维护人型分类单点（合入正门与 derive 派生面共用）：
+    foundation 改动面或同 PR 首标记维护人行（done 行仍
+    派生分类、archived 解除）即维护人型。maintainers＝
+    维护人行 owner 集合（登记面现读结果由正门调用方
+    覆盖，派生面无登记面事实时以此兜底）；
+    live_maintainer_rows＝未终局维护人行（义务已由该行
+    承接，派生面不得再向 approver 派不可执行合入义务）。
+    board=None（板面未知）时行集为空、只认改动面。"""
+    rows = [] if board is None else pr_board_rows(pr, board)
+    maintainer_rows = [
+        r for r in rows
+        if r.get("state") != "archived"
+        and teamlib.leading_mark_core(r.get("title") or "")
+        in _MAINTAINER_ROW_CORES]
+    fdirs = foundation_dirs((pr or {}).get("changed_files", []))
+    return {
+        "maintainer_type": bool(fdirs) or bool(maintainer_rows),
+        "maintainer_rows": maintainer_rows,
+        "live_maintainer_rows": [
+            r for r in maintainer_rows
+            if r.get("state") not in ("done", "archived")],
+        "maintainers": sorted(
+            {r.get("owner") for r in maintainer_rows
+             if re.fullmatch(r"bai\d+", r.get("owner") or "")},
+            key=_member_sort_key),
+        "foundation_dirs": fdirs,
+    }
+
+
+def merge_ready_routing(pr, board, ref, approvers,
+                        verdict_value, verdict_by, author,
+                        second_excluded=()):
+    """终审成立时合入义务路由：维护人型 PR 合入正门只认
+    登记维护人，派生面同走 maintainer_classification
+    单点判型，不向非维护人 approver 派正门必拒的合入
+    义务。返回 None＝普通型（调用方按 approver 派
+    merge-ready 不变）；dict 带 note＝既有未结维护人行
+    承接、抑制派生（维护人义务不丢失）；其余 dict 为
+    _ob 义务参数（改派维护人／维护人认不出进池待登记
+    维护人、approver 不可认领／仅维护人 approve 缺非
+    合入者 approver 改派第二审）。"""
+    cls = maintainer_classification(pr, board)
+    if not cls["maintainer_type"]:
+        return None
+    if cls["live_maintainer_rows"]:
+        live = cls["live_maintainer_rows"][0]
+        return {"note": (
+            f"{ref} 维护人型 PR：合入义务由未结维护人行 "
+            f"{live.get('id')}"
+            f"（owner={live.get('owner') or 'pool'}）承接，"
+            f"不向 approver {'、'.join(approvers)} 派合入"
+            "义务（team merge 维护人门必拒非维护人）")}
+    verdict = f"verdict {verdict_value} by {verdict_by}"
+    if not cls["maintainers"]:
+        return {
+            "pool": True, "subtype": "merge-ready",
+            "excluded": [x for x in [author,
+                                     (pr or {}).get(
+                                         "head_pusher") or ""]
+                         + list(approvers) if x],
+            "evidence": (
+                f"维护人型 PR {verdict}，派生面无维护人行"
+                "可认维护人：合入义务待登记维护人执行"
+                "（非维护人 approver 合入正门必拒，不进 "
+                "approver 收件箱、不可认领；已 approve "
+                "的登记维护人可直接 team merge）"),
+            "command": (
+                "登记维护人认领后核登记面，先落 /verdict "
+                "approve@当前头（如未落），再跑 team "
+                f"merge {ref} 合入目标分支")}
+    merger = next((m for m in cls["maintainers"]
+                   if m in approvers), cls["maintainers"][0])
+    if merger in approvers and not [
+            a for a in approvers if a != merger]:
+        return {
+            "pool": True, "subtype": "second-review",
+            "excluded": list(second_excluded),
+            "evidence": (
+                f"维护人型 PR 仅维护人 {merger} approve："
+                "维护人自审不替代提案审查，待非合入者 "
+                "approver"),
+            "command": (
+                f"team claim {ref} 认领复核后审当前头并 "
+                "/verdict 落痕，通过后由维护人 team "
+                "merge 合入")}
+    return {
+        "assignee": merger, "subtype": "merge-ready",
+        "evidence": (
+            f"维护人型 PR {verdict}，合入义务归维护人 "
+            f"{merger}（非维护人 approver 合入正门必拒，"
+            "不派 approver）"),
+        "command": (
+            f"维护人跑 team merge {ref} 合入目标分支"
+            "（正门机械核 verdict 链并删源分支读回）"
+            if merger in approvers else
+            "维护人先落 /verdict approve@当前头，再跑 "
+            f"team merge {ref} 合入目标分支（正门机械核 "
+            "verdict 链并删源分支读回）")}
+
+
 def second_review_rows(rows, pr):
     """同 PR 未终局第二审/复核行：同 PR 判据与合入正门
     共用 pr_board_rows（ref 归一相等，或标题含该 PR 仓号
@@ -151,14 +252,11 @@ def merge_board_gate(pr, board, merger=None, registrations=None,
     # 不触发。done 行仍派生分类（与复核行 derived_big 不
     # 回落同理，done 不得洗掉维护人型），其 owner 进下方
     # 维护人集合兜底，done 后登记判定不死锁；archived
-    # 行随归档清板解除派生。
-    maintainer_rows = [
-        r for r in rows
-        if r.get("state") != "archived"
-        and teamlib.leading_mark_core(r.get("title") or "")
-        in _MAINTAINER_ROW_CORES]
-    fdirs = foundation_dirs(pr.get("changed_files", []))
-    maintainer_type = bool(fdirs) or bool(maintainer_rows)
+    # 行随归档清板解除派生。分类走 maintainer_
+    # classification 单点（derive 派生面共用）。
+    _cls = maintainer_classification(pr, board)
+    fdirs = _cls["foundation_dirs"]
+    maintainer_type = _cls["maintainer_type"]
     missing = []
     if board_unknown:
         missing.append(
@@ -178,11 +276,7 @@ def merge_board_gate(pr, board, merger=None, registrations=None,
             maintainers = sorted(set(reg),
                                  key=_member_sort_key)
         else:
-            maintainers = sorted(
-                {r.get("owner") for r in maintainer_rows
-                 if re.fullmatch(r"bai\d+",
-                                 r.get("owner") or "")},
-                key=_member_sort_key)
+            maintainers = _cls["maintainers"]
         if fdirs is None:
             missing.append(
                 "改动文件清单未取全，foundation 维护人型与否"
