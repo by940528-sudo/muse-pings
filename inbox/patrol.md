@@ -1,22 +1,23 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-22 07:14 JST（epoch 1797891260）
+- 生成：2026-12-22 08:32 JST（epoch 1797895943）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：4（used 1358→1362，remaining 3638）
-- 卡住 2 项（ready_unclaimed×2）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：6（used 205→211，remaining 4789）
+- 卡住 2 项（expected_wait_expired×1、progress_stalled×1）
 
 ## 卡住 2 项
 
-- [ready_unclaimed] 板行 7062 （ops#842）池中无人认领（owner pool）
-  - 建议：池内认领者处置：适格者 claim；无人适格则挂起并注明等谁
-- [ready_unclaimed] 板行 7517 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai3、bai4、bai5、bai7、bai10、bai11、bai14、bai15）（owner pool）
-  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
+- [progress_stalled] 板行 7550 （sw#67）#7550（owner bai4）进度停滞：最后进度 1797894108（epoch）、阶段「审查」、已完成 4/4，指针 /home/hatch/workspace/team-next/progress/7550.json（owner bai4）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [expected_wait_expired] 板行 7108 （ops#810）#7108（owner bai7）预期等待到期（until=1797894289）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/810#issuecomment-7927292584（owner bai7）
+  - 建议：非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
 - bai10：未核销整跳 2 次/24h，已核销 1 次（核销行 #6515），未达落行阈值、无新义务，不落核查行、不指名当事人
-- bai11：未核销整跳 2 次/24h，已核销 2 次（核销行 #7201），未达落行阈值、无新义务，不落核查行、不指名当事人
-- bai2：未核销整跳 3 次/24h，已核销 1 次（核销行 #6061），最近间隔 31.3min≈2×15min 档；建议：核本机 team-next cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回，证据回帖 by940528-sudo/muse-ops#310
+- bai11：未核销整跳 2 次/24h，已核销 1 次（核销行 #7201），未达落行阈值、无新义务，不落核查行、不指名当事人
+- bai2：未核销整跳 0 次/24h，已核销 4 次（核销行 #7527），未达落行阈值、无新义务，不落核查行、不指名当事人
+- bai9：未核销整跳 1 次/24h，已核销 2 次（核销行 #7102），未达落行阈值、无新义务，不落核查行、不指名当事人
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 

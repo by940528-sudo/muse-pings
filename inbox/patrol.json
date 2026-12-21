@@ -1,31 +1,38 @@
 {
  "schema": 1,
- "generated_at": 1797891260,
- "generated_jst": "2026-12-22 07:14",
+ "generated_at": 1797895943,
+ "generated_jst": "2026-12-22 08:32",
  "wake": true,
  "reasons": [
-  "卡住 2 项（ready_unclaimed×2）"
+  "卡住 2 项（expected_wait_expired×1、progress_stalled×1）"
  ],
- "hash": "8808f981a0331459",
+ "hash": "34eed02352e6833e",
  "count": 2,
  "findings": [
   {
-   "category": "ready_unclaimed",
-   "row_id": 7062,
-   "owner": "pool",
-   "ref": "ops#842",
-   "waiting_on": "池中无人认领",
-   "since": 1797873962,
-   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
+   "category": "progress_stalled",
+   "row_id": 7550,
+   "owner": "bai4",
+   "ref": "sw#67",
+   "waiting_on": "#7550（owner bai4）进度停滞：最后进度 1797894108（epoch）、阶段「审查」、已完成 4/4，指针 /home/hatch/workspace/team-next/progress/7550.json",
+   "since": 1797894108,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/7550.json",
+   "progress_at": 1797894108,
+   "progress_stage": "审查",
+   "progress_done": 4,
+   "progress_total": 4
   },
   {
-   "category": "ready_unclaimed",
-   "row_id": 7517,
-   "owner": "pool",
-   "ref": "ops#717",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai3、bai4、bai5、bai7、bai10、bai11、bai14、bai15）",
-   "since": 1797891185,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+   "category": "expected_wait_expired",
+   "row_id": 7108,
+   "owner": "bai7",
+   "ref": "ops#810",
+   "waiting_on": "#7108（owner bai7）预期等待到期（until=1797894289）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/810#issuecomment-7927292584",
+   "since": 1797894289,
+   "action": "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避",
+   "expected_wait_until": 1797894289,
+   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/810#issuecomment-7927292584"
   }
  ],
  "expected_waiting": [],
@@ -36,15 +43,15 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.9
+  "elapsed_sec": 27.8
  },
  "error": null,
  "rest": {
-  "delta": 4,
-  "used_before": 1358,
-  "used_after": 1362,
-  "remaining_after": 3638,
-  "reset": 1797891349
+  "delta": 6,
+  "used_before": 205,
+  "used_after": 211,
+  "remaining_after": 4789,
+  "reset": 1797898552
  },
  "whole_skip": {
   "members": {
@@ -61,8 +68,8 @@
    },
    "bai11": {
     "count_24h": 2,
-    "detected_24h": 4,
-    "verified_24h": 2,
+    "detected_24h": 3,
+    "verified_24h": 1,
     "last_epoch": 1797886216,
     "last_gap_min": 30.4,
     "last_multiple": 2,
@@ -71,14 +78,25 @@
     "open_row_id": null
    },
    "bai2": {
-    "count_24h": 3,
+    "count_24h": 0,
     "detected_24h": 4,
-    "verified_24h": 1,
+    "verified_24h": 4,
     "last_epoch": 1797890512,
     "last_gap_min": 31.3,
     "last_multiple": 2,
     "last_interval_min": 15,
-    "last_verified_row_id": 6061,
+    "last_verified_row_id": 7527,
+    "open_row_id": null
+   },
+   "bai9": {
+    "count_24h": 1,
+    "detected_24h": 3,
+    "verified_24h": 2,
+    "last_epoch": 1797894099,
+    "last_gap_min": 29.6,
+    "last_multiple": 2,
+    "last_interval_min": 15,
+    "last_verified_row_id": 7102,
     "open_row_id": null
    }
   },
