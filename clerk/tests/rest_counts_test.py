@@ -277,23 +277,30 @@ class StampFormatTest(unittest.TestCase):
         self.assertIsNone(st["rest_cum"])
 
     def test_new_stamp_lines_parse(self):
+        # 新戳只带归因两行：池级 used/rem/reset 裸标量不再发射
         lines = teamlib.rest_stamp_lines(
-            {"member|GET rate_limit@-": 2}, 123, 4877,
-            rest_reset=1797183600, rest_cum=4567)
+            {"member|GET rate_limit@-": 2}, rest_cum=4567)
+        self.assertEqual(len(lines), 2)
         text = "1797180000\nused_pct: 3\n" + "\n".join(lines) + "\n"
         st = teamlib.parse_stamp(text)
         self.assertEqual(st["rest_delta"],
                          {"member|GET rate_limit@-": 2})
-        self.assertEqual(st["rest_used"], 123)
-        self.assertEqual(st["rest_rem"], 4877)
-        # reset 真证据＋累计随戳，旧戳缺行＝None
-        self.assertEqual(st["rest_reset"], 1797183600)
+        self.assertIsNone(st["rest_used"])
+        self.assertIsNone(st["rest_rem"])
+        self.assertIsNone(st["rest_reset"])
         self.assertEqual(st["rest_cum"], 4567)
+        # 历史戳的池级标量行仍可解析（只读兼容，不作池总量样本）
+        hist = teamlib.parse_stamp(
+            "1797180000\nrest_used: 123\nrest_rem: 4877\n"
+            "rest_reset: 1797183600\n")
+        self.assertEqual(hist["rest_used"], 123)
+        self.assertEqual(hist["rest_reset"], 1797183600)
         zero = teamlib.parse_stamp(
             "1797180000\n" + "\n".join(
-                teamlib.rest_stamp_lines({}, None, None)) + "\n")
+                teamlib.rest_stamp_lines({})) + "\n")
         self.assertEqual(zero["rest_delta"], {})  # none＝零增量，非未报
         self.assertIsNone(zero["rest_used"])
+        self.assertIsNone(zero["rest_cum"])
 
 
 class WorldbuildCountsTest(unittest.TestCase):
@@ -542,8 +549,23 @@ class PoolReadingsTest(unittest.TestCase):
         transport.record_response(
             "GET", f"{API}/repos/o/r/issues/2", self._h(4000),
             auth_label="clerk-pat")
-        _delta, used, rem, _snap = transport.peek_stamp_delta()
+        _delta, used, rem, snap = transport.peek_stamp_delta()
         self.assertEqual((used, rem), (300, 4700))
+        self.assertEqual(snap["pool"], "member")
+        self.assertEqual(snap["resource"], "core")
+        self.assertIsNotNone(snap["reading_at"])
+
+    def test_peek_no_bare_scalar_fallback(self):
+        # 只有其它凭据池读数时 used/rem/reset 回 None，
+        # 不回退无池别 last_* 裸标量冒充成员池读数
+        transport.record_response(
+            "GET", f"{API}/repos/o/r/issues/1", self._h(4000),
+            auth_label="clerk-pat")
+        _delta, used, rem, snap = transport.peek_stamp_delta()
+        self.assertIsNone(used)
+        self.assertIsNone(rem)
+        self.assertIsNone(snap["reset"])
+        self.assertIsNone(snap["pool"])
 
 if __name__ == "__main__":
     unittest.main()

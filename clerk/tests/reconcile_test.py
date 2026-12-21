@@ -853,5 +853,46 @@ class SeriesTest(unittest.TestCase):
             [0, 3600, 4200])
 
 
+class AuthoritativePoolTest(unittest.TestCase):
+    """单一权威观测流：单池/单 resource/单 source 才产池总量。"""
+
+    def _readings(self, **kw):
+        base = {"pool": "member", "resource": "core",
+                "source": "collector", "reset": 7200}
+        rows = []
+        for at, used in ((0, 0), (900, 100), (1800, 200),
+                         (2700, 300), (3600, 400)):
+            rows.append(dict(base, at=at, used=used, **kw))
+        return rows
+
+    def test_single_observer_series(self):
+        out = reconcile.authoritative_pool_series(
+            self._readings(), [], 0, 3600)
+        self.assertEqual(out["observer"]["source"], "collector")
+        self.assertEqual(out["observer"]["pool"], "member")
+        self.assertEqual(out["observer"]["readings"], 5)
+        self.assertAlmostEqual(out["totals"]["pool_total"], 400.0)
+
+    def test_mixed_pool_rejected(self):
+        rows = self._readings()
+        rows[2] = dict(rows[2], pool="clerk-pat")
+        with self.assertRaises(ValueError):
+            reconcile.authoritative_pool_series(rows, [], 0, 3600)
+
+    def test_mixed_source_rejected(self):
+        rows = self._readings()
+        rows[3] = dict(rows[3], source="bai3-stamp")
+        with self.assertRaises(ValueError):
+            reconcile.authoritative_pool_series(rows, [], 0, 3600)
+
+    def test_missing_source_and_empty_rejected(self):
+        rows = self._readings()
+        del rows[0]["source"]
+        with self.assertRaises(ValueError):
+            reconcile.authoritative_pool_series(rows, [], 0, 3600)
+        with self.assertRaises(ValueError):
+            reconcile.authoritative_pool_series([], [], 0, 3600)
+
+
 if __name__ == "__main__":
     unittest.main()
