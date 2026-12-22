@@ -705,14 +705,16 @@ MERGE_AUDIT_EPOCH = 1797344640
 # 形态是 `Agent: baiN`＋`审查者：pool`＋`代次：板行 N gen=G`——作者识别以 Agent 行为准、审查者 pool 是池审占位（实际 approver
 # 由 verdict 链逐头核对，pool 占位本身不充当 approver）。parser须认模板形态：字段值捕获止于中文标点/括号（「审查者：pool，池中
 # 认领」不得把整句吞成审查者，实证），执行人缺失时以 Agent 行回退、代次认 `gen=G` 写法；旧单行 形态（代次/执行人/审查者/验收人以｜分隔）继续认。
-_MACHINE_TOKEN = r"([^\s｜|，。；、：:（）()【】\[\]<>《》]+)"
+# 板行 8530 裁定（实施行 8532）：全角／与｜/分行等价为字段分隔，覆盖存量／形文书（模板提示改规范｜形，见 derive.verdict_chain）——
+# 「审查者：pool／代次：…」的审查者止于／，不得吞成「pool／代次」判无效（tssl#102 两轮差し戻し实证）。
+_MACHINE_TOKEN = r"([^\s｜|／，。；、：:（）()【】\[\]<>《》]+)"
 MACHINE_RE = {
     "gen": re.compile(r"代次\s*[:：]\s*(?:板行\s*\d+\s*gen\s*=\s*)?(?<!\d)(\d+)"),
     "author": re.compile(r"执行人\s*[:：]\s*" + _MACHINE_TOKEN),
     "reviewer": re.compile(r"审查者\s*[:：]\s*" + _MACHINE_TOKEN),
     "acceptor": re.compile(r"验收人\s*[:：]\s*" + _MACHINE_TOKEN),
     "tier": re.compile(r"档位\s*[:：]\s*(小|中|大)"),
-    "issue_no": re.compile(r"(?:^|[｜|])\s*单\s*[:：]\s*#?(\d+)"),  # 锚定字段首，「清单：」子串不认（B4）
+    "issue_no": re.compile(r"(?:^|[｜|／])\s*单\s*[:：]\s*#?(\d+)"),  # 锚定字段首，「清单：」子串不认（B4）
     "is_last": re.compile(r"末件\s*[:：]\s*(是|否)"),
 }
 

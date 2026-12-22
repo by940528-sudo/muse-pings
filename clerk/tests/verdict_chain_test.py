@@ -137,6 +137,8 @@ class ChainTest(unittest.TestCase):
         self.assertFalse(chain["ok"])
         self.assertTrue(any("缺有效机读行" in m
                             and "审查者：pool" in m
+                            # 板行 8532：模板提示用规范｜形，不再写／形
+                            and "Agent: baiN｜审查者：pool｜代次" in m
                             and "/verdict approve" in m
                             and "team merge" in m
                             for m in chain["missing"]))

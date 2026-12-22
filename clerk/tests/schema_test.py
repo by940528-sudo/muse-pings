@@ -181,6 +181,28 @@ class RefAndIdentityTest(unittest.TestCase):
         m = schema.MACHINE_RE["reviewer"].search("审查者：pool，待认领")
         self.assertEqual(m.group(1), "pool")
 
+    def test_machine_line_separator_forms(self):
+        # 板行 8530 裁定/8532 实施：全角／与｜/分行等价为
+        # 字段分隔，三形态均 valid 且 reviewer=pool（存量
+        # ／形文书不再把审查者吞成「pool／代次」判无效）。
+        for body in (
+                "Agent: bai13／审查者：pool／代次：板行 8532 gen=2",
+                "Agent: bai13｜审查者：pool｜代次：板行 8532 gen=2",
+                "Agent: bai13\n审查者：pool\n代次：板行 8532 gen=2"):
+            ml = schema.parse_machine_line(body)
+            self.assertTrue(ml["valid"], body)
+            self.assertEqual(ml["reviewer"], "pool", body)
+            self.assertEqual(ml["author"], "bai13", body)
+            self.assertEqual(ml["gen"], "2", body)
+        # ／分隔对执行人/验收人/单字段同等生效，不只审查者。
+        ml = schema.parse_machine_line(
+            "执行人：bai13／审查者：pool／验收人：bai8／单：#8532")
+        self.assertTrue(ml["valid"])
+        self.assertEqual(
+            (ml["author"], ml["reviewer"], ml["acceptor"],
+             ml["issue_no"]),
+            ("bai13", "pool", "bai8", "8532"))
+
 class FreshnessTest(unittest.TestCase):
     def test_same_snapshot判定(self):
         fr = schema.freshness(1000, "world", 1100, schema.WORLD_FRESH_SEC)
