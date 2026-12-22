@@ -1,24 +1,26 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-22 09:04 JST（epoch 1797897899）
+- 生成：2026-12-22 11:25 JST（epoch 1797906340）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 669→669，remaining 4331）
-- 卡住 3 项（board_gh_conflict×1、ready_unclaimed×2）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：7（used 160→167，remaining 4833）
+- 卡住 4 项（blocker_idle×3、ready_unclaimed×1）
 
-## 卡住 3 项
+## 卡住 4 项
 
-- [ready_unclaimed] 板行 7582 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai2、bai3、bai4、bai5、bai6、bai8、bai10、bai11、bai12、bai13、bai14、bai15）（owner pool）
-  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
-- [ready_unclaimed] 板行 7589 （ops#717）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai2、bai3、bai4、bai5、bai6、bai7、bai8、bai9、bai10、bai11、bai12、bai13、bai14、bai15）（owner pool）
-  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
-- [board_gh_conflict] 板行 7550 （sw#67）sw#67 已合入但行 #7550 未 done（owner bai4）
-  - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示
+- [blocker_idle] 板行 7068 #7068（owner bai7）等 #7108（owner bai7，doing）已 485 分钟，#7108 自 updated 起静默 99 分钟；下游共 4 行受影响（#6564、#6715、#7068、#7135）（owner bai7）
+  - 建议：催 bai7 推进或收口 #7108（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
+- [blocker_idle] 板行 7080 #7080（owner pool）等 #7079（owner bai9，doing）已 536 分钟，#7079 自 updated 起静默 109 分钟（owner bai9）
+  - 建议：催 bai9 推进或收口 #7079（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
+- [blocker_idle] 板行 7135 #7135（owner bai7）等 #7108（owner bai7，doing）已 509 分钟，#7108 自 updated 起静默 99 分钟；下游共 4 行受影响（#6564、#6715、#7068、#7135）（owner bai7）
+  - 建议：催 bai7 推进或收口 #7108（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
+- [ready_unclaimed] 板行 7501 （ops#837）池中无人认领（owner pool）
+  - 建议：池内认领者处置：适格者 claim；无人适格则挂起并注明等谁
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
 - bai10：未核销整跳 2 次/24h，已核销 1 次（核销行 #6515），未达落行阈值、无新义务，不落核查行、不指名当事人
-- bai11：未核销整跳 3 次/24h，已核销 1 次（核销行 #7201），最近间隔 30.9min≈2×15min 档；建议：核本机 team-next cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回，证据回帖 by940528-sudo/muse-ops#310
-- bai2：未核销整跳 0 次/24h，已核销 4 次（核销行 #7527），未达落行阈值、无新义务，不落核查行、不指名当事人
+- bai11：未核销整跳 0 次/24h，已核销 4 次（核销行 #7592），未达落行阈值、无新义务，不落核查行、不指名当事人
+- bai2：未核销整跳 0 次/24h，已核销 3 次（核销行 #7527），未达落行阈值、无新义务，不落核查行、不指名当事人
 - bai9：未核销整跳 1 次/24h，已核销 2 次（核销行 #7102），未达落行阈值、无新义务，不落核查行、不指名当事人
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
