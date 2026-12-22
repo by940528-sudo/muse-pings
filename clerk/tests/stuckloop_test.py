@@ -387,6 +387,25 @@ class AttributionLoopTest(unittest.TestCase):
                                       now=T)
         self.assertEqual(meta["gap_category"], "missing_state")
 
+    def test_note_next_wait_guard(self):
+        # 等待声明散文 next 无机读依赖表达须拒并指路三选一；
+        # 带 blocked_by/预期等待双件/普通可行动 next 放行。
+        msg = stuckloop.note_next_wait_guard(
+            "已在待问，等对方确认；巡扫按年龄抓取，不设到期",
+            [], {}, None)
+        self.assertIn("--wait-until", msg)
+        self.assertIn("blocked_by", msg)
+        self.assertIsNone(stuckloop.note_next_wait_guard(
+            "等对方确认", [7], {}, None))
+        self.assertIsNone(stuckloop.note_next_wait_guard(
+            "等对方确认", [], {}, "1798000000"))
+        self.assertIsNone(stuckloop.note_next_wait_guard(
+            "等对方确认", [],
+            {"expected_wait_until": "1798000000",
+             "expected_wait_evidence": "https://e.com/x"}, None))
+        self.assertIsNone(stuckloop.note_next_wait_guard(
+            "现在转达五件并回帖", [], {}, None))
+
     def test_duty_text_close_conditions(self):
         duty = stuckloop.ATTRIBUTION_DUTY
         self.assertIn("不是归因终点", duty)

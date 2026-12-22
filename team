@@ -3445,6 +3445,11 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_
         if conflict:
             raise BusinessError(
                 f"#{tid} 由你另一会话持有（holder={conflict}），不写 note")
+        _wg = stuckloop.note_next_wait_guard(
+            next_step, r.get("blocked_by"),
+            teamlib.parse_meta(r.get("meta") or ""), wait_until)
+        if _wg:
+            raise BusinessError(_wg)
         if branch is not None:
             r["branch"] = teamlib.clean_field(branch)
         if next_step is not None:
