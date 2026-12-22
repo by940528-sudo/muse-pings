@@ -79,7 +79,7 @@ def check_windows(
     # k*3600s apart for some integer k >= 1; k >= 2 is whole
     # missing windows, which stay absent rather than being
     # fabricated (DESIGN.md 2). GitHub core is at least two
-    # counters with offset reset windows (ops#895), so grids
+    # counters with offset reset windows, so grids
     # interleave: for each window the next reset at least one
     # window later must sit a whole number of windows away, while
     # a nearer reset is the other counter's grid, not a short
@@ -124,7 +124,7 @@ def check_windows(
                 ))
             # Segment-reset stamps are clamped to their segment
             # window, which can sit a second or two off the
-            # reading window of the same counter (ops#895).
+            # reading window of the same counter.
             if not (w.start - window_tolerance <= s.ts
                     < w.reset_at + window_tolerance):
                 violations.append(Violation(

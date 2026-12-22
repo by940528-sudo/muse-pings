@@ -59,7 +59,7 @@ class MainInvariants(unittest.TestCase):
         self.assertIn("window_length", codes(ws))
 
     def test_interleaved_counter_grids_pass(self):
-        # ops#895: two core counters with offset reset windows
+        # Two core counters with offset reset windows
         # interleave; each grid is 3600s, neither is a short window.
         ws = [good_window(RESET), good_window(RESET + 935),
               good_window(RESET + 3600),

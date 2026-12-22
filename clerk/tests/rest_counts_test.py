@@ -468,7 +468,7 @@ class RequestTimePoolBindingTest(unittest.TestCase):
 
 
 class SingleBucketDocTest(unittest.TestCase):
-    """机器文档 readings 双计数器契约（ops#895）：同一凭据的
+    """机器文档 readings 双计数器契约：同一凭据的
     core 响应头按端点族分两套重置时刻，两计数器各一条直读
     读数入档（/rate_limit 一条、issues 探针一条），探针失败
     发空、不回退包络。"""

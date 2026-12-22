@@ -379,7 +379,7 @@ class Collector:
                 counter_b_probe=None):
         """Run one round. fetcher(auth_spec) -> (status, payload).
         counter_b_probe(auth_spec) -> reading dict or None reads the
-        second core counter /rate_limit does not report (ops#895);
+        second core counter /rate_limit does not report;
         its reading joins the same append-only stream and forms its
         own offset-reset windows.
 
@@ -510,7 +510,7 @@ def default_fetcher(auth_spec):
 
 
 def default_counter_b_probe(auth_spec):
-    """Second-counter reading via transport probe (ops#895)."""
+    """Second-counter reading via transport probe."""
     from gh.transport import probe_counter_b_reading
 
     label = "clerk-pat" if auth_spec == "env:CLERK_GH_TOKEN" \

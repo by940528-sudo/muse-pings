@@ -55,7 +55,7 @@ def good_stamps(pool="members", reset_at=RESET):
 
 class Aggregation(unittest.TestCase):
     def test_dual_counter_stamps_join_own_window(self):
-        # ops#895: B-counter stamps flushed inside the A window
+        # B-counter stamps flushed inside the A window
         # must not land in it; each counter's attribution is
         # judged against its own total.
         readings = [reading(-60, 590, "clerk", RESET),

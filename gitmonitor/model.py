@@ -71,7 +71,7 @@ class AttributionStamp:
     event_id: str = ""  # inbox event id; collector dedupes on it
     credential_label: str = ""  # bucket label the pool was bound from
     # Reset epoch of the counter window the call actually hit
-    # (segment key reset, ops#895): GitHub core is at least two
+    # (segment key reset): GitHub core is at least two
     # counters with offset reset windows and /rate_limit reports
     # only one, so a stamp joins the window of its own counter,
     # never the flush-time window of the other counter. 0 = legacy

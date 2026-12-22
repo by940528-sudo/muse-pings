@@ -147,7 +147,7 @@ def ingest_clerk_doc(store, state, doc, *, cutover_epoch=0,
     """rest-clerk.json new schema: gm cumulative segments diffed
     against state; returns (result, [clerk_reading, ...]) with the
     /rate_limit counter reading and, when present, the second
-    counter's reading (clerk_reading_b, ops#895)."""
+    counter's reading (clerk_reading_b)."""
     result = {"stamps": 0, "quarantined": 0, "errors": [],
               "duplicate": False, "gap": 0}
     gm = (doc or {}).get("gm") or {}

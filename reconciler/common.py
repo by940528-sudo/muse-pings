@@ -198,7 +198,7 @@ def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
             probe = transport.probe_core_reading(
                 "clerk-pat", "clerk", auth="env:CLERK_GH_TOKEN",
                 auth_label="clerk-pat")
-            # 第二计数器读数（ops#895）：/rate_limit 只报一个
+            # 第二计数器读数：/rate_limit 只报一个
             # 计数器，另一计数器的总量靠 issues 探针响应头。
             probe_b = transport.probe_counter_b_reading(
                 "clerk-pat", "clerk", auth="env:CLERK_GH_TOKEN",

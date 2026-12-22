@@ -94,7 +94,7 @@ def build_windows(readings, stamps, cutover_epoch=0):
                 f"stamp for unregistered/reserved pool {s.pool!r}"))
             continue
         # A stamp with a segment reset joins the window of the
-        # counter it actually hit (ops#895): GitHub core is at
+        # counter it actually hit: GitHub core is at
         # least two counters with offset reset windows, and
         # assigning by flush ts mixes the second counter's calls
         # into the /rate_limit counter's window, where attribution

@@ -473,7 +473,7 @@ def probe_core_reading(pool, source, auth=None, auth_label=None):
         return None
 
 
-# 第二计数器探针端点（ops#895）：GitHub core 至少两个偏移重置窗
+# 第二计数器探针端点：GitHub core 至少两个偏移重置窗
 # 的计数器，/rate_limit 只报其一；issues 列表实测恒走另一计数器
 # （reset 偏移约 935 秒、used 独立推进），其响应头即第二计数器
 # 的权威读数。探针本身是一次真实 counted 调用，照常入账本。
@@ -485,7 +485,7 @@ def probe_counter_b_reading(pool, source, auth=None,
                             auth_label=None):
     """以指定凭据探第二计数器一次，取响应头 used/reset 单条读数；
     失败回 None。channel=counter_b，与 /rate_limit 读数同为权威
-    总量来源、各自成窗（ops#895）。"""
+    总量来源、各自成窗。"""
     try:
         status, headers, _payload = request_raw(
             "GET", COUNTER_B_PROBE_PATH, auth=auth,

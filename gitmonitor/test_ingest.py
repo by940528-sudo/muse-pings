@@ -210,7 +210,7 @@ class IngestTest(unittest.TestCase):
         self.assertEqual(r2["stamps"], 0)
 
     def test_clerk_doc_dual_counter(self):
-        # ops#895: segment reset rides on the stamp and the second
+        # Segment reset rides on the stamp and the second
         # counter's reading returns alongside the /rate_limit one.
         doc = {"generated_at": RESET - 100,
                "gm": {"actor": "clerk", "cum": 9, "segments": {

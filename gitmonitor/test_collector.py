@@ -172,7 +172,7 @@ class CollectTest(unittest.TestCase):
                 "org": "surrogate:custom.github-tssl"})
 
     def test_counter_b_probe_adds_second_counter_reading(self):
-        # ops#895: the counter /rate_limit does not report gets its
+        # The counter /rate_limit does not report gets its
         # own reading and offset-reset window per pool.
         def probe(auth):
             return {"used": 77, "remaining": 4923,
