@@ -138,5 +138,50 @@ class Rebuild(unittest.TestCase):
         self.assertEqual(state["future_key"], {"keep": True})
 
 
+class SymlinkAndInstall(unittest.TestCase):
+    """Review minors: symlink into volatile zone, install target
+    validation, no silent overwrite."""
+
+    def setUp(self):
+        # Home fixture must not sit under a volatile prefix
+        # (/tmp), or validation rightly refuses everything in it.
+        repo_root = os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__)))
+        self.tmp = tempfile.TemporaryDirectory(dir=repo_root)
+        self.home = os.path.join(self.tmp.name, "home")
+        os.makedirs(self.home)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_symlink_into_volatile_zone_refused(self):
+        link = os.path.join(self.home, "data")
+        os.symlink("/var/lib", link)
+        with self.assertRaises(ValueError):
+            validate_config({"data_dir": "~/data/gitmonitor"},
+                            home=self.home)
+
+    def test_install_write_target_and_overwrite(self):
+        from .deploy.install import main
+        target = os.path.join(self.home, ".config", "gitmonitor",
+                              "config.json")
+        self.assertEqual(
+            main(["--write", target], home=self.home), 0)
+        self.assertTrue(os.path.exists(target))
+        # Existing config: refused without --force, kept intact.
+        with open(target, encoding="utf-8") as f:
+            before = f.read()
+        self.assertEqual(
+            main(["--write", target], home=self.home), 1)
+        with open(target, encoding="utf-8") as f:
+            self.assertEqual(f.read(), before)
+        self.assertEqual(
+            main(["--write", target, "--force"], home=self.home), 0)
+        # Target itself in a volatile zone: refused.
+        self.assertEqual(
+            main(["--write", "/var/lib/gitmonitor/config.json"],
+                 home=self.home), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

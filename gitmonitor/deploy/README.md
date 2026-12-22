@@ -20,6 +20,10 @@ and collection wedged with no recovery path.)
    ~/.config/gitmonitor/config.json --cutover-epoch <epoch>`
    Re-check any hand-edited config with `--check <config>`;
    a volatile data_dir/out_path/clone is refused, not installed.
+   `--write` also refuses a volatile/outside-home target path
+   and refuses to overwrite an existing config without
+   `--force`. Symlinks are resolved before validation, so a
+   home-directory symlink into /var does not bypass the check.
 3. Members reading uses surrogate:custom.github (existing
    connector surface). Clerk starts in transport mode
    (clerk_reading_source=transport, reading rides
@@ -55,11 +59,37 @@ is broken. The timer is an independent execution surface.
   faults behind the 04:25 wake) is deleted.
 - The guard writes guard-heartbeat.json every run and, on wake,
   guard-wake.json in data_dir. The hook side only watches unit
-  liveness, runs `python3 -m gitmonitor.guard --check-heartbeat`
-  (same per-set cooldown; a stale/missing heartbeat is itself a
-  waking fault), and turns guard-wake.json into an agent wake.
-  Each side watches the other; neither is the only witness of
-  its own health.
+  liveness, runs `python3 -m gitmonitor.guard --check-heartbeat
+  --config ~/.config/gitmonitor/config.json` (same per-set
+  cooldown; a stale/missing heartbeat is itself a waking fault),
+  and consumes guard-wake.json into an agent wake (protocol
+  below). Each side watches the other; neither is the only
+  witness of its own health. Guard runs with --config validate
+  the config like install/collection: a volatile data_dir is
+  refused (exit 1), never written to.
+- Wake-file protocol (one guard-wake.json shared by timer and
+  hook writers; both sides must implement exactly this):
+  each wake is an entry {wake_id, source, at, faults, reason,
+  detail} in the file's `wakes` list, source `payload` (timer)
+  or `heartbeat` (hook); top-level `faults`/`at` are the union /
+  latest over entries. A new wake replaces only its own
+  source's entry and preserves the other source's unconsumed
+  entry (flock-serialized), so payload and heartbeat wakes never
+  swallow each other. A healthy cycle clears its own source's
+  entry, deleting the file when none remain -- no stale wake
+  residue. A cooldown cycle touches nothing: an unconsumed wake
+  stays readable and a consumed one is not recreated, so the
+  same fault set cannot re-wake inside its 45-minute cooldown.
+  The hook consumes ONLY via `python3 -m gitmonitor.guard
+  --consume-wake --config ~/.config/gitmonitor/config.json`
+  (exit 3 + JSON `{"wakes": [...]}` when wakes were pending,
+  exit 0 when none): consumption atomically renames the file
+  aside before reading, so a wake written afterwards lands in a
+  fresh file and is never deleted unseen. The hook dedupes
+  delivered `wake_id`s (source:at:fault-set) before waking the
+  agent, which makes any re-merged already-delivered entry
+  harmless. Deleting/renaming guard-wake.json by hand is not
+  part of the protocol.
 - Payload age is never a sentinel: missing/unparseable/future
   generated_at are named faults with age_min=null (the old guard
   misjudged a fresh payload as age_min=-1 and force-ran a round).
@@ -70,10 +100,18 @@ If ingest-state.json is missing/corrupt, readings are gone while
 stamps survive, or stamps sit outside every known window, the
 next collection round rebuilds before ingest: readings from the
 world-branch mirror metrics/gitmonitor.json (marked
-run_id=rebuild:mirror), ingest cursors from the stamps branch /
-rest-clerk doc (max-only, never rewinding dedupe), and stamps
-still window-less after rebuild move to quarantine.jsonl with
-reason orphan_stamp_rebuild (preserved, disclosed).
+run_id=rebuild:mirror), and stamps still window-less after
+rebuild move to quarantine.jsonl with reason
+orphan_stamp_rebuild (preserved, disclosed). When the ingest
+state itself was lost but local attribution stamps survive,
+ingest cursors are pre-seeded BEFORE ingest from the stamps
+branch latest gm_cum / rest-clerk segments (max-only, per actor
+with surviving stamps; clerk only when clerk stamps survive),
+so surviving counts are never re-expanded into an over-total
+publish-gate wedge; when stamps are lost too, no pre-seed
+happens and ingest fully re-expands to rebuild attribution.
+The round result's `rebuild.cursors_preseeded` says which path
+ran.
 stamp_outside_window is a rebuild trigger, never a permanent
 block. The round result carries a `rebuild` field and an error
 line naming the loss reasons and counts.

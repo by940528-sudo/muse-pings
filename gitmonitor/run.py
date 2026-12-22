@@ -123,6 +123,19 @@ def run_round(cfg, now=None):
                       f"{appended} readings from mirror, "
                       f"{orphans} orphan stamps quarantined")
     state = load_state(cfg["data_dir"])
+    # Fetch writer-published stamps/doc first, ingest second: when
+    # the ingest state was lost but local attribution stamps
+    # survive, cursors must be pre-seeded from the writers' latest
+    # values BEFORE ingest, or an empty cursor re-expands counts
+    # already in the surviving stamps (newer-epoch stamp, event_id
+    # differs, dedupe misses) and the publish gate wedges
+    # permanently on over-total -- the same permanent block
+    # ops#864 item 4 forbids, via a different gate. Pre-seeding is
+    # per actor: only actors with surviving local stamps (and the
+    # clerk only when clerk stamps survive) are pre-seeded, so an
+    # actor whose stamps are gone still gets a full re-expand to
+    # rebuild attribution. Stamps wholly lost: no pre-seed at all.
+    member_stamps = []
     listing = _git(clone, "ls-tree", "--name-only", "origin/stamps",
                    "stamps/")
     for name in listing.stdout.splitlines():
@@ -131,39 +144,52 @@ def run_round(cfg, now=None):
         actor = os.path.basename(name)[:-4]
         stamp = _parse_stamp(_show(clone, f"origin/stamps:{name}"))
         if stamp:
-            r = ingest_member_stamp(
-                store, state, actor=actor, epoch=stamp["epoch"],
-                gm_cum=stamp["gm_cum"],
-                gm_segments=stamp["gm_segments"],
-                cutover_epoch=cutover)
-            errors += r["errors"]
-    clerk_reading = None
+            member_stamps.append((actor, stamp))
     doc_text = _show(clone, "origin/main:metrics/rest-clerk.json")
+    clerk_doc = None
     if doc_text:
         try:
-            r, clerk_reading = ingest_clerk_doc(
-                store, state, json.loads(doc_text),
-                cutover_epoch=cutover)
-            errors += r["errors"]
+            clerk_doc = json.loads(doc_text)
         except ValueError as e:
             errors.append(f"rest-clerk parse: {e}")
     if rebuild_info is not None:
-        # Cursors re-derived from writer-published values (stamps
-        # branch latest gm_cum per actor was ingested above;
-        # clerk segments from rest-clerk doc). Max-only: dedupe
-        # never rewinds. Note member stamps ingested this round
-        # against an empty cursor may re-expand counts already in
-        # the mirror windows; the publish gate still refuses any
-        # over-total, and the guard wakes on the stale payload --
-        # disclosed here rather than silently trusted.
-        clerk_doc = None
-        if doc_text:
-            try:
-                clerk_doc = json.loads(doc_text)
-            except ValueError:
-                pass
-        state = rebuild_ingest_state(clerk_doc=clerk_doc,
-                                     existing=state)
+        cursor_lost = any(r in loss for r in
+                          ("ingest_state_missing",
+                           "ingest_state_corrupt"))
+        surviving = {s.actor for s in store.load_stamps()}
+        preseed_members = [(actor, stamp["gm_cum"])
+                           for actor, stamp in member_stamps
+                           if actor in surviving]
+        preseed_clerk = clerk_doc if "clerk" in surviving else None
+        preseeded = bool(cursor_lost
+                         and (preseed_members or preseed_clerk))
+        rebuild_info["cursors_preseeded"] = preseeded
+        if preseeded:
+            reading_at = state.get("clerk_reading_at") or 0
+            state = rebuild_ingest_state(
+                member_stamps=preseed_members,
+                clerk_doc=preseed_clerk, existing=state)
+            # Segment cursors pre-seed; the clerk reading itself
+            # must still land this round (freshness), so its
+            # cursor is not advanced by the pre-seed.
+            state["clerk_reading_at"] = reading_at
+            errors.append(
+                "rebuild: ingest cursors pre-seeded before ingest "
+                f"for {sorted(a for a, _ in preseed_members)}"
+                + (" + clerk segments" if preseed_clerk else "")
+                + " (surviving stamps must not double-count)")
+    for actor, stamp in member_stamps:
+        r = ingest_member_stamp(
+            store, state, actor=actor, epoch=stamp["epoch"],
+            gm_cum=stamp["gm_cum"],
+            gm_segments=stamp["gm_segments"],
+            cutover_epoch=cutover)
+        errors += r["errors"]
+    clerk_reading = None
+    if clerk_doc is not None:
+        r, clerk_reading = ingest_clerk_doc(
+            store, state, clerk_doc, cutover_epoch=cutover)
+        errors += r["errors"]
     save_state(cfg["data_dir"], state)
     pools = ("members", "clerk") if source == "direct" else ("members",)
     collector = Collector(store, cutover_epoch=cutover)

@@ -28,11 +28,36 @@ Replaces the old team-quota-timer-guard hook logic that caused the
   5.1); here a negative age can only surface as payload_future,
   a named fault, never as a number a caller might compare wrong.
 
-CLI exit codes: 0 = healthy, 3 = wake requested (wake file written),
-2 = faults present but inside per-set cooldown (no wake).
+Wake-file protocol (guard-wake.json, one file shared by the timer
+side and the hook --check-heartbeat side):
+- Each wake is an entry {wake_id, source, at, faults, reason,
+  detail} in the file's "wakes" list; top-level faults/at are the
+  union/latest over entries. source is "payload" (timer) or
+  "heartbeat" (hook). A new wake replaces only its own source's
+  entry and preserves the other source's unconsumed entry, so the
+  two writers never swallow each other. All read-merge-write and
+  consume operations hold an flock on guard-wake.json.lock.
+- A healthy cycle clears its own source's entry (deleting the
+  file when no entry remains): a cleared fault leaves no stale
+  wake behind. A cooldown cycle touches nothing: an unconsumed
+  wake stays readable, and a consumed one is not recreated, so
+  the same fault set never re-wakes inside its cooldown.
+- The hook consumes with --consume-wake (or consume_wake()):
+  under the lock the file is atomically renamed aside and read,
+  so a wake written after the rename lands in a fresh file and
+  is not deleted unseen. The hook must dedupe delivered wake_ids
+  (source:at:fault-set) -- a writer that loaded the file just
+  before a consume can re-merge an already-delivered entry, and
+  dedupe by wake_id is what makes that harmless.
+
+CLI exit codes: 0 = healthy, 3 = wake requested (wake file written)
+or, with --consume-wake, a wake was consumed; 2 = faults present
+but inside per-set cooldown (no wake); 1 = config refused.
 """
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import json
 import os
 import sys
@@ -171,20 +196,118 @@ def _load_json(path, default):
         return default
 
 
+@contextlib.contextmanager
+def _wake_lock(wake_path):
+    """Serialize wake-file writers/consumer on one host (flock)."""
+    directory = os.path.dirname(os.path.abspath(wake_path))
+    os.makedirs(directory, exist_ok=True)
+    fd = os.open(wake_path + ".lock", os.O_CREAT | os.O_RDWR, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+
+
+def _wake_entries(wake_path):
+    """Unconsumed wake entries in the file; [] when absent/bad.
+
+    Tolerates the pre-protocol single-result shape (no "wakes"
+    list) by treating it as one payload entry, so an upgrade does
+    not drop a pending wake.
+    """
+    data = _load_json(wake_path, None)
+    if not isinstance(data, dict):
+        return []
+    wakes = data.get("wakes")
+    if isinstance(wakes, list):
+        return [w for w in wakes if isinstance(w, dict)]
+    if data.get("wake"):
+        return [{"wake_id": "payload:%s:%s" % (
+                    data.get("at"), fault_key(data.get("faults")
+                                               or [])),
+                 "source": "payload", "at": data.get("at"),
+                 "faults": data.get("faults") or [],
+                 "reason": data.get("reason"),
+                 "detail": data.get("detail") or {}}]
+    return []
+
+
+def _write_wake_file(wake_path, entries):
+    if not entries:
+        try:
+            os.unlink(wake_path)
+        except FileNotFoundError:
+            pass
+        return
+    faults = sorted({f for e in entries
+                     for f in (e.get("faults") or [])})
+    _atomic_write_json(wake_path, {
+        "at": max(int(e.get("at") or 0) for e in entries),
+        "faults": faults, "wake": True,
+        "reason": entries[-1].get("reason"),
+        "detail": entries[-1].get("detail") or {},
+        "wakes": entries})
+
+
+def _merge_wake(wake_path, entry):
+    """Insert/replace this source's entry, keep the other's."""
+    with _wake_lock(wake_path):
+        entries = [e for e in _wake_entries(wake_path)
+                   if e.get("source") != entry["source"]]
+        entries.append(entry)
+        _write_wake_file(wake_path, entries)
+
+
+def _clear_wake(wake_path, source):
+    """Healthy cycle: drop this source's entry only."""
+    with _wake_lock(wake_path):
+        entries = [e for e in _wake_entries(wake_path)
+                   if e.get("source") != source]
+        _write_wake_file(wake_path, entries)
+
+
+def consume_wake(wake_path):
+    """Hook side: atomically take the pending wakes, or [].
+
+    Renames the file aside under the lock before reading, so a
+    wake merged after the rename starts a fresh file instead of
+    being deleted unseen. Caller dedupes by wake_id.
+    """
+    with _wake_lock(wake_path):
+        if not os.path.exists(wake_path):
+            return []
+        taken = "%s.consumed-%d" % (wake_path, os.getpid())
+        os.replace(wake_path, taken)
+    try:
+        return _wake_entries(taken)
+    finally:
+        try:
+            os.unlink(taken)
+        except FileNotFoundError:
+            pass
+
+
 def run_guard(*, payload_path=None, heartbeat_path=None,
               state_path, wake_path=None, now=None,
               max_age_seconds=DEFAULT_MAX_AGE_SECONDS,
               heartbeat_max_age_seconds=
               DEFAULT_HEARTBEAT_MAX_AGE_SECONDS,
-              write_heartbeat=True):
-    """One guard cycle. Returns the result dict (also the wake-file
-    content when a wake is requested).
+              write_heartbeat=True, source=None):
+    """One guard cycle. Returns the result dict.
 
-    With payload_path: publish-health check (systemd timer side);
-    writes the heartbeat. With heartbeat_path only: guard-liveness
-    check (hook side); must not write the heartbeat it checks.
+    With payload_path: publish-health check (systemd timer side,
+    source="payload"); writes the heartbeat. With heartbeat_path
+    only: guard-liveness check (hook side, source="heartbeat");
+    must not write the heartbeat it checks. Wake-file handling
+    follows the protocol in the module docstring: wake merges
+    this source's entry, healthy clears it, cooldown leaves the
+    file untouched.
     """
     now = int(time.time()) if now is None else int(now)
+    if source is None:
+        source = "payload" if payload_path else "heartbeat"
     faults, detail = [], {}
     if payload_path:
         detail["payload"] = check_payload(
@@ -200,17 +323,29 @@ def run_guard(*, payload_path=None, heartbeat_path=None,
     wake, reason, state = decide_wake(faults, state, now)
     _atomic_write_json(state_path, state)
     result = {"at": now, "faults": sorted(set(faults)),
-              "wake": wake, "reason": reason, "detail": detail}
+              "wake": wake, "reason": reason, "detail": detail,
+              "source": source}
+    if wake:
+        result["wake_id"] = "%s:%d:%s" % (
+            source, now, fault_key(result["faults"]))
     if write_heartbeat and heartbeat_path and payload_path:
         _atomic_write_json(heartbeat_path, {
             "last_run": now, "faults": result["faults"],
             "wake": wake, "reason": reason})
-    if wake and wake_path:
-        _atomic_write_json(wake_path, result)
+    if wake_path:
+        if wake:
+            _merge_wake(wake_path, {
+                "wake_id": result["wake_id"], "source": source,
+                "at": now, "faults": result["faults"],
+                "reason": reason, "detail": detail})
+        elif not faults:
+            _clear_wake(wake_path, source)
+        # Cooldown: leave any unconsumed wake readable and never
+        # recreate a consumed one for the same fault set.
     return result
 
 
-def main(argv=None):
+def main(argv=None, home=None):
     import argparse
     parser = argparse.ArgumentParser(
         description="Git monitor publish-health guard (ops#864). "
@@ -224,21 +359,41 @@ def main(argv=None):
     parser.add_argument("--heartbeat", help="heartbeat path")
     parser.add_argument("--check-heartbeat", action="store_true",
                         help="hook side: check guard liveness only")
+    parser.add_argument("--consume-wake", action="store_true",
+                        help="hook side: atomically take pending "
+                             "wakes from the wake file and print "
+                             "them (exit 3 if any, else 0)")
     parser.add_argument("--max-age-seconds", type=int,
                         default=DEFAULT_MAX_AGE_SECONDS)
     args = parser.parse_args(argv)
     cfg = {}
     if args.config:
-        with open(args.config, encoding="utf-8") as f:
-            cfg = json.load(f)
-    data_dir = os.path.expanduser(cfg.get("data_dir") or ".")
-    payload = args.payload or os.path.expanduser(
-        cfg.get("out_path") or os.path.join(data_dir, "payload.json"))
+        # Same durable-storage refusal as install/collection
+        # (ops#864): a guard writing state/wake files into a
+        # volatile zone would lose them on VM replacement.
+        sys.path.insert(0, os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))))
+        from gitmonitor.hostconfig import validate_config
+        try:
+            with open(os.path.expanduser(args.config),
+                      encoding="utf-8") as f:
+                cfg = validate_config(json.load(f), home=home)
+        except (OSError, ValueError) as e:
+            print(f"guard refused: {e}", file=sys.stderr)
+            return 1
+    data_dir = cfg.get("data_dir") or "."
+    payload = args.payload or cfg.get("out_path") or os.path.join(
+        data_dir, "payload.json")
     state = args.state or os.path.join(data_dir, "guard-state.json")
     wake_file = args.wake_file or os.path.join(
         data_dir, "guard-wake.json")
     heartbeat = args.heartbeat or os.path.join(
         data_dir, "guard-heartbeat.json")
+    if args.consume_wake:
+        entries = consume_wake(wake_file)
+        print(json.dumps({"wakes": entries}, ensure_ascii=False,
+                         sort_keys=True))
+        return 3 if entries else 0
     if args.check_heartbeat:
         result = run_guard(
             heartbeat_path=heartbeat,

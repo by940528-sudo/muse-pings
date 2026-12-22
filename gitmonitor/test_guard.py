@@ -11,8 +11,8 @@ import tempfile
 import unittest
 
 from .guard import (
-    REWAKE_SECONDS, check_heartbeat, check_payload, decide_wake,
-    run_guard)
+    REWAKE_SECONDS, check_heartbeat, check_payload, consume_wake,
+    decide_wake, run_guard)
 
 NOW = 1_800_000_000
 
@@ -155,6 +155,116 @@ class HeartbeatAndRun(unittest.TestCase):
         self.assertEqual(r["faults"], ["guard_heartbeat_missing"])
         self.assertFalse(os.path.exists(self.beat))
 
+
+
+
+class WakeProtocol(unittest.TestCase):
+    """guard-wake.json consume/clear/merge protocol (ops#864
+    review): no stale residue, no repeat wake in cooldown, timer
+    and heartbeat writers never swallow each other."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = self.tmp.name
+        self.payload = os.path.join(d, "payload.json")
+        self.state = os.path.join(d, "guard-state.json")
+        self.hook_state = os.path.join(d, "guard-hook-state.json")
+        self.wake = os.path.join(d, "guard-wake.json")
+        self.beat = os.path.join(d, "guard-heartbeat.json")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write_payload(self, generated_at):
+        with open(self.payload, "w", encoding="utf-8") as f:
+            json.dump({"generated_at": generated_at}, f)
+
+    def payload_round(self, now):
+        return run_guard(payload_path=self.payload,
+                         heartbeat_path=self.beat,
+                         state_path=self.state, wake_path=self.wake,
+                         now=now)
+
+    def heartbeat_round(self, now):
+        return run_guard(heartbeat_path=self.beat,
+                         state_path=self.hook_state,
+                         wake_path=self.wake, now=now,
+                         write_heartbeat=False)
+
+    def wake_file(self):
+        with open(self.wake, encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_healthy_clears_wake_no_residue(self):
+        self.write_payload(NOW - 3600)
+        self.assertTrue(self.payload_round(NOW)["wake"])
+        self.assertTrue(os.path.exists(self.wake))
+        self.write_payload(NOW + 300)
+        r = self.payload_round(NOW + 300)
+        self.assertEqual(r["reason"], "healthy")
+        self.assertFalse(os.path.exists(self.wake))
+        self.assertEqual(consume_wake(self.wake), [])
+
+    def test_cooldown_no_repeat_wake_consumed_or_not(self):
+        self.write_payload(NOW - 3600)
+        first = self.payload_round(NOW)
+        self.assertTrue(first["wake"])
+        # Unconsumed: cooldown round leaves the same wake readable,
+        # it does not mint a second one.
+        r = self.payload_round(NOW + 300)
+        self.assertFalse(r["wake"])
+        self.assertEqual(self.wake_file()["at"], NOW)
+        entries = consume_wake(self.wake)
+        self.assertEqual([e["wake_id"] for e in entries],
+                         [first["wake_id"]])
+        self.assertFalse(os.path.exists(self.wake))
+        # Consumed: cooldown round must not recreate it.
+        r = self.payload_round(NOW + 600)
+        self.assertFalse(r["wake"])
+        self.assertFalse(os.path.exists(self.wake))
+        self.assertEqual(consume_wake(self.wake), [])
+
+    def test_payload_and_heartbeat_wakes_do_not_swallow(self):
+        self.write_payload(NOW - 3600)
+        self.assertTrue(self.payload_round(NOW)["wake"])
+        # Heartbeat written by the payload round is fresh; age it
+        # out so the hook side wakes on its own fault set.
+        with open(self.beat, "w", encoding="utf-8") as f:
+            json.dump({"last_run": NOW - 3600}, f)
+        r = self.heartbeat_round(NOW + 60)
+        self.assertTrue(r["wake"])
+        data = self.wake_file()
+        self.assertEqual(data["faults"],
+                         ["guard_stale", "publish_stale"])
+        self.assertEqual(
+            sorted(e["source"] for e in data["wakes"]),
+            ["heartbeat", "payload"])
+        # Payload recovers: only its entry clears, heartbeat wake
+        # survives for the hook to consume.
+        self.write_payload(NOW + 120)
+        self.payload_round(NOW + 120)
+        data = self.wake_file()
+        self.assertEqual([e["source"] for e in data["wakes"]],
+                         ["heartbeat"])
+        entries = consume_wake(self.wake)
+        self.assertEqual([e["faults"] for e in entries],
+                         [["guard_stale"]])
+        self.assertEqual(consume_wake(self.wake), [])
+
+    def test_main_consume_wake_and_volatile_config_refused(self):
+        from .guard import main
+        self.write_payload(NOW - 3600)
+        self.payload_round(NOW)
+        self.assertEqual(
+            main(["--wake-file", self.wake, "--consume-wake"]), 3)
+        self.assertEqual(
+            main(["--wake-file", self.wake, "--consume-wake"]), 0)
+        cfg = os.path.join(self.tmp.name, "config.json")
+        with open(cfg, "w", encoding="utf-8") as f:
+            json.dump({"data_dir": "/var/lib/gitmonitor",
+                       "out_path": "/var/lib/gitmonitor/p.json",
+                       "clone": "/var/lib/muse-pings"}, f)
+        self.assertEqual(main(["--config", cfg]), 1)
 
 if __name__ == "__main__":
     unittest.main()

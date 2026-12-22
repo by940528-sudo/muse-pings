@@ -7,11 +7,19 @@ channel, so the org repo never reached the published snapshot even
 though the snapshot module tests passed. The host round must go
 through snapshot.fetch_all_github_items with ORG_REPOS by default.
 """
+import json
+import os
+import tempfile
+import types
 import unittest
 from unittest import mock
 
 from . import run
+from .collector import Store
+from .model import AttributionStamp, Reading
 from .snapshot import ORG_REPOS
+
+RESET = 1_800_000_000
 
 
 class SnapshotItemsWiring(unittest.TestCase):
@@ -54,6 +62,101 @@ class SnapshotItemsWiring(unittest.TestCase):
         result, calls = self._capture({"repos": [], "org_repos": []})
         self.assertIsNone(result)
         self.assertEqual(calls, [])
+
+
+class RebuildCursorPreseed(unittest.TestCase):
+    """ops#864 review: state lost + stamps survive must not
+    double-count into a permanent publish-gate wedge; stamps lost
+    must still fully re-expand. run_round level, publish real;
+    collector/config validation are covered by their own tests."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data = os.path.join(self.tmp.name, "data")
+        self.out = os.path.join(self.tmp.name, "payload.json")
+        self.store = Store(self.data)
+        for pool, total in (("members", 55), ("clerk", 30)):
+            self.store.append_reading(Reading(
+                pool=pool, observed_at=RESET - 60, reset_at=RESET,
+                limit=5000, remaining=5000 - total, used=total,
+                run_id="t"))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _round(self):
+        stamp_text = (f"{RESET - 500}\ngm_cum: 40\n"
+                      f"gm_segments: core@{RESET}:"
+                      "member|repo_read=40\n")
+        clerk_doc = {
+            "generated_at": RESET - 500,
+            "gm": {"segments":
+                   {f"{RESET}|clerk-pat|repo_read": 30}},
+            "clerk_reading": {"at": RESET - 60, "reset": RESET,
+                              "limit": 5000, "remaining": 4970,
+                              "used": 30}}
+
+        def fake_git(clone, *args):
+            stdout = ("stamps/bai1.txt\n"
+                      if args[:1] == ("ls-tree",) else "")
+            return types.SimpleNamespace(returncode=0,
+                                         stdout=stdout)
+
+        def fake_show(clone, ref_path):
+            if ref_path.startswith("origin/stamps:"):
+                return stamp_text
+            if ref_path.startswith("origin/main:"):
+                return json.dumps(clerk_doc)
+            return None  # no world mirror in this fixture
+
+        class FakeCollector:
+            def __init__(self, store, cutover_epoch=0):
+                pass
+
+            def collect(self, fetcher, now=None, pools=()):
+                return types.SimpleNamespace(run_id="t",
+                                             errors=[])
+
+        cfg = {"data_dir": self.data, "out_path": self.out,
+               "clone": self.tmp.name, "repos": [],
+               "org_repos": [], "mirror": False}
+        with mock.patch.object(run, "validate_config",
+                               lambda c: c), \
+                mock.patch.object(run, "_git", fake_git), \
+                mock.patch.object(run, "_show", fake_show), \
+                mock.patch.object(run, "Collector", FakeCollector):
+            return run.run_round(cfg, now=RESET)
+
+    def test_state_lost_stamps_survive_no_double_count(self):
+        # Surviving attribution already counts member 40/55 and
+        # clerk 30/30; a newer-epoch stamp/doc re-expanding the
+        # same counts would exceed both totals and wedge publish.
+        self.store.append_stamp(AttributionStamp(
+            ts=RESET - 1000, pool="members", actor="bai1",
+            category="repo_read", count=40, event_id="e1"))
+        self.store.append_stamp(AttributionStamp(
+            ts=RESET - 1000, pool="clerk", actor="clerk",
+            category="repo_read", count=30, event_id="e2"))
+        # No ingest-state.json: cursor lost.
+        result = self._round()
+        self.assertTrue(result["published"], result)
+        self.assertTrue(result["rebuild"]["cursors_preseeded"])
+        self.assertEqual(len(self.store.load_stamps()), 2)
+        with open(os.path.join(self.data, "ingest-state.json"),
+                  encoding="utf-8") as f:
+            state = json.load(f)
+        self.assertEqual(state["member_cum"], {"bai1": 40})
+        self.assertEqual(
+            state["clerk_segments"],
+            {f"{RESET}|clerk-pat|repo_read": 30})
+
+    def test_stamps_lost_full_reexpand_rebuilds(self):
+        result = self._round()
+        self.assertTrue(result["published"], result)
+        self.assertFalse(result["rebuild"]["cursors_preseeded"])
+        counts = sorted((s.actor, s.count)
+                        for s in self.store.load_stamps())
+        self.assertEqual(counts, [("bai1", 40), ("clerk", 30)])
 
 
 if __name__ == "__main__":
