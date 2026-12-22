@@ -291,8 +291,8 @@ def _header_value(headers, name):
     headers 可能是 HTTPMessage（.get 本身大小写不敏感），也可能
     是 request_raw 返回的普通 dict——其键大小写随传输层原样保留
     （GitHub 生产形态为 X-RateLimit-*），精确键匹配会恒查不到
-    （by940528-sudo/muse-ops#895 板行 8452：第二计数器探针
-    生产恒 None）。故先精确 get，未中再按 lower 归一扫键。"""
+    （第二计数器探针曾因此在生产恒回 None）。故先精确 get，
+    未中再按 lower 归一扫键。"""
     if headers is None:
         return None
     try:

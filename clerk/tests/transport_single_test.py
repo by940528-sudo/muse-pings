@@ -194,8 +194,8 @@ class TransportSingleTest(unittest.TestCase):
                     b"zip-text")
 
     def test_counter_b_probe_header_case_insensitive(self):
-        # ops#895 板行 8452：生产头名为 X-RateLimit-*（bai3
-        # 实测），request_raw 返回普通 dict 后小写精确键查不到，
+        # 生产头名为 X-RateLimit-*（实测），request_raw
+        # 返回普通 dict 后小写精确键查不到，
         # probe 恒 None、clerk_reading_b 恒 null。大小写任意
         # 形态都须读到，缺头仍回 None。
         forms = [
