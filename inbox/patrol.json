@@ -1,66 +1,69 @@
 {
  "schema": 1,
- "generated_at": 1797918764,
- "generated_jst": "2026-12-22 14:52",
+ "generated_at": 1797926607,
+ "generated_jst": "2026-12-22 17:03",
  "wake": true,
  "reasons": [
-  "卡住 4 项（closed_issue_open_rows×1、progress_stalled×2、stale_unblocked×1）"
+  "卡住 4 项（closed_issue_open_rows×1、progress_stalled×3）"
  ],
- "hash": "b12f0863bfb00d03",
+ "hash": "0a8dfa830bf6675e",
  "count": 4,
  "findings": [
   {
    "category": "progress_stalled",
-   "row_id": 7675,
-   "owner": "bai1",
-   "ref": "ops#865",
-   "waiting_on": "#7675（owner bai1）进度停滞：最后进度 1797916437（epoch）、阶段「巡扫第三轮完成」、已完成 3/3，指针 /home/hatch/workspace/team-next/progress/7675.json",
-   "since": 1797916437,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/7675.json",
-   "progress_at": 1797916437,
-   "progress_stage": "巡扫第三轮完成",
-   "progress_done": 3,
-   "progress_total": 3
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 7707,
+   "row_id": 7821,
    "owner": "bai0",
-   "ref": "ops#866",
-   "waiting_on": "#7707（owner bai0）进度停滞：最后进度 1797909139（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/7707.json",
-   "since": 1797909139,
+   "ref": "ops#874",
+   "waiting_on": "#7821（owner bai0）进度停滞：最后进度 1797917117（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/7821.json",
+   "since": 1797917117,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/7707.json",
-   "progress_at": 1797909139,
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/7821.json",
+   "progress_at": 1797917117,
    "progress_stage": "",
    "progress_done": null,
    "progress_total": null
   },
   {
-   "category": "stale_unblocked",
-   "row_id": 7775,
+   "category": "progress_stalled",
+   "row_id": 7915,
    "owner": "bai0",
    "ref": "ops#873",
-   "waiting_on": "#7775（owner bai0）无未满足前置，静默起算=1797913074（max(updated=1797913074, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797913074,
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
-   "attribution_row": 0
+   "waiting_on": "#7915（owner bai0）进度停滞：最后进度 1797922791（epoch）、阶段「停步留痕」、已完成 0/2，指针 /home/hatch/workspace/team-next/progress/7915.json",
+   "since": 1797922791,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/7915.json",
+   "progress_at": 1797922791,
+   "progress_stage": "停步留痕",
+   "progress_done": 0,
+   "progress_total": 2
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 7926,
+   "owner": "bai0",
+   "ref": "ops#873",
+   "waiting_on": "#7926（owner bai0）进度停滞：最后进度 1797922817（epoch）、阶段「停步留痕」、已完成 0/1，指针 /home/hatch/workspace/team-next/progress/7926.json",
+   "since": 1797922817,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/7926.json",
+   "progress_at": 1797922817,
+   "progress_stage": "停步留痕",
+   "progress_done": 0,
+   "progress_total": 1
   },
   {
    "category": "closed_issue_open_rows",
-   "row_id": 7749,
+   "row_id": 7928,
    "row_ids": [
-    7749,
-    7869
+    7928
    ],
    "owner": "pool",
-   "ref": "ops#851",
-   "entity_title": "[SW2.5开发][F01] F01 登录收尾：Discord→Supabase 全路径验证（ops#822 子单）",
-   "closed_at": 1797918367,
+   "ref": "ops#823",
+   "entity_title": "[SW2.5 实施链 4.2/5] 表記正規化：同物异形统一＋格式检查器钉住",
+   "closed_at": 1797926130,
    "closed_at_unknown": false,
-   "waiting_on": "ops#851 已 closed 但名下仍有 2 行 open（#7749、#7869）「[SW2.5开发][F01] F01 登录收尾：Discord→Supabase」",
-   "since": 1797918367,
+   "waiting_on": "ops#823 已 closed 但名下仍有 1 行 open（#7928）「[SW2.5 实施链 4.2/5] 表記正規化：同物异形统一＋格式检查器钉住」",
+   "since": 1797926130,
    "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
   }
  ],
@@ -76,11 +79,11 @@
  },
  "error": null,
  "rest": {
-  "delta": 7,
-  "used_before": 982,
-  "used_after": 989,
-  "remaining_after": 4011,
-  "reset": 1797920195
+  "delta": 8,
+  "used_before": 624,
+  "used_after": 632,
+  "remaining_after": 4368,
+  "reset": 1797927420
  },
  "whole_skip": {
   "members": {
@@ -96,11 +99,11 @@
     "open_row_id": null
    },
    "bai11": {
-    "count_24h": 1,
-    "detected_24h": 5,
+    "count_24h": 2,
+    "detected_24h": 6,
     "verified_24h": 4,
-    "last_epoch": 1797908687,
-    "last_gap_min": 29.3,
+    "last_epoch": 1797923096,
+    "last_gap_min": 30.8,
     "last_multiple": 2,
     "last_interval_min": 15,
     "last_verified_row_id": 7592,

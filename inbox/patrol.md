@@ -1,30 +1,25 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-22 14:52 JST（epoch 1797918764）
+- 生成：2026-12-22 17:03 JST（epoch 1797926607）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：7（used 982→989，remaining 4011）
-- 卡住 4 项（closed_issue_open_rows×1、progress_stalled×2、stale_unblocked×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：8（used 624→632，remaining 4368）
+- 卡住 4 项（closed_issue_open_rows×1、progress_stalled×3）
 
 ## 卡住 4 项
 
-- [progress_stalled] 板行 7675 （ops#865）#7675（owner bai1）进度停滞：最后进度 1797916437（epoch）、阶段「巡扫第三轮完成」、已完成 3/3，指针 /home/hatch/workspace/team-next/progress/7675.json（owner bai1）
+- [progress_stalled] 板行 7821 （ops#874）#7821（owner bai0）进度停滞：最后进度 1797917117（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/7821.json（owner bai0）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [progress_stalled] 板行 7707 （ops#866）#7707（owner bai0）进度停滞：最后进度 1797909139（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/7707.json（owner bai0）
+- [progress_stalled] 板行 7915 （ops#873）#7915（owner bai0）进度停滞：最后进度 1797922791（epoch）、阶段「停步留痕」、已完成 0/2，指针 /home/hatch/workspace/team-next/progress/7915.json（owner bai0）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [stale_unblocked] 板行 7775 （ops#873）#7775（owner bai0）无未满足前置，静默起算=1797913074（max(updated=1797913074, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [closed_issue_open_rows] 板行 7749 （ops#851）ops#851 已 closed 但名下仍有 2 行 open（#7749、#7869）「[SW2.5开发][F01] F01 登录收尾：Discord→Supabase」（owner pool）
+- [progress_stalled] 板行 7926 （ops#873）#7926（owner bai0）进度停滞：最后进度 1797922817（epoch）、阶段「停步留痕」、已完成 0/1，指针 /home/hatch/workspace/team-next/progress/7926.json（owner bai0）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [closed_issue_open_rows] 板行 7928 （ops#823）ops#823 已 closed 但名下仍有 1 行 open（#7928）「[SW2.5 实施链 4.2/5] 表記正規化：同物异形统一＋格式检查器钉住」（owner pool）
   - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
-
-## 久未更新归因计数
-
-- stale_unblocked:named-owner-silent ×1
-- 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
 - bai10：未核销整跳 2 次/24h，已核销 1 次（核销行 #6515），未达落行阈值、无新义务，不落核查行、不指名当事人
-- bai11：未核销整跳 1 次/24h，已核销 4 次（核销行 #7592），未达落行阈值、无新义务，不落核查行、不指名当事人
+- bai11：未核销整跳 2 次/24h，已核销 4 次（核销行 #7592），未达落行阈值、无新义务，不落核查行、不指名当事人
 - bai9：未核销整跳 1 次/24h，已核销 2 次（核销行 #7102），未达落行阈值、无新义务，不落核查行、不指名当事人
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
