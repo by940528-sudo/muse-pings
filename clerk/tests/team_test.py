@@ -2195,6 +2195,75 @@ class OfflineDiffOutSectionTest(unittest.TestCase):
                         text.index("[新落我名下]"))
 
 
+class OfflineDiffUnblockedTest(unittest.TestCase):
+    """板行 8276：本人行 blocked→解锁转换须进离线差集 unblocked
+    类并在 next 简报以 [刚解锁] 全量呈现。此前 offline_diff 只有
+    new/in/out/done，8083 前置满足后只静默混进 ready 列表，
+    1.5 小时后靠巡查归因行才有信号（missing_reminder）。"""
+
+    def _snap(self, blocked_by, blocker_state="doing"):
+        return [mkrow(id=8083, owner="bai0", state="ready",
+                      ref="ops#885", title="移行適用",
+                      blocked_by=blocked_by, updated=T - 600),
+                mkrow(id=8159, owner="bai13", state=blocker_state,
+                      ref="ops#885", title="复审", updated=T - 600)]
+
+    def test_cleared_blocked_by_is_unblocked(self):
+        # 8083 形态：前置合入后 blocked_by 被清
+        diff = team.offline_diff(self._snap([8159]),
+                                 self._snap([], "done"), "bai0")
+        self.assertEqual([r["id"] for r in diff["unblocked"]], [8083])
+        self.assertEqual(diff["new"], [])
+        self.assertEqual(diff["in"], [])
+
+    def test_blocker_done_not_yet_cleared_is_unblocked(self):
+        # 前置 done、清板未到：blocked_by 仍挂但已全解
+        diff = team.offline_diff(self._snap([8159]),
+                                 self._snap([8159], "done"), "bai0")
+        self.assertEqual([r["id"] for r in diff["unblocked"]], [8083])
+
+    def test_still_blocked_not_reported(self):
+        diff = team.offline_diff(self._snap([8159]),
+                                 self._snap([8159]), "bai0")
+        self.assertEqual(diff["unblocked"], [])
+
+    def test_already_unblocked_not_repeated(self):
+        # 存量已解行不逐轮重复报：旧快照已不被卡
+        diff = team.offline_diff(self._snap([8159], "done"),
+                                 self._snap([], "done"), "bai0")
+        self.assertEqual(diff["unblocked"], [])
+
+    def test_next_brief_shows_unblocked_section(self):
+        import contextlib
+        import io
+        me = "bai0"
+        old_rows = self._snap([8159])
+        new_rows = self._snap([], "done")
+        stamps = {f"bai{i}": T for i in range(16)}
+        orig = (team.begin, team.transact_rows, team.board_at,
+                dict(team.BEGIN_INFO))
+        team.begin = lambda who, write_stamp=False: T
+        team.transact_rows = lambda fn, msg: ([], new_rows, stamps)
+        team.board_at = lambda epoch: old_rows
+        team.BEGIN_INFO.clear()
+        team.BEGIN_INFO.update({
+            "prev_epoch": T - 3600, "rows_at_begin": new_rows,
+            "brief_ver": "20", "statics": [], "report": {},
+            "report_source": "", "prev_brief_ver": None,
+            "stamp_meta": {}})
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                team.cmd_next(me)
+        finally:
+            (team.begin, team.transact_rows, team.board_at) = orig[:3]
+            team.BEGIN_INFO.clear()
+            team.BEGIN_INFO.update(orig[3])
+        text = out.getvalue()
+        self.assertIn("[刚解锁]", text)
+        self.assertIn("8083", text)
+
+
 class NextFullBriefTest(unittest.TestCase):
     """板行 5850：TEAM_WAKE_BRIEF=full 全文分支曾用未定义 qn 崩
     NameError（紧凑分支算 _qn 后 return、全文分支漏算）。两分支

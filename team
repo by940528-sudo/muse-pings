@@ -962,13 +962,28 @@ def board_at(epoch):
         return None
 
 
+def _truly_blocked(r, by_id, archived_ids=()):
+    """行在某快照下是否真被卡：blocked_by 非空且未全解（判据
+    teamlib.blocked_resolved 单点；前置已 done/归档但清板未到的
+    行不算被卡，与 row_blocked 同口径）。"""
+    bb = r.get("blocked_by") or []
+    return bool(bb) and not teamlib.blocked_resolved(
+        bb, by_id, archived_ids)
+
+
 def offline_diff(old_rows, new_rows, me):
     """离线摘要（收敛稿 §2 第 14 条）：两份板快照间与我有关的变化。
-    纯函数。返回 {"new": [...], "in": [...], "out": [...], "done": [...]}：
+    纯函数。返回 {"new","in","out","done","unblocked"} 五类：
     新落我名下（旧快照无此行）／转给我的（owner 变为我）／被改派走的
-    （owner 自我变为他人且未办结）／期间办结的（曾是我的行变为 done）。"""
+    （owner 自我变为他人且未办结）／期间办结的（曾是我的行变为 done）／
+    刚解锁的（板行 8276：本来就在我名下、旧快照真被卡、新快照已不
+    被卡——含 blocked_by 被清与前置 done/归档清板未到两形态；此前
+    此转换四类全不命中，解锁行只静默混进 ready 列表，owner 无从
+    知道前置已满足，直到巡查按久未动落归因行）。只在转换轮命中：
+    旧快照已不被卡的存量行不逐轮重复报。"""
     old = {r["id"]: r for r in old_rows}
-    out = {"new": [], "in": [], "out": [], "done": []}
+    new_by_id = {r["id"]: r for r in new_rows}
+    out = {"new": [], "in": [], "out": [], "done": [], "unblocked": []}
     for r in new_rows:
         o = old.get(r["id"])
         if (o is not None and o["owner"] == me and o["state"] != "done"
@@ -980,6 +995,10 @@ def offline_diff(old_rows, new_rows, me):
                 out["new"].append(r)
             elif o["owner"] != me:
                 out["in"].append(r)
+            elif (o["state"] != "done"
+                    and _truly_blocked(o, old)
+                    and not _truly_blocked(r, new_by_id, ARCHIVED_IDS)):
+                out["unblocked"].append(r)
         elif o is not None and o["owner"] == me and r["owner"] != me:
             out["out"].append(r)
     return out
@@ -1423,6 +1442,11 @@ def cmd_next(me):
                     _old, BEGIN_INFO.get("rows_at_begin") or rows, me)
                 for _r in _diff["out"]:  # 被改派走全量置顶（ops#203）
                     _extra.append("  [被改派走的] " + fmt_row(_r, by_id))
+                # 刚解锁全量必带（板行 8276）：前置已满足是行动信号，
+                # 截断会让解锁行再次静默混进 ready 列表无人认领。
+                for _r in _diff["unblocked"]:
+                    _extra.append("  [刚解锁] " + fmt_row(_r, by_id)
+                                  + "｜前置已满足，本轮可认领开工")
                 for _key, _label in (("new", "新落我名下"),
                                      ("in", "转给我的"),
                                      ("done", "期间办结的")):
@@ -1512,7 +1536,7 @@ def cmd_next(me):
         for _line in render.render_wake_brief(
                 me, rows=rows, inbox=_inbox_obs, pool=_pool_obs,
                 now=t, extra=_fresh_lines + _extra,
-                freshness=_pool_fr):
+                freshness=_pool_fr, archived_ids=ARCHIVED_IDS):
             print(_line)
         return 0
     ensure_brief()
@@ -1561,13 +1585,18 @@ def cmd_next(me):
                 # ops#203 ③：「被改派走的」置顶全量呈现、不截断——
                 # 它是事故信号（自己的活被回收改走），截断＋混排
                 # 会让当事人漏处置（2026-12-12 实测 23 行被改派、
-                # 摘要只露前 10 行）；其余三段维持前 10 行截断。
-                for key, label in (("out", "被改派走的"), ("new", "新落我名下"),
+                # 摘要只露前 10 行）；「刚解锁」同为行动信号全量
+                # （板行 8276）；其余三段维持前 10 行截断。
+                for key, label in (("out", "被改派走的"),
+                                   ("unblocked", "刚解锁"),
+                                   ("new", "新落我名下"),
                                    ("in", "转给我的"), ("done", "期间办结的")):
-                    seg = diff[key] if key == "out" else diff[key][:10]
+                    seg = diff[key] if key in ("out", "unblocked") \
+                        else diff[key][:10]
                     for r in seg:
                         print(f"  [{label}] " + fmt_row(r, by_id))
-                    if key != "out" and len(diff[key]) > 10:
+                    if key not in ("out", "unblocked") \
+                            and len(diff[key]) > 10:
                         print(f"  [{label}] ……另 {len(diff[key]) - 10} 行")
     if changes:
         print("-- 本轮回收 --")
