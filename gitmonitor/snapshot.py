@@ -38,6 +38,19 @@ counted by filtering the same list:
   derived by the fetcher, or a board row owned by bai0, which is a
   named row by construction).
 
+Item-level blocked graph (the panel's direct-blocker layer):
+an issue/PR is blocked through its board rows -- its direct
+blockers are its own open blocked_by plus the open blocked_by of
+every open board row under its ref. Rows of the SAME issue gating
+each other are that issue's internal sequencing, never the issue
+blocking itself: a blocker that is the item itself, or a board
+row under the item's own ref, is excluded from the item's blocker
+set (direct_blockers below; the panel mirrors this one rule).
+check_block_graph() verifies the derived graph as a publish-gate
+invariant: no item in its own blocker set, and no cycle -- a
+cycle in board data (rows gating each other in a loop) is a data
+error the gate reports, never a state the panel renders.
+
 Input items are normalized dicts: id (unique str, e.g.
 "by940528-sudo/muse-ops#810" or "board:6713"), kind
 ("issue"/"pull"/"board"), repo, number, title, state
@@ -256,6 +269,139 @@ def board_items_from_tsvs(tsvs):
         if it:
             out.append(it)
     return out
+
+
+def direct_blockers(item, by_id, rows_by_ref):
+    """One item's direct blockers at the item level (ids, deduped).
+
+    The canonical derivation the panel mirrors: an item's own open
+    blocked_by, plus -- for an issue/PR -- the open blocked_by of
+    every open board row under its ref (the item waits on its
+    rows, its rows wait on these). A board row's blockers are its
+    own blocked_by only: row-to-row gates are real sequencing.
+    Excluded, for an issue/PR: a blocker that is the item itself
+    or a board row under the item's own ref -- rows of one issue
+    gating each other are internal sequencing, so an issue never
+    appears in its own blocker set.
+    """
+    out = []
+    seen = set()
+
+    def add(bid):
+        target = by_id.get(bid)
+        if target is None or target.get("state") != "open":
+            return
+        if bid in seen or bid == item.get("id"):
+            return
+        if item.get("kind") in ("issue", "pull") \
+                and target.get("kind") == "board" \
+                and target.get("ref") == item.get("ref"):
+            return
+        seen.add(bid)
+        out.append(bid)
+
+    for bid in item.get("blocked_by") or []:
+        add(bid)
+    if item.get("kind") in ("issue", "pull"):
+        for row in rows_by_ref.get(item.get("ref"), []):
+            if row.get("state") != "open":
+                continue
+            for bid in row.get("blocked_by") or []:
+                add(bid)
+    return out
+
+
+def block_graph(items):
+    """id -> direct blocker ids for every item (one derivation)."""
+    by_id = {it["id"]: it for it in items}
+    rows_by_ref = {}
+    for it in items:
+        if it.get("kind") == "board" and it.get("ref"):
+            rows_by_ref.setdefault(it["ref"], []).append(it)
+    return {it["id"]: direct_blockers(it, by_id, rows_by_ref)
+            for it in items}
+
+
+def check_block_graph(items, graph=None):
+    """Publish-gate invariant over the item-level blocked graph.
+
+    Two properties, both error severity (the payload still
+    publishes with the violations as its warnings marker; error
+    severity is the team/agent-facing signal, per the ops#872
+    grading):
+    - No item appears in its own blocker set. Verified by direct
+      inspection of the raw fields (the item's own blocked_by and
+      its rows' blocked_by), independent of how the graph was
+      derived, so a derivation regression that lets a self-edge
+      through is caught here, not just in unit tests.
+    - The derived graph is acyclic. A cycle means board rows gate
+      each other in a loop (possibly through an issue's rollup);
+      the detail names one cycle path.
+    ``graph`` may be supplied by tests to exercise the checker
+    itself; production callers let it derive via block_graph().
+    """
+    violations = []
+    by_id = {it["id"]: it for it in items}
+    if graph is None:
+        graph = block_graph(items)
+    rows_by_ref = {}
+    for it in items:
+        if it.get("kind") == "board" and it.get("ref"):
+            rows_by_ref.setdefault(it["ref"], []).append(it)
+    for it in items:
+        derived = set(graph.get(it["id"], []))
+        if it["id"] in derived:
+            violations.append(Violation(
+                "snapshot_self_blocked", "snapshot", None,
+                f"item {it['id']} has itself in its derived "
+                f"blocker set"))
+        raw = list(it.get("blocked_by") or [])
+        if it.get("kind") in ("issue", "pull"):
+            for row in rows_by_ref.get(it.get("ref"), []):
+                if row.get("state") == "open":
+                    raw.extend(row.get("blocked_by") or [])
+        for bid in raw:
+            target = by_id.get(bid)
+            if target is None:
+                continue
+            self_edge = bid == it["id"] or (
+                it.get("kind") in ("issue", "pull")
+                and target.get("kind") == "board"
+                and target.get("ref") == it.get("ref"))
+            if self_edge and bid in derived:
+                violations.append(Violation(
+                    "snapshot_self_blocked", "snapshot", None,
+                    f"item {it['id']} has itself in its derived "
+                    f"blocker set via {bid}"))
+    color = {}
+    stack = []
+    reported = set()
+
+    def visit(node):
+        color[node] = 1
+        stack.append(node)
+        for nxt in graph.get(node, []):
+            if nxt not in graph:
+                continue
+            if color.get(nxt) == 1:
+                cycle = stack[stack.index(nxt):]
+                pivot = cycle.index(min(cycle))
+                key = tuple(cycle[pivot:] + cycle[:pivot])
+                if key not in reported:
+                    reported.add(key)
+                    violations.append(Violation(
+                        "snapshot_blocked_cycle", "snapshot", None,
+                        "blocked cycle: "
+                        + " -> ".join(cycle + [nxt])))
+            elif color.get(nxt, 0) == 0:
+                visit(nxt)
+        stack.pop()
+        color[node] = 2
+
+    for node in graph:
+        if color.get(node, 0) == 0:
+            visit(node)
+    return violations
 
 
 def _stale_excluded(rows, by_id, generated_at):

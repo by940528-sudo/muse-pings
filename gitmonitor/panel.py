@@ -28,6 +28,8 @@ from __future__ import annotations
 import json
 import sys
 
+from .snapshot import check_block_graph
+
 PAGE_POOLS = ("members", "clerk")  # org reserved: no payload, no view
 CYCLES = (8, 1)
 DIMENSIONS = ("actor", "category")
@@ -126,6 +128,12 @@ def _check_snapshot(payload, problems):
                 problems.append(
                     f"{x['id']} blocked_by {bid} not in top-level list "
                     f"(closed or unknown blocker must not block)")
+    # Item-level blocked graph (snapshot.py canonical derivation):
+    # no item in its own derived blocker set, no cycle. The page
+    # renders exactly this graph, so a problem here is a problem
+    # on the page.
+    for v in check_block_graph(items):
+        problems.append(f"snapshot block graph: {v.detail}")
 
 
 def check_alignment(payload):
