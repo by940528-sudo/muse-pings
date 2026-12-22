@@ -1,26 +1,26 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-22 21:52 JST（epoch 1797943973）
+- 生成：2026-12-22 22:59 JST（epoch 1797947946）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：1（used 649→650，remaining 4350）
-- 卡住 5 项（blocker_idle×1、progress_stalled×1、ready_unclaimed×1、stale_unblocked×2）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 622→624，remaining 4376）
+- 卡住 5 项（blocker_idle×2、progress_stalled×2、stale_unblocked×1）
 
 ## 卡住 5 项
 
-- [progress_stalled] 板行 8183 （ops#886）#8183（owner bai1）进度停滞：最后进度 1797940369（epoch）、阶段「PR已开、池审行已落，等池审」、已完成 4/5，指针 /home/hatch/workspace/team-next/progress/8183.json（owner bai1）
+- [progress_stalled] 板行 7675 （ops#865）#7675（owner bai1）进度停滞：最后进度 1797943529（epoch）、阶段「巡扫第十一轮完成」、已完成 11，指针 /home/hatch/workspace/team-next/progress/7675.json（owner bai1）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [stale_unblocked] 板行 8083 （ops#885）#8083（owner bai0）无未满足前置，静默起算=1797938248（max(updated=1797938248, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
+- [progress_stalled] 板行 8277 （ops#882）#8277（owner bai12）进度停滞：最后进度 1797945083（epoch）、阶段「PR池审已落」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/8277.json（owner bai12）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [stale_unblocked] 板行 8182 （ops#891）#8182（owner bai0）无未满足前置，静默起算=1797938675（max(updated=1797938675, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 8095 （ops#882）#8095（owner bai0）无未满足前置，静默起算=1797938248（max(updated=1797938248, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [blocker_idle] 板行 7950 #7950（owner bai8）等 #7949（owner bai0，ready）已 220 分钟，#7949 自 updated 起静默 108 分钟（owner bai0）
+- [blocker_idle] 板行 7950 #7950（owner bai8）等 #7949（owner bai0，ready）已 286 分钟，#7949 自 updated 起静默 174 分钟（owner bai0）
   - 建议：催 bai0 推进或收口 #7949（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [ready_unclaimed] 板行 8234 （ops#892）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai6、bai14）（owner pool）
-  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
+- [blocker_idle] 板行 8082 #8082（owner bai9）等 #8123（owner bai0，ready）已 200 分钟，#8123 自 updated 起静默 100 分钟（owner bai0）
+  - 建议：催 bai0 推进或收口 #8123（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
 
 ## 久未更新归因计数
 
-- stale_unblocked:named-owner-silent ×2
+- stale_unblocked:bai0-queue-silent ×1
 - 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）

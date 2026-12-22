@@ -1,45 +1,49 @@
 {
  "schema": 1,
- "generated_at": 1797943973,
- "generated_jst": "2026-12-22 21:52",
+ "generated_at": 1797947946,
+ "generated_jst": "2026-12-22 22:59",
  "wake": true,
  "reasons": [
-  "卡住 5 项（blocker_idle×1、progress_stalled×1、ready_unclaimed×1、stale_unblocked×2）"
+  "卡住 5 项（blocker_idle×2、progress_stalled×2、stale_unblocked×1）"
  ],
- "hash": "c2e118a20b103ab4",
+ "hash": "6c8e63a1921e14cc",
  "count": 5,
  "findings": [
   {
    "category": "progress_stalled",
-   "row_id": 8183,
+   "row_id": 7675,
    "owner": "bai1",
-   "ref": "ops#886",
-   "waiting_on": "#8183（owner bai1）进度停滞：最后进度 1797940369（epoch）、阶段「PR已开、池审行已落，等池审」、已完成 4/5，指针 /home/hatch/workspace/team-next/progress/8183.json",
-   "since": 1797940369,
+   "ref": "ops#865",
+   "waiting_on": "#7675（owner bai1）进度停滞：最后进度 1797943529（epoch）、阶段「巡扫第十一轮完成」、已完成 11，指针 /home/hatch/workspace/team-next/progress/7675.json",
+   "since": 1797943529,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/8183.json",
-   "progress_at": 1797940369,
-   "progress_stage": "PR已开、池审行已落，等池审",
-   "progress_done": 4,
-   "progress_total": 5
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/7675.json",
+   "progress_at": 1797943529,
+   "progress_stage": "巡扫第十一轮完成",
+   "progress_done": 11,
+   "progress_total": null
   },
   {
-   "category": "stale_unblocked",
-   "row_id": 8083,
-   "owner": "bai0",
-   "ref": "ops#885",
-   "waiting_on": "#8083（owner bai0）无未满足前置，静默起算=1797938248（max(updated=1797938248, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797938248,
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
-   "attribution_row": 0
-  },
-  {
-   "category": "stale_unblocked",
-   "row_id": 8095,
-   "owner": "bai0",
+   "category": "progress_stalled",
+   "row_id": 8277,
+   "owner": "bai12",
    "ref": "ops#882",
-   "waiting_on": "#8095（owner bai0）无未满足前置，静默起算=1797938248（max(updated=1797938248, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797938248,
+   "waiting_on": "#8277（owner bai12）进度停滞：最后进度 1797945083（epoch）、阶段「PR池审已落」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/8277.json",
+   "since": 1797945083,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/8277.json",
+   "progress_at": 1797945083,
+   "progress_stage": "PR池审已落",
+   "progress_done": 3,
+   "progress_total": 4
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 8182,
+   "owner": "bai0",
+   "ref": "ops#891",
+   "waiting_on": "#8182（owner bai0）无未满足前置，静默起算=1797938675（max(updated=1797938675, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1797938675,
    "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
    "attribution_row": 0
   },
@@ -47,7 +51,7 @@
    "category": "blocker_idle",
    "row_id": 7950,
    "owner": "bai0",
-   "waiting_on": "#7950（owner bai8）等 #7949（owner bai0，ready）已 220 分钟，#7949 自 updated 起静默 108 分钟",
+   "waiting_on": "#7950（owner bai8）等 #7949（owner bai0，ready）已 286 分钟，#7949 自 updated 起静默 174 分钟",
    "since": 1797930762,
    "action": "催 bai0 推进或收口 #7949（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -55,13 +59,15 @@
    ]
   },
   {
-   "category": "ready_unclaimed",
-   "row_id": 8234,
-   "owner": "pool",
-   "ref": "ops#892",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai6、bai14）",
-   "since": 1797942991,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+   "category": "blocker_idle",
+   "row_id": 8082,
+   "owner": "bai0",
+   "waiting_on": "#8082（owner bai9）等 #8123（owner bai0，ready）已 200 分钟，#8123 自 updated 起静默 100 分钟",
+   "since": 1797935968,
+   "action": "催 bai0 推进或收口 #8123（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    8082
+   ]
   }
  ],
  "expected_waiting": [],
@@ -72,15 +78,15 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.7
+  "elapsed_sec": 30.1
  },
  "error": null,
  "rest": {
-  "delta": 1,
-  "used_before": 649,
-  "used_after": 650,
-  "remaining_after": 4350,
-  "reset": 1797945452
+  "delta": 2,
+  "used_before": 622,
+  "used_after": 624,
+  "remaining_after": 4376,
+  "reset": 1797949056
  },
  "whole_skip": {
   "members": {
