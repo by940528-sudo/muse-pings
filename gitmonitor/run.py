@@ -85,6 +85,36 @@ def _snapshot_items(cfg):
         repos, org_repos=org_repos, fetcher_factory=snapshot_fetcher)
 
 
+def _pool_read_failures(errors, pools):
+    """Collector errors that are pool read failures, not data quality.
+
+    Collector prefixes a failed pool read (no credential configured,
+    fetch/parse exception) with "<pool>: "; per-event data-quality
+    signals (unregistered bucket quarantine, unknown category,
+    malformed/unclassified event) start with "event ". Only the
+    former are round failures for exit-code purposes
+    (by940528-sudo/muse-ops#866)."""
+    prefixes = tuple(f"{pool}: " for pool in pools)
+    return [e for e in errors if e.startswith(prefixes)]
+
+
+def exit_code(out):
+    """Process exit code for one round (by940528-sudo/muse-ops#866).
+
+    0 when the round published with no violations and no failures.
+    Data-quality signals -- quarantined unregistered buckets such as
+    actions-token, gm_cum gaps, unknown categories -- stay listed in
+    out["errors"] every round but do not fail the unit: a permanent,
+    by-design quarantine must not drown the real failure signal.
+    Publish failure, violations, snapshot failure, mirror failure,
+    rest-clerk parse failure and pool read failures are in
+    out["failures"] (or published/violations) and exit 1."""
+    if out.get("published") and not out.get("violations") \
+            and not out.get("failures"):
+        return 0
+    return 1
+
+
 def run_round(cfg, now=None):
     # ops#864: refuse volatile/outside-home paths at start, never
     # silently run a deployment that loses state on VM replacement.
@@ -97,6 +127,7 @@ def run_round(cfg, now=None):
         raise ValueError(f"clerk_reading_source {source!r}")
     store = Store(cfg["data_dir"])
     errors = []
+    failures = []
     _git(clone, "fetch", "--quiet", "origin", "stamps", "main",
          "world")
     # ops#864 item 4: state loss rebuilds from the in-repo mirrors
@@ -152,6 +183,7 @@ def run_round(cfg, now=None):
             clerk_doc = json.loads(doc_text)
         except ValueError as e:
             errors.append(f"rest-clerk parse: {e}")
+            failures.append(f"rest-clerk parse: {e}")
     if rebuild_info is not None:
         cursor_lost = any(r in loss for r in
                           ("ingest_state_missing",
@@ -195,6 +227,7 @@ def run_round(cfg, now=None):
     collector = Collector(store, cutover_epoch=cutover)
     result = collector.collect(default_fetcher, now=now, pools=pools)
     errors += result.errors
+    failures += _pool_read_failures(result.errors, pools)
     if source == "transport" and clerk_reading:
         store.append_reading(Reading(
             pool="clerk", observed_at=int(clerk_reading["at"]),
@@ -207,6 +240,7 @@ def run_round(cfg, now=None):
         items = _snapshot_items(cfg)
     except Exception as e:
         errors.append(f"snapshot fetch: {type(e).__name__}: {e}")
+        failures.append(f"snapshot fetch: {type(e).__name__}: {e}")
     pub = publish(cfg["data_dir"], cfg["out_path"], generated_at=now,
                   cutover_epoch=cutover, snapshot_items=items)
     mirrored = False
@@ -214,6 +248,7 @@ def run_round(cfg, now=None):
         mirrored = _mirror(cfg, pub)
         if not mirrored:
             errors.append("world mirror write failed")
+            failures.append("world mirror write failed")
     return {"generated_at": now, "published": pub.published,
             "windows": pub.windows, "mirrored": mirrored,
             "clerk_reading_source": source,
@@ -221,7 +256,7 @@ def run_round(cfg, now=None):
             "violations": [{"code": v.code, "pool": v.pool,
                             "detail": v.detail}
                            for v in pub.violations],
-            "errors": errors}
+            "errors": errors, "failures": failures}
 
 
 def _mirror(cfg, pub):
@@ -251,7 +286,7 @@ def main(argv=None):
         cfg = json.load(f)
     out = run_round(cfg)
     print(json.dumps(out, ensure_ascii=False, sort_keys=True))
-    return 0 if out["published"] and not out["errors"] else 1
+    return exit_code(out)
 
 
 if __name__ == "__main__":

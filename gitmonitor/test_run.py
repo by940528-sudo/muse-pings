@@ -1,4 +1,5 @@
-"""Host-round wiring tests (by940528-sudo/muse-ops#810).
+"""Host-round wiring tests (by940528-sudo/muse-ops#810,
+by940528-sudo/muse-ops#866, by940528-sudo/muse-ops#864).
 
 Run: python3 -m unittest gitmonitor.test_run
 Regression for the acceptance defect in ops#810 comment 7924060358:
@@ -157,6 +158,79 @@ class RebuildCursorPreseed(unittest.TestCase):
         counts = sorted((s.actor, s.count)
                         for s in self.store.load_stamps())
         self.assertEqual(counts, [("bai1", 40), ("clerk", 30)])
+
+
+QUARANTINE_ERROR = ("clerk: label 'actions-token' category "
+                    "'repo_write' quarantined x2")
+
+
+class ExitCodeSeparation(unittest.TestCase):
+    """by940528-sudo/muse-ops#866 (merged from main): a by-design
+    quarantine of the unregistered actions-token bucket must not
+    fail the unit every round, while publish/mirror/snapshot
+    failures still exit 1."""
+
+    def _out(self, **kw):
+        out = {"published": True, "violations": [],
+               "errors": [QUARANTINE_ERROR], "failures": []}
+        out.update(kw)
+        return out
+
+    def test_quarantine_only_round_exits_zero_errors_kept(self):
+        out = self._out()
+        self.assertEqual(run.exit_code(out), 0)
+        self.assertEqual(out["errors"], [QUARANTINE_ERROR])
+
+    def test_publish_failure_exits_one(self):
+        self.assertEqual(
+            run.exit_code(self._out(published=False)), 1)
+
+    def test_violations_exit_one_even_when_published(self):
+        out = self._out(violations=[{"code": "over_total",
+                                      "pool": "clerk",
+                                      "detail": "x"}])
+        self.assertEqual(run.exit_code(out), 1)
+
+    def test_snapshot_and_mirror_failures_exit_one(self):
+        for failure in ("snapshot fetch: RuntimeError: boom",
+                        "world mirror write failed",
+                        "rest-clerk parse: bad json",
+                        "members: RuntimeError: fetch down"):
+            out = self._out(errors=[QUARANTINE_ERROR, failure],
+                            failures=[failure])
+            self.assertEqual(run.exit_code(out), 1, failure)
+
+    def test_pool_read_failures_classification(self):
+        errors = ["members: no fixed credential configured",
+                  "clerk: RuntimeError: down",
+                  "event abc: unregistered credential bucket "
+                  "'actions-token'",
+                  "event def: category 'x' not in enum",
+                  "event ghi: unclassified stamp (emission defect)"]
+        self.assertEqual(
+            run._pool_read_failures(errors, ("members", "clerk")),
+            errors[:2])
+        self.assertEqual(
+            run._pool_read_failures(errors, ("members",)),
+            errors[:1])
+
+    def test_main_returns_exit_code_of_round(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg_path = os.path.join(d, "cfg.json")
+            with open(cfg_path, "w", encoding="utf-8") as f:
+                json.dump({}, f)
+            with mock.patch.object(run, "run_round",
+                                   return_value=self._out()):
+                self.assertEqual(
+                    run.main(["--config", cfg_path]), 0)
+            failed = self._out(
+                errors=[QUARANTINE_ERROR,
+                        "world mirror write failed"],
+                failures=["world mirror write failed"])
+            with mock.patch.object(run, "run_round",
+                                   return_value=failed):
+                self.assertEqual(
+                    run.main(["--config", cfg_path]), 1)
 
 
 if __name__ == "__main__":
