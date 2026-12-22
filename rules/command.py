@@ -320,6 +320,22 @@ def _guard_done(cmd, rows, now, stamps=None):
                         "user-mention:")
                     and (r.get("src") or "").endswith(":" + item)
                     and r.get("owner") in (actor, "pool")):
+                # @pool 广播行（ops#892）：份额未齐不得被任一成员
+                # 以 /done human:<评论id>:pool 单人销行——各成员
+                # team share 自记份额，齐后 claim
+                # --close-broadcast 关行（或份额齐后本命令销行）。
+                if teamlib.is_broadcast(r):
+                    missing = teamlib.broadcast_missing(r)
+                    if missing:
+                        return _noop(
+                            "broadcast-shares-missing",
+                            f"/done human:{item} 是 @pool 广播行"
+                            f"（#{r['id']}），份额未齐（缺席 "
+                            f"{'、'.join(missing)}），不单人销行；"
+                            f"本人办完回帖后 team share {r['id']} "
+                            f"--evidence <回帖链接> 自记份额，齐后 "
+                            f"team claim --close-broadcast "
+                            f"{r['id']} 关行")
                 return _allow(r, mode="user-mention")
     for r in rows:
         if r["ref"] != cmd["ref"]:

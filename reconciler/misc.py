@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import sys
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -770,7 +771,8 @@ def reconcile_user_mention_event(ev, rows, stamps=None):
         if src in known_srcs:
             continue
         actions.append(_user_mention_action(
-            ref, comment_id, target, body, ev.get("html_url") or ""))
+            ref, comment_id, target, body, ev.get("html_url") or "",
+            members))
         known_srcs.add(src)
     return actions
 
@@ -821,7 +823,7 @@ def reconcile_user_mention_scan(ev, rows, now, stamps=None):
                             continue
                         actions.append(_user_mention_action(
                             ref, comment_id, target, body,
-                            c.get("html_url") or ""))
+                            c.get("html_url") or "", members))
                         known_srcs.add(src)
     return actions
 
@@ -842,9 +844,44 @@ def _escalation_action(ref, comment_id, hit, signer, rows, stamps):
         title, owner, ref, src, kind="check", title=title)
 
 
-def _user_mention_action(ref, comment_id, target, body, html_url):
+def _user_mention_action(ref, comment_id, target, body, html_url,
+                         members=()):
     excerpt = " ".join(clean_body(body).split())[:80]
     origin = html_url or f"{ref} 评论 {comment_id}"
+    if target == "pool":
+        # @pool＝广播语义（ops#892 用户明示：指除 bai0 外所有人，
+        # 不是指 bai0 本身、也不是池内任一人认领即完）：落广播行
+        # （owner pool＋meta broadcast=1），名册为 derive_members
+        # 现算成员减 bai0/pool 并冻结进 meta roster，各成员回帖后
+        # team share 自记份额，份额齐后 claim --close-broadcast
+        # 关行。幂等 src 不变（仍 :pool 结尾），存量已派生行不
+        # 复活、不叠行。
+        roster = sorted(
+            (m for m in set(members or ())
+             if m not in ("bai0", "pool")
+             and re.fullmatch(teamlib.MEMBER_SHAPE, m)),
+            key=teamlib.member_sort_key)
+        title = (f"[广播][用户点名] @pool {ref} 评论 {comment_id}："
+                 f"{excerpt}（无署名判据，origin {origin}；@pool 指"
+                 f"除 bai0 外全体成员，名册 {'、'.join(roster)}；"
+                 f"请读评论原文办理，回帖证据带 Agent 署名后 team "
+                 f"share 本行自记份额，勿认领、勿 /done "
+                 f"human:{comment_id}:pool 单人销行；份额齐后 team "
+                 f"claim --close-broadcast 本行关行；认出成员误发补"
+                 f"署名更正帖后消解、不静默执行，ops#462/ops#892）")
+        action = needs_human(
+            f"用户评论 @pool 广播落行：ref={ref}，评论 {comment_id}"
+            f"，名册 {'、'.join(roster)}（无署名判据）",
+            f"用户点名 @pool（除 bai0 外全体成员广播），评论原文："
+            f"{origin}（无署名判据；完成：各成员回帖证据带署名后 "
+            f"team share 本行自记份额，份额齐后 claim "
+            f"--close-broadcast 关行）",
+            "pool", ref, f"user-mention:{ref}:{comment_id}:pool",
+            kind="work", title=title)
+        action["row"]["meta"] = teamlib.fmt_meta(
+            {"user_mention": "1", "design": origin,
+             "broadcast": "1", "roster": ",".join(roster)})
+        return action
     title = (f"[用户点名] @{target} {ref} 评论 {comment_id}：{excerpt}"
              f"（无署名判据，origin {origin}；请读评论原文办理，"
              f"回帖证据带 Agent 署名后 /done human:{comment_id}:{target} "

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """用户评论 @ 点名自动落行夹具（设计 §2.4 第 5 点，ops#462）。
 
-验收四项：无署名 @baiN 落点名行、@pool 落池行、带 Agent 署名
+验收四项：无署名 @baiN 落点名行、@pool 落广播行（除 bai0
+外全体成员名册、各自 team share，ops#892）、带 Agent 署名
 不派生、重复扫描不叠行；另覆盖多目标/同目标去重、@bai0 派生
 与不存在代号不派生（分开断言，ops#469）、引用/代码块、T0 前
 存量不回填、编辑补派生、done/
@@ -76,9 +77,27 @@ class UserMentionScanTest(unittest.TestCase):
         self.assertIn("issuecomment-1001", r["title"])
         self.assertTrue(teamlib.is_user_mention_row(r))
 
-    def test_pool_row(self):  # 验收 2
+    def test_pool_row(self):  # 验收 2（ops#892 广播语义）
         acts = self.scan([comment("@pool 谁有空接一下")])
-        self.assertEqual([a["row"]["owner"] for a in acts], ["pool"])
+        self.assertEqual(len(acts), 1)
+        r = acts[0]["row"]
+        self.assertEqual((r["owner"], r["kind"], r["ref"]),
+                         ("pool", "work", "ops#462"))
+        # 幂等 src 不变
+        self.assertEqual(r["src"], "user-mention:ops#462:1001:pool")
+        # 广播行：meta broadcast=1，名册＝现算成员减 bai0
+        self.assertTrue(teamlib.is_broadcast(r))
+        self.assertEqual(teamlib.broadcast_roster(r),
+                         ["bai1", "bai2", "bai3", "bai8", "bai11"])
+        self.assertNotIn("bai0", teamlib.broadcast_roster(r))
+        self.assertTrue(teamlib.is_user_mention_row(r))
+        self.assertIn("team share", r["title"])
+        # 重复扫描不叠行（src 幂等）
+        landed = row(9, owner="pool", state="ready", src=r["src"],
+                     meta=r["meta"], title=r["title"])
+        self.assertEqual(
+            self.scan([comment("@pool 谁有空接一下")],
+                      rows=[landed]), [])
 
     def test_signed_member_no_derive(self):  # 验收 3
         for body in ("Agent: bai3\n@bai8 请看",
@@ -103,6 +122,9 @@ class UserMentionScanTest(unittest.TestCase):
         acts = self.scan([comment("@bai8 @bai11 @pool @bai8 一起看")])
         self.assertEqual([a["row"]["owner"] for a in acts],
                          ["bai8", "bai11", "pool"])
+        # @pool 一行广播、名册含已单独点名者（广播义务独立登记）
+        self.assertTrue(teamlib.is_broadcast(acts[2]["row"]))
+        self.assertIn("bai8", teamlib.broadcast_roster(acts[2]["row"]))
 
     def test_bai0_derives_named_row(self):  # ops#469
         acts = self.scan([comment("@bai0 看一下这件事")])
@@ -170,6 +192,7 @@ class UserMentionScanTest(unittest.TestCase):
             num=417, surface="pr"), [])
         acts = self.scan([comment("@pool看一下这件")])
         self.assertEqual([a["row"]["owner"] for a in acts], ["pool"])
+        self.assertTrue(teamlib.is_broadcast(acts[0]["row"]))
         # ASCII 续写不误认：不存在代号/词形延伸
         for bad in ("@bai33 看", "@bai3a 看", "@pools 看"):
             self.assertEqual(self.scan([comment(bad)]), [], bad)
@@ -195,6 +218,13 @@ class UserMentionEventTest(unittest.TestCase):
         ev["body"] = "@bai0 看一下"
         acts = clerk_mod.reconcile_user_mention_event(ev, [row()], STAMPS)
         self.assertEqual([a["row"]["owner"] for a in acts], ["bai0"])
+        # 事件一路 @pool 同广播语义（ops#892）
+        ev["body"] = "@pool 看一下"
+        acts = clerk_mod.reconcile_user_mention_event(ev, [row()], STAMPS)
+        self.assertEqual([a["row"]["owner"] for a in acts], ["pool"])
+        self.assertTrue(teamlib.is_broadcast(acts[0]["row"]))
+        self.assertEqual(teamlib.broadcast_roster(acts[0]["row"]),
+                         ["bai1", "bai2", "bai3", "bai8", "bai11"])
         ev["body"] = "@bai3 看一下"
         ev["author_association"] = "NONE"
         ev["author_login"] = "external-user"
@@ -229,6 +259,23 @@ class UserMentionEventTest(unittest.TestCase):
         ev["body"] = "Agent: bai8\n/done human:1002:bai0"
         acts = clerk_mod.reconcile_done_human(ev, [mention0], NOW, STAMPS)
         self.assertNotIn("row-done", [a["kind"] for a in acts])
+        # @pool 广播行（ops#892）：份额未齐，任一成员 /done
+        # human:<id>:pool 不得单人销行；份额齐后可销。
+        bmeta = teamlib.fmt_meta(
+            {"user_mention": "1", "broadcast": "1",
+             "roster": "bai3,bai8"})
+        bcast = row(11, owner="pool", state="ready",
+                    src="user-mention:ops#462:1003:pool",
+                    title="[广播][用户点名] @pool 看", meta=bmeta)
+        ev["body"] = "Agent: bai3\n已看。\n/done human:1003:pool"
+        acts = clerk_mod.reconcile_done_human(ev, [bcast], NOW, STAMPS)
+        self.assertNotIn("row-done", [a["kind"] for a in acts])
+        bcast["meta"] = teamlib.fmt_meta(
+            {"user_mention": "1", "broadcast": "1",
+             "roster": "bai3,bai8", "shares_done": "bai3,bai8"})
+        acts = clerk_mod.reconcile_done_human(ev, [bcast], NOW, STAMPS)
+        self.assertEqual([(a["kind"], a["done"]) for a in acts],
+                         [("row-done", 11)])
 
 
 class UserMentionPresentationTest(unittest.TestCase):

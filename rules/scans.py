@@ -299,7 +299,13 @@ def _escalation_covered(body, comment_id, rows, archived_ids,
 
 # ---------- 用户评论 @ 点名自动落行（设计 §2.4 第 5 点，ops#462） ----------
 # 用户（共用账号、无署名）在评论写 @baiN -> 该成员点名 work 行；
-# @pool -> pool 行。判据：正文无整行 Agent: baiN 署名且无 [baiN]
+# @pool -> 广播行（ops#892 用户明示：指除 bai0 外全体成员，不
+# 是 bai0 本身、也不是池内任一人认领即完）：owner pool＋meta
+# broadcast=1，名册 derive_members 现算减 bai0/pool 冻结进 meta
+# roster，各成员 team share 自记份额、齐后 claim
+# --close-broadcast 关行，/done human:<评论id>:pool 不得单人销
+# 未齐份额的广播行（rules.command _guard_done 同口径）。判据：
+# 正文无整行 Agent: baiN 署名且无 [baiN]
 # 评论头署名（后者为实施补充、已在 ops#462 声明：现行成员帖多只
 # 带 [代号] 头，只认 Agent 行会批量误派生）；机器帖（文员标记、
 # 合同 lint 标记、github-actions[bot]）不派生。目标认成员集合
@@ -314,9 +320,11 @@ def _escalation_covered(body, comment_id, rows, archived_ids,
 # 其余仓开放 Issue 评论不在快照面、不扩面），本仓评论事件即时
 # 一路。只判 T0 后创建或编辑的评论，存量无署名评论不回填。
 # 呈现最高优先级：meta user_mention=1，team next 续航包/池呈现
-# 置顶（teamlib.is_user_mention_row 唯一判据）。完成判据：回帖
-# 证据（带署名）后 /done human:<评论id>:<目标> 销行，或 team
-# done 本行；认出成员误发（无署名判据误判）补署名更正帖后消解。
+# 置顶（teamlib.is_user_mention_row 唯一判据）。完成判据：@baiN
+# 回帖证据（带署名）后 /done human:<评论id>:<目标> 销行，或
+# team done 本行；@pool 广播行按份额判据（team share 登记、
+# 齐后 --close-broadcast 关行）；认出成员误发（无署名判据误判）
+# 补署名更正帖后消解。
 USER_MENTION_T0 = 1797239280  # 2026-12-14 18:08 JST（板行 2899 认领时刻）
 
 
