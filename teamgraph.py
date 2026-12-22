@@ -472,6 +472,16 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                 if not tgt.get("updated") \
                         or now - tgt["updated"] <= blocker_idle_sec:
                     continue
+                # 已知外部等待不催：blocker 行或等待行任一端登记
+                # expected_wait 双件且未到期（判据单点
+                # boardactivity.expected_wait_active，出处见
+                # rules.registry），blocker 静默是预期等待，
+                # blocker_idle 不报；到期未终结由
+                # expected_wait_expired 落 decide 再裁且本类恢复
+                # 照报，双件缺一/坏值不抑制。
+                if boardactivity.expected_wait_active(tgt, now) \
+                        or boardactivity.expected_wait_active(r, now):
+                    continue
                 idle_candidates.append((r, tgt, {
                     "category": "blocker_idle", "row_id": r["id"],
                     "owner": tgt["owner"],
