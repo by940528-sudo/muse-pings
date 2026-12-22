@@ -265,5 +265,35 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(st["claimant"], "bai5")
 
 
+class ResolvedBlockedRowVisibleTest(unittest.TestCase):
+    """板行 8276：前置已 done/归档但 blocked_by 清板未到的本人行
+    须进续航包（真判读 teamlib.blocked_resolved），不再整行隐形；
+    真被卡行仍不进续航包。"""
+
+    def test_resolved_not_cleared_enters_mine(self):
+        rows = [row(id=8083, owner="bai0", state="ready",
+                    blocked_by=[8159], title="移行適用"),
+                row(id=8159, owner="bai13", state="done", title="复审")]
+        text = "\n".join(render.render_wake_brief(
+            "bai0", rows=rows, now=NOW))
+        self.assertIn("8083", text)
+        self.assertIn("移行適用", text)
+
+    def test_archived_blocker_enters_mine(self):
+        rows = [row(id=8083, owner="bai0", state="ready",
+                    blocked_by=[8159], title="移行適用")]
+        text = "\n".join(render.render_wake_brief(
+            "bai0", rows=rows, now=NOW, archived_ids={8159}))
+        self.assertIn("8083", text)
+
+    def test_truly_blocked_stays_out(self):
+        rows = [row(id=8083, owner="bai0", state="ready",
+                    blocked_by=[8159], title="移行適用"),
+                row(id=8159, owner="bai13", state="doing", title="复审")]
+        text = "\n".join(render.render_wake_brief(
+            "bai0", rows=rows, now=NOW))
+        self.assertNotIn("移行適用", text)
+
+
 if __name__ == "__main__":
     unittest.main()

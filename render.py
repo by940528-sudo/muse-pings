@@ -9,7 +9,7 @@ render_wake_brief；inbox 判读核心属判据层不迁入。旧模块同批
 derive，调用方备好快照/事实传入。
 """
 import teamgraph
-import inbox, teamlib
+import boardactivity, inbox, teamlib
 from rules import policy # noqa: E402 阈值单点
 
 
@@ -751,7 +751,7 @@ def render_relay_page(relay, board, now, timeout=None):
 
 
 def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
-                      extra=(), freshness=None):
+                      extra=(), freshness=None, archived_ids=()):
     """唤醒简报（续航包＋收件箱）行列表，目标 ≤MAX_LINES 行。
 
     rows=全板行（取本人 doing/ready/review 作续航包）；inbox/pool=
@@ -761,9 +761,11 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
     本人行永不截——必带行本身超 MAX_LINES 时如实超限呈现并
     附截断说明，绝不吞必带行凑行数。
     """
-    mine = [r for r in rows or ()
-            if r.get("owner") == me and r.get("state") in
-            ("doing", "ready", "review") and not r.get("blocked_by")]
+    # 续航包过滤用真判读 gate_waiting 单点（出处见 rules.registry）
+    _by_id = {r.get("id"): r for r in rows or ()}
+    mine = [r for r in rows or () if r.get("owner") == me
+            and r.get("state") in ("doing", "ready", "review")
+            and not boardactivity.gate_waiting(r, _by_id, archived_ids)]
     # 用户点名行最高优先级（设计 §2.4 第 3/5 点）：续航包置顶。
     mine.sort(key=lambda r: (0 if teamlib.is_user_mention_row(r) else 1,
                              {"doing": 0, "review": 1, "ready": 2}

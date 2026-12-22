@@ -962,29 +962,6 @@ def board_at(epoch):
         return None
 
 
-def offline_diff(old_rows, new_rows, me):
-    """离线摘要（收敛稿 §2 第 14 条）：两份板快照间与我有关的变化。
-    纯函数。返回 {"new": [...], "in": [...], "out": [...], "done": [...]}：
-    新落我名下（旧快照无此行）／转给我的（owner 变为我）／被改派走的
-    （owner 自我变为他人且未办结）／期间办结的（曾是我的行变为 done）。"""
-    old = {r["id"]: r for r in old_rows}
-    out = {"new": [], "in": [], "out": [], "done": []}
-    for r in new_rows:
-        o = old.get(r["id"])
-        if (o is not None and o["owner"] == me and o["state"] != "done"
-                and r["state"] == "done"):
-            out["done"].append(r)
-            continue
-        if r["owner"] == me and r["state"] != "done":
-            if o is None:
-                out["new"].append(r)
-            elif o["owner"] != me:
-                out["in"].append(r)
-        elif o is not None and o["owner"] == me and r["owner"] != me:
-            out["out"].append(r)
-    return out
-
-
 BEGIN_INFO = {}
 
 
@@ -1419,10 +1396,10 @@ def cmd_next(me):
         if _prev_epoch:
             _old = board_at(_prev_epoch)
             if _old is not None:
-                _diff = offline_diff(
-                    _old, BEGIN_INFO.get("rows_at_begin") or rows, me)
+                _diff = boardactivity.offline_diff(_old, BEGIN_INFO.get("rows_at_begin") or rows, me, ARCHIVED_IDS)
                 for _r in _diff["out"]:  # 被改派走全量置顶（ops#203）
                     _extra.append("  [被改派走的] " + fmt_row(_r, by_id))
+                _extra.extend("  [刚解锁] " + fmt_row(_r, by_id) + "｜前置已满足，本轮可认领开工" for _r in _diff["unblocked"])
                 for _key, _label in (("new", "新落我名下"),
                                      ("in", "转给我的"),
                                      ("done", "期间办结的")):
@@ -1512,7 +1489,7 @@ def cmd_next(me):
         for _line in render.render_wake_brief(
                 me, rows=rows, inbox=_inbox_obs, pool=_pool_obs,
                 now=t, extra=_fresh_lines + _extra,
-                freshness=_pool_fr):
+                freshness=_pool_fr, archived_ids=ARCHIVED_IDS):
             print(_line)
         return 0
     ensure_brief()
@@ -1554,20 +1531,18 @@ def cmd_next(me):
     if prev_epoch:
         old_rows = board_at(prev_epoch)
         if old_rows is not None:
-            diff = offline_diff(old_rows,
-                                BEGIN_INFO.get("rows_at_begin") or rows, me)
+            diff = boardactivity.offline_diff(old_rows, BEGIN_INFO.get("rows_at_begin") or rows, me, ARCHIVED_IDS)
             if any(diff.values()):
                 print(f"-- 离线摘要（自上次落戳 {fmt_jst(prev_epoch)} JST 以来）--")
                 # ops#203 ③：「被改派走的」置顶全量呈现、不截断——
                 # 它是事故信号（自己的活被回收改走），截断＋混排
                 # 会让当事人漏处置（2026-12-12 实测 23 行被改派、
-                # 摘要只露前 10 行）；其余三段维持前 10 行截断。
-                for key, label in (("out", "被改派走的"), ("new", "新落我名下"),
-                                   ("in", "转给我的"), ("done", "期间办结的")):
-                    seg = diff[key] if key == "out" else diff[key][:10]
+                # 摘要只露前 10 行）；刚解锁同全量，其余三段前 10 行截断。
+                for key, label in (("out", "被改派走的"), ("unblocked", "刚解锁"), ("new", "新落我名下"), ("in", "转给我的"), ("done", "期间办结的")):
+                    seg = diff[key] if key in ("out", "unblocked") else diff[key][:10]
                     for r in seg:
                         print(f"  [{label}] " + fmt_row(r, by_id))
-                    if key != "out" and len(diff[key]) > 10:
+                    if key not in ("out", "unblocked") and len(diff[key]) > 10:
                         print(f"  [{label}] ……另 {len(diff[key]) - 10} 行")
     if changes:
         print("-- 本轮回收 --")

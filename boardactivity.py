@@ -251,3 +251,32 @@ def expected_wait_expired(row, now):
         return None
     ew = expected_wait(row)
     return ew if ew and now >= ew[0] else None
+
+
+def offline_diff(old_rows, new_rows, me, archived_ids=()):
+    """两份板快照间与我有关的变化（纯函数，出处见
+    rules.registry）。返回 new/in/out/done/unblocked 五类：
+    新落我名下／转给我的／被改派走的／期间办结的／刚解锁的
+    （本来就在我名下、旧快照真被卡、新快照已不被卡，含前置
+    终结清板未到；真被卡判读走 gate_waiting 单点）。刚解锁
+    只在转换轮命中，存量已解行不逐轮重复报。"""
+    old = {r["id"]: r for r in old_rows}
+    new_by_id = {r["id"]: r for r in new_rows}
+    out = {k: [] for k in ("new", "in", "out", "done", "unblocked")}
+    for r in new_rows:
+        o = old.get(r["id"])
+        if (o is not None and o["owner"] == me and o["state"] != "done"
+                and r["state"] == "done"):
+            out["done"].append(r)
+            continue
+        if r["owner"] == me and r["state"] != "done":
+            if o is None:
+                out["new"].append(r)
+            elif o["owner"] != me:
+                out["in"].append(r)
+            elif (o["state"] != "done" and gate_waiting(o, old)
+                    and not gate_waiting(r, new_by_id, archived_ids)):
+                out["unblocked"].append(r)
+        elif o is not None and o["owner"] == me and r["owner"] != me:
+            out["out"].append(r)
+    return out
