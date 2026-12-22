@@ -525,7 +525,7 @@ class ReviewChainTest(unittest.TestCase):
         return base
 
     def test_maintainer_live_row_suppresses_approver_merge(self):
-        # 板行 7580（sw#90 实证）：维护人型 PR 单审 approve
+        # 板行 7580（by940528-sudo/sword-world-2-5#90 实证）：维护人型 PR 单审 approve
         # by bai8、维护人合入行 7570 已 ready 归 bai2——
         # approver 收件箱不得再得 team merge 必拒的合入
         # 义务，维护人义务由既有行承接不丢失。
