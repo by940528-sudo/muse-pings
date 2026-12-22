@@ -612,6 +612,54 @@ class SingleBucketDocTest(unittest.TestCase):
                 self.assertEqual(doc["gm"]["segments"][key], 5)
                 self.assertEqual(doc["gm"]["cum"], 5)
 
+    def test_emit_gm_three_process_actors_same_ledger(self):
+        # ops#872：clerk/patrol/world 共用同一账本文件、靠
+        # TEAM_GM_ACTOR 分段；文员步内先发射、巡查/发布后
+        # workflow 末尾同账本再发射，累计含三进程且不翻倍。
+        import reconciler
+
+        def rec(actor, n):
+            with mock.patch.dict(os.environ,
+                                 {"TEAM_GM_ACTOR": actor}):
+                for _ in range(n):
+                    transport.record_response(
+                        "GET", f"{API}/repos/o/r/issues",
+                        headers(100, 4900, self.reset),
+                        auth_label="clerk-pat", status=200)
+
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "metrics"))
+            path = os.path.join(root, "metrics", "rest-clerk.json")
+            with mock.patch.object(
+                    transport, "probe_core_reading",
+                    return_value=None):
+                rec("clerk", 2)
+                doc = reconciler.emit_gm(
+                    root, "schedule", "dry-run", 2000,
+                    full_scan=False)
+                self.assertEqual(doc["gm"]["cum"], 2)
+                self.assertEqual(doc["gm"]["actors"], ["clerk"])
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(doc, f)
+                rec("patrol", 3)
+                rec("world", 4)
+                doc = reconciler.emit_gm(
+                    root, "gm-flush", "dry-run", 3000,
+                    full_scan=False)
+            seg = doc["gm"]["segments"]
+            self.assertEqual(
+                seg[f"{self.reset}|clerk-pat|clerk|"
+                    "issues_pulls_read"], 2)
+            self.assertEqual(
+                seg[f"{self.reset}|clerk-pat|patrol|"
+                    "issues_pulls_read"], 3)
+            self.assertEqual(
+                seg[f"{self.reset}|clerk-pat|world|"
+                    "issues_pulls_read"], 4)
+            self.assertEqual(doc["gm"]["cum"], 9)
+            self.assertEqual(doc["gm"]["actors"],
+                             ["clerk", "patrol", "world"])
+
     def test_clerk_doc_reading_none_when_probe_fails(self):
         transport.record_response(
             "GET", f"{API}/repos/o/r/issues",

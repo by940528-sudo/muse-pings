@@ -52,6 +52,7 @@ LAYER = {
     "worldrun": 4, "common": 4, "review": 4, "hygiene": 4,
     "commands": 4, "misc": 4, "xrepo": 4, "apply": 4, "entry": 4,
     "stale_copies": 4,  # reconciler 已归档副本清理 mixin
+    "gm_flush": 4,  # reconciler gm 归因统一发射入口（只调度 emit_gm）
 }
 
 # 存量上行边：R2（ops#610）已清事实层 8 条静态边与动态边

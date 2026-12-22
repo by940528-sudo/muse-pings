@@ -179,6 +179,16 @@ def _auth_label(raw=None):
 
 
 
+def _gm_actor():
+    """本进程 gm 归因 actor：reconcile.yml 三进程共用
+    同一 CLERK_GH_TOKEN 与同一账本文件，靠 TEAM_GM_ACTOR 区分
+    clerk/patrol/world，segment 键扩为 reset|label|actor|类别。
+    未置/非法值返回空串，键保持旧三段 reset|label|类别（成员
+    本机账本与存量累计段不迁移、采集侧按旧键 actor=clerk 读）。"""
+    val = (flags.get("TEAM_GM_ACTOR") or "").strip()
+    return val if re.fullmatch(r"[a-z][a-z0-9_-]*", val) else ""
+
+
 def _count_file():
     # 账本落点唯一解析 ledger_file()（首审必改 3）：原此处自有一套
     # TEAM_REST_COUNT_FILE→文件旁，与 ledger_file 的 TEAM_CLONE/
@@ -365,7 +375,10 @@ def record_response(method, url, headers, auth_label=None,
             if kind == "quarantine" or reset is None:
                 d["gm_quarantine"] = int(d.get("gm_quarantine") or 0) + 1
             else:
-                key = f"{int(reset)}|{pool}|{value}"
+                actor = _gm_actor()
+                key = (f"{int(reset)}|{pool}|{actor}|{value}"
+                       if actor else
+                       f"{int(reset)}|{pool}|{value}")
                 d["gm"][key] = int(d["gm"].get(key) or 0) + 1
                 if pool in ("member", "tssl-org"):
                     d["gm_cum"] = int(d.get("gm_cum") or 0) + 1

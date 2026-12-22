@@ -2,7 +2,10 @@
 
 Member stamps arrive as gm_segments/gm_cum lines on the existing
 stamps branch; clerk counts arrive as the gm segment of
-metrics/rest-clerk.json (cumulative). Both expand to
+metrics/rest-clerk.json (cumulative); segment keys may carry a
+per-process actor (reset|label|actor|category: clerk /
+patrol / world share one token and one ledger), legacy
+reset|label|category keys read as actor=clerk. Both expand to
 AttributionStamp(count=N); dedupe is by (actor, gm_cum) for members
 and by cumulative segment diff for clerk. Unregistered credential
 labels are quarantined, never pooled. Pre-cutover data is skipped.
@@ -90,6 +93,16 @@ def _expand(store, result, *, actor, flush_ts, segments, cutover,
         result["stamps"] += count
 
 
+def _parse_segment_rest(rest, default_actor):
+    """label|category (legacy) or label|actor|category -> triple."""
+    parts = rest.split("|")
+    if len(parts) == 3:
+        return parts[0], parts[1] or default_actor, parts[2]
+    if len(parts) == 2:
+        return parts[0], default_actor, parts[1]
+    return parts[0], default_actor, "|".join(parts[1:])
+
+
 def ingest_member_stamp(store, state, *, actor, epoch, gm_cum,
                         gm_segments, cutover_epoch=0,
                         pool_by_label=None):
@@ -108,7 +121,9 @@ def ingest_member_stamp(store, state, *, actor, epoch, gm_cum,
     total = 0
     for seg in gm_segments or []:
         for key, count in (seg.get("counts") or {}).items():
-            label, _, category = key.partition("|")
+            # Stamp actor is authoritative for members; an actor
+            # segment in the key (clerk-side shape) is ignored.
+            label, _actor, category = _parse_segment_rest(key, actor)
             segments.append((int(seg["reset"]), label, category,
                              int(count), gm_cum))
             total += int(count)
@@ -137,19 +152,23 @@ def ingest_clerk_doc(store, state, doc, *, cutover_epoch=0,
     if flush_ts < cutover_epoch:
         result["duplicate"] = True
         return result, None
-    segments = []
+    by_actor = {}
     new_state = dict(state["clerk_segments"])
     for key, cum in sorted((gm.get("segments") or {}).items()):
         reset_s, _, rest = key.partition("|")
-        label, _, category = rest.partition("|")
+        label, seg_actor, category = _parse_segment_rest(
+            rest, "clerk")
         prev = int(state["clerk_segments"].get(key) or 0)
         if int(cum) > prev:
-            segments.append((int(reset_s), label, category,
-                             int(cum) - prev, int(cum)))
+            by_actor.setdefault(seg_actor, []).append(
+                (int(reset_s), label, category,
+                 int(cum) - prev, int(cum)))
         new_state[key] = max(prev, int(cum))
-    _expand(store, result, actor="clerk", flush_ts=flush_ts,
-            segments=segments, cutover=cutover_epoch,
-            pool_by_label=pool_by_label or DEFAULT_POOL_BY_LABEL)
+    for seg_actor in sorted(by_actor):
+        _expand(store, result, actor=seg_actor, flush_ts=flush_ts,
+                segments=by_actor[seg_actor],
+                cutover=cutover_epoch,
+                pool_by_label=pool_by_label or DEFAULT_POOL_BY_LABEL)
     state["clerk_segments"] = new_state
     reading = (doc or {}).get("clerk_reading")
     if reading and int(reading.get("at") or 0) > int(
