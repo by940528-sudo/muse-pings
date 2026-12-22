@@ -200,22 +200,24 @@
    "wo": ""
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    8561
+   ],
    "branch": "",
    "due": 0,
    "gen": 2,
    "holder": "bai5/bai5-20261223-0610",
    "id": 8552,
    "kind": "work",
-   "lease_until": 1797977893,
-   "meta": "created_at=1797972219;dispatched=1797973955;idem=42db1babcf36edde;origin=ops%23895;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8552.json;progress_at=1797974293;progress_done=1;progress_stage=diagnosed-host-stale-code;progress_total=3",
-   "next": "落修代码版本戳+guard+last_reading,指名bai0更新host,gate本行",
+   "lease_until": 1797978194,
+   "meta": "created_at=1797972219;dispatched=1797973955;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F895%23issuecomment-7968187813;gated_at=1797974571;gated_by=bai5;idem=42db1babcf36edde;origin=ops%23895;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8552.json;progress_at=1797974594;progress_done=2;progress_stage=gated-waiting-host-update;progress_total=3",
+   "next": "等8561 bai0 host更新+pings#424池审合入后读双窗",
    "owner": "bai5",
    "ref": "ops#895",
    "src": "",
    "state": "doing",
    "title": "[返工] ops#895双计数器生产入窗链核查:05:41JST world载荷A完整窗至05:18:22三数668/1427/-759 error在列,B完整窗至05:35未发布,clerk last_reading停03:13:32而main rest-clerk双读数05:41新鲜;host collector/ingest双计数器代码版本与B读数入窗路径定位,修后双窗三数发布且A窗无error为据,证据ops#895评论7965185417与8378复读",
-   "updated": 1797974293,
+   "updated": 1797974594,
    "wo": ""
   },
   {
@@ -2066,7 +2068,7 @@
    "wo": ""
   }
  ],
- "content_hash": "de290564ebc5226bf773113f3c91ae6effff45f0e1939b1306ccef3a7a567fac",
+ "content_hash": "d4de95d3701356077404b43b8cd50c6199205e51fa81797ecd93d1852d0bbfff",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -2110,6 +2112,13 @@
      "pred": "",
      "satisfied": false,
      "to": "#8383"
+    },
+    {
+     "from": "#8552",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#8561"
     }
    ],
    "nodes": [
@@ -2179,6 +2188,11 @@
      "type": "board"
     },
     {
+     "ref": "#8561",
+     "state": "ready",
+     "type": "board"
+    },
+    {
      "ref": "#8556",
      "state": "ready",
      "type": "board"
@@ -2192,37 +2206,33 @@
      "ref": "#8560",
      "state": "ready",
      "type": "board"
-    },
-    {
-     "ref": "#8561",
-     "state": "ready",
-     "type": "board"
     }
    ],
    "summary": {
-    "edges": 5,
+    "edges": 6,
     "satisfied": 0,
     "unknown": 0,
-    "unsatisfied": 5
+    "unsatisfied": 6
    }
   },
   "metrics": {
    "by_kind": {
+    "review": 1,
     "unblock": 3,
     "work": 8
    },
-   "graph_edges": 5,
+   "graph_edges": 6,
    "graph_unknown": 0,
-   "graph_unsatisfied": 5,
+   "graph_unsatisfied": 6,
    "inbox": {
     "bai0": 2,
-    "bai5": 4,
+    "bai5": 3,
     "bai8": 2
    },
-   "obligations": 11,
-   "pool": 0,
+   "obligations": 12,
+   "pool": 1,
    "proposals": {},
-   "suspended": 3
+   "suspended": 4
   },
   "mode": "derive",
   "notes": [],
@@ -2230,7 +2240,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "0f626bee8dc470f3986fd9a909253bd3a64f08791ea4dcd2cb11f32a892c4304",
+ "derive_hash": "11d1472e4516112fe0b35209e7024269a4212c65e1050813c0c17935a80e4f2f",
  "derive_state": {
   "2f784372e5a8": {
    "absent": 0,
@@ -2239,7 +2249,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 8347、板行 7939；最老已等 104 分钟",
+    "evidence": "卡住 2 件：板行 8347、板行 7939；最老已等 105 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2256,7 +2266,7 @@
     }
    },
    "shown": true,
-   "streak": 75
+   "streak": 76
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2282,7 +2292,7 @@
     }
    },
    "shown": true,
-   "streak": 88
+   "streak": 89
   },
   "5944bc1c8882": {
    "absent": 0,
@@ -2308,7 +2318,7 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "6255180130a9": {
    "absent": 0,
@@ -2317,7 +2327,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797972366.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8378；最老已等 36 分钟",
+    "evidence": "卡住 1 件：板行 8378；最老已等 37 分钟；阻塞行自身被 #8561 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2334,7 +2344,33 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
+  },
+  "706fe8894b01": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai0",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1797974594.0,
+    "cycle": "",
+    "evidence": "卡住 1 件：板行 8552；最老已等 0 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "706fe8894b01",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8561",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "764980698e97": {
    "absent": 0,
@@ -2360,7 +2396,7 @@
     }
    },
    "shown": true,
-   "streak": 321
+   "streak": 322
   },
   "87d399b39129": {
    "absent": 0,
@@ -2386,14 +2422,14 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "c41ebfe8f1c7": {
    "absent": 0,
    "obligation": {
     "assignee": "bai5",
     "command": "在办行续做",
-    "created_at": 1797974293.0,
+    "created_at": 1797974594.0,
     "cycle": "",
     "evidence": "[返工] ops#895双计数器生产入窗链核查:05:41JST world载荷A完整窗至05:18:22三数668/1427/-759 error在列,B完整窗至05:35未发布,clerk last_reading停03:13:32而main rest-clerk双读数05:41新鲜;host collector/ingest双计数器代码版本与B读数入窗路径定位,修后双窗三数发布且A窗无error为据,证据ops#895评论7965185417与8378复读",
     "excluded": [],
@@ -2404,15 +2440,15 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "前置未满足（blocked_by #8561），解锁后恢复",
+    "suspended": true,
     "target": {
      "ref": "8552",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "de8db56a0ee2": {
    "absent": 0,
@@ -2438,7 +2474,7 @@
     }
    },
    "shown": true,
-   "streak": 132
+   "streak": 133
   },
   "e5b4fa17084e": {
    "absent": 0,
@@ -2464,7 +2500,7 @@
     }
    },
    "shown": true,
-   "streak": 98
+   "streak": 99
   },
   "f5093080394f": {
    "absent": 0,
@@ -2490,7 +2526,7 @@
     }
    },
    "shown": true,
-   "streak": 356
+   "streak": 357
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2499,7 +2535,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 275 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 277 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2516,7 +2552,7 @@
     }
    },
    "shown": true,
-   "streak": 88
+   "streak": 89
   },
   "fb31a2b46496": {
    "absent": 0,
@@ -2554,8 +2590,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   }
  },
  "facts": {
@@ -12345,7 +12381,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[新工具 Phase 0 子单 0A] 巡查 Actions 首跑 dispatch 演练与 REST 消耗评估",
-    "updated_at": "2026-12-22T21:17:43Z",
+    "updated_at": "2026-12-22T21:23:33Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/286"
    },
    {
@@ -18465,7 +18501,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[Git监控] 文员池归因超总量：完整窗未归因为负（590/1470/-880），与 by940528-sudo/muse-ops#872 分单承接",
-    "updated_at": "2026-12-22T20:44:14Z",
+    "updated_at": "2026-12-22T21:22:43Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/895"
    },
    {
@@ -62258,13 +62294,23 @@
     ],
     "checks": [
      {
-      "at": "2026-12-22T21:22:16Z",
+      "at": "2026-12-22T21:22:56Z",
       "conclusion": "",
+      "head_sha": "74e6e7695039ce3ce93eadfc467d9fc2bed8bea0",
+      "id": 158048586830,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51173174488/job/158048586830"
+     },
+     {
+      "at": "2026-12-22T21:22:49Z",
+      "conclusion": "failure",
       "head_sha": "74e6e7695039ce3ce93eadfc467d9fc2bed8bea0",
       "id": 158048085656,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51173174665/job/158048085656"
      }
     ],
@@ -81247,12 +81293,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797974545,
+  "as_of": 1797974643,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797974545,
- "generated_at_iso": "2026-12-22T21:22:25Z",
+ "generated_at": 1797974643,
+ "generated_at_iso": "2026-12-22T21:24:03Z",
  "heartbeats": {
   "bai0": {
    "at": 1797973626,
@@ -81266,11 +81312,11 @@
    "used_pct": 86
   },
   "bai1": {
-   "at": 1797973746,
+   "at": 1797974642,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4542,
+   "quota_rem": 3952,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
@@ -81354,11 +81400,11 @@
    "used_pct": 63
   },
   "bai3": {
-   "at": 1797973752,
+   "at": 1797974660,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4155,
+   "quota_rem": 3927,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -81434,41 +81480,41 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 2,
-   "commits": 2,
+   "comments": 1,
+   "commits": 1,
    "contents": 8,
    "issues": 8,
-   "pulls": 33
+   "pulls": 31
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 41,
+   "by940528-sudo/muse-pings": 37,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 48,
+   "200": 44,
    "404": 6
   },
   "changed": {
    "issues": 2,
-   "prs": 2
+   "prs": 1
   },
-  "elapsed_ms": 15398,
+  "elapsed_ms": 26140,
   "errors": 0,
-  "total": 54
+  "total": 50
  },
- "snapshot_id": "world@1797974545#de290564ebc5",
+ "snapshot_id": "world@1797974643#d4de95d37013",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-22T21:19:54Z",
+  "by940528-sudo/muse-ops": "2026-12-22T21:23:33Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-22T18:21:40Z",
   "by940528-sudo/sword-world-2-5": "2026-12-22T06:33:20Z"
