@@ -234,16 +234,51 @@ def live_facts(norm, id_rows):
 
 
 def live_review_facts(norm, id_rows):
-    """组织仓 claim 现查的 API 现读（板行 8041）：组织仓按
-    设计不进 world 快照（reporeg：文员凭据读不到），claim
-    事实复核走 localfacts 必报「不在 world facts」把审查行
-    全堵死；与 merge/ready 同路改走注册凭据 API 现读，只读
-    单 PR 评审事实（不含 check-runs，claim 判据不消费）。
-    团队仓不走本函数，常态零 REST 不变。"""
+    """组织仓 claim 现查的 API 现读：组织仓按设计不进 world
+    快照（reporeg：文员凭据读不到），claim 事实复核走
+    localfacts 必报「不在 world facts」把审查行全堵死；与
+    merge/ready 同路改走注册凭据 API 现读，只读单 PR 评审
+    事实（不含 check-runs，claim 判据不消费）。团队仓不走
+    本函数，常态零 REST 不变。"""
     repo = schema.repo_full_target(schema.parse_ref(norm)[0])
     with transport.auth_scope(schema.repo_auth(repo)):
         return gh_entity.pr_review_facts_detail(
             transport.call_api, norm, board_rows=id_rows)
+
+
+def org_api(method, repo, path, body=None):
+    """组织仓 API 现读单点：组织仓不进 world 快照，claim 侧
+    现查（合同 decider/ref 状态）对组织仓走注册凭据 API，
+    与 merge/ready 同路。团队仓不经此，常态零 REST 不变。"""
+    with transport.auth_scope(schema.repo_auth(repo)):
+        return transport.call_api(method, repo, path, body)
+
+
+def claim_facts(norm, id_rows, team_detail):
+    """claim 审查事实路由：组织仓走 API 现读，团队仓走本地
+    事实（零 REST）；判据与 fail-closed 由调用方不变执行。"""
+    parsed = schema.parse_ref(norm)
+    if parsed and schema.is_org_repo(
+            schema.repo_full_target(parsed[0])):
+        return live_review_facts(norm, id_rows)
+    return team_detail(norm, id_rows)
+
+
+def issue_get(repo, num, team_get):
+    """单据读取路由：组织仓走 API 现读，团队仓走本地事实。"""
+    if schema.is_org_repo(repo):
+        return org_api("GET", repo, f"issues/{num}")
+    return team_get(repo, f"issues/{num}")
+
+
+def ref_api(ref, local_api):
+    """ref 状态读取路由：组织仓返回 API 现读入口，团队仓
+    返回本地事实入口（零 REST）。"""
+    parsed = schema.parse_ref(ref or "")
+    if parsed and schema.is_org_repo(
+            schema.repo_full_target(parsed[0])):
+        return org_api
+    return local_api
 
 
 def org_sync_guard(norm, repo, sync_files, error_cls):

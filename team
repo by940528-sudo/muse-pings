@@ -625,15 +625,6 @@ def scene_hints_for(r, scenes):
     return out
 
 
-def _org_api(method, repo, path, body=None):
-    """组织仓 API 现读单点（板行 8041）：组织仓不进 world
-    快照，localfacts 对其恒缺实体；claim 侧现查（审查事实/
-    合同 decider/ref 状态）对组织仓改走注册凭据 API，与
-    merge/ready 同路。团队仓不经此，常态零 REST 不变。"""
-    with transport.auth_scope(teamlib.repo_auth(repo)):
-        return transport.call_api(method, repo, path, body)
-
-
 _CONTRACT_DECIDER_CACHE = {}  # ref -> (decider, err)：同进程复用
 
 
@@ -652,13 +643,8 @@ def contract_decider_for_ref(ref):
         return "", None
     repo, num = tgt
     # 经 gh Client 读单点；unknown 不缓存（下个调用点可重试）。
-    # 组织仓不在 world 快照，走 API 现读（板行 8041），否则
-    # tssl ref 的 decide 行 claim 恒 fail-closed。
     try:
-        if teamlib.is_org_repo(repo):
-            status, data = _org_api("GET", repo, f"issues/{num}")
-        else:
-            status, data = _GH.get(repo, f"issues/{num}")
+        status, data = mergegate.issue_get(repo, num, _GH.get)
     except Exception as e:
         return "", f"合同 decider 核查失败（{norm} transport: {e}）"
     if status != 200 or not isinstance(data, dict):
@@ -692,12 +678,7 @@ def fetch_ref_status(ref):
     hit = _REF_STATUS_CACHE.get(ref)
     if hit and now() - hit[0] < 60:
         return hit[1]
-    # 组织仓不在 world 快照，走 API 现读（板行 8041），否则
-    # 关行豁免/开工简报对 tssl ref 恒读不到。
-    _tgt = teamlib.ref_target(ref)
-    _api = (_org_api if _tgt and teamlib.is_org_repo(_tgt[0])
-            else localfacts.api)
-    st = gh.ref_status(_api, ref)
+    st = gh.ref_status(mergegate.ref_api(ref, localfacts.api), ref)
     if st is not None:
         _REF_STATUS_CACHE[ref] = (now(), st)
     return st
@@ -846,15 +827,7 @@ def _claim_fresh_block(me, ref, ob, rows, check_dissolved=True):
             return (f"{norm} 事实现查失败（归档板行读取失败：{e}）："
                     "claim 拒绝、不落行，稍后重试（义务仍在池中，"
                     "不凭缺失放行）")
-        # 组织仓不进 world 快照（reporeg 设计），localfacts
-        # 恒报不在 world facts 把审查行 claim 全堵（板行
-        # 8041：tssl#21 二审行 8032）；与 merge/ready 同路
-        # 改走注册凭据 API 现读，判据不变、fail-closed 不变。
-        _tgt = teamlib.ref_target(norm)
-        if _tgt and teamlib.is_org_repo(_tgt[0]):
-            pr, _ferr = mergegate.live_review_facts(norm, id_rows)
-        else:
-            pr, _ferr = _GH.pr_review_detail(norm, id_rows)
+        pr, _ferr = mergegate.claim_facts(norm, id_rows, _GH.pr_review_detail)
         if pr is not None:
             _CLAIM_FRESH_CACHE[norm] = (now(), pr)
     if pr is None:
