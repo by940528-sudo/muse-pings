@@ -69,9 +69,12 @@ def _gm_registered(counts):
     <reset>|<label>|<category>，label 不在登记表（含键形
     残缺）一律不发。"""
     from gitmonitor.collector import DEFAULT_POOL_BY_LABEL
-    return {k: v for k, v in counts.items()
-            if k.split("|")[1:2]
-            and k.split("|")[1] in DEFAULT_POOL_BY_LABEL}
+    out = {}
+    for k, v in counts.items():
+        parts = k.split("|")
+        if len(parts) > 1 and parts[1] in DEFAULT_POOL_BY_LABEL:
+            out[k] = v
+    return out
 
 
 def _gm_cumulative(repo_root, snap):
