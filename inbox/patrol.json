@@ -1,14 +1,37 @@
 {
  "schema": 1,
- "generated_at": 1797962490,
- "generated_jst": "2026-12-23 03:01",
+ "generated_at": 1797965317,
+ "generated_jst": "2026-12-23 03:48",
  "wake": true,
  "reasons": [
-  "GitHub 侧 4 处读不到（unknown 不当干净）"
+  "卡住 2 项（blocker_idle×1、stale_unblocked×1）",
+  "GitHub 侧 2 处读不到（unknown 不当干净）"
  ],
- "hash": "0c7d6778ee524927",
- "count": 0,
- "findings": [],
+ "hash": "17ea625fa29cde04",
+ "count": 2,
+ "findings": [
+  {
+   "category": "stale_unblocked",
+   "row_id": 8347,
+   "owner": "bai0",
+   "ref": "ops#870",
+   "waiting_on": "#8347（owner bai0）无未满足前置，静默起算=1797957664（max(updated=1797957664, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1797957664,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 8407,
+   "owner": "bai0",
+   "waiting_on": "#8407（owner pool）等 #8383（owner bai0，ready）已 122 分钟，#8383 自 updated 起静默 76 分钟",
+   "since": 1797958007,
+   "action": "催 bai0 推进或收口 #8383（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    8407
+   ]
+  }
+ ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
@@ -17,45 +40,32 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.7,
+  "elapsed_sec": 29.6,
   "gh_unknown_detail": {
-   "tssl#101": "issues/101 HTTP 404: TSSL-ISI/sword-world-2-5-1#101 不在 world facts（generated_at=1797962368）",
-   "tssl#89": "issues/89 HTTP 404: TSSL-ISI/sword-world-2-5-1#89 不在 world facts（generated_at=1797962368）",
-   "tssl#93": "issues/93 HTTP 404: TSSL-ISI/sword-world-2-5-1#93 不在 world facts（generated_at=1797962368）",
-   "tssl#96": "issues/96 HTTP 404: TSSL-ISI/sword-world-2-5-1#96 不在 world facts（generated_at=1797962368）"
+   "tssl#101": "issues/101 HTTP 404: TSSL-ISI/sword-world-2-5-1#101 不在 world facts（generated_at=1797964933）",
+   "tssl#103": "issues/103 HTTP 404: TSSL-ISI/sword-world-2-5-1#103 不在 world facts（generated_at=1797964933）"
   },
-  "gh_unknown_refs": 4
+  "gh_unknown_refs": 2
  },
  "error": null,
  "rest": {
-  "delta": 2,
-  "used_before": 646,
-  "used_after": 648,
-  "remaining_after": 4352,
-  "reset": 1797963490
+  "delta": 7,
+  "used_before": 475,
+  "used_after": 482,
+  "remaining_after": 4518,
+  "reset": 1797967093
  },
  "whole_skip": {
   "members": {
-   "bai10": {
-    "count_24h": 0,
-    "detected_24h": 3,
-    "verified_24h": 3,
-    "last_epoch": 1797957816,
-    "last_gap_min": 61.1,
-    "last_multiple": 4,
-    "last_interval_min": 15,
-    "last_verified_row_id": 8439,
-    "open_row_id": null
-   },
    "bai11": {
-    "count_24h": 3,
-    "detected_24h": 7,
-    "verified_24h": 4,
+    "count_24h": 0,
+    "detected_24h": 5,
+    "verified_24h": 5,
     "last_epoch": 1797960913,
     "last_gap_min": 31.1,
     "last_multiple": 2,
     "last_interval_min": 15,
-    "last_verified_row_id": 7592,
+    "last_verified_row_id": 8472,
     "open_row_id": null
    }
   },
