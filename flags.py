@@ -100,6 +100,20 @@ REGISTRY = {
         "expiring", "",
         "=0 关连接器垫片自动安装，D8 未核清",
         "2026-12-19", "2027-01-02"),
+    "TEAM_LANG_EXEMPT": (
+        "permanent", "",
+        "=1 组织仓语言门显式豁免（ops#863 引用原文/代码等正当"
+        "情形），使用时连接器输出留痕",
+        "2026-12-22", None),
+    "TEAM_GH_CONNECTOR": (
+        "internal", "",
+        "连接器垫片注入连接名（custom.github 缺省，组织仓垫片"
+        "注入 custom.github-tssl，ops#863）",
+        "2026-12-22", None),
+    "CONNECTOR_GH_TSSL_PATH": (
+        "permanent", "",
+        "组织仓连接器 gh.py 路径覆盖（ops#863 doctor 维持面）",
+        "2026-12-22", None),
     "TEAM_LEASE_SEC": ("expiring", "3600",
                        "doing 租约调参，D8 未核清",
                        "2026-12-19", "2027-01-02"),

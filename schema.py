@@ -22,7 +22,7 @@ import time
 from datetime import datetime, timezone, timedelta
 from urllib.parse import quote, unquote
 import flags # 开关统一登记入口
-from langrules import REPO_LANG, repo_lang  # 语言规矩单点转出
+from langrules import ORG_RULE_BLOCK, REPO_LANG, lang_block_message, lang_write_check, obligation_targets_org_repo, org_block_for_brief, org_block_for_row, org_repo_lang, org_rule_block_lines, ref_targets_org_repo, repo_lang, row_targets_org_repo, text_targets_org_repo  # noqa: F401 语言规矩单点转出
 from reststamp import (format_gm_segments, gm_stamp_lines, parse_gm_segments)  # noqa: F401 戳尾形状单点转出
 from reporeg import (ACCOUNT_LOGIN, ORG_REPO_REGISTRY, REPO_AUTH, REPO_BASE, REPO_FULL,  # noqa: F401 仓注册表单点转出
                      REPO_NAMES, REPO_OWNER, REPO_REGISTRY, REPO_SHORT, is_org_repo, repo_auth,
