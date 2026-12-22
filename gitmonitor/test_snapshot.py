@@ -16,6 +16,7 @@ from .model import Reading
 from .snapshot import (
     ORG_AUTH_SPEC,
     ORG_REPOS,
+    block_depths,
     block_graph,
     board_items_from_tsvs,
     build_snapshot,
@@ -652,6 +653,93 @@ class BoardWiring(unittest.TestCase):
                  ref="ops#9", owner="bai5", board_state="doing"),
         ])
         self.assertEqual(ws, "blocked")
+
+    def test_same_issue_gate_is_not_blocked(self):
+        # ops#858 shape (2026-12-22): row 7950 gated by row 7949 of
+        # the SAME issue is internal sequencing -- the old
+        # _work_status said "blocked" while the canonical depth
+        # was 0, so the card showed 被阻塞 next to a green dot.
+        ws, wo = self._status([
+            self._issue(),
+            self._board(1, "ready", owner="bai0"),
+            self._board(2, "ready", owner="bai8",
+                        blocked_by=["board:1"]),
+        ])
+        self.assertEqual((ws, wo), ("ready", []))
+
+    def test_cross_issue_gate_outranks_doing(self):
+        # ops#866 shape: a doing row carrying an unresolved
+        # cross-issue gate -- the stored row state never overrides
+        # the gate, so label and depth agree (blocked, depth 1).
+        ws, wo = self._status([
+            self._issue(),
+            self._board(1, "doing", owner="bai5",
+                        blocked_by=["board:9"]),
+            self._board(9, "ready", ref="ops#9"),
+        ])
+        self.assertEqual((ws, wo), ("blocked", ["bai5"]))
+
+    def test_done_blocker_row_does_not_block(self):
+        # Only an open blocker blocks: a gate whose target row is
+        # done resolves nothing and blocks nothing.
+        ws, _ = self._status([
+            self._issue(),
+            self._board(1, "ready", blocked_by=["board:2"]),
+            self._board(2, "done", ref="ops#9"),
+        ])
+        self.assertEqual(ws, "ready")
+
+    def test_tssl_row_gate_blocks_issue(self):
+        # Board refs use the registry name (tssl#N), snapshot items
+        # the panel name (sw2.5.1#N): the canonical graph must
+        # still roll a cross-issue row gate up to the org issue.
+        boards = board_items_from_tsvs({
+            "201": tsv(201, "bai5", "ready", "tssl#94",
+                       blocked_by="202"),
+            "202": tsv(202, "bai6", "ready", "tssl#95"),
+        })
+        gh = item("TSSL-ISI/sword-world-2-5-1#94",
+                  repo="TSSL-ISI/sword-world-2-5-1", number=94)
+        snap, violations = build_snapshot([gh] + boards, NOW)
+        self.assertEqual(violations, [])
+        got = {x["id"]: x for x in snap["items"]}[
+            "TSSL-ISI/sword-world-2-5-1#94"]
+        self.assertEqual(got["work_status"], "blocked")
+
+    def test_work_status_blocked_iff_depth_positive(self):
+        # Consistency invariant (ops#858): for every issue/PR the
+        # label fact and the dot fact are the same fact --
+        # work_status == "blocked" exactly when the canonical
+        # blocked depth is > 0.
+        items = [
+            self._issue(1),
+            self._board(11, "doing", owner="bai5", ref="ops#1"),
+            self._issue(2),
+            self._board(21, "ready", ref="ops#2"),
+            self._board(22, "ready", owner="bai8", ref="ops#2",
+                        blocked_by=["board:21"]),
+            self._issue(3),
+            self._board(31, "doing", owner="bai5", ref="ops#3",
+                        blocked_by=["board:9"]),
+            self._board(9, "ready", ref="ops#9"),
+            item("by940528-sudo/muse-ops#4", number=4,
+                 blocked_by=["by940528-sudo/muse-ops#1"]),
+            self._issue(5),
+            self._issue(6),
+            self._board(61, "ready", ref="ops#6",
+                        blocked_by=["board:62"]),
+            self._board(62, "done", ref="ops#9"),
+        ]
+        snap, violations = build_snapshot(items, NOW)
+        self.assertEqual(violations, [])
+        depths = block_depths(block_graph(items))
+        for x in snap["items"]:
+            if x["kind"] in ("issue", "pull"):
+                self.assertEqual(
+                    x["work_status"] == "blocked",
+                    depths.get(x["id"], 0) > 0,
+                    f"{x['id']}: work_status={x['work_status']} "
+                    f"depth={depths.get(x['id'], 0)}")
 
 
 

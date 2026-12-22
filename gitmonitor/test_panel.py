@@ -74,6 +74,19 @@ class PanelAlignment(unittest.TestCase):
     def test_all_combinations_align(self):
         self.assertEqual(check_alignment(self.payload), [])
 
+    def test_work_status_must_agree_with_blocked_depth(self):
+        # ops#858 gate check: a payload whose label claims
+        # "blocked" at canonical depth 0 (or hides it at depth
+        # > 0) is an alignment problem, not a rendering choice.
+        payload = copy.deepcopy(self.payload)
+        issue = next(x for x in payload["snapshot"]["items"]
+                     if x["id"] == "by940528-sudo/muse-ops#810")
+        self.assertEqual(issue["work_status"], "no_row")
+        issue["work_status"] = "blocked"
+        problems = check_alignment(payload)
+        self.assertTrue(any("work_status" in p and "#810" in p
+                            for p in problems), problems)
+
     def test_negative_unattributed_needs_warning_marker(self):
         # ops#872: graded warning payload aligns; same numbers
         # without the marker are a problem.

@@ -51,6 +51,16 @@ invariant: no item in its own blocker set, and no cycle -- a
 cycle in board data (rows gating each other in a loop) is a data
 error the gate reports, never a state the panel renders.
 
+The same graph is the single source for every blocked-flavoured
+fact on the page: the dot depth is block_depths() over this
+graph, the work_status "blocked" label is exactly "the item has
+a direct blocker in this graph" (build_snapshot passes the set
+into _work_status), and the stale metric's gate-held test reads
+the graph's row edges. The label and the dot therefore cannot
+disagree -- panel.check_alignment re-verifies the equivalence
+on the published payload as a gate check (ops#858: the label
+said blocked from same-issue row gates while the depth was 0).
+
 Input items are normalized dicts: id (unique str, e.g.
 "by940528-sudo/muse-ops#810" or "board:6713"), kind
 ("issue"/"pull"/"board"), repo, number, title, state
@@ -163,26 +173,34 @@ def _validate(items):
     return violations
 
 
-def _work_status(rows):
+def _work_status(rows, direct_blockers=()):
     """Panel work status for one issue/PR from its board rows.
 
     Cancelled rows are not substantive (clerk rule) and never count.
-    Priority: doing > blocked > ready > awaiting_close > no_row --
-    the most advanced live signal wins so one glance answers "who is
-    on this and what is it waiting for".
+    "blocked" is not re-derived here: it is exactly the item's
+    canonical direct-blocker set (block_graph), passed in by
+    build_snapshot -- cross-item blockers only, so an issue gated
+    solely by its own rows is not blocked, and an issue with a
+    live cross-item blocker is blocked even when one of its rows
+    is marked doing (a stored row state never overrides an
+    unresolved gate; the label and the page's depth dot read the
+    same graph and cannot disagree). Owners of a blocked item
+    are the owners of its live rows carrying a canonical blocker
+    (pool excluded, as before). Priority: blocked > doing >
+    ready > awaiting_close > no_row.
     """
     live = [r for r in rows if r.get("board_state") != "cancelled"]
+    if direct_blockers:
+        gates = set(direct_blockers)
+        owners = sorted({r.get("owner") for r in live
+                         if r.get("owner") and r.get("owner") != "pool"
+                         and gates.intersection(
+                             r.get("blocked_by") or [])})
+        return "blocked", owners
     doing = sorted({r.get("owner") for r in live
                     if r.get("board_state") == "doing" and r.get("owner")})
     if doing:
         return "doing", doing
-    blocked = [r for r in live
-               if r.get("board_state") == "blocked"
-               or (r.get("state") == "open" and r.get("blocked_by"))]
-    if blocked:
-        owners = sorted({r.get("owner") for r in blocked
-                         if r.get("owner") and r.get("owner") != "pool"})
-        return "blocked", owners
     if any(r.get("board_state") == "ready" for r in live):
         return "ready", []
     if live and all(r.get("board_state") == "done" for r in live):
@@ -271,6 +289,22 @@ def board_items_from_tsvs(tsvs):
     return out
 
 
+def _canonical_ref(item):
+    """The ref both sides of a board relation compute.
+
+    Panel short name from repo/number when known (repo_ref), else
+    the item's own ref/id. Board rows carry the board registry's
+    short name (sw / tssl) while snapshot items carry the panel
+    name (sw2.5 / sw2.5.1) for the two sword-world repos, so
+    grouping and same-issue comparisons must go through this one
+    key -- the same alignment build_snapshot applies to its row
+    grouping -- or the graph silently misses those rows.
+    """
+    if item.get("repo") and isinstance(item.get("number"), int):
+        return repo_ref(item["repo"], item["number"])
+    return item.get("ref") or item.get("id") or ""
+
+
 def direct_blockers(item, by_id, rows_by_ref):
     """One item's direct blockers at the item level (ids, deduped).
 
@@ -282,10 +316,13 @@ def direct_blockers(item, by_id, rows_by_ref):
     Excluded, for an issue/PR: a blocker that is the item itself
     or a board row under the item's own ref -- rows of one issue
     gating each other are internal sequencing, so an issue never
-    appears in its own blocker set.
+    appears in its own blocker set. ``rows_by_ref`` is keyed by
+    _canonical_ref (block_graph and check_block_graph build it
+    that way); the same-issue comparison is canonical too.
     """
     out = []
     seen = set()
+    item_ref = _canonical_ref(item)
 
     def add(bid):
         target = by_id.get(bid)
@@ -295,7 +332,7 @@ def direct_blockers(item, by_id, rows_by_ref):
             return
         if item.get("kind") in ("issue", "pull") \
                 and target.get("kind") == "board" \
-                and target.get("ref") == item.get("ref"):
+                and _canonical_ref(target) == item_ref:
             return
         seen.add(bid)
         out.append(bid)
@@ -303,7 +340,7 @@ def direct_blockers(item, by_id, rows_by_ref):
     for bid in item.get("blocked_by") or []:
         add(bid)
     if item.get("kind") in ("issue", "pull"):
-        for row in rows_by_ref.get(item.get("ref"), []):
+        for row in rows_by_ref.get(item_ref, []):
             if row.get("state") != "open":
                 continue
             for bid in row.get("blocked_by") or []:
@@ -317,9 +354,43 @@ def block_graph(items):
     rows_by_ref = {}
     for it in items:
         if it.get("kind") == "board" and it.get("ref"):
-            rows_by_ref.setdefault(it["ref"], []).append(it)
+            rows_by_ref.setdefault(_canonical_ref(it), []).append(it)
     return {it["id"]: direct_blockers(it, by_id, rows_by_ref)
             for it in items}
+
+
+def block_depths(graph):
+    """id -> blocked depth over the canonical graph.
+
+    0 with no direct blockers, else 1 + the deepest blocker's
+    depth -- the one number the panel's dot color reads (green 0
+    / yellow 1 / red >= 2) and the equivalence the work_status
+    label must satisfy (blocked exactly when depth > 0).
+    Memoized longest path; a back-edge on a cyclic graph (a data
+    error check_block_graph reports) counts 0, so a bad graph
+    degrades the number instead of hanging the round.
+    """
+    depths = {}
+    visiting = set()
+
+    def depth(node):
+        if node in depths:
+            return depths[node]
+        if node in visiting:
+            return 0
+        visiting.add(node)
+        blockers = graph.get(node) or []
+        value = 0
+        if blockers:
+            value = 1 + max(depth(b) if b in graph else 0
+                            for b in blockers)
+        visiting.discard(node)
+        depths[node] = value
+        return value
+
+    for node in graph:
+        depth(node)
+    return depths
 
 
 def check_block_graph(items, graph=None):
@@ -347,7 +418,7 @@ def check_block_graph(items, graph=None):
     rows_by_ref = {}
     for it in items:
         if it.get("kind") == "board" and it.get("ref"):
-            rows_by_ref.setdefault(it["ref"], []).append(it)
+            rows_by_ref.setdefault(_canonical_ref(it), []).append(it)
     for it in items:
         derived = set(graph.get(it["id"], []))
         if it["id"] in derived:
@@ -357,7 +428,7 @@ def check_block_graph(items, graph=None):
                 f"blocker set"))
         raw = list(it.get("blocked_by") or [])
         if it.get("kind") in ("issue", "pull"):
-            for row in rows_by_ref.get(it.get("ref"), []):
+            for row in rows_by_ref.get(_canonical_ref(it), []):
                 if row.get("state") == "open":
                     raw.extend(row.get("blocked_by") or [])
         for bid in raw:
@@ -367,7 +438,7 @@ def check_block_graph(items, graph=None):
             self_edge = bid == it["id"] or (
                 it.get("kind") in ("issue", "pull")
                 and target.get("kind") == "board"
-                and target.get("ref") == it.get("ref"))
+                and _canonical_ref(target) == _canonical_ref(it))
             if self_edge and bid in derived:
                 violations.append(Violation(
                     "snapshot_self_blocked", "snapshot", None,
@@ -404,7 +475,7 @@ def check_block_graph(items, graph=None):
     return violations
 
 
-def _stale_excluded(rows, by_id, generated_at):
+def _stale_excluded(rows, graph, generated_at):
     """Board-row exclusions for the stale metric (panel definition).
 
     An issue is not silently stale while its wait is explained by
@@ -412,17 +483,20 @@ def _stale_excluded(rows, by_id, generated_at):
     blocked_by (gate waiting), or some live row carries an
     unexpired expected wait (meta expected_wait_until in the
     future, placed with ruling evidence via team note --wait-until).
-    Live rows are rows neither done nor cancelled. A blocker counts
-    as unresolved only while the blocking item itself is open --
-    the same single status vocabulary as the rest of the snapshot.
+    Live rows are rows neither done nor cancelled. "Gate held"
+    reads the canonical block graph (a board row's direct
+    blockers are exactly its open blocked_by), so the stale
+    exclusion and the blocked label/dot share one fact source;
+    the exclusion stays row-level by design -- an issue with one
+    held row and one free row still counts as stale, because the
+    free row is work sitting idle (pinned panel definition).
     """
     live = [r for r in rows
             if r.get("state") == "open"
             and r.get("board_state") not in ("done", "cancelled")]
 
     def gate_held(r):
-        return any((by_id.get(bid) or {}).get("state") == "open"
-                   for bid in r.get("blocked_by") or [])
+        return bool(graph.get(r.get("id")))
 
     if live and all(gate_held(r) for r in live):
         return True
@@ -461,6 +535,10 @@ def build_snapshot(items, generated_at,
             canonical = repo_ref(b["repo"], b["number"])
             if canonical != b.get("ref"):
                 rows_by_ref.setdefault(canonical, []).append(b)
+    # The one blocked graph for the whole snapshot: work_status
+    # and the stale gate test both read it, so the label and the
+    # page's dot can never diverge again (ops#858).
+    graph = block_graph(items)
     out = []
     for it in items:
         if it["state"] != "open":
@@ -475,12 +553,13 @@ def build_snapshot(items, generated_at,
         stale = (
             it["kind"] == "issue" and not open_blockers
             and not _stale_excluded(rows_by_ref.get(item_ref, []),
-                                    by_id, generated_at)
+                                    graph, generated_at)
             and generated_at - it["updated_at"] > stale_seconds)
         work_status, work_owners = "", []
         if it["kind"] in ("issue", "pull"):
             work_status, work_owners = _work_status(
-                rows_by_ref.get(item_ref, []))
+                rows_by_ref.get(item_ref, []),
+                graph.get(it["id"], ()))
         out.append({
             "id": it["id"],
             "ref": it.get("ref") or item_ref,
