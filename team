@@ -644,7 +644,7 @@ def contract_decider_for_ref(ref):
     repo, num = tgt
     # 经 gh Client 读单点；unknown 不缓存（下个调用点可重试）。
     try:
-        status, data = mergegate.issue_get(repo, num, _GH.get)
+        status, data = _GH.get(repo, f"issues/{num}")
     except Exception as e:
         return "", f"合同 decider 核查失败（{norm} transport: {e}）"
     if status != 200 or not isinstance(data, dict):
@@ -678,7 +678,7 @@ def fetch_ref_status(ref):
     hit = _REF_STATUS_CACHE.get(ref)
     if hit and now() - hit[0] < 60:
         return hit[1]
-    st = gh.ref_status(mergegate.ref_api(ref, localfacts.api), ref)
+    st = gh.ref_status(localfacts.api, ref)
     if st is not None:
         _REF_STATUS_CACHE[ref] = (now(), st)
     return st
@@ -827,7 +827,7 @@ def _claim_fresh_block(me, ref, ob, rows, check_dissolved=True):
             return (f"{norm} 事实现查失败（归档板行读取失败：{e}）："
                     "claim 拒绝、不落行，稍后重试（义务仍在池中，"
                     "不凭缺失放行）")
-        pr, _ferr = mergegate.claim_facts(norm, id_rows, _GH.pr_review_detail)
+        pr, _ferr = _GH.pr_review_detail(norm, id_rows)
         if pr is not None:
             _CLAIM_FRESH_CACHE[norm] = (now(), pr)
     if pr is None:
@@ -3445,6 +3445,11 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_
         if conflict:
             raise BusinessError(
                 f"#{tid} 由你另一会话持有（holder={conflict}），不写 note")
+        _wg = stuckloop.note_next_wait_guard(
+            next_step, r.get("blocked_by"),
+            teamlib.parse_meta(r.get("meta") or ""), wait_until)
+        if _wg:
+            raise BusinessError(_wg)
         if branch is not None:
             r["branch"] = teamlib.clean_field(branch)
         if next_step is not None:
@@ -3560,6 +3565,11 @@ def cmd_progress(me, tid, stage=None, done=None, total=None,
                 f"#{tid} 由你另一会话持有（holder={conflict}），"
                 "不报进度")
         meta = teamlib.parse_meta(r.get("meta") or "")
+        _wg = stuckloop.note_next_wait_guard(
+            obj["next"], r.get("blocked_by"), meta, None,
+            via="progress")
+        if _wg:
+            raise BusinessError(_wg)
         meta["progress"] = path
         meta["progress_at"] = str(obj["updated_at"])
         meta["progress_stage"] = obj["stage"]
