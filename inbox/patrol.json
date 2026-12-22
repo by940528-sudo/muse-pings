@@ -1,14 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1797965317,
- "generated_jst": "2026-12-23 03:48",
+ "generated_at": 1797968222,
+ "generated_jst": "2026-12-23 04:37",
  "wake": true,
  "reasons": [
-  "卡住 2 项（blocker_idle×1、stale_unblocked×1）",
-  "GitHub 侧 2 处读不到（unknown 不当干净）"
+  "卡住 3 项（closed_issue_open_rows×1、stale_entity×1、stale_unblocked×1）"
  ],
- "hash": "17ea625fa29cde04",
- "count": 2,
+ "hash": "a00b6243408fd178",
+ "count": 3,
  "findings": [
   {
    "category": "stale_unblocked",
@@ -21,15 +20,40 @@
    "attribution_row": 0
   },
   {
-   "category": "blocker_idle",
-   "row_id": 8407,
-   "owner": "bai0",
-   "waiting_on": "#8407（owner pool）等 #8383（owner bai0，ready）已 122 分钟，#8383 自 updated 起静默 76 分钟",
-   "since": 1797958007,
-   "action": "催 bai0 推进或收口 #8383（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    8407
-   ]
+   "category": "closed_issue_open_rows",
+   "row_id": 8509,
+   "row_ids": [
+    8509
+   ],
+   "owner": "pool",
+   "ref": "ops#899",
+   "entity_title": "[SW2.5开发][Q14/Q16] スナップショット Zod 検証と EventStore.load 版照合",
+   "closed_at": 1797965797,
+   "closed_at_unknown": false,
+   "waiting_on": "ops#899 已 closed 但名下仍有 1 行 open（#8509）「[SW2.5开发][Q14/Q16] スナップショット Zod 検証と Even」",
+   "since": 1797965797,
+   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
+  },
+  {
+   "category": "stale_entity",
+   "row_id": 8383,
+   "row_ids": [
+    8366,
+    8383,
+    8385
+   ],
+   "owner": "pool",
+   "ref": "ops#896",
+   "entity_kind": "issue",
+   "entity_updated_at": 1797962482,
+   "board_activity_at": 1797956324,
+   "entity_title": "[分派分析] 组织仓 issue#80 回答评论：逐条对应、分派与依赖路径",
+   "waiting_on": "ops#896（单）非阻塞静默超 1.5 小时（起算=1797962482，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[分派分析] 组织仓 issue#80 回答评论：逐条对应、分派与依赖路径」，静默可行动行 #8383",
+   "since": 1797962482,
+   "stale_row_ids": [
+    8383
+   ],
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
   }
  ],
  "expected_waiting": [],
@@ -40,20 +64,15 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 29.6,
-  "gh_unknown_detail": {
-   "tssl#101": "issues/101 HTTP 404: TSSL-ISI/sword-world-2-5-1#101 不在 world facts（generated_at=1797964933）",
-   "tssl#103": "issues/103 HTTP 404: TSSL-ISI/sword-world-2-5-1#103 不在 world facts（generated_at=1797964933）"
-  },
-  "gh_unknown_refs": 2
+  "elapsed_sec": 27.7
  },
  "error": null,
  "rest": {
-  "delta": 7,
-  "used_before": 475,
-  "used_after": 482,
-  "remaining_after": 4518,
-  "reset": 1797967093
+  "delta": 1,
+  "used_before": 284,
+  "used_after": 285,
+  "remaining_after": 4715,
+  "reset": 1797970702
  },
  "whole_skip": {
   "members": {
@@ -66,6 +85,17 @@
     "last_multiple": 2,
     "last_interval_min": 15,
     "last_verified_row_id": 8472,
+    "open_row_id": null
+   },
+   "bai2": {
+    "count_24h": 2,
+    "detected_24h": 3,
+    "verified_24h": 1,
+    "last_epoch": 1797965909,
+    "last_gap_min": 28.0,
+    "last_multiple": 2,
+    "last_interval_min": 15,
+    "last_verified_row_id": 7527,
     "open_row_id": null
    }
   },
