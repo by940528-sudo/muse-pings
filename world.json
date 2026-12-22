@@ -358,18 +358,37 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "bai10/bai10-20261223-0627",
+   "holder": "",
    "id": 8562,
    "kind": "review",
-   "lease_until": 1797978565,
-   "meta": "claimed_at=1797974886;created_at=1797974886;dispatched=1797974910;obligation=fb31a2b46496;obligation_head=74e6e7695039ce3ce93eadfc467d9fc2bed8bea0;origin=pings%23424;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8562.json;progress_at=1797974965;progress_done=0;progress_stage=%E6%8E%A5%E5%AE%A1;progress_total=4",
-   "next": "读PR424确认头74e6e769并留接审",
+   "lease_until": 0,
+   "meta": "claimed_at=1797974886;created_at=1797974886;dispatched=1797974910;obligation=fb31a2b46496;obligation_head=74e6e7695039ce3ce93eadfc467d9fc2bed8bea0;origin=pings%23424;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8562.json;progress_at=1797975185;progress_done=3;progress_stage=%E6%94%B6%E5%8F%A3;progress_total=4",
+   "next": "rework结论已发7968492571，done并读回",
    "owner": "bai10",
    "ref": "pings#424",
    "src": "derive-review-pings-424",
-   "state": "doing",
+   "state": "done",
    "title": "[审] pings#424 派生评审认领",
-   "updated": 1797974965,
+   "updated": 1797975193,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8563,
+   "kind": "ask",
+   "lease_until": 0,
+   "meta": "created_at=1797975203;idem=9043dae19ff776a6;note=%E5%BC%95%E7%94%A8%E6%A0%BC%E5%BC%8F%E6%8F%90%E9%86%92%EF%BC%88%E8%A3%B8%20%23%20%E5%8F%B7%E5%8F%AA%E9%93%BE%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%89%EF%BC%9A%20-%20%E3%80%8C%60ops%23642%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23642%20%E6%88%96%E5%85%A8%20URL;origin=pings%23424",
+   "next": "",
+   "owner": "bai10",
+   "ref": "pings#424",
+   "src": "needs-human:cross-ref:pings#424",
+   "state": "ready",
+   "title": "[问] 跨仓引用误链提示：「`ops#642`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1797975203,
    "wo": ""
   }
  ],
@@ -1935,10 +1954,9 @@
    "wo": ""
   }
  ],
- "content_hash": "84a3cba12082613434723484da19594c3de383da93d9ddd47d68f3907a3e43f7",
+ "content_hash": "1e2453f50ef6d8a881beb081fc87ee9cfd56165816027e74d6eb99fbd9422f18",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#424 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -2056,8 +2074,8 @@
      "type": "board"
     },
     {
-     "ref": "#8562",
-     "state": "doing",
+     "ref": "#8563",
+     "state": "ready",
      "type": "board"
     }
    ],
@@ -2072,18 +2090,17 @@
    "by_kind": {
     "review": 1,
     "unblock": 4,
-    "work": 8
+    "work": 6
    },
    "graph_edges": 6,
    "graph_unknown": 0,
    "graph_unsatisfied": 6,
    "inbox": {
     "bai0": 3,
-    "bai10": 1,
     "bai5": 1,
     "bai8": 2
    },
-   "obligations": 13,
+   "obligations": 11,
    "pool": 0,
    "proposals": {},
    "suspended": 4
@@ -2094,7 +2111,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "c56921b4bafdcea1b9d708fd8a8def229e269ea509d0370b1247aae12300d785",
+ "derive_hash": "a78a3be1d2d8440a36931564b48bd6ad4fb40e29b4bb036610bf2330386dc288",
  "derive_state": {
   "2f784372e5a8": {
    "absent": 0,
@@ -2103,7 +2120,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 8347、板行 7939；最老已等 112 分钟",
+    "evidence": "卡住 2 件：板行 8347、板行 7939；最老已等 115 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2120,7 +2137,7 @@
     }
    },
    "shown": true,
-   "streak": 77
+   "streak": 78
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2146,33 +2163,7 @@
     }
    },
    "shown": true,
-   "streak": 90
-  },
-  "5944bc1c8882": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai5",
-    "command": "在办行续做",
-    "created_at": 1797972220.0,
-    "cycle": "",
-    "evidence": "[收口] by940528-sudo/muse-pings#420 已二审合入 main（merge bba11c47b91536584e1b21124ae7a06e5ee42c8d，源分支 work/bai5/org-ref-status 已删读回 404；二审 bai12 verdict 评论 7965026505，一审 bai1 approve 7964711092）：请开单人核 by940528-sudo/muse-ops#286 可否关（该单现已 closed，另核合入后成员门铃发布 org-facts＋下一轮 Actions patrol 无 gh_unknown 验证），可关/已关则 done 本行，未完写明还差什么并落给该动的人",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "5944bc1c8882",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "8536",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 32
+   "streak": 91
   },
   "6255180130a9": {
    "absent": 0,
@@ -2181,7 +2172,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797972366.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8378；最老已等 44 分钟；阻塞行自身被 #8561 卡住",
+    "evidence": "卡住 1 件：板行 8378；最老已等 47 分钟；阻塞行自身被 #8561 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2198,7 +2189,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "706fe8894b01": {
    "absent": 0,
@@ -2207,7 +2198,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797974594.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8552；最老已等 7 分钟",
+    "evidence": "卡住 1 件：板行 8552；最老已等 10 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2224,7 +2215,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "764980698e97": {
    "absent": 0,
@@ -2250,33 +2241,7 @@
     }
    },
    "shown": true,
-   "streak": 323
-  },
-  "87d399b39129": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai5",
-    "command": "在办行续做",
-    "created_at": 1797972202.0,
-    "cycle": "",
-    "evidence": "tssl#101合入事实与ops#903后继: PR101 merged=true merge d53ff8c2 head 7e32095f, Q36/Q38裁定实施前提成立, 实施PR合入后ops#903核关, 证据 ops#903评论7964234810",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "87d399b39129",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "8520",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 32
+   "streak": 324
   },
   "c41ebfe8f1c7": {
    "absent": 0,
@@ -2302,7 +2267,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "de8db56a0ee2": {
    "absent": 0,
@@ -2328,7 +2293,7 @@
     }
    },
    "shown": true,
-   "streak": 134
+   "streak": 135
   },
   "e5b4fa17084e": {
    "absent": 0,
@@ -2354,7 +2319,7 @@
     }
    },
    "shown": true,
-   "streak": 100
+   "streak": 101
   },
   "f5093080394f": {
    "absent": 0,
@@ -2380,7 +2345,7 @@
     }
    },
    "shown": true,
-   "streak": 358
+   "streak": 359
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2389,7 +2354,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 284 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 286 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2406,10 +2371,10 @@
     }
    },
    "shown": true,
-   "streak": 90
+   "streak": 91
   },
   "fb31a2b46496": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai10",
     "claimed_row": 8562,
@@ -62166,8 +62131,8 @@
     "head_pushed_at": "2026-12-22T21:21:42Z",
     "head_pusher": "bai5",
     "head_sha": "74e6e7695039ce3ce93eadfc467d9fc2bed8bea0",
-    "mergeable": "unknown",
-    "mergeable_since": "2026-12-22T21:30:05Z",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-22T21:32:51Z",
     "merged_at": "",
     "number": 424,
     "repo": "by940528-sudo/muse-pings",
@@ -62175,7 +62140,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai5] gitmonitor host 代码版本戳＋guard 陈旧故障＋last_reading 不被坏窗掩盖（板行 8552）",
-    "updated_at": "2026-12-22T21:30:05Z",
+    "updated_at": "2026-12-22T21:32:51Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/424",
     "verdicts": []
    },
@@ -81137,12 +81102,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797975049,
+  "as_of": 1797975210,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797975049,
- "generated_at_iso": "2026-12-22T21:30:49Z",
+ "generated_at": 1797975210,
+ "generated_at_iso": "2026-12-22T21:33:30Z",
  "heartbeats": {
   "bai0": {
    "at": 1797973626,
@@ -81344,14 +81309,14 @@
    "404": 6
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 28301,
+  "elapsed_ms": 18639,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1797975049#84a3cba12082",
+ "snapshot_id": "world@1797975210#1e2453f50ef6",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
