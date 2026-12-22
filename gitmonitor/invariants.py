@@ -14,7 +14,6 @@ from dataclasses import dataclass
 
 from .model import (
     CATEGORIES,
-    DEFAULT_GAP_SECONDS,
     DEFAULT_WINDOW_TOLERANCE,
     WINDOW_SECONDS,
     Window,
@@ -237,28 +236,31 @@ def check_windows(
 
 def curve_segments(
     window: Window,
-    gap_seconds: int = DEFAULT_GAP_SECONDS,
+    *,
+    complete: bool = False,
 ) -> list[list[tuple[int, int]]]:
     """Curve points for one window (DESIGN.md section 2).
 
-    The segment starts at (window start, 0); samples keep their real
-    offsets. A gap longer than gap_seconds breaks the line into a new
-    segment: no zero-fill, no carry-forward, no extrapolation. The
-    start-to-first-sample gap counts too (decide row 6709): over the
-    threshold the origin stands alone and the first sample opens its
-    own segment, so no line is drawn across missing measurements.
+    Remaining quota is a state quantity, not an event count (user
+    ruling 2026-12-22, ops#887): the window's line is ONE segment --
+    the origin (window start, 0) and every sample at its real
+    offset, joined straight across any sampling gap, the
+    start-to-first-sample gap included. The 750s break rule of
+    decide row 6709 no longer applies to this curve. A completed
+    window (complete=True) extends its last sampled value
+    horizontally to the window end (reset_at, last used), so the
+    finished line runs the full span; the current window stops at
+    its latest sample and is never extrapolated into the future.
+    A window with no samples has no line at all.
     """
     samples = sorted(window.readings, key=lambda r: r.observed_at)
     if not samples:
         return []
-    segments: list[list[tuple[int, int]]] = [[(window.start, 0)]]
-    prev_at: int = window.start
-    for r in samples:
-        if r.observed_at - prev_at > gap_seconds:
-            segments.append([])
-        segments[-1].append((r.observed_at, r.used))
-        prev_at = r.observed_at
-    return segments
+    points = [(window.start, 0)]
+    points.extend((r.observed_at, r.used) for r in samples)
+    if complete and points[-1][0] < window.reset_at:
+        points.append((window.reset_at, points[-1][1]))
+    return [points]
 
 
 def select_windows(windows: list[Window], cycles: int) -> list[Window]:

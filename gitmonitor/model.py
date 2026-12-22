@@ -13,8 +13,12 @@ WINDOW_SECONDS = 3600
 # row 6709).
 DEFAULT_WINDOW_TOLERANCE = 300
 # Gap threshold, fixed value (DESIGN.md section 9, decide row 6709):
-# samples further apart than this break the curve segment instead of
-# being joined (2.5x the ~5 minute collection period).
+# samples further apart than this used to break the curve segment
+# instead of being joined (2.5x the ~5 minute collection period).
+# Superseded for the remaining-quota curve by user ruling
+# 2026-12-22 (ops#887): the curve now joins across gaps, so this
+# value is retained as the recorded 6709 fixed value only and no
+# longer shapes any published series.
 DEFAULT_GAP_SECONDS = 750
 
 # Enabled pools only (decide row 6915, ops#810 comment 7918821499):

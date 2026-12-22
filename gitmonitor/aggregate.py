@@ -48,7 +48,6 @@ from .snapshot import (
     DEFAULT_STALE_SECONDS, build_snapshot, check_block_graph)
 from .invariants import Violation, check_windows, curve_segments
 from .model import (
-    DEFAULT_GAP_SECONDS,
     DEFAULT_WINDOW_TOLERANCE,
     POOLS,
     RESERVED_POOLS,
@@ -227,14 +226,16 @@ def _drop_bad_windows(windows_by_pool, data_dir, generated_at):
     return dropped
 
 
-def build_payload(windows_by_pool, generated_at,
-                  gap_seconds=DEFAULT_GAP_SECONDS, warnings=()):
+def build_payload(windows_by_pool, generated_at, warnings=()):
     """Assemble the publish payload from aggregated windows.
 
     One derivation per fact (DESIGN.md section 6): each window entry
     carries total, both attribution dimensions, the unattributed
     residual and the curve segments of the same Window. Windows are
-    in reset_at order; 8/1 cycle selection slices this list.
+    in reset_at order; 8/1 cycle selection slices this list. A
+    window is complete once its reset_at has been reached at
+    generated_at; only complete windows get the flat tail extension
+    of the ops#887 curve ruling.
     """
     pools = {}
     for pool in POOLS:
@@ -254,7 +255,8 @@ def build_payload(windows_by_pool, generated_at,
                 "by_category": dict(sorted(w.by_category.items())),
                 "segments": [
                     [[t, used] for t, used in segment]
-                    for segment in curve_segments(w, gap_seconds)
+                    for segment in curve_segments(
+                        w, complete=w.reset_at <= generated_at)
                 ],
             } for w in windows],
         }
@@ -312,7 +314,7 @@ def _atomic_write_json(path, payload):
 
 def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
             window_tolerance=DEFAULT_WINDOW_TOLERANCE,
-            gap_seconds=DEFAULT_GAP_SECONDS, snapshot_items=None,
+            snapshot_items=None,
             stale_seconds=DEFAULT_STALE_SECONDS):
     """Aggregate the store, gate it, and always publish.
 
@@ -365,7 +367,6 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
     # error severity fails the round's exit code for team/agent
     # consumers instead of freezing the owner's view.
     payload = build_payload(windows_by_pool, generated_at,
-                            gap_seconds=gap_seconds,
                             warnings=violations)
     if snapshot is not None:
         payload["snapshot"] = snapshot

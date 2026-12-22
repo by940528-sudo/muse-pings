@@ -182,27 +182,51 @@ class CurveAndSelection(unittest.TestCase):
         self.assertEqual(segs[0][0], (RESET - 3600, 0))
         self.assertEqual(segs[0][1], (RESET - 3000, 10))  # not pulled to 0
 
-    def test_gap_breaks_segment_without_fill(self):
+    def test_gap_joins_single_segment_without_fill(self):
+        # ops#887: remaining quota is a state quantity -- samples
+        # join straight across any gap, with no invented fill points
+        # between the real samples.
         w = Window(pool="members", reset_at=RESET, readings=[
             reading(-3500, 5), reading(-3200, 9), reading(-100, 30),
         ]).aggregate()
         segs = curve_segments(w)
-        self.assertEqual(len(segs), 2)
-        self.assertEqual(segs[1], [(RESET - 100, 30)])  # no fill points
+        self.assertEqual(len(segs), 1)
+        self.assertEqual(segs[0], [(RESET - 3600, 0), (RESET - 3500, 5),
+                                   (RESET - 3200, 9), (RESET - 100, 30)])
 
-    def test_first_sample_gap_breaks_from_origin(self):
-        # Decide row 6709: start-to-first-sample gap over 750s breaks
-        # too; the origin stands alone, no line across missing data.
+    def test_first_sample_gap_joins_from_origin(self):
+        # ops#887 supersedes decide row 6709 here: the
+        # start-to-first-sample gap joins too; the line runs from
+        # the origin to the first sample at its real offset.
         w = Window(pool="members", reset_at=RESET, readings=[
             reading(-2000, 25), reading(-1700, 30),
         ]).aggregate()
         segs = curve_segments(w)
-        self.assertEqual(segs[0], [(RESET - 3600, 0)])
-        self.assertEqual(segs[1][0], (RESET - 2000, 25))
+        self.assertEqual(len(segs), 1)
+        self.assertEqual(segs[0], [(RESET - 3600, 0),
+                                   (RESET - 2000, 25),
+                                   (RESET - 1700, 30)])
+
+    def test_completed_window_extends_flat_to_reset(self):
+        # ops#887: a completed window's last value extends
+        # horizontally to the window end, one full-span line.
         w = Window(pool="members", reset_at=RESET, readings=[
-            reading(-2850, 25),  # exactly 750s after start: joined
+            reading(-3500, 5), reading(-100, 30),
         ]).aggregate()
-        self.assertEqual(len(curve_segments(w)), 1)
+        segs = curve_segments(w, complete=True)
+        self.assertEqual(len(segs), 1)
+        self.assertEqual(segs[0][-1], (RESET, 30))
+        self.assertEqual(segs[0][-2], (RESET - 100, 30))
+
+    def test_current_window_stops_at_last_sample(self):
+        # ops#887: the current window is never extrapolated -- its
+        # line ends at the latest sample, short of reset_at.
+        w = Window(pool="members", reset_at=RESET, readings=[
+            reading(-3500, 5), reading(-100, 30),
+        ]).aggregate()
+        segs = curve_segments(w, complete=False)
+        self.assertEqual(segs[0][-1], (RESET - 100, 30))
+        self.assertNotIn(RESET, [t for t, _ in segs[0][1:]])
 
     def test_unknown_category_refused(self):
         # Decide row 6709: category outside the 8-class enum refuses.

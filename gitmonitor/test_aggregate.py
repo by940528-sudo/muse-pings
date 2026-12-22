@@ -4,8 +4,9 @@ Synthetic fixtures shaped like the collector's store. Run:
 python3 -m unittest gitmonitor.test_aggregate
 Covers DESIGN.md sections 2/4/6/7 and the decide-row-6709 rulings:
 k>=2 whole missing windows publish, unknown categories refuse,
-first-sample gaps break the curve, violations never replace the
-live payload.
+violations never replace the live payload. Curve shape follows the
+ops#887 ruling (2026-12-22): one joined segment per window,
+completed windows extended flat to reset_at.
 """
 import json
 import os
@@ -140,8 +141,13 @@ class Payload(unittest.TestCase):
                 self.assertEqual(
                     sum(entry["by_category"].values()),
                     sum(entry["by_actor"].values()))
+                # ops#887: one joined segment per window; every
+                # window here is complete at generated_at, so the
+                # line ends flat-extended at (reset_at, total).
+                self.assertEqual(len(entry["segments"]), 1)
                 last_point = entry["segments"][-1][-1]
-                self.assertEqual(last_point[1], entry["total"])
+                self.assertEqual(last_point,
+                                 [entry["reset_at"], entry["total"]])
         self.assertEqual(payload["pools"]["clerk"]["windows"], [])
         self.assertIsNone(payload["pools"]["clerk"]["last_reading_at"])
         self.assertNotIn("org", payload["pools"])
@@ -400,9 +406,11 @@ class PublishGate(unittest.TestCase):
             entry = json.load(f)["pools"]["members"]["windows"][0]
         self.assertEqual(entry["total"], 1827)
         self.assertEqual(entry["unattributed"], 1827)
-        # First sample 3480s after window start: origin stands alone.
-        self.assertEqual(entry["segments"][0], [[RESET - 3600, 0]])
-        self.assertEqual(entry["segments"][1], [[RESET - 120, 1827]])
+        # ops#887: first sample 3480s after window start still joins
+        # the origin in one segment; the window is current at
+        # generated_at (RESET-60 < RESET), so no tail extension.
+        self.assertEqual(entry["segments"],
+                         [[[RESET - 3600, 0], [RESET - 120, 1827]]])
 
 
 if __name__ == "__main__":
