@@ -615,7 +615,7 @@ def write_next_guarded(row, next_step, wait_until=None, via="note",
                        error=ValueError):
     """next 落写单点：先过等待声明门，再 clean 写 row["next"]；
     next_step 为 None 时不写。note/progress 两入口共用此单点，
-    防散文等待经异入口再生（板行 8067、ops#858）。"""
+    防散文等待经异入口再生。"""
     msg = note_next_wait_guard(next_step, row.get("blocked_by"),
                                teamlib.parse_meta(row.get("meta") or ""),
                                wait_until, via=via)
