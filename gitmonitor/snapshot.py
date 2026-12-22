@@ -185,7 +185,9 @@ def _work_status(rows, direct_blockers=()):
     is marked doing (a stored row state never overrides an
     unresolved gate; the label and the page's depth dot read the
     same graph and cannot disagree). Owners of a blocked item
-    are the owners of its live rows carrying a canonical blocker
+    are the owners of its open rows carrying a canonical blocker
+    (a done row carrying the same gate names nobody: the rollup
+    only reads open rows)
     (pool excluded, as before). Priority: blocked > doing >
     ready > awaiting_close > no_row.
     """
@@ -193,7 +195,8 @@ def _work_status(rows, direct_blockers=()):
     if direct_blockers:
         gates = set(direct_blockers)
         owners = sorted({r.get("owner") for r in live
-                         if r.get("owner") and r.get("owner") != "pool"
+                         if r.get("board_state") != "done"
+                         and r.get("owner") and r.get("owner") != "pool"
                          and gates.intersection(
                              r.get("blocked_by") or [])})
         return "blocked", owners
@@ -289,20 +292,35 @@ def board_items_from_tsvs(tsvs):
     return out
 
 
-def _canonical_ref(item):
-    """The ref both sides of a board relation compute.
+def _canonical_ref(it):
+    """Canonical panel ref for an item, alias-proof.
 
-    Panel short name from repo/number when known (repo_ref), else
-    the item's own ref/id. Board rows carry the board registry's
-    short name (sw / tssl) while snapshot items carry the panel
-    name (sw2.5 / sw2.5.1) for the two sword-world repos, so
-    grouping and same-issue comparisons must go through this one
-    key -- the same alignment build_snapshot applies to its row
-    grouping -- or the graph silently misses those rows.
+    Board rows carry the registry short name (sw#N / tssl#N) while
+    issue/PR items carry the panel short name (sw2.5#N /
+    sw2.5.1#N) for the same repo. build_snapshot already aligns
+    the two via repo_ref(repo, number); the block graph must use
+    the same key or alias-repo rows never roll up and same-issue
+    self-edges survive. Items with a parsed repo/number go through
+    repo_ref; a bare ref is normalized through the short-name
+    table; anything else compares as-is.
     """
-    if item.get("repo") and isinstance(item.get("number"), int):
-        return repo_ref(item["repo"], item["number"])
-    return item.get("ref") or item.get("id") or ""
+    if it.get("repo") and isinstance(it.get("number"), int):
+        return repo_ref(it["repo"], it["number"])
+    ref = it.get("ref") or ""
+    m = _REF_RE.match(ref)
+    if m and m.group(1) in _SHORT_REPO_TO_FULL:
+        return repo_ref(_SHORT_REPO_TO_FULL[m.group(1)],
+                        int(m.group(2)))
+    return ref or it.get("id") or ""
+
+
+def _rows_by_canonical_ref(items):
+    """Board rows indexed by canonical ref (one key, no aliases)."""
+    rows = {}
+    for it in items:
+        if it.get("kind") == "board" and it.get("ref"):
+            rows.setdefault(_canonical_ref(it), []).append(it)
+    return rows
 
 
 def direct_blockers(item, by_id, rows_by_ref):
@@ -351,10 +369,7 @@ def direct_blockers(item, by_id, rows_by_ref):
 def block_graph(items):
     """id -> direct blocker ids for every item (one derivation)."""
     by_id = {it["id"]: it for it in items}
-    rows_by_ref = {}
-    for it in items:
-        if it.get("kind") == "board" and it.get("ref"):
-            rows_by_ref.setdefault(_canonical_ref(it), []).append(it)
+    rows_by_ref = _rows_by_canonical_ref(items)
     return {it["id"]: direct_blockers(it, by_id, rows_by_ref)
             for it in items}
 
@@ -400,11 +415,13 @@ def check_block_graph(items, graph=None):
     publishes with the violations as its warnings marker; error
     severity is the team/agent-facing signal, per the ops#872
     grading):
-    - No item appears in its own blocker set. Verified by direct
-      inspection of the raw fields (the item's own blocked_by and
-      its rows' blocked_by), independent of how the graph was
-      derived, so a derivation regression that lets a self-edge
-      through is caught here, not just in unit tests.
+    - No item appears in its own blocker set. Judged directly on
+      the derived set (the blocker is the item itself, or a board
+      row whose canonical ref equals the item's), so a derivation
+      regression that invents a self-edge the raw fields never
+      contained is still caught; the raw fields (the item's own
+      blocked_by and its rows' blocked_by) are re-inspected as a
+      redundant second pass.
     - The derived graph is acyclic. A cycle means board rows gate
       each other in a loop (possibly through an issue's rollup);
       the detail names one cycle path.
@@ -415,30 +432,43 @@ def check_block_graph(items, graph=None):
     by_id = {it["id"]: it for it in items}
     if graph is None:
         graph = block_graph(items)
-    rows_by_ref = {}
-    for it in items:
-        if it.get("kind") == "board" and it.get("ref"):
-            rows_by_ref.setdefault(_canonical_ref(it), []).append(it)
+    rows_by_ref = _rows_by_canonical_ref(items)
     for it in items:
         derived = set(graph.get(it["id"], []))
-        if it["id"] in derived:
-            violations.append(Violation(
-                "snapshot_self_blocked", "snapshot", None,
-                f"item {it['id']} has itself in its derived "
-                f"blocker set"))
+        item_ref = _canonical_ref(it)
+        flagged = set()
+        # Direct judgement on the derived set: a blocker that is
+        # the item itself, or a board row of the same canonical
+        # ref, is a self-block even when no raw field carries
+        # that edge (a derivation regression inventing it must
+        # not slip through because the raw pass finds nothing).
+        for bid in derived:
+            target = by_id.get(bid)
+            if bid == it["id"] or (
+                    target is not None
+                    and it.get("kind") in ("issue", "pull")
+                    and target.get("kind") == "board"
+                    and _canonical_ref(target) == item_ref):
+                flagged.add(bid)
+                violations.append(Violation(
+                    "snapshot_self_blocked", "snapshot", None,
+                    f"item {it['id']} has itself in its derived "
+                    f"blocker set via {bid}"))
         raw = list(it.get("blocked_by") or [])
         if it.get("kind") in ("issue", "pull"):
-            for row in rows_by_ref.get(_canonical_ref(it), []):
+            for row in rows_by_ref.get(item_ref, []):
                 if row.get("state") == "open":
                     raw.extend(row.get("blocked_by") or [])
         for bid in raw:
+            if bid in flagged:
+                continue
             target = by_id.get(bid)
             if target is None:
                 continue
             self_edge = bid == it["id"] or (
                 it.get("kind") in ("issue", "pull")
                 and target.get("kind") == "board"
-                and _canonical_ref(target) == _canonical_ref(it))
+                and _canonical_ref(target) == item_ref)
             if self_edge and bid in derived:
                 violations.append(Violation(
                     "snapshot_self_blocked", "snapshot", None,

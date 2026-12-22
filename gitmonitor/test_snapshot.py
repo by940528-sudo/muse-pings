@@ -382,6 +382,43 @@ class BlockGraph(unittest.TestCase):
         self.assertIn("snapshot_self_blocked", codes)
         self.assertIn("snapshot_blocked_cycle", codes)
 
+    def test_alias_ref_rollup_excludes_self_and_keeps_cross(self):
+        # Alias shape (bai1 first review, PR #404): the issue
+        # carries the panel ref sw2.5#94 while its board rows
+        # carry the registry ref sw#94. The canonical key must
+        # roll the rows up: the same-issue row gate is excluded
+        # (no self-block) and the cross-issue row (sw#95) is kept.
+        issue = self._item("by940528-sudo/sword-world-2-5#94",
+                           ref="sw2.5#94")
+        own_gate = self._item("board:201", kind="board", ref="sw#94",
+                              blocked_by=["board:202"])
+        own_row = self._item("board:202", kind="board", ref="sw#94")
+        cross_row = self._item("board:203", kind="board", ref="sw#94",
+                               blocked_by=["board:301"])
+        other_row = self._item("board:301", kind="board", ref="sw#95")
+        other = self._item("by940528-sudo/sword-world-2-5#95",
+                           ref="sw2.5#95")
+        items = [issue, own_gate, own_row, cross_row, other_row, other]
+        graph = self._graph(items)
+        self.assertEqual(graph[issue["id"]], ["board:301"])
+        self.assertEqual(check_block_graph(items), [])
+
+    def test_checker_flags_derived_same_ref_row_without_raw_edge(self):
+        # The gate hole (bai1 first review, PR #404): the derived
+        # set contains a same-ref board row although no raw
+        # blocked_by anywhere carries that edge. The checker
+        # judges the derived set directly, so it must still flag
+        # snapshot_self_blocked -- here in alias form as well
+        # (issue sw2.5#94, row sw#94).
+        issue = self._item("by940528-sudo/sword-world-2-5#94",
+                           ref="sw2.5#94")
+        row = self._item("board:201", kind="board", ref="sw#94")
+        items = [issue, row]
+        bad = {issue["id"]: ["board:201"], "board:201": []}
+        violations = check_block_graph(items, graph=bad)
+        self.assertEqual([v.code for v in violations],
+                         ["snapshot_self_blocked"])
+
     def test_gate_wiring_publishes_with_cycle_violation(self):
         # aggregate.publish: a blocked cycle in the snapshot items
         # rides in the payload warnings at error severity and the
@@ -674,6 +711,21 @@ class BoardWiring(unittest.TestCase):
         ws, wo = self._status([
             self._issue(),
             self._board(1, "doing", owner="bai5",
+                        blocked_by=["board:9"]),
+            self._board(9, "ready", ref="ops#9"),
+        ])
+        self.assertEqual((ws, wo), ("blocked", ["bai5"]))
+
+    def test_done_row_owner_not_named_blocked(self):
+        # bai15 review of PR #405: a done row carrying the same
+        # gate as the open row that blocks the issue must not
+        # name its owner as a blocked owner -- the canonical
+        # rollup only reads open rows.
+        ws, wo = self._status([
+            self._issue(),
+            self._board(1, "doing", owner="bai5",
+                        blocked_by=["board:9"]),
+            self._board(2, "done", owner="bai7",
                         blocked_by=["board:9"]),
             self._board(9, "ready", ref="ops#9"),
         ])
