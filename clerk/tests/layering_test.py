@@ -26,6 +26,7 @@ LAYER = {
     # 一层；gh.transport 传输子模块登记 0 层，ops#649；
     # localfacts 成员零 REST 本地事实层 ops#651）
     "gh": 1, "localfacts": 1, "connector_gh": 1, "connector_tripwire": 1,
+    "orgfacts": 1,  # 组织仓 ref 状态发布/消费面
     "worldio": 1, "bookkeep": 1, "schema": 1, "archiveio": 1,
     "boardio": 1,  # 活板孤儿分支读法
     "langrules": 1,  # 语言规矩单点（schema 转出）
