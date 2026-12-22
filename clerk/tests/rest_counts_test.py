@@ -758,6 +758,93 @@ class SingleBucketDocTest(unittest.TestCase):
             self.assertEqual(doc["gm"]["actors"],
                              ["clerk", "patrol", "world"])
 
+    def test_emit_gm_zero_spend_leg_present_not_counted(self):
+        # by940528-sudo/muse-ops#872 条件1 裁定 B：patrol
+        # 零可计数花费也须显式 present（legs_present 登记
+        # 时刻 + actors 并入），且不产生计数段、不改 cum
+        # （总量/未归因口径不变）；正计数腿不翻倍、重复
+        # 发射幂等、present 跨发射携带。
+        import reconciler
+
+        def rec(actor, n):
+            with mock.patch.dict(os.environ,
+                                 {"TEAM_GM_ACTOR": actor}):
+                for _ in range(n):
+                    transport.record_response(
+                        "GET", f"{API}/repos/o/r/issues",
+                        headers(100, 4900, self.reset),
+                        auth_label="clerk-pat", status=200)
+
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "metrics"))
+            path = os.path.join(root, "metrics", "rest-clerk.json")
+            with mock.patch.object(
+                    transport, "probe_core_reading",
+                    return_value=None):
+                rec("clerk", 2)
+                rec("world", 4)
+                # patrol 腿真跑但零花费：只登记 present。
+                with mock.patch.dict(
+                        os.environ, {"TEAM_GM_ACTOR": "patrol"}):
+                    legs = transport.register_gm_leg(now=2500)
+                    # 重复登记幂等、保留首次时刻。
+                    legs = transport.register_gm_leg(now=2600)
+                self.assertEqual(legs, {"patrol": 2500})
+                doc = reconciler.emit_gm(
+                    root, "gm-flush", "dry-run", 3000,
+                    full_scan=False)
+                self.assertEqual(doc["gm"]["legs_present"],
+                                 {"patrol": 2500})
+                self.assertEqual(doc["gm"]["actors"],
+                                 ["clerk", "patrol", "world"])
+                # 零标记不凑数：无 patrol 段、cum 只含正计数。
+                self.assertFalse(any(
+                    "|patrol|" in k
+                    for k in doc["gm"]["segments"]))
+                self.assertEqual(doc["gm"]["cum"], 6)
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(doc, f)
+                # 同账本重发：正计数不翻倍、present 不丢。
+                doc = reconciler.emit_gm(
+                    root, "gm-flush", "dry-run", 4000,
+                    full_scan=False)
+                self.assertEqual(doc["gm"]["cum"], 6)
+                self.assertEqual(doc["gm"]["legs_present"],
+                                 {"patrol": 2500})
+                self.assertIn("patrol", doc["gm"]["actors"])
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(doc, f)
+                # 下一 job 新账本 patrol 真花费：段入账且只计
+                # 一次（累计基数不重加旧账本量），present
+                # 时刻跨账本刷新取较新者。
+                os.remove(os.environ["TEAM_REST_COUNT_FILE"])
+                rec("patrol", 3)
+                with mock.patch.dict(
+                        os.environ, {"TEAM_GM_ACTOR": "patrol"}):
+                    transport.register_gm_leg(now=4500)
+                doc = reconciler.emit_gm(
+                    root, "gm-flush", "dry-run", 5000,
+                    full_scan=False)
+            self.assertEqual(
+                doc["gm"]["segments"][
+                    f"{self.reset}|clerk-pat|patrol|"
+                    "issues_pulls_read"], 3)
+            self.assertEqual(doc["gm"]["cum"], 9)
+            self.assertEqual(doc["gm"]["legs_present"],
+                             {"patrol": 4500})
+            self.assertEqual(doc["gm"]["actors"],
+                             ["clerk", "patrol", "world"])
+
+    def test_register_gm_leg_noop_without_actor(self):
+        # 未置 TEAM_GM_ACTOR（成员本机）不登记、不建计数。
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("TEAM_GM_ACTOR", None)
+            self.assertEqual(transport.register_gm_leg(), {})
+        snap = transport.gm_snapshot()
+        self.assertEqual(snap["legs_present"], {})
+        self.assertEqual(snap["segments"], {})
+        self.assertEqual(snap["cum"], 0)
+
     def test_clerk_doc_reading_none_when_probe_fails(self):
         transport.record_response(
             "GET", f"{API}/repos/o/r/issues",

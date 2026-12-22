@@ -227,7 +227,7 @@ def _gm_fresh():
     # 换 id，文员发射靠它区分「同一账本重发」与「新账本累加」
     # （first_at 秒级粒度同秒两轮会撞，不作判据）。
     return {"version": GM_LEDGER_VERSION, "gm": {}, "gm_reported": {},
-            "gm_cum": 0, "gm_quarantine": 0,
+            "gm_cum": 0, "gm_quarantine": 0, "gm_legs_present": {},
             "first_at": None, "last_at": None,
             "ledger_id": uuid.uuid4().hex}
 
@@ -399,6 +399,37 @@ def last_response_remaining(max_age_sec=120):
     return rem
 
 
+def register_gm_leg(actor=None, now=None):
+    """登记本进程 gm 腿 present（显式零花费标记）：三腿入口（reconciler/patrol/
+    worldrun）真跑时各调一次，把 actor->首次登记时刻写进共用
+    账本 gm_legs_present。零可计数花费的腿（如 patrol 唯一
+    REST 是被排除的 rate_limit）也因此在发射 doc 可观测，
+    与接线断裂（从不登记）可区分。只登记 present，不产生
+    任何计数段、不动 gm_cum/quarantine，总量与未归因口径
+    不变。actor 缺省取 TEAM_GM_ACTOR，未置/非法为 no-op
+    （成员本机不登记）；同账本重复登记保留首次时刻、幂等。
+    失败只吞不抛，绝不拖垮腿本身。返回登记后的 present 表
+    （no-op/失败回 {}）。"""
+    try:
+        val = (actor if actor is not None else _gm_actor()) or ""
+        val = val.strip()
+        if not re.fullmatch(r"[a-z][a-z0-9_-]*", val):
+            return {}
+        with _COUNT_LOCK, _CountFileLock():
+            d = _load_count_file()
+            legs = d.get("gm_legs_present")
+            if not isinstance(legs, dict):
+                legs = {}
+                d["gm_legs_present"] = legs
+            if val not in legs:
+                legs[val] = int(now if now is not None
+                                else time.time())
+                _save_count_file(d)
+            return dict(sorted(legs.items()))
+    except Exception:
+        return {}
+
+
 def gm_snapshot():
     """本机 gm 聚合账本快照（文员发射用）：累计分段计数＋累计数＋
     隔离计数＋区间。累计口径，采集侧按累计差分幂等去重。"""
@@ -408,6 +439,10 @@ def gm_snapshot():
                 "segments": dict(sorted((d.get("gm") or {}).items())),
                 "cum": int(d.get("gm_cum") or 0),
                 "quarantine": int(d.get("gm_quarantine") or 0),
+                "legs_present": dict(sorted(
+                    (d.get("gm_legs_present") or {}).items()))
+                if isinstance(d.get("gm_legs_present"), dict)
+                else {},
                 "interval_start": d.get("first_at"),
                 "interval_end": d.get("last_at"),
                 "ledger_id": d.get("ledger_id")}

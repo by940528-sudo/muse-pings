@@ -902,8 +902,8 @@ def main(argv=None):
         print(f"error: {e}", file=sys.stderr)
         return EXIT_BAD
     if mode == "off":
-        print("巡查开关 off：不跑 stuck、不写收件箱、不落行。")
-        return EXIT_EMPTY
+        print("巡查开关 off：不跑 stuck、不写收件箱、不落行。"); return EXIT_EMPTY
+    transport.register_gm_leg(now=now)  # 零花费也 present
     rest_before = rate_limit_core()
     payload = run_stuck(os.path.join(args.root, "team"))
     rest = rest_delta(rest_before, rate_limit_core())

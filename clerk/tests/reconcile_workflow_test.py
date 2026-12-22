@@ -118,6 +118,20 @@ class ReconcileWorkflowTest(unittest.TestCase):
         self.assertIn("steps.world.outcome", t)
         self.assertIn("--mode \"$CLERK_MODE\"", t)
 
+    def test_gm_legs_present_hooks_three_legs(self):
+        # by940528-sudo/muse-ops#872 条件1：三腿入口各登记
+        # legs_present（零花费也 present），gm_flush 发射步
+        # 本身不登记（它不是腿，不冒充 clerk present）。
+        for rel in ("reconciler/entry.py", "patrol.py",
+                    "worldrun.py"):
+            with open(os.path.join(ROOT, rel),
+                      encoding="utf-8") as f:
+                self.assertIn("register_gm_leg", f.read(), rel)
+        with open(os.path.join(ROOT, "reconciler",
+                               "gm_flush.py"),
+                  encoding="utf-8") as f:
+            self.assertNotIn("register_gm_leg", f.read())
+
     def test_no_runner_context_in_job_env(self):
         # job 级 env 可用上下文不含 runner（GitHub contexts
         # 可用性表）：置 ${{ runner.* }} 使 workflow 整体
