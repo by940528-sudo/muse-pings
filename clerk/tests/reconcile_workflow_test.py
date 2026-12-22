@@ -79,7 +79,9 @@ class ReconcileWorkflowTest(unittest.TestCase):
         jobs = re.findall(r"^  (\w[\w-]*):\n    runs-on:", t, re.M)
         self.assertEqual(jobs, ["reconcile"])
         self.assertEqual(t.count("actions/checkout@"), 1)
-        self.assertEqual(t.count("python3 -m reconciler"), 1)
+        # 对账入口一处 + 末尾 gm 统一发射一处（ops#872）
+        self.assertEqual(t.count("python3 -m reconciler"), 2)
+        self.assertEqual(t.count("reconciler.gm_flush"), 1)
         self.assertEqual(t.count("python3 worldrun.py publish"), 1)
         self.assertEqual(t.count("python3 patrol.py --emit-row"), 1)
         self.assertEqual(t.count("concurrency:"), 1)
@@ -91,8 +93,24 @@ class ReconcileWorkflowTest(unittest.TestCase):
                  t.index("Run reconciler"),
                  t.index("Run patrol"),
                  t.index("Commit patrol"),
-                 t.index("Run world publish")]
+                 t.index("Run world publish"),
+                 t.index("- name: Emit gm attribution")]
         self.assertEqual(order, sorted(order))
+
+    def test_gm_attribution_shared_ledger_three_actors(self):
+        # ops#872：三进程共用账本文件（job env 单点）、各步
+        # TEAM_GM_ACTOR 分 clerk/patrol/world、末尾统一发射；
+        # 任一腿真跑过才发射，腿全跳过不写。
+        t = self.text
+        self.assertEqual(t.count("TEAM_REST_COUNT_FILE:"), 1)
+        self.assertIn(
+            "TEAM_REST_COUNT_FILE: "
+            "${{ runner.temp }}/gm-ledger.json", t)
+        for actor in ("clerk", "patrol", "world"):
+            self.assertIn(f"TEAM_GM_ACTOR: {actor}", t)
+        self.assertIn("steps.patrol.outcome", t)
+        self.assertIn("steps.world.outcome", t)
+        self.assertIn("--mode \"$CLERK_MODE\"", t)
 
     def test_patrol_commit_excludes_inbox(self):
         # by940528-sudo/muse-ops#650：巡查产物改发 world 分支，

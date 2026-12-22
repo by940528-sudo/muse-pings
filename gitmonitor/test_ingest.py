@@ -114,6 +114,26 @@ class IngestTest(unittest.TestCase):
         self.assertEqual(
             sum(s.count for s in store2.load_stamps()), 13)
 
+    def test_clerk_doc_actor_segments(self):
+        # ops#872: reset|label|actor|category keys attribute to
+        # patrol/world; legacy three-part keys stay clerk.
+        doc = {"generated_at": RESET - 100,
+               "gm": {"actor": "clerk", "cum": 9, "segments": {
+                   f"{RESET}|clerk-pat|issues_pulls_read": 2,
+                   f"{RESET}|clerk-pat|patrol|issues_pulls_read": 3,
+                   f"{RESET}|clerk-pat|world|repo_read": 4}},
+               "clerk_reading": None}
+        r, _ = ingest_clerk_doc(self.store, self.state, doc)
+        self.assertEqual(r["stamps"], 9)
+        by_actor = {}
+        for st in self.store.load_stamps():
+            by_actor[st.actor] = by_actor.get(st.actor, 0) + st.count
+            self.assertEqual(st.pool, "clerk")
+        self.assertEqual(by_actor,
+                         {"clerk": 2, "patrol": 3, "world": 4})
+        r2, _ = ingest_clerk_doc(self.store, self.state, doc)
+        self.assertEqual(r2["stamps"], 0)
+
     def test_pre_cutover_skipped(self):
         r = ingest_member_stamp(
             self.store, self.state, actor="bai2", epoch=100,
