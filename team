@@ -3563,7 +3563,11 @@ def cmd_progress(me, tid, stage=None, done=None, total=None,
 def apply_gate(rows, me, tid, add_blocked=(), remove_blocked=(),
                reason="", t=0, archived_ids=()):
     """gate 纯判据+改行：原地补/撤 blocked_by，返回被改行。护栏：
-    reason 必填；只许 pool ready 或本人未 done 行；补门控目标须在
+    reason 必填；补门控许 pool/本人未 done 行及他人 ready 行
+    （发现依赖者同动作机读表达，不落指名行排队转挂，板行 8505
+    归因 ops#870 评论 7963721689），撤门控仍只许 pool ready
+    或本人行（防他人擅自解门控放行，owner 挂错可自行撤）；
+    补门控目标须在
     活板且未 done（悬空/已归档/已 done 均拒）；撤门控目标须确实
     挂在本行 blocked_by 上，不在活板（已终结归档/悬空残留）放行
     清理，不在 blocked_by 中明确拒绝；禁自指/成环。gen/id/owner/
@@ -3576,8 +3580,10 @@ def apply_gate(rows, me, tid, add_blocked=(), remove_blocked=(),
     r = _row_or_raise(rows, tid)
     if r["state"] == "done":
         raise BusinessError(f"#{tid} 已 done，不补门控（历史数据原样保留）")
-    if not ((r["owner"] == "pool" and r["state"] == "ready") or r["owner"] == me):
-        raise BusinessError(f"#{tid} owner={r['owner']} state={r['state']}：gate 只许 pool ready 行或本人行")
+    _own_or_pool = (r["owner"] == "pool" and r["state"] == "ready") or r["owner"] == me
+    if not _own_or_pool and not (add_blocked and not remove_blocked
+                                 and r["state"] == "ready"):
+        raise BusinessError(f"#{tid} owner={r['owner']} state={r['state']}：gate 补门控只许 pool/本人行或他人 ready 行（纯新增），撤门控只许 pool ready 行或本人行")
     def _norm(b):  # 数字字符串门控归一 int 比对，自由文本原样保留
         s = b.strip().lstrip("#") if isinstance(b, str) else ""
         return int(s) if s.isdigit() else b
