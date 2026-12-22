@@ -123,18 +123,35 @@ def _board_items(cfg):
     cutover step (5/5) and the rewrite shipped without: without it
     the published snapshot carries zero board rows and the panel
     cannot show any per-ticket work status.
+
+    Any read failure (fetch, ls-tree, or one row's show) raises:
+    returning an empty or partial set here would silently publish
+    board_rows=0 or a false no_row, which is the defect this
+    wiring exists to fix, in silent form.
     """
     clone = cfg["clone"]
-    _git(clone, "fetch", "--quiet", "origin", "board")
+    fetched = _git(clone, "fetch", "--quiet", "origin", "board")
+    if fetched.returncode != 0:
+        raise RuntimeError(
+            "git fetch origin board failed: "
+            f"{(fetched.stderr or '').strip()}")
     listing = _git(clone, "ls-tree", "--name-only", "origin/board",
                    "board/")
+    if listing.returncode != 0:
+        raise RuntimeError(
+            "git ls-tree origin/board failed: "
+            f"{(listing.stderr or '').strip()}")
     tsvs = {}
     for name in listing.stdout.splitlines():
         if not name.endswith(".tsv"):
             continue
         text = _show(clone, f"origin/board:{name}")
-        if text:
-            tsvs[os.path.basename(name)[:-4]] = text
+        if not text:
+            # A listed row that cannot be read must not be dropped
+            # silently: its issue/PR would misreport no_row.
+            raise RuntimeError(
+                f"git show origin/board:{name} failed or empty")
+        tsvs[os.path.basename(name)[:-4]] = text
     return board_items_from_tsvs(tsvs)
 
 
@@ -268,7 +285,12 @@ def run_round(cfg, now=None):
         try:
             items = items + _board_items(cfg)
         except Exception as e:
+            # Board rows are part of the snapshot (ops#866 exit-code
+            # ruling, same as snapshot fetch): a snapshot published
+            # without them must not exit 0, so this is a failure,
+            # not only an error note.
             errors.append(f"board fetch: {type(e).__name__}: {e}")
+            failures.append(f"board fetch: {type(e).__name__}: {e}")
     pub = publish(cfg["data_dir"], cfg["out_path"], generated_at=now,
                   cutover_epoch=cutover, snapshot_items=items)
     mirrored = False

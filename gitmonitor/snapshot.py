@@ -175,6 +175,14 @@ def _work_status(rows):
 _SHORT_REPO_TO_FULL = {v: k for k, v in REPO_SHORT_NAMES.items()}
 for _s in ("ops", "pings", "trpg", "btc", "exp", "math"):
     _SHORT_REPO_TO_FULL[_s] = f"by940528-sudo/muse-{_s}"
+# Board refs use the repo registry's canonical short names
+# (reporeg.py), which differ from the panel display names for the
+# two sword-world repos: sw is by940528-sudo/sword-world-2-5
+# (panel: sw2.5) and tssl is TSSL-ISI/sword-world-2-5-1 (panel:
+# sw2.5.1). Without these, board rows for either repo parsed to
+# repo="" and could never align with a snapshot item.
+_SHORT_REPO_TO_FULL["sw"] = "by940528-sudo/sword-world-2-5"
+_SHORT_REPO_TO_FULL["tssl"] = "TSSL-ISI/sword-world-2-5-1"
 _REF_RE = re.compile(r"^(.+)#(\d+)$")
 
 
@@ -255,8 +263,20 @@ def build_snapshot(items, generated_at,
     by_id = {it["id"]: it for it in items}
     rows_by_ref = {}
     for b in items:
-        if b.get("kind") == "board" and b.get("ref"):
+        if b.get("kind") != "board":
+            continue
+        if b.get("ref"):
             rows_by_ref.setdefault(b["ref"], []).append(b)
+        # Align on the same key the issue/PR side computes: board
+        # refs carry the registry short name (sw#N / tssl#N) while
+        # item_ref uses the panel short name (sw2.5#N / sw2.5.1#N),
+        # so also index each board row under repo_ref(repo, number)
+        # derived from its parsed repo/number. Same function, same
+        # shape -- the two sides cannot drift apart again.
+        if b.get("repo") and isinstance(b.get("number"), int):
+            canonical = repo_ref(b["repo"], b["number"])
+            if canonical != b.get("ref"):
+                rows_by_ref.setdefault(canonical, []).append(b)
     out = []
     for it in items:
         if it["state"] != "open":

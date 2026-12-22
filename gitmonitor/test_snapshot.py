@@ -423,6 +423,25 @@ class BoardWiring(unittest.TestCase):
                                        self._board(1, "cancelled")])[0],
                          "no_row")
 
+    def test_sw_and_tssl_board_refs_align_with_snapshot_items(self):
+        # Board refs use the registry short names sw / tssl
+        # (reporeg.py); snapshot item refs use the panel names
+        # sw2.5 / sw2.5.1. Both repos must still derive status.
+        for ref, repo in (
+                ("sw#94", "by940528-sudo/sword-world-2-5"),
+                ("tssl#94", "TSSL-ISI/sword-world-2-5-1")):
+            boards = board_items_from_tsvs(
+                {"201": tsv(201, "bai5", "doing", ref)})
+            self.assertEqual(boards[0]["repo"], repo, ref)
+            self.assertEqual(boards[0]["number"], 94, ref)
+            gh = item(f"{repo}#94", repo=repo, number=94)
+            snap, violations = build_snapshot([gh] + boards, NOW)
+            self.assertEqual(violations, [], ref)
+            got = {x["id"]: x for x in snap["items"]}[f"{repo}#94"]
+            self.assertEqual(
+                (got["work_status"], got["work_owners"]),
+                ("doing", ["bai5"]), ref)
+
     def test_blocked_row_with_open_blocker(self):
         ws, _ = self._status([
             self._issue(),
