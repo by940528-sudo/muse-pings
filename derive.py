@@ -46,7 +46,7 @@ from schema import MERGE_AUDIT_EPOCH, parse_time  # noqa: E402,F401 事实层单
 from rules.close import close_rule, contract_version  # noqa: E402,F401 关单单函数（ops#639）
 from rules.lease import lease_verdict  # noqa: E402 租约单函数（ops#655）
 from rules.reviewhold import suspended_review_signal  # noqa: E402,F401 挂起续审判据单点（板行 4767）
-from rules.mergeboard import second_review_rows  # noqa: E402 同 PR 复核行判据单点
+from rules.mergeboard import merge_ready_routing, second_review_rows  # noqa: E402 同 PR 复核行判据单点
 
 
 def _member_sort_key(name):
@@ -1397,23 +1397,18 @@ def _candidates(fx, board, contracts, heartbeats, now,
                         ob["evidence"] += "（原复核者在复核行 meta excluded 内，确认定向不成立，按普通第二审池呈现，三面同判据，板行 4746）"
                     obs.append(ob)
             else:
-                # merge-ready：终审成立派合入者（大件＝第二审者，
-                # 一般件＝审查者）经 team merge 正门合入（合入前
-                # 机械核 verdict 链，板行 3554）；CI 已下架，不作
-                # 合并门（本地检查证据走审查）。
-                merger = approvers[1] if len(approvers) >= 2 \
-                    else approvers[0]
-                obs.append(_ob("review", "pr", ref, at,
-                               assignee=merger,
-                               subtype="merge-ready", origin=origin,
-                               evidence=f"verdict {v['value']} "
-                                        f"by {v.get('by')}",
-                               command=f"审查通过，合入者跑 team merge "
-                                       f"{ref} 合入目标分支（正门机械核 "
-                                       "verdict 链并删源分支读回）",
-                               head=pr.get("head_sha") or "",
-                               head_pushed_at=pr.get("head_pushed_at"),
-                               **_hold_susp(ref)))
+                # merge-ready 终审派合入者（3554）；维护人型路由
+                # 走 merge_ready_routing 单点（不派 approver）。
+                _route = merge_ready_routing(
+                    dict(pr, repo=repo, number=num), rows, ref, approvers,
+                    v['value'], v.get('by'), author,
+                    review_excluded(pr, author, approvers, second_stage=True))
+                if _route is None:
+                    _route = {"assignee": approvers[1] if len(approvers) >= 2 else approvers[0], "subtype": "merge-ready", "evidence": f"verdict {v['value']} by {v.get('by')}", "command": f"审查通过，合入者跑 team merge {ref} 合入目标分支（正门机械核 verdict 链并删源分支读回）"}
+                if _route.get("note"):
+                    notes.append(_route["note"])
+                else:
+                    obs.append(_ob("review", "pr", ref, at, origin=origin, head=pr.get("head_sha") or "", head_pushed_at=pr.get("head_pushed_at"), **_hold_susp(ref), **_route))
         else:
             suspended = suspended_review_signal(pr)
             if suspended is not None:

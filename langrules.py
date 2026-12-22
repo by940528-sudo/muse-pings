@@ -16,7 +16,9 @@ name/owner_aliases 只作显示与回退匹配。不在列表内＝不设规矩�
 构建遇不可读仓走既有单仓降级留痕，不拖垮全量。
 
 读取只走 repo_lang 单点，不直查本列表分叉；schema 转出
-REPO_LANG/repo_lang，消费点签名不变。
+REPO_LANG/repo_lang，消费点签名不变。本表即语言设置唯一
+正本：呈现附块与写出拦截都读 repo_lang 的值（ja 才生效），
+改一处两层随动，不在消费点另判仓名单定语言。
 """
 
 # 落位：所有者条目整圈组织仓所在组织（组织仓另在项目条目登记，
@@ -160,11 +162,14 @@ def repo_lang(repo):
     return None
 
 
-# ---------- 组织仓作业规矩块＋写出语言判据（ops#863） ----------
-# 规矩本体不新立：仓内文字一律日语（ops#711-714 口径）。本节只补
-# 两个落点共用的单点：呈现层附的规矩块文本、连接器写出前扫正文
-# 的判据。呈现判定（行/单是否指向组织仓）在呈现/命令层用注册表
-# 判（reporeg.is_org_repo），本模块只出文本与判据，不反向依赖。
+# ---------- 组织仓作业规矩块＋写出语言判据 ----------
+# 规矩本体不新立：仓内文字一律日语。本节是两个落点共用的
+# 单点：语言设置消费（org_repo_lang 读 REPO_LANG 正本）、
+# 呈现判定与规矩块文本、连接器写出前扫正文的判据。组织仓
+# 名单只定作业面范围（reporeg 注册表），附不附/拦不拦由
+# 设置值定：ja 才附块/拦截，改设置即随动。项目条目里的
+# 个人仓同为 ja，但不在组织仓作业面内，不经本节扩大附块
+# 与拦截（个人仓呈现/写出维持原口径）。
 
 ORG_RULE_BLOCK = (
     "-- 组织仓作业规矩（ops#863，工具自动附带） --",
@@ -186,6 +191,92 @@ ORG_RULE_BLOCK = (
 def org_rule_block_lines():
     """规矩块行列表（呈现层原样附在任务呈现文本末尾）。"""
     return list(ORG_RULE_BLOCK)
+
+
+import reporeg as _reporeg  # 组织仓作业面名单（注册表单点）
+
+
+def org_repo_lang(repo):
+    """组织仓语言设置读回：唯一正本 REPO_LANG，经 repo_lang
+    读取；非组织仓或未设置返回 None。呈现附块与写出拦截
+    都以本函数值 == "ja" 为生效条件，改设置一处两层随动。"""
+    if not _reporeg.is_org_repo(repo):
+        return None
+    return repo_lang(_reporeg.repo_full_target(repo) or repo)
+
+
+def _org_patterns():
+    """[(组织仓全称, ref 形态正则)]，名单走注册表派生。"""
+    out = []
+    for owner, name, short, _base, _auth in \
+            _reporeg.ORG_REPO_REGISTRY:
+        pats = [rf"{_re.escape(short)}#\d+",
+                rf"{_re.escape(name)}#\d+",
+                rf"{_re.escape(owner)}/{_re.escape(name)}#\d+",
+                rf"(?:https?://)?github\.com/{_re.escape(owner)}/"
+                rf"{_re.escape(name)}/(?:issues|pull)/\d+"]
+        out.append((f"{owner}/{name}",
+                    _re.compile("|".join(pats), _re.IGNORECASE)))
+    return out
+
+
+def _ja_org_match(text, full=False):
+    """文本是否指向语言设置为 ja 的组织仓（full=整串匹配）。"""
+    text = str(text or "")
+    for full_name, pat in _org_patterns():
+        if repo_lang(full_name) != "ja":
+            continue
+        if (pat.fullmatch(text.strip()) if full
+                else pat.search(text)):
+            return True
+    return False
+
+
+def ref_targets_org_repo(ref):
+    """ref 是否指向 ja 设置的组织仓 issue/PR。"""
+    return _ja_org_match(ref, full=True)
+
+
+def text_targets_org_repo(text):
+    """文本是否显式含 ja 设置组织仓的 ref 形态。只提组织仓
+    字样不算指向（工具单讨论组织仓不误喂）。"""
+    return _ja_org_match(text)
+
+
+def row_targets_org_repo(row):
+    """板行是否指向 ja 设置的组织仓：ref 优先，标题/meta
+    显式 ref 形态兜底。设置改非 ja 后不再附块。"""
+    if not row:
+        return False
+    return (ref_targets_org_repo(row.get("ref") or "")
+            or text_targets_org_repo(row.get("title"))
+            or text_targets_org_repo(row.get("meta")))
+
+
+def obligation_targets_org_repo(ob):
+    """派生义务是否指向 ja 设置的组织仓。"""
+    if not ob:
+        return False
+    target = ob.get("target") or {}
+    refs = (target.get("ref"), ob.get("ref"), ob.get("origin"))
+    return (any(ref_targets_org_repo(r or "") for r in refs)
+            or text_targets_org_repo(ob.get("evidence"))
+            or text_targets_org_repo(target.get("ref")))
+
+
+def org_block_for_row(row):
+    """行呈现末尾要附的规矩块行（不指向 ja 组织仓为空）。"""
+    return org_rule_block_lines() if row_targets_org_repo(row) else []
+
+
+def org_block_for_brief(rows=(), obligations=()):
+    """简报呈现末尾要附的规矩块行：任一任务指向 ja 组织仓
+    附一块（多件只附一次），否则为空。"""
+    if (any(row_targets_org_repo(r) for r in rows or ())
+            or any(obligation_targets_org_repo(o)
+                   for o in obligations or ())):
+        return org_rule_block_lines()
+    return []
 
 
 import re as _re
@@ -210,8 +301,8 @@ _SIMPLIFIED_MARKERS = frozenset(
 def _prose_text(text):
     """正文 -> 散文部分：去围栏/行内代码、URL、HTML 注释、引用行、
     机读行（/verdict 等斜杠命令、[baiN] 署名行），链接只留文字。
-    判据只看散文，引用原文/代码不误伤（ops#863 豁免面之外的
-    常规形态先在这里放行）。"""
+    判据只看散文，引用原文/代码不误伤（豁免面之外的常规
+    形态先在这里放行）。"""
     text = _FENCE_RE.sub(" ", str(text or ""))
     text = _HTML_COMMENT_RE.sub(" ", text)
     lines = []
@@ -231,9 +322,9 @@ def _prose_text(text):
 
 
 def lang_write_check(text):
-    """组织仓写出语言判据（ops#863 写出层）：返回 dict，
+    """组织仓写出语言判据（写出层）：返回 dict，
     blocked=True 表示散文中文占比明显过高、应本地拦下。
-    判法非对称（ops#713 口径）：日语散文必带假名；汉字多而
+    判法非对称：日语散文必带假名；汉字多而
     假名占比低、或简体特有字成串，即判中文散文。全汉字短文
     不可判不拦（长度门槛）。"""
     prose = _prose_text(text)

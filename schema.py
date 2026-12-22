@@ -22,9 +22,7 @@ import time
 from datetime import datetime, timezone, timedelta
 from urllib.parse import quote, unquote
 import flags # 开关统一登记入口
-from langrules import (REPO_LANG, repo_lang,  # noqa: F401 语言规矩单点转出
-                       ORG_RULE_BLOCK, org_rule_block_lines,
-                       lang_write_check, lang_block_message)
+from langrules import ORG_RULE_BLOCK, REPO_LANG, lang_block_message, lang_write_check, obligation_targets_org_repo, org_block_for_brief, org_block_for_row, org_repo_lang, org_rule_block_lines, ref_targets_org_repo, repo_lang, row_targets_org_repo, text_targets_org_repo  # noqa: F401 语言规矩单点转出
 from reststamp import (format_gm_segments, gm_stamp_lines, parse_gm_segments)  # noqa: F401 戳尾形状单点转出
 from reporeg import (ACCOUNT_LOGIN, ORG_REPO_REGISTRY, REPO_AUTH, REPO_BASE, REPO_FULL,  # noqa: F401 仓注册表单点转出
                      REPO_NAMES, REPO_OWNER, REPO_REGISTRY, REPO_SHORT, is_org_repo, repo_auth,
@@ -383,60 +381,6 @@ def normalize_ref(ref):
     """规范化 ref；认不出的原样返回（匹配时按全等比对）。"""
     pr = parse_ref(ref)
     return f"{pr[0]}#{pr[1]}" if pr else (ref or "")
-
-# ---------- 组织仓指向判定（ops#863 呈现层注入单点） ----------
-# 行/单指向组织仓才附规矩块：ref 解析到组织仓，或标题/meta 里
-# 显式出现组织仓 ref 形态（tssl#N、owner/仓#N、仓#N、URL）。
-# 只提「组织仓」字样不算指向（工具单讨论组织仓不误喂，ops#863
-# 关单条件：个人仓行不带）。组织仓名单走 ORG_REPO_REGISTRY 派生，
-# 不在此另写死仓名。
-
-def _org_ref_patterns():
-    pats = []
-    for owner, name, short, _base, _auth in ORG_REPO_REGISTRY:
-        pats.append(rf"{re.escape(short)}#\d+")
-        pats.append(rf"{re.escape(name)}#\d+")
-        pats.append(rf"{re.escape(owner)}/{re.escape(name)}#\d+")
-        pats.append(rf"github\.com/{re.escape(owner)}/"
-                    rf"{re.escape(name)}/(?:issues|pull)/\d+")
-    return re.compile("|".join(pats), re.IGNORECASE)
-
-
-_ORG_REF_RE = _org_ref_patterns()
-
-
-def ref_targets_org_repo(ref):
-    """ref 是否指向组织仓 issue/PR。"""
-    pr = parse_ref(ref)
-    return bool(pr) and is_org_repo(pr[0])
-
-
-def text_targets_org_repo(text):
-    """文本是否显式含组织仓 ref 形态。"""
-    return bool(_ORG_REF_RE.search(str(text or "")))
-
-
-def row_targets_org_repo(row):
-    """板行是否指向组织仓：ref 优先，标题/meta 显式 ref 兜底
-    （审查行 ref 常为组织仓 PR、标题带全称形态）。"""
-    if not row:
-        return False
-    if ref_targets_org_repo(row.get("ref") or ""):
-        return True
-    return (text_targets_org_repo(row.get("title"))
-            or text_targets_org_repo(row.get("meta")))
-
-
-def obligation_targets_org_repo(ob):
-    """派生义务是否指向组织仓：target.ref/ref/evidence 显式形态。"""
-    if not ob:
-        return False
-    target = ob.get("target") or {}
-    for ref in (target.get("ref"), ob.get("ref"), ob.get("origin")):
-        if ref_targets_org_repo(ref or ""):
-            return True
-    return (text_targets_org_repo(ob.get("evidence"))
-            or text_targets_org_repo(target.get("ref")))
 
 # ---------- 首部锚定「单：」声明（唯一实现， 裁定） ----------
 # PR↔单显式关联的第二方言：正文前 4 行非空行内、行首或 ｜/| 字段锚定的「单：」声明。rules.close 关单判读（待关/B 级提议）、

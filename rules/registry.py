@@ -35,6 +35,8 @@ REGISTRY = [
     {'id': 'criterion:trace_approvers_consistent', 'kind': 'criterion', 'params': {}, 'since': 'ops#819', 'note': 'merge-trace approvers 对账判读：trace 为现查 verdict 链子集且覆盖必需审者、合入者在 trace 内即相符，超额 approve 不判违规；含链外名字或缺必需审者不符', 'impl': 'rules/mergeboard.py:trace_approvers_consistent'},
     {'id': 'criterion:second_review_rows', 'kind': 'criterion', 'params': {}, 'since': 'ops#819', 'note': '同 PR 未终局第二审/复核行：ref 相等或标题含 PR 引用均认覆盖行，防复核行 ref 挂关联单致派生多余二审', 'impl': 'rules/mergeboard.py:second_review_rows'},
     {'id': 'criterion:merge_board_gate', 'kind': 'criterion', 'params': {}, 'since': 'ops#798', 'note': 'team merge 板行/登记面派生门：待复核未终局拦截、维护人型须登记维护人合入，不认 big 自报', 'impl': 'rules/mergeboard.py:merge_board_gate'},
+    {'id': 'criterion:maintainer_classification', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '维护人型分类单点（合入正门与 derive 派生面共用，板行 7580/by940528-sudo/sword-world-2-5#90 实证）：foundation 改动面或首标记维护人行即维护人型，未结维护人行与维护人集合一并给出', 'impl': 'rules/mergeboard.py:maintainer_classification'},
+    {'id': 'criterion:merge_ready_routing', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '终审合入义务路由（板行 7580）：维护人型不向非维护人 approver 派合入义务，未结维护人行承接则抑制、无则改派维护人或进池待登记维护人', 'impl': 'rules/mergeboard.py:merge_ready_routing'},
     {'id': 'criterion:presentation_allows', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '定向呈现范围', 'impl': 'teamlib.py:presentation_allows'},
     {'id': 'criterion:confirm_review_block', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '确认复核身份约束', 'impl': 'teamlib.py:confirm_review_block'},
     {'id': 'criterion:claimable_pool', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '池可认领判据（R6 归位）', 'impl': 'teamlib.py:claimable_pool'},

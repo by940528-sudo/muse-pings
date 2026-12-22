@@ -544,29 +544,23 @@ def fmt_show(res):
         lines.append("  -- 历史 --")
         for t in res["history"]:
             ch = ",".join(t["changed"])
-            disp = {"set": "｜派单标记置位",
-                    "cleared": "｜派单标记清除"}.get(t["dispatched"], "")
+            disp = {"set": "｜派单标记置位", "cleared": "｜派单标记清除"}.get(t["dispatched"], "")
             lines.append(f"  {_fmt_ts(t['epoch'])} gen{t['gen']} "
                          f"{t['state']}/{t['owner']}（{ch}）{disp}")
     if res.get("siblings"):
         lines.append("  -- 同 ref 兄弟行 --")
         for s in res["siblings"]:
-            lines.append(f"  #{s['id']} [{s['state']}] {s['title']}"
-                         f"（owner {s['owner']}）")
+            lines.append(f"  #{s['id']} [{s['state']}] {s['title']}（owner {s['owner']}）")
     if res.get("chain_rows"):
         for label, key in (("前链", "ancestors"), ("后链", "descendants")):
             if res["chain_rows"][key]:
                 lines.append(f"  -- {label} --")
                 for s in res["chain_rows"][key]:
-                    lines.append(f"  #{s['id']} [{s['state']}] {s['title']}"
-                                 f"（owner {s['owner']}）")
+                    lines.append(f"  #{s['id']} [{s['state']}] {s['title']}（owner {s['owner']}）")
     d = res["disclosures"]
     if d.get("bad_board_files"):
         lines.append(f"  ⚠ 坏板文件 {d['bad_board_files']} 个已跳过并计数")
-    if teamlib.row_targets_org_repo(r):
-        # 组织仓行呈现末尾附规矩块（ops#863 喂到嘴边，判定单点
-        # schema.row_targets_org_repo，文本单点 langrules）。
-        lines.extend(teamlib.org_rule_block_lines())
+    lines.extend(teamlib.org_block_for_row(r))
     return lines
 
 
@@ -591,8 +585,7 @@ def ready_result(ref, facts, chain, now):
 
 def fmt_ready(res):
     v = res["verdict"]
-    lines = [f"== team ready · {res['ref']} ==",
-             v["summary"]]
+    lines = [f"== team ready · {res['ref']} ==", v["summary"]]
     for b in v["blockers"]:
         lines.append(f"  卡点：{b}")
     for u in v["unknowns"]:
@@ -789,10 +782,7 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
     # 必带段：首行＋教学提示行＋extra＋本人续航包，永不截。
     lines = [FIRST_LINE, TEACHING_LINE]
     lines.extend(extra or ())
-    _org_present = (
-        any(teamlib.row_targets_org_repo(r) for r in mine)
-        or any(teamlib.obligation_targets_org_repo(o)
-               for o in list(inbox or ()) + list(pool_obs or ())))
+    _org_block = teamlib.org_block_for_brief(mine, list(inbox or ()) + list(pool_obs or ()))
     if mine:
         lines.append("-- 续航包（本人租约） --")
         for row in mine:
@@ -814,8 +804,7 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
     else:
         _pool_head = "-- 池里可认领"
         if freshness:
-            _pool_head += "（" + teamlib.format_freshness(
-                "快照", freshness) + "）"
+            _pool_head += "（" + teamlib.format_freshness("快照", freshness) + "）"
         pool_seg = ([_pool_head + " --"] if pool_obs else [],
                     [["  " + _ob_line(ob, now)] for ob in pool_obs])
     relay_seg = (relay_lines[:1],
@@ -829,11 +818,7 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
             lines.extend(header)
             for unit in units:
                 lines.extend(unit)
-        if _org_present:
-            # 组织仓规矩块附呈现末尾（ops#863 喂到嘴边）：简报里
-            # 只要有指向组织仓的任务就附一块（多件只附一次防
-            # 刷屏）；认领时开工简报再逐件附。个人仓不误喂。
-            lines.extend(teamlib.org_rule_block_lines())
+        lines.extend(_org_block)
         return lines
     # 超限：预留 1 行截断说明，按转达＞收件箱＞池的保留优先级
     # 分配剩余行数（即先截池、再截收件箱、最后截转达）；
@@ -861,8 +846,7 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
         lines.extend(seg_lines)
     lines.append(f"  ……简报截断（必带行不截，省略 {total - shown} 行"
                  f"池/收件箱/转达段，全文呈现 TEAM_WAKE_BRIEF=full）")
-    if _org_present:
-        lines.extend(teamlib.org_rule_block_lines())
+    lines.extend(_org_block)
     return lines
 
 

@@ -78,6 +78,37 @@ class TargetingTest(unittest.TestCase):
         self.assertFalse(schema.row_targets_org_repo(
             {"ref": "pings#1", "title": "个人仓活"}))
 
+    def test_setting_is_single_source_readback(self):
+        # 唯一正本 REPO_LANG：组织仓读回 ja；项目条目个人仓
+        # 同为 ja，但不在组织仓作业面内，不扩大附块/拦截。
+        self.assertEqual(
+            langrules.org_repo_lang("TSSL-ISI/sword-world-2-5-1"),
+            "ja")
+        self.assertEqual(
+            langrules.repo_lang("by940528-sudo/sword-world-2-5"),
+            "ja")
+        self.assertIsNone(langrules.org_repo_lang(
+            "by940528-sudo/sword-world-2-5"))
+        self.assertFalse(schema.row_targets_org_repo(
+            {"ref": "sw#1", "title": "个人仓活"}))
+
+    def test_setting_change_follows_targeting(self):
+        row = {"ref": "tssl#12", "title": "审查"}
+        self.assertTrue(schema.row_targets_org_repo(row))
+        with mock.patch.object(langrules, "REPO_LANG", ()):
+            self.assertIsNone(langrules.org_repo_lang(
+                "TSSL-ISI/sword-world-2-5-1"))
+            self.assertFalse(schema.row_targets_org_repo(row))
+            self.assertFalse(schema.obligation_targets_org_repo(
+                {"target": {"ref": "tssl#3"}}))
+        zh = ({"kind": "owner", "lang": "zh-CN",
+               "owner": {"id": 371498927, "login": "TSSL-ISI",
+                         "login_aliases": ("TSSL-ISI",)}},)
+        with mock.patch.object(langrules, "REPO_LANG", zh):
+            self.assertEqual(langrules.org_repo_lang(
+                "TSSL-ISI/sword-world-2-5-1"), "zh-CN")
+            self.assertFalse(schema.row_targets_org_repo(row))
+
     def test_obligation_targets(self):
         self.assertTrue(schema.obligation_targets_org_repo(
             {"target": {"ref": "tssl#3"}}))
@@ -114,6 +145,16 @@ class PresentationTest(unittest.TestCase):
                       render.fmt_show(res("tssl#12")))
         self.assertNotIn(langrules.ORG_RULE_BLOCK[0],
                          render.fmt_show(res("ops#863")))
+
+
+    def test_presentation_follows_setting_change(self):
+        lines = render.render_wake_brief(
+            "bai15", rows=[_row("tssl#12")])
+        self.assertIn(langrules.ORG_RULE_BLOCK[0], lines)
+        with mock.patch.object(langrules, "REPO_LANG", ()):
+            lines = render.render_wake_brief(
+                "bai15", rows=[_row("tssl#12")])
+            self.assertNotIn(langrules.ORG_RULE_BLOCK[0], lines)
 
 
 class LangGateTest(unittest.TestCase):
@@ -176,6 +217,25 @@ class LangGateTest(unittest.TestCase):
         self.assertEqual(status, 201)
         self.assertEqual(len(calls), 1)
         self.assertIn("豁免已使用", err.getvalue())
+
+    def test_gate_follows_setting_change(self):
+        path = "/repos/TSSL-ISI/sword-world-2-5-1/issues/1/comments"
+        (status, _h, _p), calls = self._call(
+            "POST", path, {"body": ZH})
+        self.assertEqual((status, calls), (422, []))
+        with mock.patch.object(langrules, "REPO_LANG", ()):
+            (status, _h, _p), calls = self._call(
+                "POST", path, {"body": ZH})
+            self.assertEqual(status, 201)
+            self.assertEqual(len(calls), 1)
+        zh = ({"kind": "owner", "lang": "zh-CN",
+               "owner": {"id": 371498927, "login": "TSSL-ISI",
+                         "login_aliases": ("TSSL-ISI",)}},)
+        with mock.patch.object(langrules, "REPO_LANG", zh):
+            (status, _h, _p), calls = self._call(
+                "POST", path, {"body": ZH})
+            self.assertEqual(status, 201)
+            self.assertEqual(len(calls), 1)
 
     def test_org_read_not_gated(self):
         (status, _h, _p), calls = self._call(
