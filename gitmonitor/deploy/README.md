@@ -121,7 +121,7 @@ line naming the loss reasons and counts.
 After reinstalling with this package: deliberately break one
 attribution datum for one round, verify bai0 receives a wake
 within one guard cycle (5 minutes), and post the evidence
-(guard-wake.json content, heartbeat, wake receipt time) to
+(guard-wake.json content before consumption, --consume-wake output, heartbeat, wake receipt time) to
 by940528-sudo/muse-ops#864. Manual guard runs are debugging
 evidence only; the acceptance wake must come from the timer
 path (EXP-0009).
