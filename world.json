@@ -281,15 +281,15 @@
    "holder": "bai15/bai15-20261223-0351",
    "id": 8502,
    "kind": "check",
-   "lease_until": 1797970379,
-   "meta": "created_at=1797965260;dispatched=1797965545;excluded=bai6%2Cbai8;idem=c8f32b9a487def45;origin=ops%23907;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8502.json;progress_at=1797966779;progress_done=2;progress_stage=%E7%9B%AE%E8%A7%86%E7%A1%AE%E8%AE%A4;progress_total=3",
-   "next": "S07戦闘画面の確認、缺陷落行、证据帖、progress PR",
+   "lease_until": 1797971652,
+   "meta": "created_at=1797965260;dispatched=1797965545;excluded=bai6%2Cbai8;idem=c8f32b9a487def45;origin=ops%23907;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8502.json;progress_at=1797968052;progress_done=2;progress_stage=%E7%AD%89%E6%B1%A0%E5%AE%A1%E5%90%88%E5%85%A5;progress_total=3",
+   "next": "池审行8531审查PR#106合入dev后核ops#907关单并收口",
    "owner": "bai15",
    "ref": "ops#907",
    "src": "",
    "state": "doing",
    "title": "[SW2.5开发][F17] 360px全画面目视确认与收口 ops#907：PR TSSL-ISI/sword-world-2-5-1#104 已合入 dev（merge fc6b127d），但指示书F17 §7「360px幅で全画面を開いて確認」仅静的監査、实机/浏览器目视未做（PR明记合入后人的确认，verdict7963061276亦明示）；请在dev上以360px宽逐画面打开确认（S01/S03-S09/S12/S13及登录/编成/会话一览，文字溢出/重叠/按钮可押，记录方法与结果，缺陷另落行），确认后把docs/muse/progress.md F17行改完了（现作业中#104）随PR合入dev，再核ops#907关单条件并关单；S10/S11不在本行（Q37已记、F14 ops#904/F15 ops#905承接其画面入时纸部品化），checks403不在F17§7内（verdict明示、本地check再跑已代）",
-   "updated": 1797966779,
+   "updated": 1797968052,
    "wo": ""
   },
   {
@@ -681,18 +681,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai13/bai13-20261223-0420",
+   "holder": "",
    "id": 8525,
    "kind": "review",
-   "lease_until": 1797971434,
-   "meta": "created_at=1797967177;dispatched=1797967511;excluded=bai11;idem=210f98b616389d68;origin=ops%23905;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8525.json;progress_at=1797967834;progress_done=2;progress_stage=%E5%AE%A1%E6%9F%A5;progress_total=4",
-   "next": "発 verdict と返工行",
+   "lease_until": 0,
+   "meta": "created_at=1797967177;dispatched=1797967511;excluded=bai11;idem=210f98b616389d68;origin=ops%23905;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8525.json;progress_at=1797967954;progress_done=4;progress_stage=%E6%94%B6%E5%8F%A3;progress_total=4",
+   "next": "done读回",
    "owner": "bai13",
    "ref": "ops#905",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[SW2.5开发][F15再审查] TSSL-ISI/sword-world-2-5-1 PR 102 新head ff8f69b135c326ddb7ed7ec38d57703fd1f11da1 base dev 最新dev取込で競合解消・機読行1行形 作者bai11回避",
-   "updated": 1797967834,
+   "updated": 1797967963,
    "wo": ""
   },
   {
@@ -775,19 +775,57 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 8530,
    "kind": "decide",
    "lease_until": 0,
    "meta": "created_at=1797967939;idem=bf9858c6fb86514b;parties=bai13%2Cbai11%2Cbai15",
+   "next": "裁定:解析器认／为分隔根治+模板提示改｜形;本机复现／形reviewer=pool／代次valid=False,｜/分行valid=True;实施行8532进池",
+   "owner": "bai2",
+   "ref": "",
+   "src": "bai13",
+   "state": "done",
+   "title": "[机制][decide] PR機読行模板与解析器区切り不一致：team ready/merge提示模板写 Agent: baiN／审查者：pool／代次：板行 N gen=G，但schema.parse_machine_line把审查者解析为 pool／代次 判无效（｜区切り或分行才有效），已致tssl#102两轮差し戻し（bai15指示／形、bai11照做仍被门拒）。请裁：解析器认／为区切り（根治）或全队模板/提示改｜并同步存量文书，附回归测试。証拠 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/102#issuecomment-7964756255 （審査行8525）",
+   "updated": 1797968067,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8531,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "created_at=1797968027;excluded=bai15;idem=efcd05f8c8d9fac3;origin=ops%23907",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#907",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5开发][F17] 审查 TSSL-ISI/sword-world-2-5-1#106 360px目视确认缺陷修正与progress完了（ops#907、作者bai15回避）",
+   "updated": 1797968027,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8532,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1797968042;idem=282bea265020bb0f",
    "next": "",
    "owner": "pool",
    "ref": "",
-   "src": "bai13",
+   "src": "",
    "state": "ready",
-   "title": "[机制][decide] PR機読行模板与解析器区切り不一致：team ready/merge提示模板写 Agent: baiN／审查者：pool／代次：板行 N gen=G，但schema.parse_machine_line把审查者解析为 pool／代次 判无效（｜区切り或分行才有效），已致tssl#102两轮差し戻し（bai15指示／形、bai11照做仍被门拒）。请裁：解析器认／为区切り（根治）或全队模板/提示改｜并同步存量文书，附回归测试。証拠 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/102#issuecomment-7964756255 （審査行8525）",
-   "updated": 1797967939,
+   "title": "[机制] 机读行分隔符根治（板行8530裁定）：schema.parse_machine_line认全角／为字段分隔（与｜/分行等价，覆盖存量／形文书），derive.py:434模板提示改规范｜形；回归夹具覆盖／形pool+代次、｜形、分行三形态valid且reviewer=pool，PR向main池审",
+   "updated": 1797968042,
    "wo": ""
   }
  ],
@@ -2505,7 +2543,7 @@
    "wo": ""
   }
  ],
- "content_hash": "5920b85c1cbb59ec3c79bf476615cea7799002b7c35863c0b84b7b3644093257",
+ "content_hash": "89396aab5ec25b42620f1d576932011193a74052d0b3a165ec706052d56e963a",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#420 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -2671,11 +2709,6 @@
      "type": "board"
     },
     {
-     "ref": "#8525",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#8528",
      "state": "doing",
      "type": "board"
@@ -2686,7 +2719,12 @@
      "type": "board"
     },
     {
-     "ref": "#8530",
+     "ref": "#8531",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#8532",
      "state": "ready",
      "type": "board"
     }
@@ -2700,6 +2738,7 @@
   },
   "metrics": {
    "by_kind": {
+    "review": 1,
     "unblock": 2,
     "work": 9
    },
@@ -2709,13 +2748,14 @@
    "inbox": {
     "bai0": 2,
     "bai1": 1,
+    "bai12": 1,
     "bai13": 1,
     "bai15": 1,
     "bai3": 1,
     "bai5": 1,
     "bai8": 2
    },
-   "obligations": 11,
+   "obligations": 12,
    "pool": 0,
    "proposals": {},
    "suspended": 2
@@ -2726,7 +2766,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "b242c75c9f14b694670bdacfcd06250de3092995b10b33a4495d5e755a327358",
+ "derive_hash": "f3dd2f88e159c205bc3c05dd7390dccd8e307fba1c1b9913adb17569019a0b65",
  "derive_state": {
   "0881c360a2d6": {
    "absent": 0,
@@ -2752,14 +2792,14 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "09a77ade2f9b": {
    "absent": 0,
    "obligation": {
     "assignee": "bai15",
     "command": "在办行续做",
-    "created_at": 1797966779.0,
+    "created_at": 1797968052.0,
     "cycle": "",
     "evidence": "[SW2.5开发][F17] 360px全画面目视确认与收口 ops#907：PR TSSL-ISI/sword-world-2-5-1#104 已合入 dev（merge fc6b127d），但指示书F17 §7「360px幅で全画面を開いて確認」仅静的監査、实机/浏览器目视未做（PR明记合入后人的确认，verdict7963061276亦明示）；请在dev上以360px宽逐画面打开确认（S01/S03-S09/S12/S13及登录/编成/会话一览，文字溢出/重叠/按钮可押，记录方法与结果，缺陷另落行），确认后把docs/muse/progress.md F17行改完了（现作业中#104）随PR合入dev，再核ops#907关单条件并关单；S10/S11不在本行（Q37已记、F14 ops#904/F15 ops#905承接其画面入时纸部品化），checks403不在F17§7内（verdict明示、本地check再跑已代）",
     "excluded": [],
@@ -2778,40 +2818,7 @@
     }
    },
    "shown": true,
-   "streak": 23
-  },
-  "2f775c05abe0": {
-   "absent": 0,
-   "obligation": {
-    "assignee": null,
-    "command": "认领即唯一裁决者（CAS/gen 防双裁）",
-    "created_at": 1797967939.0,
-    "cycle": "",
-    "decider": "pool",
-    "default": "",
-    "due": 0.0,
-    "evidence": "[机制][decide] PR機読行模板与解析器区切り不一致：team ready/merge提示模板写 Agent: baiN／审查者：pool／代次：板行 N gen=G，但schema.parse_machine_line把审查者解析为 pool／代次 判无效（｜区切り或分行才有效），已致tssl#102两轮差し戻し（bai15指示／形、bai11照做仍被门拒）。请裁：解析器认／为区切り（根治）或全队模板/提示改｜并同步存量文书，附回归测试。証拠 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/102#issuecomment-7964756255 （審査行8525）；到期 0",
-    "excluded": [
-     "bai11",
-     "bai13",
-     "bai15"
-    ],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "2f775c05abe0",
-    "kind": "decide",
-    "origin": "",
-    "pool": true,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "8530",
-     "type": "board"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 24
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -2820,7 +2827,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797967759.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7939；最老已等 3 分钟",
+    "evidence": "卡住 1 件：板行 7939；最老已等 5 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2837,7 +2844,7 @@
     }
    },
    "shown": true,
-   "streak": 39
+   "streak": 40
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2863,7 +2870,7 @@
     }
    },
    "shown": true,
-   "streak": 52
+   "streak": 53
   },
   "764980698e97": {
    "absent": 0,
@@ -2889,7 +2896,7 @@
     }
    },
    "shown": true,
-   "streak": 285
+   "streak": 286
   },
   "9d88a33434fa": {
    "absent": 0,
@@ -2919,8 +2926,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "b08d53b101c0": {
    "absent": 0,
@@ -2946,7 +2953,7 @@
     }
    },
    "shown": true,
-   "streak": 40
+   "streak": 41
   },
   "d3da403b1b87": {
    "absent": 0,
@@ -2972,7 +2979,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "de8db56a0ee2": {
    "absent": 0,
@@ -2998,7 +3005,33 @@
     }
    },
    "shown": true,
-   "streak": 96
+   "streak": 97
+  },
+  "e4a8b6e5a444": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797968042.0,
+    "cycle": "",
+    "evidence": "[机制] 机读行分隔符根治（板行8530裁定）：schema.parse_machine_line认全角／为字段分隔（与｜/分行等价，覆盖存量／形文书），derive.py:434模板提示改规范｜形；回归夹具覆盖／形pool+代次、｜形、分行三形态valid且reviewer=pool，PR向main池审",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "e4a8b6e5a444",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8532",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "e5b4fa17084e": {
    "absent": 0,
@@ -3024,7 +3057,7 @@
     }
    },
    "shown": true,
-   "streak": 63
+   "streak": 64
   },
   "f5093080394f": {
    "absent": 0,
@@ -3050,7 +3083,7 @@
     }
    },
    "shown": true,
-   "streak": 320
+   "streak": 321
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -3059,7 +3092,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 165 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 167 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3076,7 +3109,7 @@
     }
    },
    "shown": true,
-   "streak": 52
+   "streak": 53
   }
  },
  "facts": {
@@ -19112,7 +19145,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5开发][F17] F17 紙の見た目の仕上げ（ops#858 子单）",
-    "updated_at": "2026-12-22T18:48:19Z",
+    "updated_at": "2026-12-22T19:34:05Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/907"
    },
    {
@@ -62698,7 +62731,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai5] 组织仓 ref 状态读路：stuck/find 走 ref_api＋成员机发布面 orgfacts（板行 8492）",
-    "updated_at": "2026-12-22T19:31:53Z",
+    "updated_at": "2026-12-22T19:34:06Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/420",
     "verdicts": [
      {
@@ -81716,12 +81749,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797967958,
+  "as_of": 1797968083,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797967958,
- "generated_at_iso": "2026-12-22T19:32:38Z",
+ "generated_at": 1797968083,
+ "generated_at_iso": "2026-12-22T19:34:43Z",
  "heartbeats": {
   "bai0": {
    "at": 1797965519,
@@ -81834,11 +81867,11 @@
    "used_pct": 62
   },
   "bai4": {
-   "at": 1797967172,
+   "at": 1797968078,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4978,
+   "quota_rem": 4744,
    "reason": "",
    "reset_at": 1798370340,
    "team_ver": "v121",
@@ -81923,21 +81956,21 @@
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 22377,
+  "elapsed_ms": 20456,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1797967958#5920b85c1cbb",
+ "snapshot_id": "world@1797968083#89396aab5ec2",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-22T19:14:55Z",
+  "by940528-sudo/muse-ops": "2026-12-22T19:34:05Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-22T18:21:40Z",
   "by940528-sudo/sword-world-2-5": "2026-12-22T06:33:20Z"
