@@ -117,6 +117,32 @@ class DetectLoopTest(unittest.TestCase):
             rows, "bai0", "ops#873", "work",
             title="[收口] 请开单人核对收口"))
 
+    def test_writeoff_row_for_settled_target_refused(self):
+        # 销账对象已终结实证回放：对象行已 done 时落
+        # 「板行 N 销账事项」型行须硬拒（出生即满足）；
+        # 对象未结、显式 idem、检查行放行；对象已归档
+        # （不在板面 rows 内）同样硬拒。
+        rows = [mkrow(id=7969, owner="bai5", ref="ops#879",
+                      kind="work", state="done",
+                      title="扩围实测交件")]
+        title = "板行7969销账事项：证据已回，7969 done销账"
+        msg = stuckloop.add_loop_guard(
+            rows, "bai5", "ops#879", "work", title=title)
+        self.assertIn("销账对象已终结门", msg)
+        self.assertIn("#7969", msg)
+        self.assertIsNone(stuckloop.add_loop_guard(
+            rows, "bai5", "ops#879", "work", title=title,
+            idem_explicit=True))
+        self.assertIsNone(stuckloop.add_loop_guard(
+            rows, "pool", "ops#879", "check", title=title))
+        rows[0]["state"] = "ready"
+        self.assertIsNone(stuckloop.add_loop_guard(
+            rows, "bai5", "ops#879", "work", title=title))
+        msg = stuckloop.add_loop_guard(
+            [], "bai5", "ops#879", "work", title=title,
+            archived_ids={7969})
+        self.assertIn("销账对象已终结门", msg)
+
 
 class WaiveGateTest(unittest.TestCase):
     def test_gate_conditions(self):
