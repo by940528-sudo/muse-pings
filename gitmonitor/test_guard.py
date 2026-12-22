@@ -97,6 +97,31 @@ class PayloadCheck(unittest.TestCase):
         self.assertEqual(check_payload(self.path, NOW)["faults"],
                          ["collector_code_unknown"])
 
+    def test_code_stale_verdict_governs_over_sha(self):
+        # ops#908: clerk data commits make head lag origin_main
+        # in steady state; code_stale=False is healthy, True
+        # faults even with equal shas (dirty working tree), and
+        # a legacy payload without the verdict keeps the sha
+        # comparison (covered above).
+        self.write({"generated_at": NOW - 60,
+                    "collector_code": {"head": "a" * 40,
+                                       "origin_main": "b" * 40,
+                                       "code_stale": False}})
+        self.assertEqual(check_payload(self.path, NOW)["faults"],
+                         [])
+        self.write({"generated_at": NOW - 60,
+                    "collector_code": {"head": "a" * 40,
+                                       "origin_main": "a" * 40,
+                                       "code_stale": True}})
+        self.assertEqual(check_payload(self.path, NOW)["faults"],
+                         ["collector_code_stale"])
+        self.write({"generated_at": NOW - 60,
+                    "collector_code": {"head": "a" * 40,
+                                       "origin_main": "b" * 40,
+                                       "code_stale": None}})
+        self.assertEqual(check_payload(self.path, NOW)["faults"],
+                         ["collector_code_stale"])
+
     def test_missing_payload_named_fault_no_sentinel(self):
         r = check_payload(self.path, NOW)
         self.assertEqual(r["faults"], ["payload_missing"])
