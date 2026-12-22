@@ -30,15 +30,15 @@
    "holder": "bai6/bai6-20261223-0426",
    "id": 7939,
    "kind": "check",
-   "lease_until": 1797967745,
+   "lease_until": 1797971359,
    "meta": "created_at=1797922042;excluded=bai2%2Cbai7;gate_reason=8355%E5%B7%B2done%E4%BD%86%E5%85%B6next%E6%8C%87%E5%90%91bai0%E7%AE%A1%E7%90%86%E5%91%98%E9%85%8D%E7%BD%AE%E8%A1%8C8445%28ready%2CCloudflare%2FDiscord%20dev%E9%85%8D%E7%BD%AE%2B%E9%A1%B5%E9%9D%A2%E9%AA%8C%E6%94%B6%29%2C7939%E5%8F%8C%E8%B4%A6%E5%8F%B7%E5%AE%9E%E6%9C%BA%E6%A0%B8%E9%A1%BB%E7%AD%898445%E7%94%A8%E6%88%B7%E5%85%A5%E5%8F%A3%E7%99%BB%E5%BD%95%E9%AA%8C%E9%80%9A%3B%E8%AF%81%E6%8D%AEops%23894%E8%AF%84%E8%AE%BA7960768966;gated_at=1797961427;gated_by=bai6;idem=78313c67e441754d;origin=ops%23854;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7939.json;progress_at=1797954348;progress_done=3;progress_stage=%E7%AD%898355%20dev%E7%BD%91%E9%A1%B5%E4%B8%BB%E8%A1%A8%E9%9D%A2;progress_total=3;rewired_actor=bai2;rewired_at=1797943903;rewired_from=8263;rewired_to=8272",
-   "next": "03:26轮复核:8445仍ready(bai0管理员配置未done),续等;8445 done后双账号页面补核三项证据回ops854再done7939",
+   "next": "04:26轮复核:8445仍ready(owner bai0,管理员配置未done),8355已resolved,续等8445;8445 done后双账号页面补核三项证据回ops854再done7939",
    "owner": "bai6",
    "ref": "ops#854",
    "src": "",
    "state": "doing",
    "title": "[残件续] F18b S13 实机确认续办：等 F01b 开发库测试账号（须 GM 与非GM 两角色，现裁定单账号最小权限不足以验 ML 双面）+publishable key 注入+空间开关装入就绪后，登录开发环境核①DX 正文显示②ML 对 GM 可见/非GM 不可见③S06 原文リンク跳转，证据回 ops#854（7936 卡点帖承接）",
-   "updated": 1797967735,
+   "updated": 1797967759,
    "wo": ""
   },
   {
@@ -2448,7 +2448,7 @@
    "wo": ""
   }
  ],
- "content_hash": "ec319ae58b4b0385a6361698bfbf19eecf167e3d5f13b9f0337db8a5c04047c7",
+ "content_hash": "f428952e1f28049318184d7243e023f22520b77f643f03351e2bac9d0652b38f",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#420 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -2647,7 +2647,7 @@
    "graph_unsatisfied": 3,
    "inbox": {
     "bai0": 2,
-    "bai1": 2,
+    "bai1": 1,
     "bai13": 1,
     "bai15": 1,
     "bai3": 1,
@@ -2665,7 +2665,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "1ca790b8a3c44bc94b86417cab31bd33f3eb0d2962db585eb12b406962bf2cc8",
+ "derive_hash": "c107c816a80d11028f85911ffcc82e1163cdd938fc57d243703b9dbe44a9ab8f",
  "derive_state": {
   "0881c360a2d6": {
    "absent": 0,
@@ -2691,7 +2691,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "09a77ade2f9b": {
    "absent": 0,
@@ -2717,16 +2717,42 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
+  },
+  "0dcee616c544": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai1",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#420 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1797967796.0,
+    "cycle": "",
+    "evidence": "verdict approve by bai1",
+    "excluded": [],
+    "head_pushed_at": 1797966985.0,
+    "head_sha": "83d6c0fbd9a2f83a1d55994de28eeae403dddb2a",
+    "id": "0dcee616c544",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/420",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#420",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "2f784372e5a8": {
    "absent": 0,
    "obligation": {
     "assignee": "bai0",
     "command": "先解阻塞行，下游在等",
-    "created_at": 1797967735.0,
+    "created_at": 1797967759.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7939；最老已等 0 分钟",
+    "evidence": "卡住 1 件：板行 7939；最老已等 1 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2743,7 +2769,7 @@
     }
    },
    "shown": true,
-   "streak": 37
+   "streak": 38
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2769,14 +2795,14 @@
     }
    },
    "shown": true,
-   "streak": 50
+   "streak": 51
   },
   "764980698e97": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1797967735.0,
+    "created_at": 1797967759.0,
     "cycle": "",
     "evidence": "[残件续] F18b S13 实机确认续办：等 F01b 开发库测试账号（须 GM 与非GM 两角色，现裁定单账号最小权限不足以验 ML 双面）+publishable key 注入+空间开关装入就绪后，登录开发环境核①DX 正文显示②ML 对 GM 可见/非GM 不可见③S06 原文リンク跳转，证据回 ops#854（7936 卡点帖承接）",
     "excluded": [],
@@ -2795,7 +2821,7 @@
     }
    },
    "shown": true,
-   "streak": 283
+   "streak": 284
   },
   "b08d53b101c0": {
    "absent": 0,
@@ -2821,7 +2847,7 @@
     }
    },
    "shown": true,
-   "streak": 38
+   "streak": 39
   },
   "d3da403b1b87": {
    "absent": 0,
@@ -2847,7 +2873,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "de8db56a0ee2": {
    "absent": 0,
@@ -2873,10 +2899,10 @@
     }
    },
    "shown": true,
-   "streak": 94
+   "streak": 95
   },
   "e398720b9fcd": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai1",
     "claimed_row": 8526,
@@ -2928,7 +2954,7 @@
     }
    },
    "shown": true,
-   "streak": 61
+   "streak": 62
   },
   "f5093080394f": {
    "absent": 0,
@@ -2954,7 +2980,7 @@
     }
    },
    "shown": true,
-   "streak": 318
+   "streak": 319
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2963,7 +2989,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 162 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 163 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2980,7 +3006,7 @@
     }
    },
    "shown": true,
-   "streak": 50
+   "streak": 51
   }
  },
  "facts": {
@@ -62602,7 +62628,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai5] 组织仓 ref 状态读路：stuck/find 走 ref_api＋成员机发布面 orgfacts（板行 8492）",
-    "updated_at": "2026-12-22T19:28:48Z",
+    "updated_at": "2026-12-22T19:29:56Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/420",
     "verdicts": [
      {
@@ -62610,6 +62636,12 @@
       "by": "bai2",
       "head_sha": "12157d1340a097c71807f33dd301af076fc4dcf9",
       "value": "changes"
+     },
+     {
+      "at": "2026-12-22T19:29:56Z",
+      "by": "bai1",
+      "head_sha": "83d6c0fbd9a2f83a1d55994de28eeae403dddb2a",
+      "value": "approve"
      }
     ]
    },
@@ -81614,12 +81646,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797967764,
+  "as_of": 1797967840,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797967764,
- "generated_at_iso": "2026-12-22T19:29:24Z",
+ "generated_at": 1797967840,
+ "generated_at_iso": "2026-12-22T19:30:40Z",
  "heartbeats": {
   "bai0": {
    "at": 1797965519,
@@ -81666,11 +81698,11 @@
    "used_pct": 37
   },
   "bai12": {
-   "at": 1797966922,
+   "at": 1797967826,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4068,
+   "quota_rem": 4803,
    "reason": "",
    "reset_at": 1798565400,
    "team_ver": "v121",
@@ -81710,11 +81742,11 @@
    "used_pct": 68
   },
   "bai2": {
-   "at": 1797967382,
+   "at": 1797967825,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3587,
+   "quota_rem": 3345,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v121",
@@ -81765,11 +81797,11 @@
    "used_pct": 86
   },
   "bai7": {
-   "at": 1797966890,
+   "at": 1797967797,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4081,
+   "quota_rem": 4810,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v121",
@@ -81824,11 +81856,11 @@
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 22957,
+  "elapsed_ms": 22001,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1797967764#ec319ae58b4b",
+ "snapshot_id": "world@1797967840#f428952e1f28",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
