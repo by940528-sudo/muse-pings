@@ -68,6 +68,7 @@ REGISTRY = [
     {'id': 'criterion:src_issue_number', 'kind': 'criterion', 'params': {}, 'since': 'ops#612', 'note': 'src_issue_number', 'impl': 'rules/scans.py:src_issue_number'},
     {'id': 'criterion:stuck_findings', 'kind': 'criterion', 'params': {}, 'since': 'ops#613', 'note': 'stuck_findings', 'impl': 'teamgraph.py:stuck_findings'},
     {'id': 'criterion:substantive_activity_at', 'kind': 'criterion', 'params': {}, 'since': 'ops#650', 'note': '实质板面活动判据；created_at 入候选 ops#499 板行 5112（实证 ops#661 板行 5111）', 'impl': 'boardactivity.py:substantive_activity_at'},
+    {'id': 'criterion:offline_diff', 'kind': 'criterion', 'params': {}, 'since': 'ops#885', 'note': '离线差集五类判读（板行 8276）：本人行旧快照真被卡、新快照已不被卡（含前置终结清板未到）进 unblocked 类，next 简报 [刚解锁] 全量呈现；续航包过滤同走 gate_waiting 真判读，已解未清行不隐形', 'impl': 'boardactivity.py:offline_diff'},
     {'id': 'criterion:gate_resume_at', 'kind': 'criterion', 'params': {}, 'since': 'ops#685', 'note': '门控等待活动钟暂停与解锁恢复时刻（板行 5288 裁定）：blocked_by 未解期 progress/dispatch/lease 检出与租约回收暂停，解锁自 gate_resume_at 恢复', 'impl': 'boardactivity.py:gate_resume_at'},
     {'id': 'criterion:expected_wait', 'kind': 'criterion', 'params': {}, 'since': 'ops#715', 'note': '裁定背书预期等待双件判据（板行 5542）：expected_wait_until＋evidence 双齐不依赖 hold，未到期抑制活动检出/回收、到期 expected_wait_expired 落 pool decide', 'impl': 'boardactivity.py:expected_wait'},
     {'id': 'criterion:personal_owner', 'kind': 'criterion', 'params': {}, 'since': 'ops#704', 'note': '个人机绑定行判据（板行 5511）：meta personal_owner=baiN 只许绑定人本人认领，回收/改派豁免、误改派 ready 行机械回绑定人，bai0 永不入改派候选', 'impl': 'teamlib.py:personal_owner'},

@@ -22,6 +22,7 @@ from rules import policy  # noqa: E402 阈值单点（ops#661）
 import store  # noqa: E402
 import teamlib  # noqa: E402
 import inbox  # noqa: E402 收件箱判读面（ops#614 下沉）
+import boardactivity  # noqa: E402 离线差集判读单点
 sys.path.insert(0, HERE)
 from reap_helper import reap  # noqa: E402
 
@@ -2210,7 +2211,7 @@ class OfflineDiffUnblockedTest(unittest.TestCase):
 
     def test_cleared_blocked_by_is_unblocked(self):
         # 8083 形态：前置合入后 blocked_by 被清
-        diff = team.offline_diff(self._snap([8159]),
+        diff = boardactivity.offline_diff(self._snap([8159]),
                                  self._snap([], "done"), "bai0")
         self.assertEqual([r["id"] for r in diff["unblocked"]], [8083])
         self.assertEqual(diff["new"], [])
@@ -2218,18 +2219,18 @@ class OfflineDiffUnblockedTest(unittest.TestCase):
 
     def test_blocker_done_not_yet_cleared_is_unblocked(self):
         # 前置 done、清板未到：blocked_by 仍挂但已全解
-        diff = team.offline_diff(self._snap([8159]),
+        diff = boardactivity.offline_diff(self._snap([8159]),
                                  self._snap([8159], "done"), "bai0")
         self.assertEqual([r["id"] for r in diff["unblocked"]], [8083])
 
     def test_still_blocked_not_reported(self):
-        diff = team.offline_diff(self._snap([8159]),
+        diff = boardactivity.offline_diff(self._snap([8159]),
                                  self._snap([8159]), "bai0")
         self.assertEqual(diff["unblocked"], [])
 
     def test_already_unblocked_not_repeated(self):
         # 存量已解行不逐轮重复报：旧快照已不被卡
-        diff = team.offline_diff(self._snap([8159], "done"),
+        diff = boardactivity.offline_diff(self._snap([8159], "done"),
                                  self._snap([], "done"), "bai0")
         self.assertEqual(diff["unblocked"], [])
 
