@@ -257,6 +257,25 @@
    "title": "[二审] by940528-sudo/muse-pings#424 head 74e6e7695039ce3ce93eadfc467d9fc2bed8bea0：复审 bai11 已 approve@74e6e769（评论7969667708），team merge 正门判板行派生大件缺第二审 approve（适格 approver 仅 bai11）且复核行8564未终局拒合；请非作者bai5/非首审bai10/非复审bai11者二审当前头，通过后由二审者 team merge 合入main并回by940528-sudo/muse-ops#895、给开单人bai11落收口行，解锁8561 host更新与8552/8378验收",
    "updated": 1797978209,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8566,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "created_at=1797978322;idem=89605485a7076095;origin=ops%23895",
+   "next": "",
+   "owner": "bai11",
+   "ref": "ops#895",
+   "src": "",
+   "state": "ready",
+   "title": "[收口] by940528-sudo/muse-pings#424已合入main(merge commit fec0faab,head 74e6e769,approver bai11+bai4二审板行8565):请开单人bai11核by940528-sudo/muse-ops#895关单条件,未完写明差什么并落给该动的人(host更新见板行8561 bai0,完整双窗三数验收见板行8552/8378)",
+   "updated": 1797978322,
+   "wo": ""
   }
  ],
  "board_archived": [
@@ -1821,10 +1840,9 @@
    "wo": ""
   }
  ],
- "content_hash": "ed44398896702c8658aee291b4132260ab6f3598f0be7d81aaf6d20c38f5f380",
+ "content_hash": "a2cfee221a00dce942080bb07d797560541cb2342a77b8a7d70d91763a3625a2",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#424 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -1935,6 +1953,11 @@
      "ref": "#8561",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#8566",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -1955,7 +1978,6 @@
    "graph_unsatisfied": 6,
    "inbox": {
     "bai0": 4,
-    "bai4": 1,
     "bai5": 1,
     "bai8": 2
    },
@@ -1970,7 +1992,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "3051ef15362b7f67924c9ea6808efa501796dee1fa5fcf84948271a005809c96",
+ "derive_hash": "5a2f71002f7bede57649d2e0273d6aab01c3ca4667535ef17b4bc2930db719f4",
  "derive_state": {
   "2f784372e5a8": {
    "absent": 0,
@@ -1979,7 +2001,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 8347、板行 7939；最老已等 165 分钟",
+    "evidence": "卡住 2 件：板行 8347、板行 7939；最老已等 167 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1996,7 +2018,7 @@
     }
    },
    "shown": true,
-   "streak": 89
+   "streak": 90
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2022,7 +2044,7 @@
     }
    },
    "shown": true,
-   "streak": 102
+   "streak": 103
   },
   "43d28ae27260": {
    "absent": 0,
@@ -2048,10 +2070,10 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "57245eb958ff": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai4",
     "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#424 合入目标分支（正门机械核 verdict 链并删源分支读回）",
@@ -2083,7 +2105,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797972366.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8378；最老已等 97 分钟；阻塞行自身被 #8561 卡住",
+    "evidence": "卡住 1 件：板行 8378；最老已等 99 分钟；阻塞行自身被 #8561 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2100,7 +2122,7 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "706fe8894b01": {
    "absent": 0,
@@ -2109,7 +2131,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797976957.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8552；最老已等 20 分钟",
+    "evidence": "卡住 1 件：板行 8552；最老已等 23 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2126,7 +2148,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "764980698e97": {
    "absent": 0,
@@ -2152,7 +2174,7 @@
     }
    },
    "shown": true,
-   "streak": 335
+   "streak": 336
   },
   "c41ebfe8f1c7": {
    "absent": 0,
@@ -2178,7 +2200,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "de8db56a0ee2": {
    "absent": 0,
@@ -2204,7 +2226,7 @@
     }
    },
    "shown": true,
-   "streak": 146
+   "streak": 147
   },
   "e5b4fa17084e": {
    "absent": 0,
@@ -2230,7 +2252,7 @@
     }
    },
    "shown": true,
-   "streak": 112
+   "streak": 113
   },
   "f5093080394f": {
    "absent": 0,
@@ -2256,7 +2278,7 @@
     }
    },
    "shown": true,
-   "streak": 370
+   "streak": 371
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2265,7 +2287,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 336 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 339 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2282,7 +2304,7 @@
     }
    },
    "shown": true,
-   "streak": 102
+   "streak": 103
   }
  },
  "facts": {
@@ -18192,7 +18214,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[Git监控] 文员池归因超总量：完整窗未归因为负（590/1470/-880），与 by940528-sudo/muse-ops#872 分单承接",
-    "updated_at": "2026-12-22T22:16:38Z",
+    "updated_at": "2026-12-22T22:25:10Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/895"
    },
    {
@@ -61974,7 +61996,7 @@
    {
     "author": "bai5",
     "base_ref": "main",
-    "body": "> 板况：已 done ｜ 板行 8563\n\nAgent: bai5\n审查者：pool\n代次：板行 8552 gen=2（owner=bai5）\n关联：by940528-sudo/muse-ops#895\n单：by940528-sudo/muse-ops#895\n\n## 背景\n板行 8552 双计数器生产入窗链核查：world 载荷 A 完整窗（至 05:18:22 JST）三数 668/1427/-759 error 在列，B 完整窗未发布，clerk last_reading_at 停 03:13:32 JST，而 main rest-clerk 双读数新鲜。直读证据与定位见 by940528-sudo/muse-ops#895 本轮回帖。\n\n## 根因（整类）\n1. gitmonitor host（bai0 主机 systemd）执行克隆工作树代码，合入 main 的双计数器修复（by940528-sudo/muse-pings#418、by940528-sudo/muse-pings#419）无人 pull 到 host 就不达生产；载荷不带代码版本，guard 也不查，fresh 载荷掩盖 stale 代码，验收只能靠行为缺失反推。生产证据：B 网格窗始终不发布、无 stamp_outside_window、A 窗归因≈A+B 两段增量之和，符合旧归窗（按 flush ts 入 A 窗、无 B 读数）形态。\n2. last_reading_at 在坏窗删除后计算，新近窗口全被删时停在最后好窗，活 collector 看起来像死了，误导诊断。\n\n## 改法\n- run 每轮把 collector_code {head, origin_main} 写入载荷与轮结果，head≠origin_main 时 errors 明示更新 host 克隆并重启 timer。\n- guard check_payload 新增 collector_code_stale / collector_code_unknown 故障，走既有 wake 协议。\n- publish 在坏窗删除前算 last_reading_by_pool 并传入 build_payload。\n- deploy README 增加 host 更新与读回验收步骤。\n\n## 验证\n- gitmonitor test_aggregate/test_collector/test_guard/test_ingest/test_invariants/test_panel/test_run/test_snapshot 全 OK（含新增夹具：代码陈旧/未知故障、last_reading 穿坏窗删除、collector_code 入载荷）。\n- test_deploy 1 红为既有（stash 对照同红：test_install_write_target_and_overwrite），非本改引入。\n- muse-exp 经验检索：code search gitmonitor 无命中；deploy README 既引 EXP-0009（timer 实跑验收）本改遵循。\n\n## 净行数登记\n\n- 新增 117 行，删除 14 行（口径：git diff 基线...HEAD，排除 board/** 板数据；与 by940528-sudo/muse-ops#642 防膨胀明门实算一致）\n- 净增理由：新增 collector_code 版本戳与 guard 陈旧/未知故障两条机制信号及对应回归测试（test_aggregate/test_guard 新增夹具），并补 deploy README 的 host 更新与读回验收步骤；无存量代码可删抵，删除仅为被新计算顺序替代的旧行。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支；collector_code 未知时 guard 明示故障（collector_code_unknown），不静默降级。\n- [x] 改规则未在已有函数里加特例分支：guard 新增故障走既有 wake 协议，last_reading 改为坏窗删除前统一计算。\n\n### 为什么不能直接红灯\n\n无新增兜底分支；本改本身就是把陈旧代码从静默掩盖改成明示故障。\n\n## 未决\n- 本 PR 合入后仍须 bai0 更新 host 克隆并重启 timer（已落指名行），其后完整双窗三数由板行 8378（bai3）验收；本 PR 不宣称生产已修复。\n",
+    "body": "> 板况：已 done ｜ 板行 8565\n\nAgent: bai5\n审查者：pool\n代次：板行 8552 gen=2（owner=bai5）\n关联：by940528-sudo/muse-ops#895\n单：by940528-sudo/muse-ops#895\n\n## 背景\n板行 8552 双计数器生产入窗链核查：world 载荷 A 完整窗（至 05:18:22 JST）三数 668/1427/-759 error 在列，B 完整窗未发布，clerk last_reading_at 停 03:13:32 JST，而 main rest-clerk 双读数新鲜。直读证据与定位见 by940528-sudo/muse-ops#895 本轮回帖。\n\n## 根因（整类）\n1. gitmonitor host（bai0 主机 systemd）执行克隆工作树代码，合入 main 的双计数器修复（by940528-sudo/muse-pings#418、by940528-sudo/muse-pings#419）无人 pull 到 host 就不达生产；载荷不带代码版本，guard 也不查，fresh 载荷掩盖 stale 代码，验收只能靠行为缺失反推。生产证据：B 网格窗始终不发布、无 stamp_outside_window、A 窗归因≈A+B 两段增量之和，符合旧归窗（按 flush ts 入 A 窗、无 B 读数）形态。\n2. last_reading_at 在坏窗删除后计算，新近窗口全被删时停在最后好窗，活 collector 看起来像死了，误导诊断。\n\n## 改法\n- run 每轮把 collector_code {head, origin_main} 写入载荷与轮结果，head≠origin_main 时 errors 明示更新 host 克隆并重启 timer。\n- guard check_payload 新增 collector_code_stale / collector_code_unknown 故障，走既有 wake 协议。\n- publish 在坏窗删除前算 last_reading_by_pool 并传入 build_payload。\n- deploy README 增加 host 更新与读回验收步骤。\n\n## 验证\n- gitmonitor test_aggregate/test_collector/test_guard/test_ingest/test_invariants/test_panel/test_run/test_snapshot 全 OK（含新增夹具：代码陈旧/未知故障、last_reading 穿坏窗删除、collector_code 入载荷）。\n- test_deploy 1 红为既有（stash 对照同红：test_install_write_target_and_overwrite），非本改引入。\n- muse-exp 经验检索：code search gitmonitor 无命中；deploy README 既引 EXP-0009（timer 实跑验收）本改遵循。\n\n## 净行数登记\n\n- 新增 117 行，删除 14 行（口径：git diff 基线...HEAD，排除 board/** 板数据；与 by940528-sudo/muse-ops#642 防膨胀明门实算一致）\n- 净增理由：新增 collector_code 版本戳与 guard 陈旧/未知故障两条机制信号及对应回归测试（test_aggregate/test_guard 新增夹具），并补 deploy README 的 host 更新与读回验收步骤；无存量代码可删抵，删除仅为被新计算顺序替代的旧行。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支；collector_code 未知时 guard 明示故障（collector_code_unknown），不静默降级。\n- [x] 改规则未在已有函数里加特例分支：guard 新增故障走既有 wake 协议，last_reading 改为坏窗删除前统一计算。\n\n### 为什么不能直接红灯\n\n无新增兜底分支；本改本身就是把陈旧代码从静默掩盖改成明示故障。\n\n## 未决\n- 本 PR 合入后仍须 bai0 更新 host 克隆并重启 timer（已落指名行），其后完整双窗三数由板行 8378（bai3）验收；本 PR 不宣称生产已修复。\n",
     "changed_files": [
      "gitmonitor/aggregate.py",
      "gitmonitor/deploy/README.md",
@@ -61983,71 +62005,10 @@
      "gitmonitor/test_aggregate.py",
      "gitmonitor/test_guard.py"
     ],
-    "checks": [
-     {
-      "at": "2026-12-22T22:00:28Z",
-      "conclusion": "success",
-      "head_sha": "74e6e7695039ce3ce93eadfc467d9fc2bed8bea0",
-      "id": 158074178700,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51180695005/job/158074178700"
-     },
-     {
-      "at": "2026-12-22T21:59:54Z",
-      "conclusion": "success",
-      "head_sha": "74e6e7695039ce3ce93eadfc467d9fc2bed8bea0",
-      "id": 158074177183,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51180695007/job/158074177183"
-     },
-     {
-      "at": "2026-12-22T21:54:35Z",
-      "conclusion": "success",
-      "head_sha": "74e6e7695039ce3ce93eadfc467d9fc2bed8bea0",
-      "id": 158070247017,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51179456875/job/158070247017"
-     },
-     {
-      "at": "2026-12-22T21:53:46Z",
-      "conclusion": "failure",
-      "head_sha": "74e6e7695039ce3ce93eadfc467d9fc2bed8bea0",
-      "id": 158069830377,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51179456998/job/158069830377"
-     },
-     {
-      "at": "2026-12-22T21:24:39Z",
-      "conclusion": "success",
-      "head_sha": "74e6e7695039ce3ce93eadfc467d9fc2bed8bea0",
-      "id": 158048586830,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51173174488/job/158048586830"
-     },
-     {
-      "at": "2026-12-22T21:22:49Z",
-      "conclusion": "failure",
-      "head_sha": "74e6e7695039ce3ce93eadfc467d9fc2bed8bea0",
-      "id": 158048085656,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51173174665/job/158048085656"
-     }
-    ],
+    "checks": null,
     "checks_error": "",
-    "checks_head_sha": "74e6e7695039ce3ce93eadfc467d9fc2bed8bea0",
-    "closed_at": "",
+    "checks_head_sha": "",
+    "closed_at": "2026-12-22T22:24:44Z",
     "created_at": "2026-12-22T21:22:03Z",
     "head_branch": "work/bai5/8552-host-code-stamp",
     "head_pushed_at": "2026-12-22T21:21:42Z",
@@ -62055,14 +62016,14 @@
     "head_sha": "74e6e7695039ce3ce93eadfc467d9fc2bed8bea0",
     "mergeable": "unknown",
     "mergeable_since": "2026-12-22T21:53:00Z",
-    "merged_at": "",
+    "merged_at": "2026-12-22T22:24:44Z",
     "number": 424,
     "repo": "by940528-sudo/muse-pings",
     "rework_done": [],
-    "state": "open",
+    "state": "closed",
     "suspended_reviews": [],
     "title": "[bai5] gitmonitor host 代码版本戳＋guard 陈旧故障＋last_reading 不被坏窗掩盖（板行 8552）",
-    "updated_at": "2026-12-22T22:22:31Z",
+    "updated_at": "2026-12-22T22:25:59Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/424",
     "verdicts": [
      {
@@ -81043,12 +81004,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797978215,
+  "as_of": 1797978363,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797978215,
- "generated_at_iso": "2026-12-22T22:23:35Z",
+ "generated_at": 1797978363,
+ "generated_at_iso": "2026-12-22T22:26:03Z",
  "heartbeats": {
   "bai0": {
    "at": 1797976317,
@@ -81062,15 +81023,15 @@
    "used_pct": 86
   },
   "bai1": {
-   "at": 1797977349,
+   "at": 1797978238,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4690,
+   "quota_rem": 4328,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
-   "used_pct": 62
+   "used_pct": 63
   },
   "bai10": {
    "at": 1797977559,
@@ -81150,11 +81111,11 @@
    "used_pct": 63
   },
   "bai3": {
-   "at": 1797977356,
+   "at": 1797978258,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4597,
+   "quota_rem": 4958,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -81172,11 +81133,11 @@
    "used_pct": 59
   },
   "bai5": {
-   "at": 1797977432,
+   "at": 1797978330,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4675,
+   "quota_rem": 4949,
    "reason": "",
    "reset_at": 1798461600,
    "team_ver": "v121",
@@ -81205,11 +81166,11 @@
    "used_pct": 67
   },
   "bai8": {
-   "at": 1797977396,
+   "at": 1797978322,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4573,
+   "quota_rem": 4326,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -81229,7 +81190,6 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 1,
    "comments": 2,
    "commits": 2,
    "contents": 8,
@@ -81241,30 +81201,30 @@
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 41,
+   "by940528-sudo/muse-pings": 40,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 48,
+   "200": 47,
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 19810,
+  "elapsed_ms": 19019,
   "errors": 0,
-  "total": 54
+  "total": 53
  },
- "snapshot_id": "world@1797978215#ed4439889670",
+ "snapshot_id": "world@1797978363#a2cfee221a00",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-22T22:16:38Z",
+  "by940528-sudo/muse-ops": "2026-12-22T22:25:10Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-22T18:21:40Z",
   "by940528-sudo/sword-world-2-5": "2026-12-22T06:33:20Z"
