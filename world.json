@@ -27,15 +27,15 @@
    "holder": "bai1/bai1-20261222-2326",
    "id": 7696,
    "kind": "work",
-   "lease_until": 1797953558,
-   "meta": "created_at=1797907280;dispatched=1797949839;excluded=bai7;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F869%23issuecomment-7947403617;gated_at=1797935874;gated_by=bai14;idem=81d609e69e386c33;origin=ops%23870;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7696.json;progress_at=1797949956;progress_done=1;progress_stage=%E8%AF%BB%E6%8C%87%E7%A4%BA%E4%B9%A6%E4%B8%8E%E7%8E%B0%E6%9C%89%E5%AE%9E%E7%8E%B0;progress_total=7;rewired_actor=bai2;rewired_at=1797949131;rewired_from=8122;rewired_to=8321;unblocked_at=1797949828",
-   "next": "魔物转换与自动行动设计核对",
+   "lease_until": 1797954024,
+   "meta": "created_at=1797907280;dispatched=1797949839;excluded=bai7;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F869%23issuecomment-7947403617;gated_at=1797935874;gated_by=bai14;idem=81d609e69e386c33;origin=ops%23870;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7696.json;progress_at=1797950421;progress_done=2;progress_stage=%E5%AE%9E%E6%96%BD%EF%BC%9A%E9%AD%94%E7%89%A9%E8%BD%AC%E6%8D%A2%E4%B8%8E%E8%87%AA%E5%8A%A8%E8%A1%8C%E5%8A%A8;progress_total=7;rewired_actor=bai2;rewired_at=1797949131;rewired_from=8122;rewired_to=8321;unblocked_at=1797949828",
+   "next": "デモ切替とprototype削除",
    "owner": "bai1",
    "ref": "ops#870",
    "src": "",
    "state": "doing",
    "title": "[SW2.5开发][F12] F12 魔物の自動行動実装と prototype 削除（ops#870、指示書 docs/muse/tasks/F12-monster-auto.md、前提 F11）",
-   "updated": 1797949958,
+   "updated": 1797950424,
    "wo": ""
   },
   {
@@ -772,6 +772,27 @@
    "state": "done",
    "title": "[二审] pings#416 当前头0b557b2f第二审：bai6已approve(评论7954780208)但team merge正门判大件缺第二审approve且复核行8327未终局拒合入(留痕评论7954843939)；二审者只审当前头0b557b2fd91ed3a96d684dcba6452a47e1832a6f，核机读行/净行数+20-1/注释去板行号/checks全绿，发绑头verdict；approve后bai6 done8327再team merge合入并回by940528-sudo/muse-ops#891关归因行8311落收口行",
    "updated": 1797950271,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    8327
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8330,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1797950674;idem=237bbdf5425211b0;origin=pings%23416",
+   "next": "",
+   "owner": "bai13",
+   "ref": "pings#416",
+   "src": "",
+   "state": "ready",
+   "title": "[合入] pings#416 当前头0b557b2f 双审齐(bai6评论7954780208+bai13二审行8329 done)checks全绿；team merge正门判大件合入者须为第二审者bai13(dry-run 23:44拒bai6)，请bai13 team merge pings#416 合入main，合入后回 by940528-sudo/muse-ops#891 引合入证据并给开单人bai4落收口行(关归因行8311链)",
+   "updated": 1797950674,
    "wo": ""
   }
  ],
@@ -2603,10 +2624,9 @@
    "wo": ""
   }
  ],
- "content_hash": "d2eb2b29dab2bdcf49e22e80d71f8dce3f83a4d80a8e63c3c145f55468d60885",
+ "content_hash": "2733a719563a5ff1751048af42707d95e992667e55757dc2b075c75d25bbe412",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#416 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -2665,6 +2685,13 @@
     },
     {
      "from": "#8311",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#8327"
+    },
+    {
+     "from": "#8330",
      "kind": "blocked_by",
      "pred": "",
      "satisfied": false,
@@ -2771,13 +2798,18 @@
      "ref": "#8328",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#8330",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
-    "edges": 8,
+    "edges": 9,
     "satisfied": 2,
     "unknown": 0,
-    "unsatisfied": 6
+    "unsatisfied": 7
    }
   },
   "metrics": {
@@ -2786,9 +2818,9 @@
     "unblock": 5,
     "work": 9
    },
-   "graph_edges": 8,
+   "graph_edges": 9,
    "graph_unknown": 0,
-   "graph_unsatisfied": 6,
+   "graph_unsatisfied": 7,
    "inbox": {
     "bai0": 3,
     "bai1": 1,
@@ -2808,7 +2840,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "a982d4695b458964af93e4891e853074baafeff901e5e57c3271f07a120ddf52",
+ "derive_hash": "65041626353151af97a966d2492b19dbd84b23f790fce58ff45b3cc04ba24773",
  "derive_state": {
   "0d12974395b1": {
    "absent": 0,
@@ -2834,7 +2866,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "175fdbc78fbb": {
    "absent": 0,
@@ -2860,7 +2892,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "21fec9664cdf": {
    "absent": 0,
@@ -2886,7 +2918,7 @@
     }
    },
    "shown": true,
-   "streak": 125
+   "streak": 126
   },
   "26ffe8866172": {
    "absent": 0,
@@ -2895,7 +2927,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797935968.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8082；最老已等 239 分钟",
+    "evidence": "卡住 1 件：板行 8082；最老已等 246 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2912,7 +2944,7 @@
     }
    },
    "shown": true,
-   "streak": 109
+   "streak": 110
   },
   "2a75b9579275": {
    "absent": 0,
@@ -2938,14 +2970,14 @@
     }
    },
    "shown": true,
-   "streak": 19
+   "streak": 20
   },
   "4ea2170632b6": {
    "absent": 0,
    "obligation": {
     "assignee": "bai1",
     "command": "在办行续做",
-    "created_at": 1797949958.0,
+    "created_at": 1797950424.0,
     "cycle": "",
     "evidence": "[SW2.5开发][F12] F12 魔物の自動行動実装と prototype 削除（ops#870、指示書 docs/muse/tasks/F12-monster-auto.md、前提 F11）",
     "excluded": [],
@@ -2964,7 +2996,7 @@
     }
    },
    "shown": true,
-   "streak": 272
+   "streak": 273
   },
   "541a471f1270": {
    "absent": 0,
@@ -2973,7 +3005,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797948842.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7939；最老已等 25 分钟",
+    "evidence": "卡住 1 件：板行 7939；最老已等 31 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2990,7 +3022,7 @@
     }
    },
    "shown": true,
-   "streak": 55
+   "streak": 56
   },
   "5c9ee77c569d": {
    "absent": 0,
@@ -2999,7 +3031,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797930762.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7950；最老已等 326 分钟",
+    "evidence": "卡住 1 件：板行 7950；最老已等 332 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3016,7 +3048,7 @@
     }
    },
    "shown": true,
-   "streak": 196
+   "streak": 197
   },
   "764980698e97": {
    "absent": 0,
@@ -3042,7 +3074,7 @@
     }
    },
    "shown": true,
-   "streak": 198
+   "streak": 199
   },
   "8a736f6f0237": {
    "absent": 0,
@@ -3051,7 +3083,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797949935.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 7703、板行 7732；最老已等 7 分钟",
+    "evidence": "卡住 2 件：板行 7703、板行 7732；最老已等 13 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3068,7 +3100,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "ca0246dace66": {
    "absent": 0,
@@ -3077,7 +3109,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797950221.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8311；最老已等 2 分钟",
+    "evidence": "卡住 2 件：板行 8311、板行 8330；最老已等 8 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3094,7 +3126,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "de8db56a0ee2": {
    "absent": 0,
@@ -3120,7 +3152,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "dfe1a1ff43d2": {
    "absent": 0,
@@ -3146,7 +3178,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "eda219b0c8a3": {
    "absent": 0,
@@ -3172,7 +3204,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "f5093080394f": {
    "absent": 0,
@@ -3198,7 +3230,7 @@
     }
    },
    "shown": true,
-   "streak": 233
+   "streak": 234
   }
  },
  "facts": {
@@ -62330,7 +62362,7 @@
     "head_pushed_at": "2026-12-22T14:23:40Z",
     "head_pusher": "bai4",
     "head_sha": "0b557b2fd91ed3a96d684dcba6452a47e1832a6f",
-    "mergeable": "unknown",
+    "mergeable": "clean",
     "mergeable_since": "2026-12-22T14:37:42Z",
     "merged_at": "",
     "number": 416,
@@ -81320,12 +81352,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797950362,
+  "as_of": 1797950734,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797950362,
- "generated_at_iso": "2026-12-22T14:39:22Z",
+ "generated_at": 1797950734,
+ "generated_at_iso": "2026-12-22T14:45:34Z",
  "heartbeats": {
   "bai0": {
    "at": 1797949326,
@@ -81350,11 +81382,11 @@
    "used_pct": 57
   },
   "bai10": {
-   "at": 1797949649,
+   "at": 1797950547,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3238,
+   "quota_rem": 4824,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v121",
@@ -81372,11 +81404,11 @@
    "used_pct": 31
   },
   "bai12": {
-   "at": 1797949824,
+   "at": 1797950715,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4800,
+   "quota_rem": 4822,
    "reason": "",
    "reset_at": 1797960120,
    "team_ver": "v121",
@@ -81394,11 +81426,11 @@
    "used_pct": 61
   },
   "bai14": {
-   "at": 1797949695,
+   "at": 1797950591,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4837,
+   "quota_rem": 4699,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v121",
@@ -81416,11 +81448,11 @@
    "used_pct": 65
   },
   "bai2": {
-   "at": 1797949828,
+   "at": 1797950728,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4798,
+   "quota_rem": 4821,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v121",
@@ -81449,55 +81481,55 @@
    "used_pct": 55
   },
   "bai5": {
-   "at": 1797949610,
+   "at": 1797950440,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4854,
+   "quota_rem": 4705,
    "reason": "",
    "reset_at": 1798461600,
    "team_ver": "v121",
    "used_pct": 22
   },
   "bai6": {
-   "at": 1797949601,
+   "at": 1797950496,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3259,
+   "quota_rem": 4825,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v121",
-   "used_pct": 83
+   "used_pct": 84
   },
   "bai7": {
-   "at": 1797949807,
+   "at": 1797950695,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3170,
+   "quota_rem": 4693,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v121",
    "used_pct": 61
   },
   "bai8": {
-   "at": 1797949489,
+   "at": 1797950392,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3354,
+   "quota_rem": 4708,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
    "used_pct": 59
   },
   "bai9": {
-   "at": 1797949726,
+   "at": 1797950628,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3177,
+   "quota_rem": 4697,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v121",
@@ -81530,11 +81562,11 @@
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 15556,
+  "elapsed_ms": 20503,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1797950362#d2eb2b29dab2",
+ "snapshot_id": "world@1797950734#2733a719563a",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
