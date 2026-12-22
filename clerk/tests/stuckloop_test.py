@@ -381,11 +381,54 @@ class AttributionLoopTest(unittest.TestCase):
         self.assertEqual(sig({"category": "stale_unblocked",
                               "owner": "bai3"}),
                          "stale_unblocked:named-owner-silent")
+        # 板行 8277：bai0 队列静默单列签名，不与普通指名混签
+        self.assertEqual(sig({"category": "stale_unblocked",
+                              "owner": "bai0"}),
+                         "stale_unblocked:bai0-queue-silent")
         self.assertEqual(sig({"category": "stale_unblocked",
                               "owner": "pool",
                               "attribution_row": 1}),
                          "stale_unblocked:attribution-row")
         self.assertEqual(sig({"category": "blocker_idle"}), "")
+
+    def test_bai0_queue_same_round_cross_ref_merges(self):
+        # 板行 8277 回放：同轮 bai0 两行跨 ref 静默（8083/
+        # ops#885 与 8095/ops#882）只落一宿主、第二条并入；
+        # 普通指名 owner 跨 ref 同轮仍不并入。
+        import tempfile
+        host = mkrow(
+            id=8276, owner="pool", kind="check", ref="ops#885",
+            src="patrol-stale-row:8083",
+            meta=teamlib.fmt_meta({
+                "stale_signature":
+                    "stale_unblocked:bai0-queue-silent",
+                "detected_at": str(T), "hit_count": "1",
+                "since": str(T - 6000)}))
+        finding = {"category": "stale_unblocked", "row_id": 8095,
+                   "owner": "bai0", "ref": "ops#882",
+                   "since": T - 6000}
+        with tempfile.TemporaryDirectory() as board:
+            act = stuckloop.attribution_handle(
+                board, [host], {}, "8095", finding, T, set())
+        self.assertEqual(act, {"action": "merged", "ref": "8095",
+                               "row_id": 8276})
+        meta = teamlib.parse_meta(host["meta"])
+        self.assertEqual(meta["merged_keys"], "8095")
+        self.assertEqual(meta["hit_count"], "2")
+        host2 = mkrow(
+            id=9001, owner="pool", kind="check", ref="ops#885",
+            src="patrol-stale-row:8001",
+            meta=teamlib.fmt_meta({
+                "stale_signature":
+                    "stale_unblocked:named-owner-silent",
+                "detected_at": str(T), "hit_count": "1"}))
+        finding2 = {"category": "stale_unblocked", "row_id": 8002,
+                    "owner": "bai3", "ref": "ops#882",
+                    "since": T - 6000}
+        with tempfile.TemporaryDirectory() as board:
+            act2 = stuckloop.attribution_handle(
+                board, [host2], {}, "8002", finding2, T, set())
+        self.assertIsNone(act2)
 
     def test_note_gap_validation(self):
         for cat, ev in (("missing_state", ""),

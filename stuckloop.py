@@ -712,12 +712,12 @@ def is_attribution_row(row):
 
 
 def stale_signature(finding):
-    """久未更新机读签名（同类判定代理，归因前可算）：类别＋
-    形态。stale_entity 分单/PR 与有无静默可行动行（无行＝
-    覆盖/派生缺口形态，有行静默＝流转/提醒缺口形态）；
-    stale_unblocked 分池行无人认领/指名行静默/归因行自指。
-    签名只作去重并入与复发计数的同类代理，归因类别以认领者
-    登记的 gap_category 为准，两者不互相冒充。"""
+    """久未更新机读签名（同类判定代理，归因前可算）：类别＋形态。stale_entity
+    分单/PR 与有无静默可行动行（无行＝覆盖/派生缺口形态，有行静默＝流转/
+    提醒缺口形态）；stale_unblocked 分池行无人认领/指名行静默/bai0 队列
+    静默/归因行自指。bai0 单列：其行豁免回收与 SLA、单通道绑定行只能
+    排队，混签会错引复发形态。签名只作去重并入与复发计数的同类代理，
+    归因类别以认领者登记的 gap_category 为准，两者不互相冒充。"""
     f = finding or {}
     cat = f.get("category") or ""
     if cat == "stale_entity":
@@ -729,8 +729,9 @@ def stale_signature(finding):
         if f.get("attribution_row"):
             return "stale_unblocked:attribution-row"
         owner = f.get("owner") or ""
-        return ("stale_unblocked:pool-unclaimed" if owner == "pool"
-                else "stale_unblocked:named-owner-silent")
+        return {"pool": "stale_unblocked:pool-unclaimed",
+                "bai0": "stale_unblocked:bai0-queue-silent"}.get(
+                    owner, "stale_unblocked:named-owner-silent")
     return ""
 
 
@@ -867,14 +868,13 @@ def merge_attribution_hit(board_dir, row, key, finding, now):
 
 def attribution_handle(board_dir, rows, live_checks, key, finding,
                        now, merged_host_ids):
-    """归因类命中落行前处置：同键活行并入计数；同签名已登记
-    gap_category 的活归因行（同类修复在办）并入计数不重复
-    落行；同一巡查轮次内同签名同 ref 的后续命中并入本轮
-    首落行（批量拆分同批静默是可判定的同类面，首行未被
-    认领归因前逐行落行只会让归因行与实质行争认领容量、
-    再繁殖二代归因行）。跨轮次未归因同签名仍不并入（同类
-    与否归因前不可知），不同 ref 同轮不并入。
-    返回动作 dict 或 None（None＝照常落新行）。"""
+    """归因类命中落行前处置：同键活行并入计数；同签名已登记 gap_category
+    的活归因行（同类修复在办）并入不重复落行；同一巡查轮次内同签名同
+    ref 的后续命中并入本轮首落行（批量拆分同批静默是可判定同类面，首行
+    未被认领归因前逐行落行只会争认领容量、再繁殖二代归因行）。跨轮次未
+    归因同签名仍不并入（同类与否归因前不可知），不同 ref 同轮不并入——
+    唯一例外 bai0-queue-silent：队列卡点在 owner 级而非 ref 级，同轮跨
+    ref 并入首落行。返回动作 dict 或 None（None＝照常落新行）。"""
     if key in live_checks:
         row0 = live_checks[key]
         merged = merge_attribution_hit(board_dir, row0, key,
@@ -904,9 +904,9 @@ def attribution_handle(board_dir, rows, live_checks, key, finding,
             return None
         if meta.get("gap_category"):
             return 0
-        if (finding.get("ref")
-                and r.get("ref") == finding.get("ref")
-                and meta.get("detected_at") == str(now)):
+        same_round = meta.get("detected_at") == str(now)
+        same_ref = finding.get("ref") and r.get("ref") == finding["ref"]
+        if same_round and (sig.endswith("bai0-queue-silent") or same_ref):
             return 1
         return None
 
