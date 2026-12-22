@@ -1,28 +1,20 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-23 04:37 JST（epoch 1797968222）
+- 生成：2026-12-23 06:13 JST（epoch 1797974034）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：1（used 284→285，remaining 4715）
-- 卡住 3 项（closed_issue_open_rows×1、stale_entity×1、stale_unblocked×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：1（used 486→487，remaining 4513）
+- 卡住 2 项（expected_wait_expired×2）
 
-## 卡住 3 项
+## 卡住 2 项
 
-- [stale_unblocked] 板行 8347 （ops#870）#8347（owner bai0）无未满足前置，静默起算=1797957664（max(updated=1797957664, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [closed_issue_open_rows] 板行 8509 （ops#899）ops#899 已 closed 但名下仍有 1 行 open（#8509）「[SW2.5开发][Q14/Q16] スナップショット Zod 検証と Even」（owner pool）
-  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
-- [stale_entity] 板行 8383 （ops#896）ops#896（单）非阻塞静默超 1.5 小时（起算=1797962482，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[分派分析] 组织仓 issue#80 回答评论：逐条对应、分派与依赖路径」，静默可行动行 #8383（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-
-## 久未更新归因计数
-
-- stale_entity:issue:actionable-silent ×1
-- stale_unblocked:bai0-queue-silent ×1
-- 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
+- [expected_wait_expired] 板行 8520 （ops#903）#8520（owner bai5）预期等待到期（until=1797970806）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/903#issuecomment-7965342249（owner bai5）
+  - 建议：非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避
+- [expected_wait_expired] 板行 8536 （ops#286）#8536（owner bai5）预期等待到期（until=1797970806）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/286#issuecomment-7965343212（owner bai5）
+  - 建议：非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
-- bai11：未核销整跳 0 次/24h，已核销 5 次（核销行 #8472），未达落行阈值、无新义务，不落核查行、不指名当事人
+- bai11：未核销整跳 0 次/24h，已核销 4 次（核销行 #8472），未达落行阈值、无新义务，不落核查行、不指名当事人
 - bai2：未核销整跳 2 次/24h，已核销 1 次（核销行 #7527），未达落行阈值、无新义务，不落核查行、不指名当事人
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。

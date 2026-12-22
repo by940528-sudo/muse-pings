@@ -1,59 +1,35 @@
 {
  "schema": 1,
- "generated_at": 1797968222,
- "generated_jst": "2026-12-23 04:37",
+ "generated_at": 1797974034,
+ "generated_jst": "2026-12-23 06:13",
  "wake": true,
  "reasons": [
-  "卡住 3 项（closed_issue_open_rows×1、stale_entity×1、stale_unblocked×1）"
+  "卡住 2 项（expected_wait_expired×2）"
  ],
- "hash": "a00b6243408fd178",
- "count": 3,
+ "hash": "31efd64931066074",
+ "count": 2,
  "findings": [
   {
-   "category": "stale_unblocked",
-   "row_id": 8347,
-   "owner": "bai0",
-   "ref": "ops#870",
-   "waiting_on": "#8347（owner bai0）无未满足前置，静默起算=1797957664（max(updated=1797957664, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797957664,
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
-   "attribution_row": 0
+   "category": "expected_wait_expired",
+   "row_id": 8520,
+   "owner": "bai5",
+   "ref": "ops#903",
+   "waiting_on": "#8520（owner bai5）预期等待到期（until=1797970806）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/903#issuecomment-7965342249",
+   "since": 1797970806,
+   "action": "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避",
+   "expected_wait_until": 1797970806,
+   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/903#issuecomment-7965342249"
   },
   {
-   "category": "closed_issue_open_rows",
-   "row_id": 8509,
-   "row_ids": [
-    8509
-   ],
-   "owner": "pool",
-   "ref": "ops#899",
-   "entity_title": "[SW2.5开发][Q14/Q16] スナップショット Zod 検証と EventStore.load 版照合",
-   "closed_at": 1797965797,
-   "closed_at_unknown": false,
-   "waiting_on": "ops#899 已 closed 但名下仍有 1 行 open（#8509）「[SW2.5开发][Q14/Q16] スナップショット Zod 検証と Even」",
-   "since": 1797965797,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 8383,
-   "row_ids": [
-    8366,
-    8383,
-    8385
-   ],
-   "owner": "pool",
-   "ref": "ops#896",
-   "entity_kind": "issue",
-   "entity_updated_at": 1797962482,
-   "board_activity_at": 1797956324,
-   "entity_title": "[分派分析] 组织仓 issue#80 回答评论：逐条对应、分派与依赖路径",
-   "waiting_on": "ops#896（单）非阻塞静默超 1.5 小时（起算=1797962482，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[分派分析] 组织仓 issue#80 回答评论：逐条对应、分派与依赖路径」，静默可行动行 #8383",
-   "since": 1797962482,
-   "stale_row_ids": [
-    8383
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
+   "category": "expected_wait_expired",
+   "row_id": 8536,
+   "owner": "bai5",
+   "ref": "ops#286",
+   "waiting_on": "#8536（owner bai5）预期等待到期（until=1797970806）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/286#issuecomment-7965343212",
+   "since": 1797970806,
+   "action": "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避",
+   "expected_wait_until": 1797970806,
+   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/286#issuecomment-7965343212"
   }
  ],
  "expected_waiting": [],
@@ -64,22 +40,22 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.7
+  "elapsed_sec": 29.4
  },
  "error": null,
  "rest": {
   "delta": 1,
-  "used_before": 284,
-  "used_after": 285,
-  "remaining_after": 4715,
-  "reset": 1797970702
+  "used_before": 486,
+  "used_after": 487,
+  "remaining_after": 4513,
+  "reset": 1797974303
  },
  "whole_skip": {
   "members": {
    "bai11": {
     "count_24h": 0,
-    "detected_24h": 5,
-    "verified_24h": 5,
+    "detected_24h": 4,
+    "verified_24h": 4,
     "last_epoch": 1797960913,
     "last_gap_min": 31.1,
     "last_multiple": 2,
