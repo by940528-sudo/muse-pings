@@ -128,7 +128,7 @@ CLOSURE_TITLE_PREFIXES = ("[收口]", "[转交]")
 
 
 def add_loop_guard(rows, owner, ref, kind, idem_explicit=False,
-                   supersedes=(), title=""):
+                   supersedes=(), title="", archived_ids=()):
     """生成检查/指名行前的卡点去重门（循环检测）：同 ref 未结检查行已达 CHECK_OPEN_LIMIT，再落
     kind=check 行即拒绝（状态未变不派生新行，催原行或走
     脱离动作）；同 ref+owner 未结行已达 OWNER_OPEN_LIMIT，
@@ -145,6 +145,36 @@ def add_loop_guard(rows, owner, ref, kind, idem_explicit=False,
     if not teamlib.normalize_ref(ref or ""):
         return None
     nref = teamlib.normalize_ref(ref)
+    # 销账对象已终结门（归因 missing_transition，与上
+    # 收口取代门同类第二形态）：销账型标题引用的对象行
+    # 落行前已 done/已归档时，销账已由对象行自身终结
+    # 表达，再落 ready 行只会出生即满足、挂指名 owner
+    # 名下等一个不需要再发生的动作，直到巡查按久未动
+    # 派生归因行。落行前硬拒：直接回帖证据，或显式
+    # --idem 明示确有独立后续义务。对象未结、标题不
+    # 含销账、检查/裁定/审查行行为不变。
+    if (not idem_explicit
+            and kind not in ("check", "decide", "review")
+            and "销账" in (title or "")):
+        by_id = {r.get("id"): r for r in rows or ()}
+        arch = {int(x) for x in archived_ids or ()}
+        settled = []
+        for m in re.finditer(r"板行\s*#?\s*(\d+)", title or ""):
+            tid = int(m.group(1))
+            if tid in set(supersedes or ()):
+                continue
+            tgt = by_id.get(tid)
+            if tid in arch or (tgt is not None
+                               and tgt.get("state") == "done"):
+                settled.append(tid)
+        if settled:
+            ids = "、".join(f"#{i}" for i in settled)
+            return (f"销账对象已终结门：标题引用的对象行 {ids} "
+                    "已 done/已归档，销账已由对象行自身终结"
+                    "表达，不要再落 ready 行等 owner 二次"
+                    "销账——直接回帖证据即可；确有独立后续"
+                    "义务请带显式 --idem 明示不同事项并在"
+                    "标题写清后续动作")
     if (not idem_explicit and owner and owner != "pool"
             and kind not in ("check", "decide", "review")
             and (title or "").strip().startswith(
