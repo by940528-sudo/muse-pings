@@ -431,7 +431,7 @@ def verdict_chain(pr, merger=None):
     if pr.get("machine_line_valid") is False:
         missing.append( "PR 正文缺有效机读行（审查者缺失或与执行人相同），"
             "verdict 链无法派生：合入前先按模板补首行机读行"
-            "『Agent: baiN／审查者：pool／代次：板行 N gen=G』（模板首部形态，审查者亦可写指定代号），"
+            "『Agent: baiN｜审查者：pool｜代次：板行 N gen=G』（模板首部形态，审查者亦可写指定代号），"
             "再由审查者发 /verdict approve 绑当前头，"
             "然后走 team merge 正门合入")
     if pr.get("verdicts") is None:
