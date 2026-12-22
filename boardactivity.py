@@ -238,7 +238,8 @@ def expected_wait(row):
 def expected_wait_active(row, now):
     """预期等待未到期（now < until）：活动检出/回收抑制
     （progress_stalled/owner_silent/dispatch_stale/
-    lease_expired/stale_unblocked/租约回收/SLA）。"""
+    lease_expired/stale_unblocked/blocker_idle/租约回收/
+    SLA；blocker_idle 认 blocker 行或等待行任一端双件）。"""
     ew = expected_wait(row)
     return bool(ew and now < ew[0])
 

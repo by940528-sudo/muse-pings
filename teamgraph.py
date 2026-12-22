@@ -379,8 +379,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     add("owner_silent", r, r["owner"], ep,
                         "owner 戳已过期：先敲 owner 确认存活；确认掉线按"
                         "改派流程接手（活的恢复与人解耦）")
-        stale = _stale_unblocked(
-            r, now, by_id, index.get("archived_ids") or ())
+        stale = _stale_unblocked(r, now, by_id, index.get("archived_ids") or ())
         if stale:
             add("stale_unblocked", r,
                 f"#{r['id']}（owner {r['owner']}）无未满足前置，"
@@ -459,8 +458,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
         # 会低估不会高估），双超 blocker_idle_sec（1 小时，与 T1
         # 同值）才报；blocker owner 本人戳新鲜但在忙别的照样报，
         # 静默看行不看人。环内互卡由 cycle 类别覆盖，不重复报。
-        if r["state"] != "done" and r.get("updated") \
-                and now - r["updated"] > blocker_idle_sec:
+        if r["state"] != "done" and r.get("updated") and now - r["updated"] > blocker_idle_sec:
             for b in r.get("blocked_by") or ():
                 if not isinstance(b, int):
                     continue
@@ -469,9 +467,11 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                         or tgt.get("virtual") \
                         or (r["id"] in in_cycle and b in in_cycle):
                     continue
-                if not tgt.get("updated") \
-                        or now - tgt["updated"] <= blocker_idle_sec:
-                    continue
+                if not tgt.get("updated") or now - tgt["updated"] <= blocker_idle_sec: continue
+                # 任一端 expected_wait 双件未到期＝已知外部等待，blocker_idle 不报
+                # （判据单点 boardactivity.expected_wait_active，出处见 rules.registry）；
+                # 到期由 expected_wait_expired 承接且本类恢复照报，缺件/坏值不抑制。
+                if boardactivity.expected_wait_active(tgt, now) or boardactivity.expected_wait_active(r, now): continue
                 idle_candidates.append((r, tgt, {
                     "category": "blocker_idle", "row_id": r["id"],
                     "owner": tgt["owner"],

@@ -322,6 +322,54 @@ class FindingsTest(unittest.TestCase):
         self.assertIn("cycle", cats)
         self.assertNotIn("blocker_idle", cats)
 
+    def test_blocker_idle_expected_wait_suppressed(self):
+        # 已知外部等待：blocker 行或等待行任一端登记
+        # expected_wait 双件未到期，blocker_idle 不报（patrol
+        # 消费 stuck findings 同口径）；到期照报且
+        # expected_wait_expired 承接；无双件/缺件照报，
+        # 普通 blocker_idle 同板仍报。
+        def ew(until, evidence="https://example.com/ruling"):
+            return teamlib.fmt_meta(
+                {"expected_wait_until": str(until),
+                 "expected_wait_evidence": evidence})
+        rows = [
+            # blocker 端双件未到期（等外部答复形态）：抑制
+            mkrow(7949, owner="bai0", updated=NOW - 7200,
+                  meta=ew(NOW + 3 * 86400)),
+            mkrow(7950, owner="bai8", blocked_by=[7949],
+                  updated=NOW - 7200),
+            # 等待行端双件未到期：抑制
+            mkrow(8123, owner="bai0", updated=NOW - 7200),
+            mkrow(8082, owner="bai9", blocked_by=[8123],
+                  updated=NOW - 7200, meta=ew(NOW + 86400)),
+            # 双件已到期未动：blocker_idle 照报
+            mkrow(40, owner="bai0", updated=NOW - 7200,
+                  meta=ew(NOW - 60)),
+            mkrow(41, owner="bai2", blocked_by=[40],
+                  updated=NOW - 7200),
+            # 缺 evidence（双件缺一）：照报
+            mkrow(50, owner="bai6", updated=NOW - 7200,
+                  meta=ew(NOW + 86400, evidence="")),
+            mkrow(51, owner="bai2", blocked_by=[50],
+                  updated=NOW - 7200),
+            # 无双件普通静默 blocker：照报
+            mkrow(60, owner="bai6", state="doing",
+                  updated=NOW - 7200),
+            mkrow(61, owner="bai2", blocked_by=[60],
+                  updated=NOW - 7200),
+        ]
+        f = teamgraph.board_findings(
+            teamgraph.build_index(rows), rows,
+            {"bai0": NOW, "bai2": NOW, "bai6": NOW,
+             "bai8": NOW, "bai9": NOW}, NOW)
+        idle = sorted(x["row_id"] for x in f
+                      if x["category"] == "blocker_idle")
+        self.assertEqual(idle, [41, 51, 61])
+        cats = {(x["row_id"], x["category"]) for x in f}
+        self.assertIn((40, "expected_wait_expired"), cats)
+        self.assertNotIn((7949, "expected_wait_expired"), cats)
+        self.assertNotIn((8082, "expected_wait_expired"), cats)
+
     def test_dangling_and_cycle_findings(self):
         rows = [mkrow(1, blocked_by=[2]), mkrow(2, blocked_by=[1]),
                 mkrow(3, blocked_by=[77])]
