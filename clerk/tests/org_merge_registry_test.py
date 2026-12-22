@@ -268,5 +268,121 @@ class ReworkNonBlockingTest(unittest.TestCase):
             "[审查] TSSL-ISI/sword-world-2-5-1#36 某 PR"))
 
 
+class ClaimOrgTest(unittest.TestCase):
+    """板行 8041：组织仓不进 world 快照，claim 现查走 API。"""
+
+    def setUp(self):
+        team._CLAIM_FRESH_CACHE.clear()
+        team._CONTRACT_DECIDER_CACHE.clear()
+        team._REF_STATUS_CACHE.clear()
+
+    def claim_block(self, me, pr, err=""):
+        ob = {"id": "", "kind": "review", "subtype": "second-review"}
+        with mock.patch.object(team, "_identity_rows",
+                               return_value=[]), \
+                mock.patch.object(
+                    team.mergegate, "live_review_facts",
+                    return_value=(pr, err)) as live, \
+                mock.patch.object(
+                    team._GH, "pr_review_detail",
+                    side_effect=AssertionError("组织仓不走 localfacts")):
+            # 待办二审行在板（8032 形态）：单审 approve 不消解
+            board = [{"id": 8032, "state": "ready", "owner": "pool",
+                      "kind": "review", "ref": "tssl#21",
+                      "title": "[二审] 审查 tssl#21", "meta": ""}]
+            out = team._claim_fresh_block(
+                me, "tssl#21", ob, board, check_dissolved=True)
+        live.assert_called_once()
+        return out
+
+    def test_org_review_claim_reads_live_facts(self):
+        # 作者 bai10、推头 bai1、首审 approve bai8：bai9 可认领二审
+        pr = org_pr(number=21, ref="tssl#21", author="bai10",
+                    head_pusher="bai1")
+        self.assertIsNone(self.claim_block("bai9", pr))
+
+    def test_org_review_claim_author_and_pusher_blocked(self):
+        pr = org_pr(number=21, ref="tssl#21", author="bai10",
+                    head_pusher="bai1")
+        self.assertIn("自己的 PR", self.claim_block("bai10", pr))
+        team._CLAIM_FRESH_CACHE.clear()
+        self.assertIn("推头者", self.claim_block("bai1", pr))
+
+    def test_org_review_claim_live_failure_fail_closed(self):
+        out = self.claim_block("bai9", None, "pulls/21 HTTP 500")
+        self.assertIn("事实现查失败", out)
+        self.assertIn("HTTP 500", out)
+        self.assertNotIn("不在 world facts", out)
+
+    def test_live_review_facts_auth_routed(self):
+        seen = []
+
+        def fake_api(method, repo, path, body=None):
+            seen.append((repo, path, transport._auth_mode()))
+            if path == "pulls/21":
+                return 200, {
+                    "state": "open", "title": "R04", "body": "",
+                    "head": {"sha": HEAD, "ref": "work/x",
+                             "repo": {"full_name": ORG}},
+                    "base": {"ref": "dev"},
+                    "user": {"login": "by940528-sudo"},
+                    "html_url": "https://example.invalid/21"}
+            if path.startswith("issues/21/comments"):
+                return 200, []
+            if path == f"commits/{HEAD}":
+                return 200, {"commit": {
+                    "message": "[bai1] 解冲突",
+                    "committer": {"date": "2026-12-22T09:00:00Z"}}}
+            if path.startswith("pulls/21/files"):
+                return 200, [{"filename": "docs/R04.md"}]
+            return 404, {"message": "Not Found"}
+
+        with mock.patch.object(mergegate.transport, "call_api",
+                               side_effect=fake_api):
+            pr, err = mergegate.live_review_facts("tssl#21", [])
+        self.assertEqual(err, "")
+        self.assertEqual(pr["head_sha"], HEAD)
+        self.assertEqual(pr["head_pusher"], "bai1")
+        self.assertTrue(seen)
+        self.assertTrue(all(
+            s[0] == ORG and s[2] == ("surrogate",
+                                     "custom.github-tssl")
+            for s in seen), seen)
+        self.assertNotEqual(transport._auth_mode()[1],
+                            "custom.github-tssl")
+
+    def test_contract_decider_org_api(self):
+        seen = []
+
+        def fake_api(method, repo, path, body=None):
+            seen.append((repo, transport._auth_mode()))
+            return 200, {"state": "open", "body": "正文",
+                         "user": {"login": "by940528-sudo"}}
+
+        with mock.patch.object(team.transport, "call_api",
+                               side_effect=fake_api):
+            decider, err = team.contract_decider_for_ref("tssl#21")
+        self.assertEqual((decider, err), ("", None))
+        self.assertEqual(seen, [(ORG, ("surrogate",
+                                        "custom.github-tssl"))])
+
+    def test_fetch_ref_status_org_api(self):
+        def fake_api(method, repo, path, body=None):
+            self.assertEqual(transport._auth_mode(),
+                             ("surrogate", "custom.github-tssl"))
+            if path == "issues/21":
+                return 200, {"state": "open", "title": "R04",
+                             "body": "首行",
+                             "pull_request": {"url": "x"}}
+            return 200, {"state": "open", "merged": False,
+                         "head": {"sha": HEAD}}
+
+        with mock.patch.object(team.transport, "call_api",
+                               side_effect=fake_api):
+            st = team.fetch_ref_status("tssl#21")
+        self.assertTrue(st["is_pr"])
+        self.assertEqual(st["head"], HEAD[:8])
+
+
 if __name__ == "__main__":
     unittest.main()

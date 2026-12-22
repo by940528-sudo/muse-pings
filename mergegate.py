@@ -233,6 +233,19 @@ def live_facts(norm, id_rows):
             transport.call_api, norm, board_rows=id_rows)
 
 
+def live_review_facts(norm, id_rows):
+    """组织仓 claim 现查的 API 现读（板行 8041）：组织仓按
+    设计不进 world 快照（reporeg：文员凭据读不到），claim
+    事实复核走 localfacts 必报「不在 world facts」把审查行
+    全堵死；与 merge/ready 同路改走注册凭据 API 现读，只读
+    单 PR 评审事实（不含 check-runs，claim 判据不消费）。
+    团队仓不走本函数，常态零 REST 不变。"""
+    repo = schema.repo_full_target(schema.parse_ref(norm)[0])
+    with transport.auth_scope(schema.repo_auth(repo)):
+        return gh_entity.pr_review_facts_detail(
+            transport.call_api, norm, board_rows=id_rows)
+
+
 def org_sync_guard(norm, repo, sync_files, error_cls):
     """组织仓不支持 --sync-file 维护人同步（登记面同步只
     适用于团队仓），合入前恒拒。"""
