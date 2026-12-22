@@ -1,0 +1,187 @@
+"""Deploy config + state-rebuild tests (ops#864 items 3-4).
+
+Run: python3 -m unittest gitmonitor.test_deploy
+"""
+import json
+import os
+import tempfile
+import unittest
+
+from .aggregate import publish
+from .collector import Store
+from .hostconfig import validate_config
+from .model import AttributionStamp, Reading
+from .rebuild import (
+    detect_state_loss, quarantine_orphan_stamps,
+    rebuild_ingest_state, rebuild_readings_from_mirror)
+
+HOME = "/home/tester"
+RESET = 1_800_000_000
+
+
+class HostConfig(unittest.TestCase):
+    def test_defaults_land_under_home(self):
+        cfg = validate_config({}, home=HOME)
+        for key in ("data_dir", "out_path", "clone"):
+            self.assertTrue(cfg[key].startswith(HOME + "/"), cfg)
+
+    def test_volatile_paths_refused(self):
+        for bad in ("/var/lib/gitmonitor", "/etc/gitmonitor",
+                    "/opt/muse-pings", "/tmp/gm", "/run/gm"):
+            with self.assertRaises(ValueError, msg=bad):
+                validate_config({"data_dir": bad}, home=HOME)
+            with self.assertRaises(ValueError, msg=bad):
+                validate_config(
+                    {"out_path": bad + "/payload.json"}, home=HOME)
+            with self.assertRaises(ValueError, msg=bad):
+                validate_config({"clone": bad}, home=HOME)
+
+    def test_outside_home_and_relative_refused(self):
+        with self.assertRaises(ValueError):
+            validate_config({"data_dir": "/srv/gitmonitor"},
+                            home=HOME)
+        with self.assertRaises(ValueError):
+            validate_config({"data_dir": "data"}, home=HOME)
+
+    def test_home_paths_accepted_and_expanded(self):
+        cfg = validate_config(
+            {"data_dir": "~/.local/share/gitmonitor",
+             "out_path": "~/payload.json",
+             "clone": "~/workspace/muse-pings"}, home=HOME)
+        self.assertEqual(cfg["data_dir"],
+                         HOME + "/.local/share/gitmonitor")
+
+
+def seed_window(store, pool="members", reset_at=RESET, total=55):
+    store.append_reading(Reading(
+        pool=pool, observed_at=reset_at - 60, reset_at=reset_at,
+        limit=5000, remaining=5000 - total, used=total,
+        run_id="t"))
+    store.append_stamp(AttributionStamp(
+        ts=reset_at - 1000, pool=pool, actor="bai1",
+        category="repo_read", count=20, event_id="e1"))
+
+
+class Rebuild(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.data = os.path.join(self.tmp.name, "data")
+        self.out = os.path.join(self.tmp.name, "payload.json")
+        self.store = Store(self.data)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_healthy_state_no_loss(self):
+        seed_window(self.store)
+        with open(os.path.join(self.data, "ingest-state.json"),
+                  "w", encoding="utf-8") as f:
+            json.dump({"member_cum": {}}, f)
+        self.assertEqual(detect_state_loss(self.data), [])
+
+    def test_missing_state_and_orphan_stamp_detected(self):
+        seed_window(self.store)
+        self.assertIn("ingest_state_missing",
+                      detect_state_loss(self.data))
+        with open(os.path.join(self.data, "ingest-state.json"),
+                  "w", encoding="utf-8") as f:
+            f.write("{corrupt")
+        self.assertIn("ingest_state_corrupt",
+                      detect_state_loss(self.data))
+
+    def test_rebuild_from_mirror_unwedges_publish(self):
+        # Readings lost, stamps survive: stamp_outside_window.
+        self.store.append_stamp(AttributionStamp(
+            ts=RESET - 1000, pool="members", actor="bai1",
+            category="repo_read", count=20, event_id="e1"))
+        self.assertIn("readings_missing_stamps_present",
+                      detect_state_loss(self.data))
+        mirror = {"generated_at": RESET, "pools": {"members": {
+            "last_reading_at": RESET - 60,
+            "windows": [{"reset_at": RESET, "total": 55}]}}}
+        self.assertEqual(
+            rebuild_readings_from_mirror(self.store, mirror), 1)
+        # Idempotent: second rebuild appends nothing.
+        self.assertEqual(
+            rebuild_readings_from_mirror(self.store, mirror), 0)
+        self.assertEqual(quarantine_orphan_stamps(self.store), 0)
+        result = publish(self.data, self.out, generated_at=RESET)
+        self.assertTrue(result.published, result.violations)
+
+    def test_orphan_stamp_quarantined_not_dropped(self):
+        seed_window(self.store)
+        self.store.append_stamp(AttributionStamp(
+            ts=RESET + 100, pool="members", actor="bai1",
+            category="repo_read", count=3, event_id="orphan1"))
+        result = publish(self.data, self.out, generated_at=RESET)
+        self.assertFalse(result.published)
+        self.assertEqual(quarantine_orphan_stamps(self.store), 1)
+        quarantine = self.store.load_quarantine()
+        self.assertEqual(quarantine[0]["reason"],
+                         "orphan_stamp_rebuild")
+        self.assertEqual(quarantine[0]["count"], 3)
+        result = publish(self.data, self.out, generated_at=RESET)
+        self.assertTrue(result.published, result.violations)
+
+    def test_ingest_cursors_rebuilt_max_only(self):
+        state = rebuild_ingest_state(
+            member_stamps=[("bai1", 100), ("bai2", 5)],
+            clerk_doc={"gm": {"segments": {"1|clerk-pat|repo_read": 7}},
+                       "clerk_reading": {"at": 42}},
+            existing={"member_cum": {"bai1": 120},
+                      "future_key": {"keep": True}})
+        self.assertEqual(state["member_cum"],
+                         {"bai1": 120, "bai2": 5})
+        self.assertEqual(
+            state["clerk_segments"], {"1|clerk-pat|repo_read": 7})
+        self.assertEqual(state["clerk_reading_at"], 42)
+        self.assertEqual(state["future_key"], {"keep": True})
+
+
+class SymlinkAndInstall(unittest.TestCase):
+    """Review minors: symlink into volatile zone, install target
+    validation, no silent overwrite."""
+
+    def setUp(self):
+        # Home fixture must not sit under a volatile prefix
+        # (/tmp), or validation rightly refuses everything in it.
+        repo_root = os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__)))
+        self.tmp = tempfile.TemporaryDirectory(dir=repo_root)
+        self.home = os.path.join(self.tmp.name, "home")
+        os.makedirs(self.home)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_symlink_into_volatile_zone_refused(self):
+        link = os.path.join(self.home, "data")
+        os.symlink("/var/lib", link)
+        with self.assertRaises(ValueError):
+            validate_config({"data_dir": "~/data/gitmonitor"},
+                            home=self.home)
+
+    def test_install_write_target_and_overwrite(self):
+        from .deploy.install import main
+        target = os.path.join(self.home, ".config", "gitmonitor",
+                              "config.json")
+        self.assertEqual(
+            main(["--write", target], home=self.home), 0)
+        self.assertTrue(os.path.exists(target))
+        # Existing config: refused without --force, kept intact.
+        with open(target, encoding="utf-8") as f:
+            before = f.read()
+        self.assertEqual(
+            main(["--write", target], home=self.home), 1)
+        with open(target, encoding="utf-8") as f:
+            self.assertEqual(f.read(), before)
+        self.assertEqual(
+            main(["--write", target, "--force"], home=self.home), 0)
+        # Target itself in a volatile zone: refused.
+        self.assertEqual(
+            main(["--write", "/var/lib/gitmonitor/config.json"],
+                 home=self.home), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
