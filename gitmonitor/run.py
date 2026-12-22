@@ -35,7 +35,8 @@ from gitmonitor.rebuild import (                 # noqa: E402
     detect_state_loss, quarantine_orphan_stamps,
     rebuild_ingest_state, rebuild_readings_from_mirror)
 from gitmonitor.snapshot import (                # noqa: E402
-    ORG_REPOS, default_fetcher as snapshot_fetcher,
+    ORG_REPOS, board_items_from_tsvs,
+    default_fetcher as snapshot_fetcher,
     fetch_all_github_items)
 from reststamp import parse_gm_segments          # noqa: E402
 
@@ -113,6 +114,28 @@ def exit_code(out):
             and not out.get("failures"):
         return 0
     return 1
+
+
+def _board_items(cfg):
+    """Board rows from the clone's origin/board branch, normalized.
+
+    This is the wiring load_items_file's docstring promised at the
+    cutover step (5/5) and the rewrite shipped without: without it
+    the published snapshot carries zero board rows and the panel
+    cannot show any per-ticket work status.
+    """
+    clone = cfg["clone"]
+    _git(clone, "fetch", "--quiet", "origin", "board")
+    listing = _git(clone, "ls-tree", "--name-only", "origin/board",
+                   "board/")
+    tsvs = {}
+    for name in listing.stdout.splitlines():
+        if not name.endswith(".tsv"):
+            continue
+        text = _show(clone, f"origin/board:{name}")
+        if text:
+            tsvs[os.path.basename(name)[:-4]] = text
+    return board_items_from_tsvs(tsvs)
 
 
 def run_round(cfg, now=None):
@@ -241,6 +264,11 @@ def run_round(cfg, now=None):
     except Exception as e:
         errors.append(f"snapshot fetch: {type(e).__name__}: {e}")
         failures.append(f"snapshot fetch: {type(e).__name__}: {e}")
+    if items is not None:
+        try:
+            items = items + _board_items(cfg)
+        except Exception as e:
+            errors.append(f"board fetch: {type(e).__name__}: {e}")
     pub = publish(cfg["data_dir"], cfg["out_path"], generated_at=now,
                   cutover_epoch=cutover, snapshot_items=items)
     mirrored = False

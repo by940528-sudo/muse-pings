@@ -16,12 +16,14 @@ from .model import Reading
 from .snapshot import (
     ORG_AUTH_SPEC,
     ORG_REPOS,
+    board_items_from_tsvs,
     build_snapshot,
     fetch_all_github_items,
     fetch_github_items,
     github_issue_item,
     mentions_bai0,
     repo_ref,
+    repo_short_name,
 )
 
 NOW = 1_800_000_000
@@ -145,6 +147,7 @@ class FetchAndPublish(unittest.TestCase):
     def test_github_item_normalization(self):
         raw = {"number": 810, "title": "[重写] 请 @bai0 看",
                "body": "", "state": "open",
+               "created_at": "2026-12-20T01:02:03Z",
                "updated_at": "2026-12-21T15:39:29Z",
                "html_url": "https://example.invalid/810",
                "user": {"login": "by940528-sudo"}}
@@ -157,9 +160,27 @@ class FetchAndPublish(unittest.TestCase):
             github_issue_item("by940528-sudo/muse-ops", raw)["kind"],
             "pull")
 
+    def test_created_at_carried(self):
+        # The panel shows created + updated per row; created_at is
+        # parsed from the API object and carried through the
+        # snapshot untouched (never derived from updated_at).
+        raw = {"number": 857, "title": "t", "body": "",
+               "state": "open",
+               "created_at": "2026-12-19T03:04:05Z",
+               "updated_at": "2026-12-21T15:39:29Z",
+               "html_url": "", "user": {"login": "x"}}
+        it = github_issue_item("by940528-sudo/muse-ops", raw)
+        self.assertEqual(it["created_at"], 1797649445)
+        snap, violations = build_snapshot([it], NOW)
+        self.assertEqual(violations, [])
+        self.assertEqual(snap["items"][0]["created_at"], 1797649445)
+        self.assertEqual(snap["items"][0]["updated_at"],
+                         it["updated_at"])
+
     def test_fetch_paginates_and_fails_loud(self):
         page1 = [{"number": n, "title": "t", "body": "",
                   "state": "open",
+                  "created_at": "2026-12-19T00:00:00Z",
                   "updated_at": "2026-12-21T00:00:00Z",
                   "html_url": "", "user": {"login": "x"}}
                  for n in range(100)]
@@ -208,11 +229,28 @@ class OrgRepo(unittest.TestCase):
 
     def _raw(self, n, pull=False):
         raw = {"number": n, "title": "t", "body": "", "state": "open",
+               "created_at": "2026-12-19T00:00:00Z",
                "updated_at": "2026-12-21T00:00:00Z",
                "html_url": "", "user": {"login": "x"}}
         if pull:
             raw["pull_request"] = {"url": "x"}
         return raw
+
+    def test_repo_short_personal_repos(self):
+        # Personal-account repos collapse to the short panel name:
+        # muse-<x> -> <x>, other personal repos to their bare name;
+        # org repos outside the table keep the full owner/name.
+        self.assertEqual(
+            repo_short_name("by940528-sudo/muse-ops"), "ops")
+        self.assertEqual(
+            repo_short_name("by940528-sudo/muse-pings"), "pings")
+        self.assertEqual(
+            repo_short_name("by940528-sudo/some-tool"), "some-tool")
+        self.assertEqual(
+            repo_short_name("TSSL-ISI/other-repo"),
+            "TSSL-ISI/other-repo")
+        self.assertEqual(repo_ref("by940528-sudo/muse-ops", 801),
+                         "ops#801")
 
     def test_short_name_ref_distinct_from_personal_repo(self):
         self.assertEqual(
@@ -245,8 +283,7 @@ class OrgRepo(unittest.TestCase):
              ("org", "TSSL-ISI"),
              ("default", "by940528-sudo")])
         self.assertEqual([x["ref"] for x in items],
-                         ["by940528-sudo/muse-ops#1", "sw2.5.1#2",
-                          "by940528-sudo/muse-pings#1"])
+                         ["ops#1", "sw2.5.1#2", "pings#1"])
 
     def test_counts_by_repo_partition_the_one_list(self):
         org = ORG_REPOS[0]
@@ -315,6 +352,86 @@ class OrgRepo(unittest.TestCase):
                          [("surrogate:custom.github", "by940528-sudo")])
         self.assertEqual(fetch_all_github_items(
             [], org_repos=(), fetcher_factory=factory), [])
+
+
+TSV_HEADER = ("id\towner\tstate\tblocked_by\tlease_until\tgen\tref\t"
+              "title\tupdated\tkind\tsrc\tdue\tholder\tmeta\tbranch\t"
+              "next\two")
+
+
+def tsv(row_id, owner, state, ref, blocked_by="", updated=NOW - 300,
+        created=NOW - 9000, title="row title"):
+    row = [str(row_id), owner, state, blocked_by, "", "1", ref, title,
+           str(updated), "work", "", "", "",
+           f"created_at={created}", "", "", ""]
+    return TSV_HEADER + "\n" + "\t".join(row) + "\n"
+
+
+class BoardWiring(unittest.TestCase):
+    def test_tsv_normalization_and_archived_blocker_dropped(self):
+        items = board_items_from_tsvs({
+            "101": tsv(101, "bai5", "doing", "ops#801",
+                       blocked_by="102 999"),
+            "102": tsv(102, "pool", "ready", "ops#802"),
+        })
+        by_id = {x["id"]: x for x in items}
+        row = by_id["board:101"]
+        self.assertEqual(row["state"], "open")
+        self.assertEqual(row["board_state"], "doing")
+        self.assertEqual(row["repo"], "by940528-sudo/muse-ops")
+        self.assertEqual(row["number"], 801)
+        self.assertEqual(row["created_at"], NOW - 9000)
+        # 999 is not in the loaded set (archived): dropped, not fatal.
+        self.assertEqual(row["blocked_by"], ["board:102"])
+
+    def _status(self, items, ref="ops#1"):
+        snap, violations = build_snapshot(items, NOW)
+        self.assertEqual(violations, [])
+        got = {x["ref"]: x for x in snap["items"]}
+        return got[ref]["work_status"], got[ref]["work_owners"]
+
+    def _issue(self, number=1):
+        return item(f"by940528-sudo/muse-ops#{number}",
+                    number=number)
+
+    def _board(self, row_id, state, owner="pool", ref="ops#1",
+               blocked_by=None):
+        return item(f"board:{row_id}", kind="board", repo="",
+                    number=None, ref=ref, owner=owner,
+                    state="closed" if state in ("done", "cancelled")
+                    else "open",
+                    board_state=state, blocked_by=blocked_by or [])
+
+    def test_doing_names_the_worker(self):
+        ws, wo = self._status([self._issue(),
+                               self._board(1, "doing", owner="bai5")])
+        self.assertEqual((ws, wo), ("doing", ["bai5"]))
+
+    def test_ready_blocked_awaiting_close_no_row(self):
+        self.assertEqual(self._status([self._issue(),
+                                       self._board(1, "ready")])[0],
+                         "ready")
+        self.assertEqual(self._status(
+            [self._issue(), self._board(1, "doing", owner="bai5"),
+             self._board(2, "ready")])[0], "doing")
+        self.assertEqual(self._status([self._issue(),
+                                       self._board(1, "done")])[0],
+                         "awaiting_close")
+        self.assertEqual(self._status([self._issue()])[0], "no_row")
+        # Cancelled rows are not substantive: they establish nothing.
+        self.assertEqual(self._status([self._issue(),
+                                       self._board(1, "cancelled")])[0],
+                         "no_row")
+
+    def test_blocked_row_with_open_blocker(self):
+        ws, _ = self._status([
+            self._issue(),
+            self._board(1, "blocked", blocked_by=["board:2"]),
+            item("board:2", kind="board", repo="", number=None,
+                 ref="ops#9", owner="bai5", board_state="doing"),
+        ])
+        self.assertEqual(ws, "blocked")
+
 
 
 if __name__ == "__main__":

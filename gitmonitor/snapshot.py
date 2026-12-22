@@ -77,7 +77,16 @@ ORG_AUTH_SPEC = "surrogate:custom.github-tssl"
 
 
 def repo_short_name(repo):
-    return REPO_SHORT_NAMES.get(repo, repo)
+    if repo in REPO_SHORT_NAMES:
+        return REPO_SHORT_NAMES[repo]
+    # Personal-account repos show bare and short on the panel (the
+    # pre-rewrite panel's convention): muse-<x> collapses to <x>,
+    # any other personal repo to its bare name. Org repos not in
+    # the table keep their full owner/name.
+    owner, _, name = repo.partition("/")
+    if owner == "by940528-sudo" and name:
+        return name[5:] if name.startswith("muse-") else name
+    return repo
 
 
 def repo_ref(repo, number):
@@ -136,6 +145,101 @@ def _validate(items):
     return violations
 
 
+def _work_status(rows):
+    """Panel work status for one issue/PR from its board rows.
+
+    Cancelled rows are not substantive (clerk rule) and never count.
+    Priority: doing > blocked > ready > awaiting_close > no_row --
+    the most advanced live signal wins so one glance answers "who is
+    on this and what is it waiting for".
+    """
+    live = [r for r in rows if r.get("board_state") != "cancelled"]
+    doing = sorted({r.get("owner") for r in live
+                    if r.get("board_state") == "doing" and r.get("owner")})
+    if doing:
+        return "doing", doing
+    blocked = [r for r in live
+               if r.get("board_state") == "blocked"
+               or (r.get("state") == "open" and r.get("blocked_by"))]
+    if blocked:
+        owners = sorted({r.get("owner") for r in blocked
+                         if r.get("owner") and r.get("owner") != "pool"})
+        return "blocked", owners
+    if any(r.get("board_state") == "ready" for r in live):
+        return "ready", []
+    if live and all(r.get("board_state") == "done" for r in live):
+        return "awaiting_close", []
+    return "no_row", []
+
+
+_SHORT_REPO_TO_FULL = {v: k for k, v in REPO_SHORT_NAMES.items()}
+for _s in ("ops", "pings", "trpg", "btc", "exp", "math"):
+    _SHORT_REPO_TO_FULL[_s] = f"by940528-sudo/muse-{_s}"
+_REF_RE = re.compile(r"^(.+)#(\d+)$")
+
+
+def board_item_from_tsv(row_id, text, known_ids):
+    """Normalize one board/<id>.tsv (header + one row) to an item.
+
+    blocked_by entries pointing at rows absent from the loaded set
+    (already archived by the clerk) are dropped at this boundary:
+    the panel must not die because the clerk archived a blocker.
+    """
+    lines = [l for l in (text or "").splitlines() if l.strip()]
+    if len(lines) < 2:
+        return None
+    header = lines[0].split("\t")
+    row = dict(zip(header, lines[1].split("\t")))
+    state = (row.get("state") or "").strip()
+    ref = (row.get("ref") or "").strip()
+    created = None
+    m = re.search(r"created_at=(\d+)", row.get("meta") or "")
+    if m:
+        created = int(m.group(1))
+    try:
+        updated = int(row.get("updated") or 0)
+    except ValueError:
+        updated = 0
+    if not updated:
+        updated = created or 0
+    blocked = []
+    for tok in re.split(r"[,\s]+", (row.get("blocked_by") or "").strip()):
+        if tok and f"board:{tok}" in known_ids:
+            blocked.append(f"board:{tok}")
+    repo, number = "", None
+    rm = _REF_RE.match(ref)
+    if rm and rm.group(1) in _SHORT_REPO_TO_FULL:
+        repo = _SHORT_REPO_TO_FULL[rm.group(1)]
+        number = int(rm.group(2))
+    return {
+        "id": f"board:{row_id}",
+        "ref": ref or f"board:{row_id}",
+        "kind": "board",
+        "repo": repo,
+        "number": number,
+        "title": row.get("title") or "",
+        "state": "closed" if state in ("done", "cancelled") else "open",
+        "board_state": state,
+        "created_at": created if created is not None else updated,
+        "updated_at": updated,
+        "blocked_by": blocked,
+        "owner": (row.get("owner") or "").strip(),
+        "mentions_bai0": mentions_bai0(row.get("title")),
+        "url": "",
+    }
+
+
+def board_items_from_tsvs(tsvs):
+    """{row_id: tsv_text} -> normalized board items."""
+    known = {f"board:{rid}" for rid in tsvs}
+    out = []
+    for rid, text in tsvs.items():
+        it = board_item_from_tsv(rid, text, known)
+        if it:
+            out.append(it)
+    return out
+
+
 def build_snapshot(items, generated_at,
                    stale_seconds=DEFAULT_STALE_SECONDS):
     """(snapshot, violations); snapshot is None when violations exist.
@@ -149,6 +253,10 @@ def build_snapshot(items, generated_at,
     if violations:
         return None, violations
     by_id = {it["id"]: it for it in items}
+    rows_by_ref = {}
+    for b in items:
+        if b.get("kind") == "board" and b.get("ref"):
+            rows_by_ref.setdefault(b["ref"], []).append(b)
     out = []
     for it in items:
         if it["state"] != "open":
@@ -160,11 +268,16 @@ def build_snapshot(items, generated_at,
         stale = (
             it["kind"] == "issue" and not open_blockers
             and generated_at - it["updated_at"] > stale_seconds)
+        item_ref = (repo_ref(it["repo"], it["number"])
+                    if it.get("repo") and isinstance(
+                        it.get("number"), int) else it["id"])
+        work_status, work_owners = "", []
+        if it["kind"] in ("issue", "pull"):
+            work_status, work_owners = _work_status(
+                rows_by_ref.get(item_ref, []))
         out.append({
             "id": it["id"],
-            "ref": (repo_ref(it["repo"], it["number"])
-                    if it.get("repo") and isinstance(
-                        it.get("number"), int) else it["id"]),
+            "ref": it.get("ref") or item_ref,
             "kind": it["kind"],
             "repo": it.get("repo") or "",
             "repo_short": repo_short_name(it.get("repo") or ""),
@@ -172,12 +285,16 @@ def build_snapshot(items, generated_at,
             "title": it.get("title") or "",
             "state": "open",
             "owner": it.get("owner") or "",
+            "created_at": it.get("created_at"),
             "updated_at": it["updated_at"],
             "url": it.get("url") or "",
             "blocked_by": open_blockers,
             "blocked": bool(open_blockers),
             "stale": stale,
             "mentions_bai0": named_bai0,
+            "board_state": it.get("board_state") or "",
+            "work_status": work_status,
+            "work_owners": work_owners,
         })
     out.sort(key=lambda x: (x["kind"], x["repo"],
                             x["number"] if isinstance(
@@ -233,6 +350,7 @@ def github_issue_item(repo, raw):
         "number": number,
         "title": raw.get("title") or "",
         "state": raw.get("state") or "open",
+        "created_at": _parse_iso_epoch(raw["created_at"]),
         "updated_at": _parse_iso_epoch(raw["updated_at"]),
         "blocked_by": [],
         "owner": (raw.get("user") or {}).get("login") or "",
