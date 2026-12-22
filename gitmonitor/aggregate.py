@@ -58,7 +58,7 @@ from .model import (
 SCHEMA_VERSION = 1
 
 
-def build_windows(readings, stamps, cutover_epoch=0):
+def build_windows(readings, stamps, cutover_epoch=0, now=None):
     """Group raw readings/stamps into aggregated windows per pool.
 
     Returns (windows_by_pool, violations). Readings and stamps before
@@ -66,6 +66,15 @@ def build_windows(readings, stamps, cutover_epoch=0):
     not migrated). Unknown pools and stamps outside every known window
     of their pool come back as violations for the gate to refuse on,
     rather than being dropped or guessed into a pool/window.
+    A stamp_outside_window whose window has already closed grades
+    warning, not error (by940528-sudo/muse-ops#908): no reading
+    sampled live can still create that past window, so the orphan
+    is permanent history -- re-failing every round's exit code on
+    it forever would drown real failures exactly like the
+    by-design quarantine of ops#866, while the payload warnings
+    marker keeps it disclosed. A stamp whose window may still be
+    created by a coming reading stays error. now=None (pure
+    callers with no round clock) keeps every orphan error.
     """
     violations: list[Violation] = []
     by_key: dict[tuple[str, int], Window] = {}
@@ -120,11 +129,22 @@ def build_windows(readings, stamps, cutover_epoch=0):
                     target = w
                     break
         if target is None:
+            # The last window that could contain this stamp ends
+            # at its segment reset, or within one window after
+            # its ts. Once that end (plus tolerance) is past, no
+            # live-sampled reading can create the window: the
+            # orphan is historical and permanent (ops#908).
+            window_end = seg_reset or s.ts + WINDOW_SECONDS
+            historical = now is not None and \
+                window_end + DEFAULT_WINDOW_TOLERANCE <= now
             violations.append(Violation(
                 "stamp_outside_window", s.pool, None,
                 f"stamp at {s.ts} (actor={s.actor} "
                 f"category={s.category}) outside every known "
-                f"{s.pool} window"))
+                f"{s.pool} window"
+                + (" (historical orphan, window closed)"
+                   if historical else ""),
+                severity="warning" if historical else "error"))
             continue
         target.stamps.append(s)
     windows_by_pool: dict[str, list[Window]] = {p: [] for p in POOLS}
@@ -365,7 +385,7 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
     store = Store(data_dir)
     windows_by_pool, build_violations = build_windows(
         store.load_readings(), store.load_stamps(),
-        cutover_epoch=cutover_epoch)
+        cutover_epoch=cutover_epoch, now=generated_at)
     violations = gate(windows_by_pool, build_violations,
                       window_tolerance=window_tolerance)
     # Bad-window deletion (user ruling 2026-12-22, ops#872): the

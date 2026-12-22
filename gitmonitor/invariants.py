@@ -30,7 +30,9 @@ class Violation:
     # does not (ops#872 grading). Neither blocks the panel payload
     # itself (user ruling 2026-12-22). Every code is error-severity
     # except a graded attribution over-total (and its same-source
-    # unattributed_negative) within the known gap.
+    # unattributed_negative) within the known gap, and a
+    # stamp_outside_window whose window has closed for good
+    # (ops#908: permanent history must not fail every round).
     severity: str = "error"
 
     @property

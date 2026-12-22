@@ -46,18 +46,86 @@ def _git(clone, *args):
                           capture_output=True, text=True)
 
 
+# Machine-written data documents the clerk commits to main every
+# 1-5 minutes (metrics/rest-clerk.json, metrics/last-full-scan.json).
+# They are inputs the round reads via origin/main, never code the
+# host executes, so a host clone lagging origin/main by only these
+# paths is not running stale code (by940528-sudo/muse-ops#908).
+# Everything outside this prefix counts as code -- collector,
+# rules, panel, deploy units, config-shaped data alike -- so a new
+# path class fails closed (stale) instead of silently widening the
+# exemption. A new machine-written data file belongs under
+# metrics/ for the same reason.
+DATA_ONLY_PREFIXES = ("metrics/",)
+
+
+def _code_paths(paths):
+    return [p for p in paths
+            if not p.startswith(DATA_ONLY_PREFIXES)]
+
+
 def _collector_code(clone):
     """Code identity of this round: the clone HEAD actually
-    executing, beside the origin/main the round fetched. The
-    service runs from the clone working tree, so a clone nobody
-    updates runs stale code while every payload still looks
-    fresh; stamping both shas makes that state mechanically
-    visible to the guard and to acceptance read-backs."""
+    executing, beside the origin/main the round fetched, plus
+    whether the two differ on any code path (code_stale).
+
+    The service runs from the clone working tree, so a clone
+    nobody updates runs stale code while every payload still
+    looks fresh; stamping both shas makes that state
+    mechanically visible to the guard and to acceptance
+    read-backs. Comparing the shas alone false-alarms forever:
+    the clerk commits data documents to main every 1-5 minutes
+    and the host clone has no auto-pull, so HEAD lags
+    origin/main in steady state even when the executing code is
+    current (ops#908; manual ff-only pulls recurred twice in a
+    day). Auto-pulling instead would mutate the shared host
+    clone under a running round, deploy unreviewed-by-host code
+    the moment it merges, and still race the next clerk commit.
+    So staleness is judged on the code-path diff HEAD..origin/
+    main, plus tracked working-tree edits (the working tree is
+    what executes; a dirty code file is code origin/main does
+    not have). code_stale is None when the diff cannot be
+    computed, and the guard then falls back to the legacy sha
+    comparison rather than reading unknown as fresh."""
     def rev(ref):
         r = _git(clone, "rev-parse", ref)
         sha = r.stdout.strip()
         return sha if r.returncode == 0 and sha else None
-    return {"head": rev("HEAD"), "origin_main": rev("origin/main")}
+    head, origin = rev("HEAD"), rev("origin/main")
+    out = {"head": head, "origin_main": origin,
+           "code_stale": None, "code_changed_paths": [],
+           "code_changed_count": 0, "dirty_code_paths": []}
+    if not head or not origin:
+        return out
+    # --no-renames: a rename out of a code path must list the
+    # code path as deleted, not only its data-path destination.
+    diff = _git(clone, "diff", "--name-only", "-z", "--no-renames",
+                head, origin, "--", ".")
+    status = _git(clone, "status", "--porcelain", "-z",
+                  "--untracked-files=no")
+    if diff.returncode != 0 or status.returncode != 0:
+        return out
+    changed = _code_paths(
+        [p for p in diff.stdout.split("\0") if p])
+    dirty = []
+    fields = [f for f in status.stdout.split("\0") if f]
+    i = 0
+    while i < len(fields):
+        entry = fields[i]
+        i += 1
+        # Porcelain v1 -z: "XY path"; a rename/copy adds a second
+        # NUL field holding the source path.
+        if len(entry) > 3:
+            dirty.append(entry[3:])
+        if entry[:2].strip()[:1] in ("R", "C") and i < len(fields):
+            dirty.append(fields[i])
+            i += 1
+    dirty = _code_paths(dirty)
+    out["code_stale"] = bool(changed or dirty)
+    out["code_changed_count"] = len(changed)
+    out["code_changed_paths"] = changed[:20]
+    out["dirty_code_paths"] = dirty[:20]
+    return out
 
 
 def _show(clone, ref_path):
@@ -316,13 +384,21 @@ def run_round(cfg, now=None):
             errors.append(f"board fetch: {type(e).__name__}: {e}")
             failures.append(f"board fetch: {type(e).__name__}: {e}")
     collector_code = _collector_code(clone)
-    if collector_code["head"] and collector_code["origin_main"] \
-            and collector_code["head"] != collector_code["origin_main"]:
+    if collector_code["code_stale"] or (
+            collector_code["code_stale"] is None
+            and collector_code["head"]
+            and collector_code["origin_main"]
+            and collector_code["head"]
+            != collector_code["origin_main"]):
+        sample = (collector_code["code_changed_paths"]
+                  + collector_code["dirty_code_paths"])[:5]
         errors.append(
             "collector code stale: head "
-            f"{collector_code['head'][:12]} != origin/main "
-            f"{collector_code['origin_main'][:12]}; update the "
-            "host clone and restart the timer")
+            f"{collector_code['head'][:12]} vs origin/main "
+            f"{collector_code['origin_main'][:12]} differ on "
+            f"{collector_code['code_changed_count']} code "
+            f"path(s) {sample}; update the host clone and "
+            "restart the timer")
     pub = publish(cfg["data_dir"], cfg["out_path"], generated_at=now,
                   cutover_epoch=cutover, snapshot_items=items,
                   collector_code=collector_code)

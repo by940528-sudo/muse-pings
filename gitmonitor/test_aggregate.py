@@ -125,6 +125,27 @@ class Aggregation(unittest.TestCase):
                          ["stamp_outside_window"])
         self.assertTrue(gate(windows, violations))
 
+    def test_historical_orphan_stamp_grades_warning(self):
+        # ops#908: an orphan whose window closed long ago can
+        # never join a live-sampled window; it stays disclosed
+        # as a warning instead of failing every round forever.
+        # The same orphan while its window may still appear, and
+        # with no round clock, stays error.
+        orphan = stamp(100, reset_at=RESET)  # next window, absent
+        _, v = build_windows(good_readings(),
+                             good_stamps() + [orphan],
+                             now=RESET + 7200)
+        self.assertEqual([(x.code, x.severity) for x in v],
+                         [("stamp_outside_window", "warning")])
+        _, v = build_windows(good_readings(),
+                             good_stamps() + [orphan],
+                             now=RESET + 200)
+        self.assertEqual([(x.code, x.severity) for x in v],
+                         [("stamp_outside_window", "error")])
+        _, v = build_windows(good_readings(),
+                             good_stamps() + [orphan])
+        self.assertEqual([x.severity for x in v], ["error"])
+
     def test_unknown_pool_refused(self):
         windows, violations = build_windows(
             [reading(-60, 5, pool="mystery")], [])

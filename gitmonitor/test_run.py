@@ -10,6 +10,7 @@ through snapshot.fetch_all_github_items with ORG_REPOS by default.
 """
 import json
 import os
+import subprocess
 import tempfile
 import types
 import unittest
@@ -328,6 +329,99 @@ class ExitCodeSeparation(unittest.TestCase):
                 self.assertEqual(
                     run.main(["--config", cfg_path]), 1)
 
+
+
+class CollectorCodeStaleness(unittest.TestCase):
+    """ops#908: clerk data commits to main must not fault
+    collector_code_stale; a real code change (or dirty tracked
+    code in the executing working tree) still must. Real git
+    repo: the diff/status parsing is the mechanism under test."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = self.tmp.name
+        self._git("init", "-q")
+        self._git("config", "user.email", "t@example.invalid")
+        self._git("config", "user.name", "t")
+        os.makedirs(os.path.join(self.repo, "gitmonitor"))
+        os.makedirs(os.path.join(self.repo, "metrics"))
+        self._write("gitmonitor/run.py", "v1\n")
+        self._write("metrics/rest-clerk.json", "{}\n")
+        self._write("metrics/last-full-scan.json", "{}\n")
+        self._commit("base")
+        self.base = self._rev("HEAD")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _git(self, *args):
+        subprocess.run(["git", "-C", self.repo, *args],
+                       check=True, capture_output=True, text=True)
+
+    def _write(self, rel, text):
+        with open(os.path.join(self.repo, rel), "w",
+                  encoding="utf-8") as f:
+            f.write(text)
+
+    def _commit(self, msg):
+        self._git("add", "-A")
+        self._git("commit", "-q", "-m", msg)
+
+    def _rev(self, ref):
+        return subprocess.run(
+            ["git", "-C", self.repo, "rev-parse", ref],
+            check=True, capture_output=True,
+            text=True).stdout.strip()
+
+    def _advance_origin(self, rel, text, msg):
+        # Commit on top of origin/main, move origin/main there,
+        # then return the working tree to the base HEAD: the
+        # host clone that nobody pulls.
+        origin = self._rev("refs/remotes/origin/main") \
+            if os.path.exists(os.path.join(
+                self.repo, ".git/refs/remotes/origin/main")) \
+            else self.base
+        self._git("checkout", "-q", origin)
+        self._write(rel, text)
+        self._commit(msg)
+        self._git("update-ref", "refs/remotes/origin/main",
+                  self._rev("HEAD"))
+        self._git("checkout", "-q", self.base)
+
+    def test_clerk_data_commits_never_stale(self):
+        # Several clerk rounds in a row: HEAD lags origin/main
+        # further each time, code identity never changes.
+        for i in range(3):
+            self._advance_origin(
+                "metrics/rest-clerk.json", f'{{"n": {i}}}\n',
+                f"[clerk] gm segments {i}")
+            code = run._collector_code(self.repo)
+            self.assertNotEqual(code["head"],
+                                code["origin_main"])
+            self.assertFalse(code["code_stale"], code)
+            self.assertEqual(code["code_changed_paths"], [])
+
+    def test_code_change_still_stale(self):
+        self._advance_origin("metrics/rest-clerk.json",
+                             '{"n": 1}\n', "[clerk] gm")
+        self._advance_origin("gitmonitor/run.py", "v2\n",
+                             "code fix")
+        code = run._collector_code(self.repo)
+        self.assertTrue(code["code_stale"], code)
+        self.assertEqual(code["code_changed_paths"],
+                         ["gitmonitor/run.py"])
+
+    def test_dirty_tracked_code_stale_data_dirty_not(self):
+        self._advance_origin("metrics/rest-clerk.json",
+                             '{"n": 1}\n', "[clerk] gm")
+        self._write("metrics/rest-clerk.json", '{"local": 1}\n')
+        self.assertFalse(
+            run._collector_code(self.repo)["code_stale"])
+        self._write("gitmonitor/run.py", "local edit\n")
+        code = run._collector_code(self.repo)
+        self.assertTrue(code["code_stale"], code)
+        self.assertEqual(code["dirty_code_paths"],
+                         ["gitmonitor/run.py"])
 
 if __name__ == "__main__":
     unittest.main()

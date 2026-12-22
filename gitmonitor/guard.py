@@ -151,8 +151,20 @@ def check_payload(payload_path, now,
         if isinstance(payload, dict) else None
     if not isinstance(code, dict) or not code.get("head"):
         faults.append("collector_code_unknown")
-    elif code.get("origin_main") \
+    elif code.get("code_stale") is True:
+        # Code-path divergence (ops#908): merged code the host
+        # clone does not run, or dirty tracked code it runs
+        # instead. Faults even when the shas match (dirty tree).
+        faults.append("collector_code_stale")
+    elif code.get("code_stale") is not False \
+            and code.get("origin_main") \
             and code["head"] != code["origin_main"]:
+        # Legacy payload (pre-ops#908 collector, or a round whose
+        # code diff could not be computed): no code_stale verdict
+        # to trust, so keep the sha comparison -- unknown must
+        # not read as fresh. A payload with code_stale=False is
+        # current code lagging origin/main only by clerk data
+        # commits, which is steady state, not a fault.
         faults.append("collector_code_stale")
     return {"faults": faults, "age_min": age / 60.0,
             "generated_at": generated_at}

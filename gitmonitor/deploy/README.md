@@ -37,13 +37,19 @@ and collection wedged with no recovery path.)
 4. Updating the host code is part of deploying a merge: pull
    the host clone to origin/main and restart the timers, then
    read back the next timer-triggered payload's
-   `collector_code.head` equals `collector_code.origin_main`.
-   The service executes the clone working tree, so a merge that
-   nobody pulls never reaches production while payloads keep
-   looking fresh; the guard faults `collector_code_stale` /
-   `collector_code_unknown` for exactly that state. Acceptance
-   of a collector fix is that read-back plus the fix's own
-   payload evidence, never the merge alone.
+   `collector_code.code_stale` is `false`. `head` may lag
+   `origin_main` in steady state: the clerk commits data
+   documents under `metrics/` to main every 1-5 minutes and the
+   clone does not auto-pull, so sha equality is not the
+   criterion (ops#908). Staleness is judged on the code-path
+   diff (everything outside `metrics/`) plus dirty tracked
+   code in the working tree. The service executes the clone
+   working tree, so a merge that nobody pulls never reaches
+   production while payloads keep looking fresh; the guard
+   faults `collector_code_stale` / `collector_code_unknown`
+   for exactly that state. Acceptance of a collector fix is
+   that read-back plus the fix's own payload evidence, never
+   the merge alone.
 5. Install gitmonitor.service/.timer and
    gitmonitor-guard.service/.timer (user units; %h paths).
    Enable both timers; verify two consecutive 5-minute publishes,
@@ -123,7 +129,10 @@ happens and ingest fully re-expands to rebuild attribution.
 The round result's `rebuild.cursors_preseeded` says which path
 ran.
 stamp_outside_window is a rebuild trigger, never a permanent
-block. The round result carries a `rebuild` field and an error
+block. An orphan stamp whose window has closed for good also
+grades warning in the payload instead of failing every round's
+exit code forever (ops#908); a stamp whose window may still be
+created by a coming reading stays error. The round result carries a `rebuild` field and an error
 line naming the loss reasons and counts.
 
 ## Acceptance (ops#864 item 6, bai0 host)
