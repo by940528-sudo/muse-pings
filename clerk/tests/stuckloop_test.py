@@ -91,6 +91,32 @@ class DetectLoopTest(unittest.TestCase):
         self.assertIn("不再堆指名行", stuckloop.add_loop_guard(
             rows, "bai11", "ops#674", "work"))
 
+    def test_closure_row_must_supersede_open_same_ref_owner(self):
+        # 板行 7896 实证回放：7775（bai0，ready）未结时落
+        # 7799 型 [收口] 行（同 ref+owner）须硬拒并指路
+        # --supersedes；带 supersedes/idem、普通行、旧行
+        # 已 done 时放行。
+        rows = [mkrow(id=7775, owner="bai0", ref="ops#873",
+                      kind="work", title="[转交] 池行办结后核收")]
+        msg = stuckloop.add_loop_guard(
+            rows, "bai0", "ops#873", "work",
+            title="[收口] 请开单人核对收口")
+        self.assertIn("收口取代门", msg)
+        self.assertIn("--supersedes 7775", msg)
+        self.assertIsNone(stuckloop.add_loop_guard(
+            rows, "bai0", "ops#873", "work", supersedes=(7775,),
+            title="[收口] 请开单人核对收口"))
+        self.assertIsNone(stuckloop.add_loop_guard(
+            rows, "bai0", "ops#873", "work", idem_explicit=True,
+            title="[收口] 另一子项收口"))
+        self.assertIsNone(stuckloop.add_loop_guard(
+            rows, "bai0", "ops#873", "work",
+            title="[处置] 普通指名行"))
+        rows[0]["state"] = "done"
+        self.assertIsNone(stuckloop.add_loop_guard(
+            rows, "bai0", "ops#873", "work",
+            title="[收口] 请开单人核对收口"))
+
 
 class WaiveGateTest(unittest.TestCase):
     def test_gate_conditions(self):

@@ -124,16 +124,47 @@ def detect_loop(rows, ref, owner, now):
             "row_ids": [r["id"] for r in same]}
 
 
+CLOSURE_TITLE_PREFIXES = ("[收口]", "[转交]")
+
+
 def add_loop_guard(rows, owner, ref, kind, idem_explicit=False,
-                   supersedes=()):
+                   supersedes=(), title=""):
     """生成检查/指名行前的卡点去重门（循环检测）：同 ref 未结检查行已达 CHECK_OPEN_LIMIT，再落
     kind=check 行即拒绝（状态未变不派生新行，催原行或走
     脱离动作）；同 ref+owner 未结行已达 OWNER_OPEN_LIMIT，
     再落指名行即拒绝（防一人名下同卡点堆行，复盘实证 10 行）。显式 --idem 明示不同卡点、或 --supersedes 取代
     旧行者放行。返回拒绝文案或 None。"""
-    if idem_explicit or supersedes or not teamlib.normalize_ref(ref or ""):
+    # 收口/转交行另加一门（归因 missing_transition）：收口
+    # 义务被新行承接时旧行必须同动作终结，否则新行 done
+    # 后旧行留在 ready 无前置久未动。此前同 ref+owner 未结
+    # 行只在落行后打印 notice，不要求裁决。故新行标题为
+    # [收口]/[转交] 型且同 ref+owner 已有未结行（未被本行
+    # supersedes 覆盖）时落行前硬拒：--supersedes 终结旧
+    # 行，或显式 --idem 明示确属不同事项，或先关旧行。
+    # 普通行行为不变。
+    if not teamlib.normalize_ref(ref or ""):
         return None
     nref = teamlib.normalize_ref(ref)
+    if (not idem_explicit and owner and owner != "pool"
+            and kind not in ("check", "decide", "review")
+            and (title or "").strip().startswith(
+                CLOSURE_TITLE_PREFIXES)):
+        live = [r for r in rows or ()
+                if r.get("state") != "done"
+                and r.get("owner") == owner
+                and r.get("id") not in set(supersedes or ())
+                and teamlib.superseded_by_id(r) is None
+                and teamlib.normalize_ref(r.get("ref") or "") == nref]
+        if live:
+            ids = "、".join(f"#{r['id']}" for r in live)
+            return (f"收口取代门（板行 7896）：{owner} 名下 ref "
+                    f"{nref} 已有未结行 {ids}，新收口/转交行承接"
+                    "义务须同动作终结旧行——带 --supersedes "
+                    f"{','.join(str(r['id']) for r in live)} 落行，"
+                    "或显式 --idem 明示确属不同事项，或先关旧行；"
+                    "只落新行会留旧行 ready 久未动")
+    if idem_explicit or supersedes:
+        return None
     if kind == "check":
         live = [r for r in rows or ()
                 if r.get("state") != "done"

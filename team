@@ -2003,7 +2003,7 @@ def _add_dup_guard(rows, owner, title, ref, kind, idem, idem_key,
                 f"（owner {same[0]['owner']}、ref {same[0]['ref']}），"
                 "不新建——先催原行；确属新事项请改标题/--idem 区分，"
                 "或 --supersedes 取代原行")
-    _loop_msg = stuckloop.add_loop_guard(rows, owner, ref, kind, idem_explicit=bool(idem), supersedes=supersedes)
+    _loop_msg = stuckloop.add_loop_guard(rows, owner, ref, kind, idem_explicit=bool(idem), supersedes=supersedes, title=title)
     if _loop_msg:
         raise BusinessError("add refused: " + _loop_msg + "，未落行")
     # 一审行同 ref 去重（板行 2299）：手工带依赖门审查行与文员
