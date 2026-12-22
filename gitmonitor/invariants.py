@@ -1,10 +1,12 @@
 """Invariant checks and curve segmentation (by940528-sudo/muse-ops#810 req 6).
 
-These pure functions are both the program-side test target and the publish
-gate: the publisher calls check_windows() on the candidate payload and
-refuses to publish when any error-severity violation is returned.
-Warning-severity violations (ops#872 grading, below) do not block
-publishing; they travel in the payload as the panel error-state marker.
+These pure functions are both the program-side test target and the
+publish gate: the publisher calls check_windows() on the candidate
+payload and grades every violation. Grading never refuses the panel
+payload (ops#872 user ruling 2026-12-22: the gate guards team/agent
+consumers, not the owner's view); error severity fails the round's
+exit code, and all violations travel in the payload as the panel
+error-state marker.
 """
 from __future__ import annotations
 
@@ -25,14 +27,16 @@ class Violation:
     pool: str
     reset_at: int | None
     detail: str
-    # "error" blocks publishing; "warning" is recorded and shown on
-    # the panel but does not block (ops#872 grading). Every code is
-    # error-severity except a graded attribution over-total (and its
-    # same-source unattributed_negative) within the known gap.
+    # "error" fails the round for team/agent consumers; "warning"
+    # does not (ops#872 grading). Neither blocks the panel payload
+    # itself (user ruling 2026-12-22). Every code is error-severity
+    # except a graded attribution over-total (and its same-source
+    # unattributed_negative) within the known gap.
     severity: str = "error"
 
     @property
     def blocking(self) -> bool:
+        # Round-failing (consumer-facing), not publish-blocking.
         return self.severity != "warning"
 
 

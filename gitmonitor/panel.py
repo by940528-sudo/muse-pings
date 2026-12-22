@@ -161,10 +161,12 @@ def check_alignment(payload):
                 problems.append(f"{tag} attributed+unattributed != total")
             if v["counts"]["unattributed"] < 0 and not any(
                     w.get("pool") == pool
-                    and w.get("severity") == "warning"
+                    and w.get("code") in ("attribution_over_total",
+                                          "unattributed_negative")
                     for w in payload.get("warnings") or []):
-                # Negative residual is publishable only as a graded
-                # warning with its marker in the payload (ops#872).
+                # Negative residual is publishable only with its
+                # gate marker in the payload (ops#872); an unmarked
+                # negative is a silent inconsistency.
                 problems.append(f"{tag} unattributed negative")
             for line in v["curve"]:
                 points = [p for seg in line["segments"] for p in seg]

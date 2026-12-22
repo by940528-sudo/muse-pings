@@ -185,57 +185,78 @@ class PublishGate(unittest.TestCase):
         self.assertEqual(os.listdir(os.path.dirname(self.out)),
                          ["payload.json"])
 
-    def test_violation_keeps_previous_payload_byte_identical(self):
+    def test_violation_round_still_publishes_with_marker(self):
+        # Panel payload always publishes (ops#872 user ruling
+        # 2026-12-22): an error-grade round replaces the live
+        # payload and carries the violation in "warnings"; the
+        # error surfaces via the round outcome, not a freeze.
         seed_store(self.data_dir, good_readings(), good_stamps())
         self.assertTrue(publish(self.data_dir, self.out,
                                 generated_at=RESET + 100).published)
         with open(self.out, "rb") as f:
             before = f.read()
-        # 892s fake window: structural bad grid, must not publish.
+        # 892s fake window: structural bad grid, error grade.
         store = Store(self.data_dir)
         for r in good_readings(reset_at=RESET + 892):
             store.append_reading(r)
         result = publish(self.data_dir, self.out,
                          generated_at=RESET + 200)
-        self.assertFalse(result.published)
+        self.assertTrue(result.published)
+        self.assertTrue(any(v.blocking for v in result.violations))
         self.assertIn("window_length",
                       [v.code for v in result.violations])
         with open(self.out, "rb") as f:
-            self.assertEqual(f.read(), before)
+            after = f.read()
+        self.assertNotEqual(after, before)
+        payload = json.loads(after)
+        self.assertEqual(payload["generated_at"], RESET + 200)
+        self.assertIn("window_length",
+                      [w["code"] for w in payload["warnings"]])
 
-    def test_unknown_category_never_publishes(self):
+    def test_unknown_category_publishes_with_error_marker(self):
         seed_store(self.data_dir, good_readings(),
                    good_stamps() + [stamp(-500, category="invented",
                                           count=1)])
         result = publish(self.data_dir, self.out,
                          generated_at=RESET + 100)
-        self.assertFalse(result.published)
+        self.assertTrue(result.published)
         self.assertIn("unknown_category",
                       [v.code for v in result.violations])
-        self.assertFalse(os.path.exists(self.out))
+        self.assertTrue(os.path.exists(self.out))
+        with open(self.out, encoding="utf-8") as f:
+            payload = json.load(f)
+        self.assertIn("unknown_category",
+                      [w["code"] for w in payload["warnings"]])
 
-    def test_reserved_org_reading_never_publishes(self):
+    def test_reserved_org_reading_publishes_with_error_marker(self):
         seed_store(self.data_dir,
                    good_readings() + good_readings("org"),
                    good_stamps())
         result = publish(self.data_dir, self.out,
                          generated_at=RESET + 100)
-        self.assertFalse(result.published)
+        self.assertTrue(result.published)
         self.assertIn("unknown_pool",
                       [v.code for v in result.violations])
         self.assertNotIn("org", result.windows)
-        self.assertFalse(os.path.exists(self.out))
+        self.assertTrue(os.path.exists(self.out))
 
-    def test_attribution_over_total_never_publishes(self):
+    def test_attribution_over_total_publishes_with_error_marker(self):
         seed_store(self.data_dir, good_readings(),
                    good_stamps() + [stamp(-500, count=100)])
         result = publish(self.data_dir, self.out,
                          generated_at=RESET + 100)
-        self.assertFalse(result.published)
+        self.assertTrue(result.published)
         codes = [v.code for v in result.violations]
         self.assertIn("attribution_over_total", codes)
         self.assertIn("unattributed_negative", codes)
-        self.assertFalse(os.path.exists(self.out))
+        self.assertTrue(any(v.blocking for v in result.violations))
+        with open(self.out, encoding="utf-8") as f:
+            payload = json.load(f)
+        self.assertEqual(
+            {w["code"] for w in payload["warnings"]},
+            {"attribution_over_total", "unattributed_negative"})
+        self.assertTrue(all(w["severity"] == "error"
+                            for w in payload["warnings"]))
 
     def _clerk_gap(self, unattributed, reset_at=RESET):
         # Clerk window overlapping members RESET window, total 55,
@@ -269,28 +290,36 @@ class PublishGate(unittest.TestCase):
         entry = payload["pools"]["members"]["windows"][0]
         self.assertEqual(entry["unattributed"], -10)  # not clamped
 
-    def test_over_total_above_clerk_gap_never_publishes(self):
-        # Members over by 10, clerk gap only 9: zero tolerance.
+    def test_over_total_above_clerk_gap_publishes_with_error_marker(self):
+        # Members over by 10, clerk gap only 9: zero tolerance --
+        # error grade, but the panel still publishes with the
+        # marker (ops#872 user ruling 2026-12-22).
         readings, stamps = self._clerk_gap(9)
         seed_store(self.data_dir, good_readings() + readings,
                    good_stamps() + stamps
                    + [stamp(-500, count=30)])
         result = publish(self.data_dir, self.out,
                          generated_at=RESET + 100)
-        self.assertFalse(result.published)
+        self.assertTrue(result.published)
         self.assertTrue(any(v.blocking for v in result.violations))
-        self.assertFalse(os.path.exists(self.out))
+        self.assertTrue(os.path.exists(self.out))
+        with open(self.out, encoding="utf-8") as f:
+            payload = json.load(f)
+        self.assertTrue(any(w["severity"] == "error"
+                            for w in payload["warnings"]))
 
     def test_over_total_non_overlapping_clerk_gap_does_not_cover(self):
         # Clerk gap window two hours later does not overlap the
-        # members over-total window: known gap is zero, blocked.
+        # members over-total window: known gap is zero, error grade
+        # (publishes with the marker, fails the round).
         readings, stamps = self._clerk_gap(40, reset_at=RESET + 7200)
         seed_store(self.data_dir, good_readings() + readings,
                    good_stamps() + stamps
                    + [stamp(-500, count=30)])
         result = publish(self.data_dir, self.out,
                          generated_at=RESET + 100)
-        self.assertFalse(result.published)
+        self.assertTrue(result.published)
+        self.assertTrue(any(v.blocking for v in result.violations))
 
     def test_clean_publish_carries_empty_warnings(self):
         seed_store(self.data_dir, good_readings(), good_stamps())
