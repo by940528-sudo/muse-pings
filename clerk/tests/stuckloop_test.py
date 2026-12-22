@@ -496,6 +496,22 @@ class AttributionLoopTest(unittest.TestCase):
             self.assertIsNone(
                 stuckloop.note_next_wait_guard(
                     prose, [], {}, "1798000000"), prose)
+        # 管理员/账号侧通道等待整类拦截（原文形态＋同类）
+        for prose in (
+                "余配置须账号侧管理员通道执行、本轮无此通道、"
+                "已随回报交主聊天定执行路径；下游阻塞于此",
+                "等管理员开通权限", "待账号侧处理",
+                "本轮无管理员权限，无法执行"):
+            self.assertIsNotNone(
+                stuckloop.note_next_wait_guard(
+                    prose, [], {}, None), prose)
+            self.assertIsNone(
+                stuckloop.note_next_wait_guard(
+                    prose, [7], {}, None), prose)
+        # 可行动步提及管理员通道本身不误拦
+        self.assertIsNone(stuckloop.note_next_wait_guard(
+            "用管理员通道新建 dev 项目并页面验收回帖",
+            [], {}, None))
         # 可行动步提及回答本身不误拦
         self.assertIsNone(stuckloop.note_next_wait_guard(
             "现在转达并回帖，回答到后另落实施行进池",
