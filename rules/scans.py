@@ -299,7 +299,7 @@ def _escalation_covered(body, comment_id, rows, archived_ids,
 
 # ---------- 用户评论 @ 点名自动落行（设计 §2.4 第 5 点，ops#462） ----------
 # 用户（共用账号、无署名）在评论写 @baiN -> 该成员点名 work 行；
-# @pool -> 广播行（ops#892 用户明示：指除 bai0 外全体成员，不
+# @pool -> 广播行（用户明示：指除 bai0 外全体成员，不
 # 是 bai0 本身、也不是池内任一人认领即完）：owner pool＋meta
 # broadcast=1，名册 derive_members 现算减 bai0/pool 冻结进 meta
 # roster，各成员 team share 自记份额、齐后 claim

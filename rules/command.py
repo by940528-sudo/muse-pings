@@ -320,7 +320,7 @@ def _guard_done(cmd, rows, now, stamps=None):
                         "user-mention:")
                     and (r.get("src") or "").endswith(":" + item)
                     and r.get("owner") in (actor, "pool")):
-                # @pool 广播行（ops#892）：份额未齐不得被任一成员
+                # @pool 广播行：份额未齐不得被任一成员
                 # 以 /done human:<评论id>:pool 单人销行——各成员
                 # team share 自记份额，齐后 claim
                 # --close-broadcast 关行（或份额齐后本命令销行）。

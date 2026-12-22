@@ -849,7 +849,7 @@ def _user_mention_action(ref, comment_id, target, body, html_url,
     excerpt = " ".join(clean_body(body).split())[:80]
     origin = html_url or f"{ref} 评论 {comment_id}"
     if target == "pool":
-        # @pool＝广播语义（ops#892 用户明示：指除 bai0 外所有人，
+        # @pool＝广播语义（用户明示：指除 bai0 外所有人，
         # 不是指 bai0 本身、也不是池内任一人认领即完）：落广播行
         # （owner pool＋meta broadcast=1），名册为 derive_members
         # 现算成员减 bai0/pool 并冻结进 meta roster，各成员回帖后
@@ -868,7 +868,7 @@ def _user_mention_action(ref, comment_id, target, body, html_url,
                  f"share 本行自记份额，勿认领、勿 /done "
                  f"human:{comment_id}:pool 单人销行；份额齐后 team "
                  f"claim --close-broadcast 本行关行；认出成员误发补"
-                 f"署名更正帖后消解、不静默执行，ops#462/ops#892）")
+                 f"署名更正帖后消解、不静默执行，by940528-sudo/muse-ops#462、by940528-sudo/muse-ops#892）")
         action = needs_human(
             f"用户评论 @pool 广播落行：ref={ref}，评论 {comment_id}"
             f"，名册 {'、'.join(roster)}（无署名判据）",
