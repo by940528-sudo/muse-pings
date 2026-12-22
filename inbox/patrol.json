@@ -1,70 +1,50 @@
 {
  "schema": 1,
- "generated_at": 1797950937,
- "generated_jst": "2026-12-22 23:48",
+ "generated_at": 1797953623,
+ "generated_jst": "2026-12-23 00:33",
  "wake": true,
  "reasons": [
-  "卡住 5 项（blocker_idle×1、expected_wait_expired×2、progress_stalled×1、stale_unblocked×1）"
+  "卡住 3 项（blocker_idle×2、progress_stalled×1）",
+  "GitHub 侧 1 处读不到（unknown 不当干净）"
  ],
- "hash": "5eb6c5d7185cc322",
- "count": 5,
+ "hash": "1a97a4af51263720",
+ "count": 3,
  "findings": [
   {
    "category": "progress_stalled",
-   "row_id": 8316,
-   "owner": "bai9",
-   "ref": "pings#416",
-   "waiting_on": "#8316（owner bai9）进度停滞：最后进度 1797948895（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/8316.json",
-   "since": 1797948895,
+   "row_id": 8326,
+   "owner": "bai8",
+   "ref": "ops#865",
+   "waiting_on": "#8326（owner bai8）进度停滞：最后进度 1797950184（epoch）、阶段「巡扫第一轮完成」、已完成 1，指针 /home/hatch/workspace/team-next/progress/8326.json",
+   "since": 1797950184,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/8316.json",
-   "progress_at": 1797948895,
-   "progress_stage": "",
-   "progress_done": null,
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/8326.json",
+   "progress_at": 1797950184,
+   "progress_stage": "巡扫第一轮完成",
+   "progress_done": 1,
    "progress_total": null
   },
   {
-   "category": "stale_unblocked",
-   "row_id": 8272,
+   "category": "blocker_idle",
+   "row_id": 7950,
    "owner": "bai0",
-   "ref": "ops#886",
-   "waiting_on": "#8272（owner bai0）无未满足前置，静默起算=1797944127（max(updated=1797944127, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797944127,
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
-   "attribution_row": 0
+   "waiting_on": "#7950（owner bai8）等 #7949（owner bai0，ready）已 381 分钟，#7949 自 updated 起静默 69 分钟",
+   "since": 1797930762,
+   "action": "催 bai0 推进或收口 #7949（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    7950
+   ]
   },
   {
    "category": "blocker_idle",
    "row_id": 8082,
    "owner": "bai0",
-   "waiting_on": "#8082（owner bai9）等 #8123（owner bai0，ready）已 249 分钟，#8123 自 updated 起静默 150 分钟",
+   "waiting_on": "#8082（owner bai9）等 #8123（owner bai0，ready）已 294 分钟，#8123 自 updated 起静默 195 分钟",
    "since": 1797935968,
    "action": "催 bai0 推进或收口 #8123（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
     8082
    ]
-  },
-  {
-   "category": "expected_wait_expired",
-   "row_id": 7703,
-   "owner": "bai7",
-   "ref": "ops#872",
-   "waiting_on": "#7703（owner bai7）预期等待到期（until=1797949056）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7953296499",
-   "since": 1797949056,
-   "action": "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避",
-   "expected_wait_until": 1797949056,
-   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7953296499"
-  },
-  {
-   "category": "expected_wait_expired",
-   "row_id": 7732,
-   "owner": "bai7",
-   "ref": "ops#872",
-   "waiting_on": "#7732（owner bai7）预期等待到期（until=1797949056）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7953296499",
-   "since": 1797949056,
-   "action": "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避",
-   "expected_wait_until": 1797949056,
-   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7953296499"
   }
  ],
  "expected_waiting": [],
@@ -75,15 +55,19 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.8
+  "elapsed_sec": 27.9,
+  "gh_unknown_detail": {
+   "ops#894": "issues/894 HTTP 404: by940528-sudo/muse-ops#894 不在 world facts（generated_at=1797953492）"
+  },
+  "gh_unknown_refs": 1
  },
  "error": null,
  "rest": {
-  "delta": 1,
-  "used_before": 342,
-  "used_after": 343,
-  "remaining_after": 4657,
-  "reset": 1797952657
+  "delta": 0,
+  "used_before": 98,
+  "used_after": 98,
+  "remaining_after": 4902,
+  "reset": 1797956280
  },
  "whole_skip": {
   "members": {

@@ -1,27 +1,24 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-22 23:48 JST（epoch 1797950937）
+- 生成：2026-12-23 00:33 JST（epoch 1797953623）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：1（used 342→343，remaining 4657）
-- 卡住 5 项（blocker_idle×1、expected_wait_expired×2、progress_stalled×1、stale_unblocked×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 98→98，remaining 4902）
+- 卡住 3 项（blocker_idle×2、progress_stalled×1）
+- GitHub 侧 1 处读不到（unknown 不当干净）
 
-## 卡住 5 项
+## 卡住 3 项
 
-- [progress_stalled] 板行 8316 （pings#416）#8316（owner bai9）进度停滞：最后进度 1797948895（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/8316.json（owner bai9）
+- [progress_stalled] 板行 8326 （ops#865）#8326（owner bai8）进度停滞：最后进度 1797950184（epoch）、阶段「巡扫第一轮完成」、已完成 1，指针 /home/hatch/workspace/team-next/progress/8326.json（owner bai8）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [stale_unblocked] 板行 8272 （ops#886）#8272（owner bai0）无未满足前置，静默起算=1797944127（max(updated=1797944127, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [blocker_idle] 板行 8082 #8082（owner bai9）等 #8123（owner bai0，ready）已 249 分钟，#8123 自 updated 起静默 150 分钟（owner bai0）
+- [blocker_idle] 板行 7950 #7950（owner bai8）等 #7949（owner bai0，ready）已 381 分钟，#7949 自 updated 起静默 69 分钟（owner bai0）
+  - 建议：催 bai0 推进或收口 #7949（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
+- [blocker_idle] 板行 8082 #8082（owner bai9）等 #8123（owner bai0，ready）已 294 分钟，#8123 自 updated 起静默 195 分钟（owner bai0）
   - 建议：催 bai0 推进或收口 #8123（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [expected_wait_expired] 板行 7703 （ops#872）#7703（owner bai7）预期等待到期（until=1797949056）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7953296499（owner bai7）
-  - 建议：非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避
-- [expected_wait_expired] 板行 7732 （ops#872）#7732（owner bai7）预期等待到期（until=1797949056）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7953296499（owner bai7）
-  - 建议：非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避
 
-## 久未更新归因计数
+## 读不到（不当干净）
 
-- stale_unblocked:bai0-queue-silent ×1
-- 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
+- 1 个 ref 的 GitHub 状态读不到
+- ops#894：issues/894 HTTP 404: by940528-sudo/muse-ops#894 不在 world facts（generated_at=1797953492）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
