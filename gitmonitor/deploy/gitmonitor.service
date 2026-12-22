@@ -1,9 +1,9 @@
 [Unit]
-Description=Git monitor collection round (ops#810)
+Description=Git monitor collection round (ops#810, ops#864)
 After=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory=/opt/muse-pings
-EnvironmentFile=-/etc/gitmonitor/github-token.env
-ExecStart=/usr/bin/python3 -m gitmonitor.run --config /etc/gitmonitor/config.json
+WorkingDirectory=%h/workspace/muse-pings
+EnvironmentFile=-%h/.config/gitmonitor/github-token.env
+ExecStart=/usr/bin/python3 -m gitmonitor.run --config %h/.config/gitmonitor/config.json

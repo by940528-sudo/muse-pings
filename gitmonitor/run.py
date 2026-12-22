@@ -30,6 +30,10 @@ from gitmonitor.collector import (               # noqa: E402
 from gitmonitor.ingest import (                  # noqa: E402
     ingest_clerk_doc, ingest_member_stamp, load_state, save_state)
 from gitmonitor.model import Reading             # noqa: E402
+from gitmonitor.hostconfig import validate_config  # noqa: E402
+from gitmonitor.rebuild import (                 # noqa: E402
+    detect_state_loss, quarantine_orphan_stamps,
+    rebuild_ingest_state, rebuild_readings_from_mirror)
 from gitmonitor.snapshot import (                # noqa: E402
     ORG_REPOS, default_fetcher as snapshot_fetcher,
     fetch_all_github_items)
@@ -82,6 +86,9 @@ def _snapshot_items(cfg):
 
 
 def run_round(cfg, now=None):
+    # ops#864: refuse volatile/outside-home paths at start, never
+    # silently run a deployment that loses state on VM replacement.
+    cfg = validate_config(cfg)
     now = int(time.time()) if now is None else int(now)
     clone = cfg["clone"]
     cutover = int(cfg.get("cutover_epoch") or 0)
@@ -89,9 +96,33 @@ def run_round(cfg, now=None):
     if source not in ("transport", "direct"):
         raise ValueError(f"clerk_reading_source {source!r}")
     store = Store(cfg["data_dir"])
-    state = load_state(cfg["data_dir"])
     errors = []
-    _git(clone, "fetch", "--quiet", "origin", "stamps", "main")
+    _git(clone, "fetch", "--quiet", "origin", "stamps", "main",
+         "world")
+    # ops#864 item 4: state loss rebuilds from the in-repo mirrors
+    # (world metrics/gitmonitor.json + stamps branch) and starts;
+    # stamp_outside_window is a rebuild trigger, not a permanent
+    # wedge. Healthy state is untouched.
+    rebuild_info = None
+    loss = detect_state_loss(cfg["data_dir"])
+    if loss:
+        mirror_text = _show(
+            clone, "origin/world:metrics/gitmonitor.json")
+        mirror = None
+        if mirror_text:
+            try:
+                mirror = json.loads(mirror_text)
+            except ValueError:
+                errors.append("rebuild: mirror payload unparseable")
+        appended = rebuild_readings_from_mirror(store, mirror)
+        orphans = quarantine_orphan_stamps(store)
+        rebuild_info = {"reasons": loss,
+                        "readings_rebuilt": appended,
+                        "orphan_stamps_quarantined": orphans}
+        errors.append(f"rebuild after state loss {loss}: "
+                      f"{appended} readings from mirror, "
+                      f"{orphans} orphan stamps quarantined")
+    state = load_state(cfg["data_dir"])
     listing = _git(clone, "ls-tree", "--name-only", "origin/stamps",
                    "stamps/")
     for name in listing.stdout.splitlines():
@@ -116,6 +147,23 @@ def run_round(cfg, now=None):
             errors += r["errors"]
         except ValueError as e:
             errors.append(f"rest-clerk parse: {e}")
+    if rebuild_info is not None:
+        # Cursors re-derived from writer-published values (stamps
+        # branch latest gm_cum per actor was ingested above;
+        # clerk segments from rest-clerk doc). Max-only: dedupe
+        # never rewinds. Note member stamps ingested this round
+        # against an empty cursor may re-expand counts already in
+        # the mirror windows; the publish gate still refuses any
+        # over-total, and the guard wakes on the stale payload --
+        # disclosed here rather than silently trusted.
+        clerk_doc = None
+        if doc_text:
+            try:
+                clerk_doc = json.loads(doc_text)
+            except ValueError:
+                pass
+        state = rebuild_ingest_state(clerk_doc=clerk_doc,
+                                     existing=state)
     save_state(cfg["data_dir"], state)
     pools = ("members", "clerk") if source == "direct" else ("members",)
     collector = Collector(store, cutover_epoch=cutover)
@@ -143,6 +191,7 @@ def run_round(cfg, now=None):
     return {"generated_at": now, "published": pub.published,
             "windows": pub.windows, "mirrored": mirrored,
             "clerk_reading_source": source,
+            "rebuild": rebuild_info,
             "violations": [{"code": v.code, "pool": v.pool,
                             "detail": v.detail}
                            for v in pub.violations],
