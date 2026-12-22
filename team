@@ -938,6 +938,12 @@ def print_task_brief(me, r):
             print("  - " + note[len("｜注意："):])
     print(f"  办完：team done --as {me} {r['id']}；请别人做事必须同动作"
           f"落行，评论不承载义务")
+    if teamlib.row_targets_org_repo(r):
+        # 组织仓行认领呈现末尾附规矩块（ops#863）：判定/文本
+        # 单点 schema.row_targets_org_repo/langrules，个人仓
+        # 行不附、不误喂。
+        for _line in teamlib.org_rule_block_lines():
+            print(_line)
 
 
 def board_at(epoch):
@@ -4128,14 +4134,22 @@ def _doctor_run(checks, name, fn):
     checks.append((name, status, doctor_sanitize(detail)))
 
 
-def _connector_paths(gh_path=None, clone=None):
-    path = gh_path or flags.get("CONNECTOR_GH_PATH") or os.path.expanduser(
-        "~/workspace/custom-connectors/custom.github/bin/gh.py")
+def _connector_paths(gh_path=None, clone=None, connector=None):
+    if connector == "custom.github-tssl":
+        path = gh_path or flags.get("CONNECTOR_GH_TSSL_PATH") \
+            or os.path.expanduser(
+                "~/workspace/custom-connectors/"
+                "custom.github-tssl/bin/gh.py")
+    else:
+        path = gh_path or flags.get("CONNECTOR_GH_PATH") \
+            or os.path.expanduser(
+                "~/workspace/custom-connectors/custom.github/bin/gh.py")
     source = os.path.join(clone or CLONE, "connector_gh.py")
     return path, source
 
 
-def ensure_connector_shim(me=None, gh_path=None, clone=None, add_row=None):
+def ensure_connector_shim(me=None, gh_path=None, clone=None, add_row=None,
+                          connector=None):
     """连接器垫片自动维持在位（by940528-sudo/muse-ops#510，板行 3526）。
 
     未装、shim 指向别处/旧版（与克隆内 connector_gh.py 现行 shim 文本
@@ -4147,12 +4161,16 @@ def ensure_connector_shim(me=None, gh_path=None, clone=None, add_row=None):
     机器的停装开关，见 ops#510 停止规则）。
     返回 (PASS|WARN, 说明)；说明含「已自动安装」/「自动安装失败」
     供 doctor/next 如实标注，已装说明不含此二词供 next 静默。"""
-    path, source = _connector_paths(gh_path, clone)
-    install_cmd = f"python3 {source} --install"
+    path, source = _connector_paths(gh_path, clone, connector=connector)
+    org = connector == "custom.github-tssl"
+    label = "组织仓连接器" if org else "本机连接器"
+    ref = "ops#863" if org else "ops#510"
+    install_cmd = (f"python3 {source} --install-tssl" if org
+                   else f"python3 {source} --install")
     marker = path + ".connector-gh-failed"
     try:
         import connector_gh
-        expected = connector_gh._shim_text(source)
+        expected = connector_gh._shim_text(source, connector=connector)
         try:
             with open(path, encoding="utf-8", errors="replace") as f:
                 text = f.read()
@@ -4161,14 +4179,15 @@ def ensure_connector_shim(me=None, gh_path=None, clone=None, add_row=None):
         if text == expected and connector_gh._assert_shim_importable(source):
             if os.path.exists(marker):
                 os.remove(marker)
-            return "PASS", f"本机连接器 gh.py 已接共享打点（{path}）"
+            return "PASS", f"{label} gh.py 已接共享打点（{path}）"
         if flags.get("TEAM_CONNECTOR_AUTO_INSTALL") == "0":
-            return "WARN", (f"本机连接器 gh.py 未接共享打点（自动安装已"
+            return "WARN", (f"{label} gh.py 未接共享打点（自动安装已"
                             f"关闭 TEAM_CONNECTOR_AUTO_INSTALL=0）；"
                             f"安装：{install_cmd}")
         if not os.path.isfile(source):
             raise RuntimeError(f"克隆内共享实现不存在：{source}")
-        _action, detail = connector_gh.install(path, source=source)
+        _action, detail = connector_gh.install(
+            path, source=source, connector=connector)
         with open(path, encoding="utf-8", errors="replace") as f:
             if f.read() != expected:
                 raise RuntimeError("自动安装后读回 shim 与现行文本不一致")
@@ -4188,14 +4207,17 @@ def ensure_connector_shim(me=None, gh_path=None, clone=None, add_row=None):
             pass
         if me and re.fullmatch(teamlib.MEMBER_SHAPE, me) and seen != err:
             title = (f"[check] connector_gh 垫片自动安装失败，须人工处置"
-                     f"：{err}（by940528-sudo/muse-ops#510）")
+                     f"：{err}（by940528-sudo/muse-ops#{863 if org else 510}）")
             try:
                 if add_row is not None:
-                    add_row(me, title, "ops#510", "check",
-                            f"connector-gh-auto-install-fail:{me}")
+                    add_row(me, title, ref, "check",
+                            "connector-gh-auto-install-fail"
+                            + ("-tssl" if org else "") + f":{me}")
                 else:
-                    cmd_add(me, me, title, "ops#510", [], kind="check",
-                            idem=f"connector-gh-auto-install-fail:{me}")
+                    cmd_add(me, me, title, ref, [], kind="check",
+                            idem=("connector-gh-auto-install-fail"
+                                  + ("-tssl" if org else "")
+                                  + f":{me}"))
                 note = "；已落本人 check 行"
             except BusinessError as be:
                 note = f"；check 行未新建（{be}）"
@@ -4206,7 +4228,7 @@ def ensure_connector_shim(me=None, gh_path=None, clone=None, add_row=None):
                     f.write(err + "\n")
             except Exception:
                 pass
-        return "WARN", (f"本机连接器垫片自动安装失败（{err}），连接器"
+        return "WARN", (f"{label}垫片自动安装失败（{err}），连接器"
                         f"调用未接共享打点{note}；人工安装：{install_cmd}")
 
 
@@ -4227,12 +4249,30 @@ def doctor_repo_probe_check(call=None):
     return "PASS", f"仓权限探针全过：注册表 {len(teamlib.REPO_NAMES)} 仓 GET pulls 均 HTTP 200"
 
 
-def doctor_connector_check(gh_path=None, clone=None, me=None, add_row=None):
-    """连接器打点环（ops#486 检测、ops#510 自动安装）：未装/落后
-    当场自动装好并标注「已自动安装」，失败 WARN＋落本人 check 行，
-    永不 FAIL 不阻塞（打点缺口靠残差对账可见，不拦日常活）。"""
-    return ensure_connector_shim(me=me, gh_path=gh_path, clone=clone,
-                                 add_row=add_row)
+def doctor_connector_check(gh_path=None, clone=None, me=None, add_row=None,
+                           tssl_path=None):
+    """连接器打点环（ops#486 检测、ops#510 自动安装、ops#863
+    组织仓垫片同维持）：个人仓与组织仓（custom.github-tssl）
+    两垫片未装/落后当场自动装好并标注「已自动安装」，失败
+    WARN＋落本人 check 行，永不 FAIL 不阻塞。组织仓连接未装
+    （连接器目录不存在）时跳过不误建；gh_path 注入（单测）时
+    组织仓面只在 tssl_path 显式注入时维持，不碰本机真路径。"""
+    results = [ensure_connector_shim(me=me, gh_path=gh_path,
+                                     clone=clone, add_row=add_row)]
+    if tssl_path is not None:
+        results.append(ensure_connector_shim(
+            me=me, gh_path=tssl_path, clone=clone, add_row=add_row,
+            connector="custom.github-tssl"))
+    elif gh_path is None:
+        auto_path, _src = _connector_paths(connector="custom.github-tssl")
+        if os.path.isdir(os.path.dirname(auto_path)):
+            results.append(ensure_connector_shim(
+                me=me, clone=clone, add_row=add_row,
+                connector="custom.github-tssl"))
+        else:
+            results.append(("PASS", "组织仓连接器未装，垫片维持跳过"))
+    status = "WARN" if any(st == "WARN" for st, _d in results) else "PASS"
+    return status, "；".join(d for _st, d in results)
 
 
 def doctor_checks(me):
@@ -4902,7 +4942,7 @@ def _run_accept(ctx):
 
 def _run_next(ctx):
     me, args = ctx.me, ctx.args
-    _st, _detail = ensure_connector_shim(me=me)
+    _st, _detail = doctor_connector_check(me=me)
     if "已自动安装" in _detail or "自动安装失败" in _detail:
         print(f"[{_st}] 连接器打点：{_detail}")
     return cmd_next(me)

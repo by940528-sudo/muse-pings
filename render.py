@@ -563,6 +563,10 @@ def fmt_show(res):
     d = res["disclosures"]
     if d.get("bad_board_files"):
         lines.append(f"  ⚠ 坏板文件 {d['bad_board_files']} 个已跳过并计数")
+    if teamlib.row_targets_org_repo(r):
+        # 组织仓行呈现末尾附规矩块（ops#863 喂到嘴边，判定单点
+        # schema.row_targets_org_repo，文本单点 langrules）。
+        lines.extend(teamlib.org_rule_block_lines())
     return lines
 
 
@@ -785,6 +789,10 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
     # 必带段：首行＋教学提示行＋extra＋本人续航包，永不截。
     lines = [FIRST_LINE, TEACHING_LINE]
     lines.extend(extra or ())
+    _org_present = (
+        any(teamlib.row_targets_org_repo(r) for r in mine)
+        or any(teamlib.obligation_targets_org_repo(o)
+               for o in list(inbox or ()) + list(pool_obs or ())))
     if mine:
         lines.append("-- 续航包（本人租约） --")
         for row in mine:
@@ -821,6 +829,11 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
             lines.extend(header)
             for unit in units:
                 lines.extend(unit)
+        if _org_present:
+            # 组织仓规矩块附呈现末尾（ops#863 喂到嘴边）：简报里
+            # 只要有指向组织仓的任务就附一块（多件只附一次防
+            # 刷屏）；认领时开工简报再逐件附。个人仓不误喂。
+            lines.extend(teamlib.org_rule_block_lines())
         return lines
     # 超限：预留 1 行截断说明，按转达＞收件箱＞池的保留优先级
     # 分配剩余行数（即先截池、再截收件箱、最后截转达）；
@@ -848,6 +861,8 @@ def render_wake_brief(me, rows=(), inbox=(), pool=(), relay=(), now=0,
         lines.extend(seg_lines)
     lines.append(f"  ……简报截断（必带行不截，省略 {total - shown} 行"
                  f"池/收件箱/转达段，全文呈现 TEAM_WAKE_BRIEF=full）")
+    if _org_present:
+        lines.extend(teamlib.org_rule_block_lines())
     return lines
 
 

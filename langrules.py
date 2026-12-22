@@ -158,3 +158,107 @@ def repo_lang(repo):
                 if name == str(rec.get("name") or "").lower():
                     return entry.get("lang")
     return None
+
+
+# ---------- 组织仓作业规矩块＋写出语言判据（ops#863） ----------
+# 规矩本体不新立：仓内文字一律日语（ops#711-714 口径）。本节只补
+# 两个落点共用的单点：呈现层附的规矩块文本、连接器写出前扫正文
+# 的判据。呈现判定（行/单是否指向组织仓）在呈现/命令层用注册表
+# 判（reporeg.is_org_repo），本模块只出文本与判据，不反向依赖。
+
+ORG_RULE_BLOCK = (
+    "-- 组织仓作业规矩（ops#863，工具自动附带） --",
+    "组织仓（TSSL-ISI/sword-world-2-5-1）内文字一律日语：标题、"
+    "评论正文、PR 正文、审查散文段落全含在内，不只是机读行。",
+    "常用定型句（直接套用）：",
+    "  結論：〜です。／根拠：〜（証拠：<リンク>）",
+    "  未確認です。／確認できていません。",
+    "  不足分を補います。／補足しました。",
+    "  差し戻し理由：〜のため、修正をお願いします。",
+    "  対応しました。再確認をお願いします。",
+    "内部单里提及组织成员只写名字、不 @；@ 真人与在组织仓发帖"
+    "仍须用户逐次许可，未经许可不发。",
+    "写出拦截：经组织仓连接器发中文散文会被本地拦下（零请求）；"
+    "引用原文/代码等正当情形用显式豁免开关，豁免会在输出留痕。",
+)
+
+
+def org_rule_block_lines():
+    """规矩块行列表（呈现层原样附在任务呈现文本末尾）。"""
+    return list(ORG_RULE_BLOCK)
+
+
+import re as _re
+
+_FENCE_RE = _re.compile(r"```.*?```|~~~.*?~~~", _re.S)
+_INLINE_CODE_RE = _re.compile(r"`[^`\n]*`")
+_URL_RE = _re.compile(r"https?://\S+")
+_HTML_COMMENT_RE = _re.compile(r"<!--.*?-->", _re.S)
+_MD_LINK_RE = _re.compile(r"\[([^\]]*)\]\([^)]*\)")
+# 简体中文特有字（日语汉字表記不用）：中日混杂散文的强信号。
+# 只收与日语新字体不重合者，避免日语正文误伤。
+_SIMPLIFIED_MARKERS = frozenset(
+    "这们个为时过还进远运达选边么国东车马龙书长门问间关开"
+    "听说话语读谁谢识证评试诚该详认让议记讲许论设访译诗"
+    "询误请课调谈谊谋谎谓谨谣谦谬谭谱谴现观规视览觉触"
+    "计订讨训讯诈诉诊词贝负贡财责贤败账货质贩贪贫贬购"
+    "贮贯贰贱贴贵贷贸费贺资贾贼贿赁赂赃赋赌赎赏赐赔赖"
+    "赚赛赞赠赢边辽迁迈违连迟逊递逻逼逾遗遥邓邬邮邯邱"
+    "邵邹邺邻郑郦郧")
+
+
+def _prose_text(text):
+    """正文 -> 散文部分：去围栏/行内代码、URL、HTML 注释、引用行、
+    机读行（/verdict 等斜杠命令、[baiN] 署名行），链接只留文字。
+    判据只看散文，引用原文/代码不误伤（ops#863 豁免面之外的
+    常规形态先在这里放行）。"""
+    text = _FENCE_RE.sub(" ", str(text or ""))
+    text = _HTML_COMMENT_RE.sub(" ", text)
+    lines = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(">"):
+            continue  # 引用原文
+        if _re.match(r"^/\w+", stripped):
+            continue  # 机读命令/verdict 行
+        if _re.match(r"^\[bai\d+\]", stripped):
+            continue  # 署名行
+        lines.append(line)
+    text = "\n".join(lines)
+    text = _INLINE_CODE_RE.sub(" ", text)
+    text = _MD_LINK_RE.sub(r"\1", text)
+    return _URL_RE.sub(" ", text)
+
+
+def lang_write_check(text):
+    """组织仓写出语言判据（ops#863 写出层）：返回 dict，
+    blocked=True 表示散文中文占比明显过高、应本地拦下。
+    判法非对称（ops#713 口径）：日语散文必带假名；汉字多而
+    假名占比低、或简体特有字成串，即判中文散文。全汉字短文
+    不可判不拦（长度门槛）。"""
+    prose = _prose_text(text)
+    kana = sum(1 for ch in prose
+               if "\u3040" <= ch <= "\u30ff" or ch == "\u30fc")
+    han = sum(1 for ch in prose if "\u4e00" <= ch <= "\u9fff")
+    simplified = sum(1 for ch in prose if ch in _SIMPLIFIED_MARKERS)
+    total = han + kana
+    ratio = (kana / total) if total else 1.0
+    blocked = bool(
+        (han >= 30 and ratio < 0.18)
+        or (han >= 20 and simplified >= 4 and ratio < 0.35))
+    return {"blocked": blocked, "han": han, "kana": kana,
+            "kana_ratio": round(ratio, 3),
+            "simplified": simplified}
+
+
+def lang_block_message(check):
+    """拦截提示（可读：哪条规矩＋改法＋豁免路径）。"""
+    return (
+        "组织仓语言门拦截（ops#863）：正文散文中文占比过高"
+        f"（汉字 {check['han']}、假名 {check['kana']}、"
+        f"假名占比 {check['kana_ratio']}），未发送、零请求。"
+        "组织仓内文字一律日语（含评论正文，不只是标题与机读行），"
+        "请改日语后重发（定型句见认领时呈现的组织仓作业规矩块）。"
+        "引用原文/代码片段等正当情形用显式豁免："
+        "comment 加 --allow-non-ja，或环境 TEAM_LANG_EXEMPT=1，"
+        "豁免使用会在输出留痕。")

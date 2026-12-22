@@ -31,7 +31,8 @@ from schema import (  # noqa: F401
     member_chinese_name, member_sort_key,
     next_row_id, normalize_ref, parse_board, parse_board_checked,
     parse_head_single_declaration, parse_meta, parse_ref, parse_stamp,
-    is_org_repo, merge_commit_text, refspec_covers, repo_auth, repo_full_name, repo_full_target, repo_lang, repo_owner, repo_ref_alt, resolve_board_candidates, resolve_identity,
+    is_org_repo, merge_commit_text, org_rule_block_lines, lang_write_check, lang_block_message,
+    ref_targets_org_repo, row_targets_org_repo, obligation_targets_org_repo, text_targets_org_repo, refspec_covers, repo_auth, repo_full_name, repo_full_target, repo_lang, repo_owner, repo_ref_alt, resolve_board_candidates, resolve_identity,
     row_line, same_snapshot, snapshot_id, valid_owner,
     format_gm_segments, gm_stamp_lines, parse_gm_segments,
 )

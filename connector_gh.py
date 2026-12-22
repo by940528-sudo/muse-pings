@@ -112,6 +112,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gh  # noqa: E402  GitHub 读单点
 from gh import transport  # noqa: E402
 import connector_tripwire  # noqa: E402 逐文件读写绊线（板行 4869 拆出）
+import langrules  # noqa: E402 组织仓语言门判据单点（ops#863）
+import reporeg  # noqa: E402 组织仓判定单点（ops#863）
 import flags  # noqa: E402 开关统一登记入口（ops#645）
 from connector_tripwire import (  # noqa: E402,F401 re-export 兼容旧引用
     _clean_path, _file_read_repo, _file_read_state_path,
@@ -121,10 +123,46 @@ from connector_tripwire import (  # noqa: E402,F401 re-export 兼容旧引用
 SHIM_MARKER = "connector-gh-shim v2"
 DEFAULT_GH_PATH = os.path.expanduser(
     "~/workspace/custom-connectors/custom.github/bin/gh.py")
+DEFAULT_TSSL_GH_PATH = os.path.expanduser(
+    "~/workspace/custom-connectors/custom.github-tssl/bin/gh.py")
 _METHODS = ("get", "post", "put", "patch", "delete")
 
 
 # ---------- 整仓读入口 repo_read（ops#581 板行 4201） ----------
+
+_LANG_GATE_RE = re.compile(
+    r"^/repos/([^/]+)/([^/]+)/(?:issues|pulls)"
+    r"(?:/\d+)?(?:/comments|/reviews)?$")
+
+
+def _lang_gate(method, path, body):
+    """组织仓写出语言门（ops#863 写出层）：目标仓为组织仓的
+    建 issue/评论/PR（含审查评论）写操作，发送前扫标题+正文
+    散文；中文占比过高本地拒绝（422、零请求、不入账本，同
+    绊线形态）。个人仓零影响。显式豁免 TEAM_LANG_EXEMPT=1
+    （或 comment --allow-non-ja）放行并在 stderr 留痕。
+    返回拦截三元组或 None（放行）。"""
+    if method not in ("POST", "PATCH") or not isinstance(body, dict):
+        return None
+    m = _LANG_GATE_RE.match(str(path or ""))
+    if not m or not reporeg.is_org_repo(f"{m.group(1)}/{m.group(2)}"):
+        return None
+    text = "\n".join(str(body.get(k) or "")
+                      for k in ("title", "body"))
+    check = langrules.lang_write_check(text)
+    if not check["blocked"]:
+        return None
+    if flags.get("TEAM_LANG_EXEMPT") == "1":
+        print("组织仓语言门豁免已使用（ops#863 TEAM_LANG_EXEMPT=1）："
+              f"{method} {path} 汉字 {check['han']}、"
+              f"假名 {check['kana']}、假名占比 "
+              f"{check['kana_ratio']}", file=sys.stderr)
+        return None
+    payload = json.dumps(
+        {"message": langrules.lang_block_message(check)},
+        ensure_ascii=False).encode("utf-8")
+    return 422, {"X-Connector-LangGate": "blocked"}, payload
+
 
 def request(method, path, body=None, raw=False, accept=None,
             headers=None):
@@ -137,6 +175,9 @@ def request(method, path, body=None, raw=False, accept=None,
     逐文件读绊线（ops#581）：达拦截线发送前本地拒绝（429，不打点），
     达提醒线响应 headers 加 X-Connector-Warning。"""
     method = method.upper()
+    gate = _lang_gate(method, path, body)
+    if gate is not None:
+        return gate
     trip_repo = _file_read_repo(method, path)
     trip_kind = "read"
     if not trip_repo:
@@ -156,9 +197,12 @@ def request(method, path, body=None, raw=False, accept=None,
     # 调用方附加头（如 If-None-Match）合并，显式键优先于缺省同名键
     req_headers.update(headers or {})
     transport.ensure_ledger_file()
+    connector = flags.get("TEAM_GH_CONNECTOR") or "custom.github"
     status, out_headers, payload = transport.request_raw(
         method, path, body, headers=req_headers,
-        auth="surrogate:custom.github", auth_label="member",
+        auth=f"surrogate:{connector}",
+        auth_label=("tssl-org" if connector == "custom.github-tssl"
+                    else "member"),
         redirect="present")
     if warning:
         out_headers["X-Connector-Warning"] = warning
@@ -182,15 +226,20 @@ def repo_read(repo, branch=None, request=None):
 
 # ---------- --install：本机 gh.py 换薄 shim ----------
 
-def _shim_text(source=None):
+def _shim_text(source=None, connector=None):
     source = source or os.path.abspath(__file__)
+    inject = ""
+    if connector:
+        inject = (f"import os\n"
+                  f"os.environ.setdefault('TEAM_GH_CONNECTOR', "
+                  f"{connector!r})  # 组织仓连接注入（ops#863）\n")
     return f'''#!/usr/bin/env python3
 # {SHIM_MARKER}：转调克隆内共享实现 connector_gh.py（REST 打点入
 # gh.transport 同一账本，by940528-sudo/muse-ops#486）。
 # 勿手改本文件；重装：python3 {source} --install
 import importlib.util
 import sys
-
+{inject}
 _spec = importlib.util.spec_from_file_location(
     "connector_gh", {source!r})
 _mod = importlib.util.module_from_spec(_spec)
@@ -264,7 +313,7 @@ def _smoke_shim(shim):
             + (tail[-1] if tail else f"exit {r.returncode}"))
 
 
-def install(target=None, source=None):
+def install(target=None, source=None, connector=None):
     """把 target（默认本机连接器 gh.py）换成 shim。落盘前先
     _smoke_shim 真 import 一次（pings#294），失败抛
     ShimSmokeError 且 target 与备份均不动；旧文件备份为
@@ -272,7 +321,7 @@ def install(target=None, source=None):
     已是同一 shim 时冒烟通过后幂等无操作。返回 (动作, 说明)。"""
     target = target or DEFAULT_GH_PATH
     source = source or os.path.abspath(__file__)
-    shim = _shim_text(source)
+    shim = _shim_text(source, connector=connector)
     _smoke_shim(shim)
     old = None
     if os.path.isfile(target):
@@ -445,7 +494,10 @@ _ONELINE_USAGE = """usage: gh.py <一行命令>（日常正路，stdout 纯 JSON
   gh.py pr <repo> <n>                    读 PR（另含 head/base/merged）
   gh.py comments <repo> <n> [--last N]   读评论列表
   gh.py comment <repo> <n> --file <md> [--allow-mentions]
-                                         发评论回链接（首行 [baiN] 署名必填）
+        [--allow-non-ja]
+                                         发评论回链接（首行 [baiN] 署名必填；
+                                         组织仓中文散文被语言门拦，
+                                         --allow-non-ja 显式豁免并留痕）
   gh.py push <repo> <branch> --base <branch> --message <文本>
         --file <仓内路径>=<本地路径> [--file …] [--delete <仓内路径>]
         [--mode <仓内路径>=100755] [--parent <sha>] [--expect <路径>=<sha|none>]
@@ -480,6 +532,9 @@ def _oneline_main(args):
                     i += 2
                 elif opts[i] == "--allow-mentions":
                     allow, i = True, i + 1
+                elif opts[i] == "--allow-non-ja":
+                    os.environ["TEAM_LANG_EXEMPT"] = "1"
+                    i += 1
                 else:
                     raise GhCliError(f"未知参数 {opts[i]}")
             if text is None:
@@ -578,6 +633,17 @@ def _special_main(args):
                 args[1] if len(args) > 1 else None)
         except Exception as e:  # 冒烟拒绝等：报错退出不落盘
             print(f"--install 失败：{type(e).__name__}: {e}",
+                  file=sys.stderr)
+            return 1
+        print(detail)
+        return 0
+    if args and args[0] == "--install-tssl":
+        try:
+            _action, detail = install(
+                args[1] if len(args) > 1 else DEFAULT_TSSL_GH_PATH,
+                connector="custom.github-tssl")
+        except Exception as e:  # 冒烟拒绝等：报错退出不落盘
+            print(f"--install-tssl 失败：{type(e).__name__}: {e}",
                   file=sys.stderr)
             return 1
         print(detail)
