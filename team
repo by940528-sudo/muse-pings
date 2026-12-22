@@ -3445,10 +3445,9 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_
         if conflict:
             raise BusinessError(
                 f"#{tid} 由你另一会话持有（holder={conflict}），不写 note")
+        stuckloop.write_next_guarded(r, next_step, wait_until, error=BusinessError)
         if branch is not None:
             r["branch"] = teamlib.clean_field(branch)
-        if next_step is not None:
-            r["next"] = teamlib.clean_field(next_step)
         if wo is not None:
             r["wo"] = teamlib.normalize_ref(wo) if wo else ""
         if progress is not None:
@@ -3560,6 +3559,7 @@ def cmd_progress(me, tid, stage=None, done=None, total=None,
                 f"#{tid} 由你另一会话持有（holder={conflict}），"
                 "不报进度")
         meta = teamlib.parse_meta(r.get("meta") or "")
+        stuckloop.write_next_guarded(r, obj["next"], via="progress", error=BusinessError)
         meta["progress"] = path
         meta["progress_at"] = str(obj["updated_at"])
         meta["progress_stage"] = obj["stage"]
@@ -3569,7 +3569,6 @@ def cmd_progress(me, tid, stage=None, done=None, total=None,
         else:
             meta.pop("progress_total", None)
         r["meta"] = teamlib.fmt_meta(meta)
-        r["next"] = teamlib.clean_field(obj["next"])
         r["updated"] = t
         r["lease_until"] = t + LEASE
         return writes_of(rows, shas, {tid}), r

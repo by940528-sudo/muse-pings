@@ -608,6 +608,53 @@ def note_expected_wait(meta, wait_until, wait_evidence, error):
     return meta
 
 
+_WAIT_NEXT_RE = re.compile(
+    r"(等|待)[^，。；]{0,16}(确认|回复|答复)|等对方"
+    r"|巡扫按年龄|不设[^，。；]{0,8}到期")
+
+
+def note_next_wait_guard(next_step, blocked_by, meta, wait_until,
+                         via="note"):
+    """自由文本 next 等待声明门：next 写明在等外部确认/回复
+    却无机读依赖表达（blocked_by、预期等待双件）时返回拒绝
+    文案，否则 None。散文等待对巡查不可见，与可行动静默
+    同形、逐轮再生归因行；当场三选一：同给预期等待双件、
+    gate 挂 blocked_by、或改写为可行动步。wait_until 为空串
+    是同动作清空双件：既有双件随之消失，不作放行依据。
+    via=progress 时 progress 无双件参数，指路先走 note 登记。"""
+    if not next_step or not _WAIT_NEXT_RE.search(next_step):
+        return None
+    if blocked_by or wait_until:
+        return None
+    meta = meta or {}
+    if wait_until != "" and meta.get("expected_wait_until") and \
+            meta.get("expected_wait_evidence"):
+        return None
+    _how = ("先 team note 同给 --wait-until <epoch> "
+            "--wait-evidence <裁定链接> 登记预期等待"
+            if via == "progress" else
+            "同给 --wait-until <epoch> --wait-evidence <裁定链接> "
+            "登记预期等待")
+    return ("next 含等待声明但无机读依赖表达：请三选一——"
+            + _how + "、team gate 挂 blocked_by 写明等谁、"
+            "或把 next 改写为现在能做的可行动步；"
+            "散文等待巡查看不见、会逐轮再生久未动归因行")
+
+
+def write_next_guarded(row, next_step, wait_until=None, via="note",
+                       error=ValueError):
+    """next 落写单点：先过等待声明门，再 clean 写 row["next"]；
+    next_step 为 None 时不写。note/progress 两入口共用此单点，
+    防散文等待经异入口再生。"""
+    msg = note_next_wait_guard(next_step, row.get("blocked_by"),
+                               teamlib.parse_meta(row.get("meta") or ""),
+                               wait_until, via=via)
+    if msg:
+        raise error(msg)
+    if next_step is not None:
+        row["next"] = teamlib.clean_field(next_step)
+
+
 # ---------- 久未更新归因＋修工具回路（出处见 rules.registry） ----------
 # 检测端现成（teamgraph stale_entity/stale_unblocked、patrol
 # 自动落 pool 行），本段是其下游单点：归因类别表、机读签名、

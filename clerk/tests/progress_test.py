@@ -318,6 +318,36 @@ class TeamProgressCmdTest(unittest.TestCase):
         with self.assertRaises(team.BusinessError):
             team.cmd_progress("bai5", 5, stage="s")  # 缺 done/next
 
+    def test_progress_wait_next_guard(self):
+        # progress --next 等待散文无机读依赖表达须拒（同 note
+        # 判据）；已有 blocked_by 放行，行面 next 不被改写。
+        row = dispatched_row()
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "5.json")
+            with self.assertRaises(team.BusinessError):
+                self.run_cmd(lambda: team.cmd_progress(
+                    "bai5", 5, stage="s", done="1",
+                    next_step="等对方确认", file=path), [row])
+            self.assertEqual(row["next"], "")
+            row["blocked_by"] = [7]
+            rc, out = self.run_cmd(lambda: team.cmd_progress(
+                "bai5", 5, stage="s", done="1",
+                next_step="等对方确认", file=path), [row])
+            self.assertEqual(rc, 0)
+            self.assertEqual(row["next"], "等对方确认")
+
+    def test_note_clear_wait_pair_with_wait_next_refused(self):
+        # note 同动作清空双件又写等待 next：双件消失后无机读
+        # 依赖表达，须拒且双件保留。
+        meta = {"expected_wait_until": str(NOW + 86400),
+                "expected_wait_evidence": "https://e.com/x"}
+        row = mkrow(meta=teamlib.fmt_meta(meta))
+        with self.assertRaises(team.BusinessError):
+            self.run_cmd(lambda: team.cmd_note(
+                "bai5", 5, next_step="等对方确认",
+                wait_until="", wait_evidence=""), [row])
+        self.assertIn("expected_wait_until", row["meta"])
+
     def test_note_progress_set_and_clear(self):
         row = dispatched_row(progress_at=NOW - 60)
         self.run_cmd(lambda: team.cmd_note(
