@@ -198,6 +198,25 @@ class Store:
     def append_inbox(self, event):
         self._append("inbox.jsonl", event)
 
+    def replace_stamps(self, stamps):
+        """Rewrite stamps.jsonl (rebuild recovery only, ops#864).
+
+        The store is append-only in normal operation; the one
+        sanctioned rewrite is quarantine_orphan_stamps moving
+        window-less stamps to quarantine after state loss, so
+        stamp_outside_window cannot wedge publishing forever.
+        Atomic via same-dir tmp + replace; ids cache invalidated.
+        """
+        tmp = self._path("stamps.jsonl.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            for s in stamps:
+                f.write(json.dumps(asdict(s), ensure_ascii=False,
+                                   sort_keys=True) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, self._path("stamps.jsonl"))
+        self._ids_cache.pop("stamps.jsonl", None)
+
     def load_readings(self):
         return [Reading(**r) for r in self._load("readings.jsonl")]
 

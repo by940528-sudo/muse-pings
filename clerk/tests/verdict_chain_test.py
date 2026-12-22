@@ -1864,6 +1864,72 @@ class MergeBoardGateTest(unittest.TestCase):
         self.assertTrue(any("登记维护人 bai2" in m
                             for m in gate["missing"]))
 
+    def test_stacked_downstream_title_mention_not_derived(self):
+        # 板行 7689（7622 卡 7674 实证）：堆叠下游复审行
+        # ref 明确指向同仓他 PR、标题提及上游 PR 号时，
+        # 不得认作上游同 PR 待复核行（否则下游等上游
+        # 合入、上游等下游终局成循环门）；维护人分类
+        # 同走 pr_board_rows，一并不得误派生。
+        fact = self.sw_fact(
+            number=93,
+            changed_files=["sw25/magic/magic.json"],
+            verdicts=[v("approve", "bai10")])
+        for ref in ("sw#94", "sword-world-2-5#94",
+                    "by940528-sudo/sword-world-2-5#94"):
+            board = [{"id": 7622, "owner": "bai12",
+                      "state": "doing", "ref": ref,
+                      "kind": "review",
+                      "title": "[复审] sw#94 堆叠于 sw#93 "
+                               "之上，等上游合入后改指"}]
+            self.assertEqual(
+                MB.pr_board_rows(fact, board), [], ref)
+            self.assertEqual(
+                MB.second_review_rows(board, fact), [], ref)
+            gate = MB.merge_board_gate(
+                fact, board, merger="bai10", registrations={},
+                approvers=["bai10"])
+            self.assertTrue(gate["ok"], (ref, gate["missing"]))
+            self.assertEqual(gate["pending_second"], [], ref)
+            self.assertFalse(gate["derived_big"], ref)
+        board = [{"id": 7622, "owner": "bai12",
+                  "state": "doing", "ref": "sw#94",
+                  "kind": "work",
+                  "title": "[维护人合入] sw#94 等 sw#93 "
+                           "合入后改指"}]
+        gate = MB.merge_board_gate(
+            fact, board, merger="bai10", registrations={},
+            approvers=["bai10"])
+        self.assertFalse(gate["maintainer_type"])
+        self.assertTrue(gate["ok"], gate["missing"])
+
+    def test_same_pr_and_cross_repo_ref_title_mention_derives(self):
+        # 负例（防收窄过头）：ref 同 PR（标题亦提及）仍
+        # 派生待复核拦截；ref 挂他仓实施单、或挂同仓
+        # 关联单而标题首引本 PR，照旧派生（既有实证
+        # 形态不回退，ref 单看分不清关联单与他 PR）。
+        fact = self.sw_fact(
+            number=93,
+            changed_files=["sw25/magic/magic.json"],
+            verdicts=[v("approve", "bai10")])
+        for ref, title in (
+                ("sw#93", "[复审] sw#93 复核"),
+                ("ops#801", "[复审] sw#93 复核"),
+                ("sw#80", "[复审] sw#93 复核"
+                          "（关联单 sw#80）")):
+            board = [{"id": 7002, "owner": "bai12",
+                      "state": "doing", "ref": ref,
+                      "kind": "review", "title": title}]
+            self.assertEqual(
+                [r["id"] for r in
+                 MB.second_review_rows(board, fact)],
+                [7002], ref)
+            gate = MB.merge_board_gate(
+                fact, board, merger="bai10", registrations={},
+                approvers=["bai10"])
+            self.assertFalse(gate["ok"], ref)
+            self.assertEqual(gate["pending_second"], [7002], ref)
+            self.assertTrue(gate["derived_big"], ref)
+
     def test_cmd_merge_maintainer_passes_big_trace(self):
         fact = self.sw_fact(verdicts=[
             v("approve", "bai10", at=OLD),

@@ -70,7 +70,15 @@ def pr_board_rows(pr, board):
     """同 PR 板行：ref 归一相等，或标题含该 PR 的仓#号
     引用（短名/全名/别名，注册表派生）。复核/维护人行
     的 ref 常挂实施单而标题写 PR 引用，只认
-    ref 会漏掉正是实证形态；裸 PR #N 不认（跨仓歧义）。"""
+    ref 会漏掉正是实证形态；裸 PR #N 不认（跨仓歧义）。
+    例外（堆叠下游实证，出处见 rules.registry）：标题
+    首个同仓引用是行主体、其后同仓引用只是关系说明。
+    堆叠下游复审行 ref 指向同仓他 PR 且标题首引即
+    该他 PR 时，后续提及上游 PR 号不派生同 PR 行
+    ——否则下游等上游合入、上游等下游终局成循环
+    门。ref 单看分不清同仓关联单与他 PR（同号段），
+    故以标题首引定主体：首引即本 PR 时照旧派生
+    （ref 挂关联单形态），ref 挂他仓单亦照旧。"""
     pr = pr or {}
     repo = str(pr.get("repo") or "").rsplit("/", 1)[-1]
     num = pr.get("number")
@@ -80,16 +88,21 @@ def pr_board_rows(pr, board):
     short = norm.split("#")[0]
     tokens = [t for t, s in teamlib.schema.repo_token_map().items()
               if s == short]
-    title_re = re.compile(
+    mention_re = re.compile(
         r"(?<![\w.-])(?:"
         + "|".join(re.escape(t) for t in
                    sorted(tokens, key=len, reverse=True))
-        + r")#" + str(int(num)) + r"(?!\d)", re.I) if tokens else None
+        + r")#(\d+)(?!\d)", re.I) if tokens else None
     out = []
     for r in board or []:
         if teamlib.normalize_ref(r.get("ref") or "") == norm:
             out.append(r)
-        elif title_re and title_re.search(r.get("title") or ""):
+            continue
+        # 标题首个同仓引用定行主体：首引他号时本 PR
+        # 只是后续关系提及，不派生（堆叠下游形态）。
+        m = mention_re.search(r.get("title") or "") \
+            if mention_re else None
+        if m and int(m.group(1)) == int(num):
             out.append(r)
     return out
 
@@ -226,7 +239,9 @@ def merge_ready_routing(pr, board, ref, approvers,
 def second_review_rows(rows, pr):
     """同 PR 未终局第二审/复核行：同 PR 判据与合入正门
     共用 pr_board_rows（ref 归一相等，或标题含该 PR 仓号
-    引用）——手工复核行 ref 常挂关联单、标题写 PR 号，
+    引用且为标题首个同仓引用；首引他号时后续提及
+    不派生）——
+    手工复核行 ref 常挂关联单、标题写 PR 号，
     只认 ref 会漏认覆盖行、派生多余二审义务。"""
     return [r for r in pr_board_rows(pr, rows or [])
             if r.get("state") not in ("done", "archived")

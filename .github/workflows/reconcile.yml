@@ -78,6 +78,11 @@ jobs:
       CLERK_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'live' }}
       WORLD_MODE: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'live' && 'publish' || 'dry-run') || 'publish' }}
       CLERK_LIVE_ENABLE: "1"
+      # gm 归因共用账本路径不在此置：job env 不可用 runner
+      # 上下文（置之 workflow 整体无效、schedule 不触发、
+      # push 即时失败，2026-12-22 world 快照过期事故，
+      # by940528-sudo/muse-ops#379），由 checkout 后
+      # Set gm ledger path 步写 $GITHUB_ENV 单点下发。
       # stale-lease 自动送池定版默认开(by940528-sudo/muse-ops#638
       # 删仓内文件开关):reconciler/team/world 三面同判,不在此
       # 置 env 分叉。
@@ -86,6 +91,15 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.ref || github.ref }}
           fetch-depth: 0 # stamps/world 分支直读需全量提交记录
+      - name: Set gm ledger path
+        # ops#872：reconciler/patrol/worldrun 三进程花同一
+        # CLERK_GH_TOKEN，必须记同一账本文件并靠各步
+        # TEAM_GM_ACTOR 分 actor；此前 patrol 账本落
+        # TEAM_CLONE 旁、world 计数在文员发射之后无人发射，
+        # 两进程调用全落面板未归因。账本在 RUNNER_TEMP
+        # 不入仓，末尾 Emit gm attribution 步统一发射累计段。
+        # 经 $GITHUB_ENV 单点下发（job env 无 runner 上下文）。
+        run: echo "TEAM_REST_COUNT_FILE=$RUNNER_TEMP/gm-ledger.json" >> "$GITHUB_ENV"
       - name: Capture event payload (fixture making)
         # 只留 dispatch 载荷作夹具；定时载荷无夹具价值，省每轮上传。
         if: ${{ github.event_name == 'workflow_dispatch' }}
@@ -117,6 +131,7 @@ jobs:
           git restore -q --source=origin/main --worktree -- metrics/last-full-scan.json || true
           git restore -q --source=origin/stamps --worktree -- stamps
       - name: Run reconciler (derive + apply)
+        id: reconciler
         # 文员腿门控：repository_dispatch 与 world schedule
         # （*/10）不跑文员（见文件头）。
         if: ${{ github.event_name != 'repository_dispatch' && !(github.event_name == 'schedule' && github.event.schedule == '*/10 * * * *') }}
@@ -127,6 +142,7 @@ jobs:
           # Issues 读写、无 contents 权限）——reconciler 的 issue 传输
           # 在位时自动切换。两把混用一把必有一侧 403。
           TEAM_AUTH: env:GH_BOARD_TOKEN
+          TEAM_GM_ACTOR: clerk
           GH_BOARD_TOKEN: ${{ github.token }}
           CLERK_GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN }}
         run: |
@@ -156,10 +172,12 @@ jobs:
       # patrol.py 直接发布 world 分支
       # （by940528-sudo/muse-ops#650 第 20 条），不再提交进 main。
       - name: Run patrol (merged into reconciler round)
+        id: patrol
         if: ${{ env.CLERK_MODE == 'live' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && github.event.schedule == '4,19,34,49 * * * *')) }}
         env:
           TEAM_AUTH: env:CLERK_GH_TOKEN
           CLERK_GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN }}
+          TEAM_GM_ACTOR: patrol
           TEAM_CLONE: ${{ runner.temp }}/team-clone
         run: |
           git fetch -q origin main stamps
@@ -192,6 +210,7 @@ jobs:
           GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
         run: python3 patrol.py --commit-board
       - name: Run world publish (derive + publish)
+        id: world
         # publish 腿门控：clerk schedule 不发布（见文件头）；
         # apply/巡查失败不拦发布（!cancelled()）。
         # 发布前重同步 stamps 到 origin 最新；board 不
@@ -206,6 +225,7 @@ jobs:
           # （contents:write 仅本仓）。两把混用必有一侧 403。
           TEAM_AUTH: env:CLERK_GH_TOKEN
           CLERK_GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN }}
+          TEAM_GM_ACTOR: world
           EVENT_NAME: ${{ github.event_name }}
         run: |
           git fetch -q origin main stamps
@@ -223,3 +243,19 @@ jobs:
             cat world-summary.json
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Emit gm attribution (clerk + patrol + world)
+        # ops#872：三进程共用账本（$GITHUB_ENV 单点下发）
+        # + 各步 TEAM_GM_ACTOR 分段，job 末尾统一发射
+        # rest-clerk.json，patrol/world 的 CLERK_GH_TOKEN 调用
+        # 才并入 gm 归因段（文员自身发射在 reconciler 步内、
+        # 早于巡查/发布两腿）。同账本重发由 ledger_id 去重，
+        # 不重复累加；clerk_reading 在此重探，权威总量与
+        # 归因同 doc 同刻。任一腿真跑过（成/败）才发射：
+        # 腿全跳过时无花费、不写；dry-run 只打日志不写仓。
+        if: ${{ !cancelled() && (steps.reconciler.outcome == 'success' || steps.reconciler.outcome == 'failure' || steps.patrol.outcome == 'success' || steps.patrol.outcome == 'failure' || steps.world.outcome == 'success' || steps.world.outcome == 'failure') }}
+        env:
+          TEAM_AUTH: env:GH_BOARD_TOKEN
+          GH_BOARD_TOKEN: ${{ github.token }}
+          CLERK_GH_TOKEN: ${{ secrets.CLERK_GH_TOKEN }}
+          TEAM_GM_ACTOR: clerk
+        run: python3 -m reconciler.gm_flush --mode "$CLERK_MODE"

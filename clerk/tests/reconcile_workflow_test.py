@@ -79,7 +79,9 @@ class ReconcileWorkflowTest(unittest.TestCase):
         jobs = re.findall(r"^  (\w[\w-]*):\n    runs-on:", t, re.M)
         self.assertEqual(jobs, ["reconcile"])
         self.assertEqual(t.count("actions/checkout@"), 1)
-        self.assertEqual(t.count("python3 -m reconciler"), 1)
+        # 对账入口一处 + 末尾 gm 统一发射一处（ops#872）
+        self.assertEqual(t.count("python3 -m reconciler"), 2)
+        self.assertEqual(t.count("reconciler.gm_flush"), 1)
         self.assertEqual(t.count("python3 worldrun.py publish"), 1)
         self.assertEqual(t.count("python3 patrol.py --emit-row"), 1)
         self.assertEqual(t.count("concurrency:"), 1)
@@ -91,8 +93,47 @@ class ReconcileWorkflowTest(unittest.TestCase):
                  t.index("Run reconciler"),
                  t.index("Run patrol"),
                  t.index("Commit patrol"),
-                 t.index("Run world publish")]
+                 t.index("Run world publish"),
+                 t.index("- name: Emit gm attribution")]
         self.assertEqual(order, sorted(order))
+
+    def test_gm_attribution_shared_ledger_three_actors(self):
+        # ops#872：三进程共用账本文件（checkout 后一步写
+        # $GITHUB_ENV 单点下发）、各步 TEAM_GM_ACTOR 分
+        # clerk/patrol/world、末尾统一发射；任一腿真跑过
+        # 才发射，腿全跳过不写。
+        t = self.text
+        self.assertEqual(t.count("TEAM_REST_COUNT_FILE="), 1)
+        self.assertIn(
+            'echo "TEAM_REST_COUNT_FILE='
+            '$RUNNER_TEMP/gm-ledger.json" >> "$GITHUB_ENV"', t)
+        # 下发步在 checkout 后、三腿之前
+        self.assertLess(t.index("actions/checkout@"),
+                        t.index("- name: Set gm ledger path"))
+        self.assertLess(t.index("- name: Set gm ledger path"),
+                        t.index("Run reconciler"))
+        for actor in ("clerk", "patrol", "world"):
+            self.assertIn(f"TEAM_GM_ACTOR: {actor}", t)
+        self.assertIn("steps.patrol.outcome", t)
+        self.assertIn("steps.world.outcome", t)
+        self.assertIn("--mode \"$CLERK_MODE\"", t)
+
+    def test_no_runner_context_in_job_env(self):
+        # job 级 env 可用上下文不含 runner（GitHub contexts
+        # 可用性表）：置 ${{ runner.* }} 使 workflow 整体
+        # 无效——schedule 不触发、push 即时失败且无 jobs，
+        # 2026-12-22 reconcile 因此停摆、world 快照过期
+        # （by940528-sudo/muse-ops#379）。全仓 workflow 的
+        # job env 块（4 空格 env: + 6 空格条目）一律禁
+        # runner 上下文；step env（8/10 空格）不在此列。
+        for name in sorted(os.listdir(WF)):
+            if not name.endswith(".yml"):
+                continue
+            text = read(name)
+            for block in re.findall(
+                    r"^    env:\n((?:^      .*\n)+)",
+                    text, re.M):
+                self.assertNotIn("${{ runner.", block, name)
 
     def test_patrol_commit_excludes_inbox(self):
         # by940528-sudo/muse-ops#650：巡查产物改发 world 分支，

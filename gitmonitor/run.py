@@ -30,8 +30,13 @@ from gitmonitor.collector import (               # noqa: E402
 from gitmonitor.ingest import (                  # noqa: E402
     ingest_clerk_doc, ingest_member_stamp, load_state, save_state)
 from gitmonitor.model import Reading             # noqa: E402
+from gitmonitor.hostconfig import validate_config  # noqa: E402
+from gitmonitor.rebuild import (                 # noqa: E402
+    detect_state_loss, quarantine_orphan_stamps,
+    rebuild_ingest_state, rebuild_readings_from_mirror)
 from gitmonitor.snapshot import (                # noqa: E402
-    ORG_REPOS, default_fetcher as snapshot_fetcher,
+    ORG_REPOS, board_items_from_tsvs,
+    default_fetcher as snapshot_fetcher,
     fetch_all_github_items)
 from reststamp import parse_gm_segments          # noqa: E402
 
@@ -111,7 +116,49 @@ def exit_code(out):
     return 1
 
 
+def _board_items(cfg):
+    """Board rows from the clone's origin/board branch, normalized.
+
+    This is the wiring load_items_file's docstring promised at the
+    cutover step (5/5) and the rewrite shipped without: without it
+    the published snapshot carries zero board rows and the panel
+    cannot show any per-ticket work status.
+
+    Any read failure (fetch, ls-tree, or one row's show) raises:
+    returning an empty or partial set here would silently publish
+    board_rows=0 or a false no_row, which is the defect this
+    wiring exists to fix, in silent form.
+    """
+    clone = cfg["clone"]
+    fetched = _git(clone, "fetch", "--quiet", "origin", "board")
+    if fetched.returncode != 0:
+        raise RuntimeError(
+            "git fetch origin board failed: "
+            f"{(fetched.stderr or '').strip()}")
+    listing = _git(clone, "ls-tree", "--name-only", "origin/board",
+                   "board/")
+    if listing.returncode != 0:
+        raise RuntimeError(
+            "git ls-tree origin/board failed: "
+            f"{(listing.stderr or '').strip()}")
+    tsvs = {}
+    for name in listing.stdout.splitlines():
+        if not name.endswith(".tsv"):
+            continue
+        text = _show(clone, f"origin/board:{name}")
+        if not text:
+            # A listed row that cannot be read must not be dropped
+            # silently: its issue/PR would misreport no_row.
+            raise RuntimeError(
+                f"git show origin/board:{name} failed or empty")
+        tsvs[os.path.basename(name)[:-4]] = text
+    return board_items_from_tsvs(tsvs)
+
+
 def run_round(cfg, now=None):
+    # ops#864: refuse volatile/outside-home paths at start, never
+    # silently run a deployment that loses state on VM replacement.
+    cfg = validate_config(cfg)
     now = int(time.time()) if now is None else int(now)
     clone = cfg["clone"]
     cutover = int(cfg.get("cutover_epoch") or 0)
@@ -119,10 +166,47 @@ def run_round(cfg, now=None):
     if source not in ("transport", "direct"):
         raise ValueError(f"clerk_reading_source {source!r}")
     store = Store(cfg["data_dir"])
-    state = load_state(cfg["data_dir"])
     errors = []
     failures = []
-    _git(clone, "fetch", "--quiet", "origin", "stamps", "main")
+    _git(clone, "fetch", "--quiet", "origin", "stamps", "main",
+         "world")
+    # ops#864 item 4: state loss rebuilds from the in-repo mirrors
+    # (world metrics/gitmonitor.json + stamps branch) and starts;
+    # stamp_outside_window is a rebuild trigger, not a permanent
+    # wedge. Healthy state is untouched.
+    rebuild_info = None
+    loss = detect_state_loss(cfg["data_dir"])
+    if loss:
+        mirror_text = _show(
+            clone, "origin/world:metrics/gitmonitor.json")
+        mirror = None
+        if mirror_text:
+            try:
+                mirror = json.loads(mirror_text)
+            except ValueError:
+                errors.append("rebuild: mirror payload unparseable")
+        appended = rebuild_readings_from_mirror(store, mirror)
+        orphans = quarantine_orphan_stamps(store)
+        rebuild_info = {"reasons": loss,
+                        "readings_rebuilt": appended,
+                        "orphan_stamps_quarantined": orphans}
+        errors.append(f"rebuild after state loss {loss}: "
+                      f"{appended} readings from mirror, "
+                      f"{orphans} orphan stamps quarantined")
+    state = load_state(cfg["data_dir"])
+    # Fetch writer-published stamps/doc first, ingest second: when
+    # the ingest state was lost but local attribution stamps
+    # survive, cursors must be pre-seeded from the writers' latest
+    # values BEFORE ingest, or an empty cursor re-expands counts
+    # already in the surviving stamps (newer-epoch stamp, event_id
+    # differs, dedupe misses) and the publish gate wedges
+    # permanently on over-total -- the same permanent block
+    # ops#864 item 4 forbids, via a different gate. Pre-seeding is
+    # per actor: only actors with surviving local stamps (and the
+    # clerk only when clerk stamps survive) are pre-seeded, so an
+    # actor whose stamps are gone still gets a full re-expand to
+    # rebuild attribution. Stamps wholly lost: no pre-seed at all.
+    member_stamps = []
     listing = _git(clone, "ls-tree", "--name-only", "origin/stamps",
                    "stamps/")
     for name in listing.stdout.splitlines():
@@ -131,23 +215,53 @@ def run_round(cfg, now=None):
         actor = os.path.basename(name)[:-4]
         stamp = _parse_stamp(_show(clone, f"origin/stamps:{name}"))
         if stamp:
-            r = ingest_member_stamp(
-                store, state, actor=actor, epoch=stamp["epoch"],
-                gm_cum=stamp["gm_cum"],
-                gm_segments=stamp["gm_segments"],
-                cutover_epoch=cutover)
-            errors += r["errors"]
-    clerk_reading = None
+            member_stamps.append((actor, stamp))
     doc_text = _show(clone, "origin/main:metrics/rest-clerk.json")
+    clerk_doc = None
     if doc_text:
         try:
-            r, clerk_reading = ingest_clerk_doc(
-                store, state, json.loads(doc_text),
-                cutover_epoch=cutover)
-            errors += r["errors"]
+            clerk_doc = json.loads(doc_text)
         except ValueError as e:
             errors.append(f"rest-clerk parse: {e}")
             failures.append(f"rest-clerk parse: {e}")
+    if rebuild_info is not None:
+        cursor_lost = any(r in loss for r in
+                          ("ingest_state_missing",
+                           "ingest_state_corrupt"))
+        surviving = {s.actor for s in store.load_stamps()}
+        preseed_members = [(actor, stamp["gm_cum"])
+                           for actor, stamp in member_stamps
+                           if actor in surviving]
+        preseed_clerk = clerk_doc if "clerk" in surviving else None
+        preseeded = bool(cursor_lost
+                         and (preseed_members or preseed_clerk))
+        rebuild_info["cursors_preseeded"] = preseeded
+        if preseeded:
+            reading_at = state.get("clerk_reading_at") or 0
+            state = rebuild_ingest_state(
+                member_stamps=preseed_members,
+                clerk_doc=preseed_clerk, existing=state)
+            # Segment cursors pre-seed; the clerk reading itself
+            # must still land this round (freshness), so its
+            # cursor is not advanced by the pre-seed.
+            state["clerk_reading_at"] = reading_at
+            errors.append(
+                "rebuild: ingest cursors pre-seeded before ingest "
+                f"for {sorted(a for a, _ in preseed_members)}"
+                + (" + clerk segments" if preseed_clerk else "")
+                + " (surviving stamps must not double-count)")
+    for actor, stamp in member_stamps:
+        r = ingest_member_stamp(
+            store, state, actor=actor, epoch=stamp["epoch"],
+            gm_cum=stamp["gm_cum"],
+            gm_segments=stamp["gm_segments"],
+            cutover_epoch=cutover)
+        errors += r["errors"]
+    clerk_reading = None
+    if clerk_doc is not None:
+        r, clerk_reading = ingest_clerk_doc(
+            store, state, clerk_doc, cutover_epoch=cutover)
+        errors += r["errors"]
     save_state(cfg["data_dir"], state)
     pools = ("members", "clerk") if source == "direct" else ("members",)
     collector = Collector(store, cutover_epoch=cutover)
@@ -167,6 +281,16 @@ def run_round(cfg, now=None):
     except Exception as e:
         errors.append(f"snapshot fetch: {type(e).__name__}: {e}")
         failures.append(f"snapshot fetch: {type(e).__name__}: {e}")
+    if items is not None:
+        try:
+            items = items + _board_items(cfg)
+        except Exception as e:
+            # Board rows are part of the snapshot (ops#866 exit-code
+            # ruling, same as snapshot fetch): a snapshot published
+            # without them must not exit 0, so this is a failure,
+            # not only an error note.
+            errors.append(f"board fetch: {type(e).__name__}: {e}")
+            failures.append(f"board fetch: {type(e).__name__}: {e}")
     pub = publish(cfg["data_dir"], cfg["out_path"], generated_at=now,
                   cutover_epoch=cutover, snapshot_items=items)
     mirrored = False
@@ -178,6 +302,7 @@ def run_round(cfg, now=None):
     return {"generated_at": now, "published": pub.published,
             "windows": pub.windows, "mirrored": mirrored,
             "clerk_reading_source": source,
+            "rebuild": rebuild_info,
             "violations": [{"code": v.code, "pool": v.pool,
                             "detail": v.detail}
                            for v in pub.violations],
