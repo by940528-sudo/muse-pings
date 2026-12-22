@@ -2508,6 +2508,49 @@ class GateTest(unittest.TestCase):
             team.apply_gate(rows, "bai9", 1480, add_blocked=[5267],
                             reason="x", t=T, archived_ids={5267})
 
+    def test_gate_add_to_others_ready_row(self):
+        # 板行 8505 归因（ops#870 评论 7963721689）：依赖事后
+        # 出现时发现者无权给他人行挂门控，只能落指名行排队
+        # 转挂，owner 队列静默时依赖对巡查不可见。纯新增
+        # blocked_by 许任何成员对他人 ready 行同动作表达，
+        # 留痕 gated_by，gen/owner/state 不动。
+        rows = [mkrow(id=8347, owner="bai0", state="ready"),
+                mkrow(id=8445, owner="bai0", state="ready")]
+        r = team.apply_gate(rows, "bai13", 8347, add_blocked=[8445],
+                            reason="https://example/ops870", t=T)
+        self.assertEqual(r["blocked_by"], [8445])
+        self.assertEqual((r["owner"], r["state"], r["gen"]),
+                         ("bai0", "ready", 1))
+        self.assertEqual(teamlib.parse_meta(r["meta"])["gated_by"],
+                         "bai13")
+
+    def test_gate_remove_from_others_row_refused(self):
+        # 撤门控不放宽：他人行（含 ready）撤门控、补撤混做
+        # 均拒绝且 rows 不动，防擅自解门控放行。
+        rows = [mkrow(id=8347, owner="bai0", state="ready",
+                      blocked_by=[8445]),
+                mkrow(id=8445, owner="bai0", state="ready"),
+                mkrow(id=8505, owner="bai13", state="doing")]
+        with self.assertRaises(team.BusinessError):
+            team.apply_gate(rows, "bai13", 8347,
+                            remove_blocked=[8445],
+                            reason="x", t=T)
+        with self.assertRaises(team.BusinessError):
+            team.apply_gate(rows, "bai13", 8347, add_blocked=[8505],
+                            remove_blocked=[8445],
+                            reason="x", t=T)
+        self.assertEqual(rows[0]["blocked_by"], [8445])
+
+    def test_gate_add_to_others_doing_row_refused(self):
+        # 他人 doing 行不放宽：持有者正在办，补门控会惊动
+        # 在办语义，仍走指名行/owner 本人挂。
+        rows = [mkrow(id=8347, owner="bai0", state="doing"),
+                mkrow(id=8445, owner="bai0", state="ready")]
+        with self.assertRaises(team.BusinessError):
+            team.apply_gate(rows, "bai13", 8347, add_blocked=[8445],
+                            reason="x", t=T)
+        self.assertEqual(rows[0]["blocked_by"], [])
+
     def test_cmd_add_broadcast_marker_and_guard(self):
         orig = (team.begin, team.transact_rows)
         rows = []
