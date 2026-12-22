@@ -42,6 +42,81 @@ class IngestTest(unittest.TestCase):
         self.assertEqual(r3["gap"], 5)
         self.assertTrue(r3["errors"])
 
+    def test_member_repeated_counts_no_event_id_collision(self):
+        # Regression for the withdrawn segment-table semantics
+        # (PR #390 first head): the same segment key listed with
+        # counts 8, then 1, then 8 again across three stamps is
+        # three separate increments (gm_segments only ever carries
+        # deltas since the writer's last stamp, reststamp.py).
+        # Binding event_id to the segment's listed value made the
+        # third expansion collide with the first and Store dedupe
+        # swallowed it (net 1 instead of 17); binding it to the
+        # gm_cum endpoint keeps all three.
+        def stamp(cum, count, epoch):
+            return ingest_member_stamp(
+                self.store, self.state, actor="bai8", epoch=epoch,
+                gm_cum=cum,
+                gm_segments=[{"reset": RESET,
+                              "counts": {"member|repo_write": count}}])
+        self.assertEqual(stamp(8, 8, RESET - 100)["stamps"], 8)
+        self.assertEqual(stamp(9, 1, RESET - 50)["stamps"], 1)
+        r = stamp(17, 8, RESET - 10)
+        self.assertEqual(r["stamps"], 8)
+        self.assertEqual(r["gap"], 0)
+        self.assertEqual(
+            sum(s.count for s in self.store.load_stamps()), 17)
+
+    def test_bai11_real_stamp_sequence(self):
+        # Real consecutive stamp versions of bai11 from the stamps
+        # branch (2026-12-21/22), verbatim. The same segment keys
+        # recur across stamps with different counts -- increments,
+        # not revisions of a rolling tail: every version's segment
+        # total equals its gm_cum delta (first version: gap 5, the
+        # counts that entered gm_cum before gm_segments existed).
+        # Segment-table semantics misreads v2's re-listed keys as
+        # revisions (fabricates a -4 correction, positive sum 37
+        # instead of 54).
+        versions = [
+            (1797880830, 67, [
+                {"reset": 1797880542, "counts": {
+                    "member|issues_pulls_write": 6,
+                    "member|repo_write": 35}},
+                {"reset": 1797881443, "counts": {
+                    "member|issues_pulls_read": 14}},
+                {"reset": 1797884145, "counts": {
+                    "member|issues_pulls_write": 2,
+                    "member|repo_write": 5}}]),
+            (1797882246, 121, [
+                {"reset": 1797881443, "counts": {
+                    "member|issues_pulls_read": 10,
+                    "member|repo_read": 1}},
+                {"reset": 1797884145, "counts": {
+                    "member|issues_pulls_read": 1,
+                    "member|issues_pulls_write": 5,
+                    "member|repo_write": 36}},
+                {"reset": 1797885059, "counts": {
+                    "member|issues_pulls_read": 1}}]),
+            (1797883691, 153, [
+                {"reset": 1797884145, "counts": {
+                    "member|issues_pulls_write": 2,
+                    "member|repo_read": 1,
+                    "member|repo_write": 26}},
+                {"reset": 1797885059, "counts": {
+                    "member|issues_pulls_read": 3}}]),
+        ]
+        expect = [(62, 5), (54, 0), (32, 0)]
+        for (epoch, cum, segs), (stamps_n, gap) in zip(versions,
+                                                       expect):
+            r = ingest_member_stamp(
+                self.store, self.state, actor="bai11", epoch=epoch,
+                gm_cum=cum, gm_segments=segs)
+            self.assertEqual((r["stamps"], r["gap"]), (stamps_n, gap))
+        # 62 + 54 + 32 landed; 148 + disclosed gap 5 == final cum.
+        self.assertEqual(
+            sum(s.count for s in self.store.load_stamps()), 148)
+        self.assertTrue(all(
+            s.count > 0 for s in self.store.load_stamps()))
+
     def test_unregistered_quarantined(self):
         r = ingest_member_stamp(
             self.store, self.state, actor="bai1", epoch=RESET - 100,
