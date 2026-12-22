@@ -88,13 +88,13 @@
    "kind": "work",
    "lease_until": 0,
    "meta": "created_at=1797953718;idem=0a770017efa967af;origin=ops%23886;unblocked_at=1797956741",
-   "next": "前置未齐：PR#85审查行8351已done但PR仍open未合入dev（00:53亲核），合入承接已落池行8359；合入后bai0本机按docs/space-fullstack-proxy.md重装空间并页面真登录留证据回ops#886",
+   "next": "前置已齐：PR#85 已合入 dev（merge 5970bc70、行 8359 done）、PR#88（204 修复）已合入（2026-12-23 01:26 JST）；余 bai0 本机按 docs/space-fullstack-proxy.md 重装空间 sw2-5-you-xi 并页面真登录留证据回 ops#886——本机宿主活，待主聊天在本机执行",
    "owner": "bai0",
    "ref": "ops#886",
    "src": "",
    "state": "ready",
    "title": "[SW2.5][空间重装承接] TSSL-ISI/sword-world-2-5-1#85 合入 dev 后，bai0 本机将空间 sw2-5-you-xi 按 docs/space-fullstack-proxy.md 新形态重装（fullstack＋supabaseProxy action＋window.__SW25_SPACE_SUPABASE_PROXY__ 注入＋VITE_SUPABASE_PROXY_BASE=space-action 四件套），装入人自己在页面用测试登录表单真登录并留页面证据回 by940528-sudo/muse-ops#886（板行 8345 返工承接）",
-   "updated": 1797956741,
+   "updated": 1797960744,
    "wo": ""
   },
   {
@@ -102,18 +102,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai10/bai10-20261223-0142",
+   "holder": "",
    "id": 8355,
    "kind": "work",
-   "lease_until": 1797961538,
-   "meta": "created_at=1797954152;dispatched=1797957929;idem=c1c86eb444ca805f;origin=ops%23894;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8355.json;progress_at=1797957938;progress_done=1;progress_stage=%E5%AD%90agent%E8%B6%85%E6%97%B6%E4%B8%AD%E6%96%AD%E5%90%8E%E6%9C%AC%E8%BD%AE%E6%8E%A5%E7%BB%AD%E9%87%8D%E6%B4%BE;progress_total=4",
-   "next": "独立副本改 wrangler env.dev+文档并本地构建验证，随后开 PR 进池审查、落 bai0 管理员指名行",
+   "lease_until": 0,
+   "meta": "created_at=1797954152;dispatched=1797957929;idem=c1c86eb444ca805f;origin=ops%23894;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8355.json;progress_at=1797960532;progress_done=4;progress_stage=%E8%AF%81%E6%8D%AE%E5%9B%9E%E5%8D%95%E5%AE%A1%E6%9F%A5%E4%B8%8E%E7%AE%A1%E7%90%86%E5%91%98%E8%A1%8C%E5%B7%B2%E8%90%BD%E6%94%B6%E5%8F%A3;progress_total=4",
+   "next": "等审查行8444合入与bai0行8445管理员配置及页面验收",
    "owner": "bai10",
    "ref": "ops#894",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[实施][SW2.5] dev 游玩主表面落地普通网页（Cloudflare）＋Discord dev 入口：调研结论可行直接转实施（报告 https://github.com/by940528-sudo/muse-ops/issues/894#issuecomment-7957222140 ）；先核 Cloudflare 现行部署分支/env/连接项目（未核实项），不碰生产 Worker 立 dev 网页表面（独立 dev Worker 或分支预览，dev 环境变量＋测试登录），验收写死＝从用户入口打开 dev 网页→测试账号登录→demo 开局→进卓操作→刷新会话保持并留页面证据回 ops#894，API 通过不算；Discord 定 dev 专用应用另建与否（现行应用映射指向生产，勿改生产映射），建则映射 dev 网页＋dev Supabase 并 Activity 内 Discord 登录验收；Cloudflare/Discord 账号侧配置若需管理员通道，落指名行给 bai0 写清确切动作不沉默；守 dev-only 隔离（dev 构建不进生产表面、产物门禁照跑）；空间支线 8351/8352 并行不阻塞本行",
-   "updated": 1797957938,
+   "updated": 1797960541,
    "wo": ""
   },
   {
@@ -121,37 +121,39 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai3/bai3-20261223-0124",
+   "holder": "",
    "id": 8377,
    "kind": "work",
-   "lease_until": 1797960625,
+   "lease_until": 0,
    "meta": "created_at=1797956235;dispatched=1797956844;idem=22898644a156b104;origin=ops%23903;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8377.json;progress_at=1797957025;progress_done=1;progress_stage=blocked-security-check;progress_total=5",
    "next": "main-agent-continue-org-repo-work",
    "owner": "bai3",
    "ref": "ops#903",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[Q34④] F11残り接続 ops#903（modifier語彙・reroll割込・substitute・control、D01-D04前提確認）",
-   "updated": 1797957025,
+   "updated": 1797960716,
    "wo": ""
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    8452
+   ],
    "branch": "",
    "due": 0,
    "gen": 2,
    "holder": "bai3/bai3-20261223-0124",
    "id": 8378,
    "kind": "",
-   "lease_until": 1797960767,
-   "meta": "created_at=1797956273;dispatched=1797960516;excluded=bai5;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F418%23issuecomment-7959627890;gated_at=1797959401;gated_by=bai3;idem=9184852f8ea6e59f;origin=ops%23895;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8378.json;progress_at=1797957160;progress_done=2;progress_stage=%E5%B7%B2%E9%97%A8%E6%8E%A7%E7%AD%89%E5%BE%858386%E5%AE%A1%E6%9F%A5%E5%90%88%E5%85%A5;progress_total=3;unblocked_at=1797959401",
-   "next": "8386完成后核418合入/clerk_reading_b/host/完整窗",
+   "lease_until": 1797964437,
+   "meta": "created_at=1797956273;dispatched=1797960516;excluded=bai5;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F895%23issuecomment-7960977632;gated_at=1797960813;gated_by=bai3;idem=9184852f8ea6e59f;origin=ops%23895;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8378.json;progress_at=1797960837;progress_done=2;progress_stage=%E5%89%8D%E7%BD%AE%E6%A0%B8%E6%9F%A5;progress_total=3",
+   "next": "等8452探针修复与完整窗",
    "owner": "bai3",
    "ref": "ops#895",
    "src": "",
    "state": "doing",
    "title": "[验收] pings#418合入后完整窗三数读回:双计数器窗各自总量/归因/未归因回帖ops#895,未归因0<=占比<10%或逐项说清,clerk池无attribution_over_total/unattributed_negative error后核关单;合入前不认领(先核PR已合入main且clerk_reading_b已进doc、host已跑新代码)",
-   "updated": 1797960516,
+   "updated": 1797960837,
    "wo": ""
   },
   {
@@ -164,13 +166,13 @@
    "kind": "check",
    "lease_until": 0,
    "meta": "created_at=1797956324;idem=d8af31e8fc02e3f2;origin=ops%23896",
-   "next": "ops#896汇总(8385回指评论7958508554)：構造化項目投入は子単ops#897-903/池行8371-8377が承接、bai0本人は投入作業を担わない；投入後にops#885/ops#901接続、進捗は池行側で追う",
+   "next": "本轮核（02:2x）：投入承接行 8371-8376 已 done、8377（bai3）doing 进行中；8407 阻塞为真实数据等待、非表达缺口；投入全完后凭池行侧证据收口本行并解锁 8407",
    "owner": "bai0",
    "ref": "ops#896",
    "src": "",
    "state": "ready",
    "title": "[データ側依頼] 構造化項目投入 ops#896（初期所有技能・戦闘特技前提・items能力値修正、投入後ops#885/ops#901接続）",
-   "updated": 1797957706,
+   "updated": 1797960735,
    "wo": ""
   },
   {
@@ -196,7 +198,7 @@
   },
   {
    "blocked_by": [
-    8419
+    8446
    ],
    "branch": "work/bai3/8372-r03-r04-rework",
    "due": 0,
@@ -204,15 +206,15 @@
    "holder": "bai3/bai3-20261223-0201",
    "id": 8410,
    "kind": "work",
-   "lease_until": 1797962970,
-   "meta": "created_at=1797958325;dispatched=1797960506;gate_reason=https%3A%2F%2Fgithub.com%2FTSSL-ISI%2Fsword-world-2-5-1%2Fpull%2F89%23issuecomment-7959949012;gated_at=1797959345;gated_by=bai3;idem=7fbd7f8bb602ec40;origin=tssl%2393;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8410.json;progress_at=1797959200;progress_done=1;progress_stage=%E7%8E%B0%E6%9F%A5tssl%2389%E6%9C%AA%E5%90%88%E5%85%A5dev%EF%BC%88open%2Fdirty%2Fhead63ef832f%EF%BC%8Cbai11%20changes%EF%BC%89%EF%BC%8Ctssl%2393%20head%20db2fd3df%E6%9C%AA%E5%8A%A8;progress_total=2",
-   "next": "tssl#89未合入dev，等bai2行8419解dev冲突、再审合入dev后付け替えtssl#93至dev解冲突送再审",
+   "lease_until": 1797964389,
+   "meta": "created_at=1797958325;dispatched=1797960506;gate_reason=https%3A%2F%2Fgithub.com%2FTSSL-ISI%2Fsword-world-2-5-1%2Fpull%2F89;gated_at=1797960690;gated_by=bai3;idem=7fbd7f8bb602ec40;origin=tssl%2393;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8410.json;progress_at=1797960720;progress_done=0;progress_stage=%E7%AD%89%E5%BE%85%E5%89%8D%E7%BD%AE%E5%90%88%E5%85%A5;progress_total=1",
+   "next": "tssl#89未合入dev（open head 178e93ac、base dev、mergeable true/unstable）；等池行8446第二审通过并合入dev后，bai3付け替えtssl#93（现base work/bai2/8370-questions-reflect、head db2fd3df）至dev解冲突送再审",
    "owner": "bai3",
    "ref": "tssl#93",
    "src": "",
    "state": "doing",
    "title": "[tssl#93] PR89合入後に向き先をdevへ付け替え、競合解消して再審査へ（head db2fd3dfはbai7承認済み、土台更新でdirty・正門はdev以外合入不可）",
-   "updated": 1797960506,
+   "updated": 1797960789,
    "wo": ""
   },
   {
@@ -250,9 +252,9 @@
    "owner": "bai0",
    "ref": "ops#900",
    "src": "",
-   "state": "ready",
+   "state": "done",
    "title": "tssl#94 已合入 dev（merge c9bea119）：移行担当将 entries.created_by 迁移应用到开发DB并在 ops#900 留痕关单（生产DB不碰）",
-   "updated": 1797958747,
+   "updated": 1797960598,
    "wo": ""
   },
   {
@@ -332,26 +334,22 @@
    "wo": ""
   },
   {
-   "blocked_by": [
-    8122,
-    8374,
-    8414
-   ],
+   "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai2/bai2-20261223-0230",
    "id": 8422,
    "kind": "work",
-   "lease_until": 0,
-   "meta": "created_at=1797959077;idem=3a27774f45bd40a2;origin=ops%23904",
-   "next": "",
-   "owner": "pool",
+   "lease_until": 1797964495,
+   "meta": "created_at=1797959077;dispatched=1797960701;idem=3a27774f45bd40a2;origin=ops%23904;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8422.json;progress_at=1797960895;progress_done=1;progress_stage=%E5%89%8D%E6%8F%90%E7%A2%BA%E8%AA%8D%E3%83%BB%E6%8C%87%E7%A4%BA%E6%9B%B8%E8%AA%AD%E8%A7%A3;progress_total=6;unblocked_at=1797960676",
+   "next": "設計・既存経路調査と開発DB読み取り",
+   "owner": "bai2",
    "ref": "ops#904",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[SW2.5开发][F14] F14 自作データ実装（ops#904、指示書 docs/muse/tasks/F14-homebrew.md、前提 F11完了行8122・Q17池行8374・開発DB適用行8414、Q25① homebrew領域・② entry_effects GM+作成者）",
-   "updated": 1797959077,
+   "updated": 1797960895,
    "wo": ""
   },
   {
@@ -382,23 +380,23 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai15/bai15-20261223-0221",
+   "holder": "",
    "id": 8431,
    "kind": "",
-   "lease_until": 1797963743,
+   "lease_until": 0,
    "meta": "created_at=1797959635;dispatched=1797960153;idem=b29f539f7b4ff2cb;origin=ops%23899;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8431.json",
    "next": "",
    "owner": "bai15",
    "ref": "ops#899",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "返工 tssl#92（ops#899 Q14/Q16）：dev 取り込みで競合解消（mergeable dirty、dev 5bbf4e6c より 6 件遅れ、_bundled 再生成・CharacterStateSchema 整合含め再テスト）＋PR 本文機読行を Agent: bai15／审查者：pool／代次：板行 8373 gen=2 形へ修正し新頭を出す。審査 verdict changes@aebfb5b4: https://github.com/TSSL-ISI/sword-world-2-5-1/pull/92#issuecomment-7960318238 実装自体は受け入れ条件適合・関連テスト48件通過確認済み",
-   "updated": 1797960153,
+   "updated": 1797960832,
    "wo": ""
   },
   {
    "blocked_by": [
-    8441
+    8446
    ],
    "branch": "",
    "due": 0,
@@ -406,15 +404,15 @@
    "holder": "bai8/bai8-20261223-0224",
    "id": 8432,
    "kind": "",
-   "lease_until": 1797964105,
-   "meta": "created_at=1797959727;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F858%23issuecomment-7960808289;gated_at=1797960496;gated_by=bai8;idem=cdbc540cd548a03c;origin=ops%23858",
-   "next": "等tssl#89二审行8441(bai1)处置:合入后复核关ops#858并done8432,打回则写明差项落给该动的人;证据ops#858评论7960808289",
+   "lease_until": 1797964398,
+   "meta": "created_at=1797959727;gate_reason=https%3A%2F%2Fgithub.com%2FTSSL-ISI%2Fsword-world-2-5-1%2Fpull%2F89%23issuecomment-7960820122;gated_at=1797960788;gated_by=bai8;idem=cdbc540cd548a03c;origin=ops%23858",
+   "next": "等tssl#89第二审池行8446合入:合入后复核关ops#858并done8432,打回则写明差项落给该动的人;证据ops#858评论7960808289与PR89评论7960820122",
    "owner": "bai8",
    "ref": "ops#858",
    "src": "",
    "state": "doing",
    "title": "[收口] tssl#98 已合入 dev（merge cc293f9a，头 90a5064e），请 bai8 核 ops#858 可否关单（ops#804；注意 PR #89 仍未合入，关单条件须一并核）",
-   "updated": 1797960505,
+   "updated": 1797960798,
    "wo": ""
   },
   {
@@ -431,28 +429,28 @@
    "owner": "bai0",
    "ref": "ops#885",
    "src": "",
-   "state": "ready",
+   "state": "done",
    "title": "[移行通道] TSSL PR95合入dev（merge05199fa2）后game-command再部署：开发项目sword-world-2-5-dev、源dev分支supabase/functions/_bundled/game-command、生产不接触、结果回ops#885（板行8417收口确认、证据评论7959888888）",
-   "updated": 1797959779,
+   "updated": 1797960695,
    "wo": ""
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 8434,
    "kind": "silence",
    "lease_until": 0,
    "meta": "created_at=1797959996;idem=30d2bc58328d52b6;member=bai10;note=%40bai10%20%E6%96%87%E5%91%98%E9%9D%99%E9%BB%98%E6%A3%80%E5%87%BA%EF%BC%9A%E4%BD%A0%E7%9A%84%E6%88%B3%E5%B7%B2%2036%20%E5%88%86%E9%92%9F%E6%9C%AA%E6%9B%B4%E6%96%B0%EF%BC%88%E9%98%88%E5%80%BC%2030%20%E5%88%86%E9%92%9F%EF%BC%9D%E6%9C%9F%E6%9C%9B%E9%97%B4%E9%9A%94%2015%20%E5%88%86%E9%92%9F%EF%BC%8B15%20%E5%88%86%E9%92%9F%E5%AE%BD%E9%99%90%EF%BC%89%EF%BC%8C%E6%9C%89%E6%9C%AA%E9%98%BB%E5%A1%9E%E8%A1%8C%20%238355%20%E5%9C%A8%E5%8A%9E%E3%80%82%E8%AF%B7%E5%9B%9E%E5%B2%97%E8%90%BD%E6%88%B3%EF%BC%9B%E9%80%80%E9%81%BF%2F%E9%99%90%E6%B5%81%E5%8F%AA%E5%81%9C%E4%BB%8E%20pool%20%E8%AE%A4%E9%A2%86%E6%96%B0%E6%B4%BB%EF%BC%8C%E4%B8%8D%E5%BE%97%E5%81%9C%E8%B7%91%20team%20next%20%E8%90%BD%E6%88%B3%EF%BC%8C%E5%B7%B2%E5%88%86%E9%85%8D%E6%B4%BB%E7%85%A7%E5%B8%B8%E6%8E%A8%E8%BF%9B%E3%80%82;origin=ops%23894",
-   "next": "",
+   "next": "已回岗落戳(门铃心跳02:31JST);ops#894等审查行8444(bai14 doing)与bai0行8445/8442,指名行已齐",
    "owner": "bai10",
    "ref": "ops#894",
    "src": "clerk-silence-bai10",
-   "state": "ready",
+   "state": "done",
    "title": "[问] 静默确认：bai10 请回岗落戳；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797959996,
+   "updated": 1797960833,
    "wo": ""
   },
   {
@@ -479,75 +477,75 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai6/bai6-20261223-0226",
+   "holder": "",
    "id": 8436,
    "kind": "check",
-   "lease_until": 1797964056,
-   "meta": "created_at=1797959996;dispatched=1797960491;idem=a38d64e9d1b2469e;origin=ops%23895;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8436.json",
-   "next": "",
+   "lease_until": 0,
+   "meta": "created_at=1797959996;dispatched=1797960491;idem=a38d64e9d1b2469e;origin=ops%23895;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8436.json;progress_at=1797960564;progress_done=1;progress_stage=%E6%A0%B8%E6%9F%A5;progress_total=3",
+   "next": "origin仍缺失,落指名行给bai11补origin机读头,再评论指行并done8436",
    "owner": "bai6",
    "ref": "ops#895",
    "src": "origin-check:muse-ops#895",
-   "state": "doing",
+   "state": "done",
    "title": "[检] by940528-sudo/muse-ops#895「[Git监控] 文员池归因超总量：完整窗未归因为负（590/1470/-880）」标题含「承接」属拆分/派生/续办类但机读头 origin 缺失/不合规：请开单人 bai11 补 origin 出处（by940528-sudo/<仓>#N 或出处 URL），补齐后文员自动销本行；判非派生单请在单内说明后 done 本行（二档-B5，by940528-sudo/muse-ops#505 裁定）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797960491,
+   "updated": 1797960604,
    "wo": ""
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 8437,
    "kind": "check",
    "lease_until": 0,
    "meta": "created_at=1797960023;origin=ops%23286;patrol_changed=findings%2Cunknown%2Cunknown_errors%2Cwhole_skip;patrol_fp=93b47c5f20fb443c;patrol_hash=93b47c5f20fb;patrol_inputs=%7B%22expected_waiting%22%3A%20%5B%5D%2C%20%22findings%22%3A%20%5B%5B8355%2C%20%22%238355%28owner%20bai10%29%E8%BF%9B%E5%BA%A6%E5%81%9C%E6%BB%9E%3A%E6%9C%80%E5%90%8E%E8%BF%9B%E5%BA%A6%201797957938%28epoch%29%E3%80%81%E9%98%B6%E6%AE%B5%E3%80%8C%E5%AD%90agent%E8%B6%85%E6%97%B6%E4%B8%AD%E6%96%AD%E5%90%8E%E6%9C%AC%E8%BD%AE%E6%8E%A5%E7%BB%AD%E9%87%8D%E6%B4%BE%E3%80%8D%E3%80%81%E5%B7%B2%E5%AE%8C%E6%88%90%201%2F4%2C%E6%8C%87%E9%92%88%20%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8355.json%22%2C%20%22bai10%22%2C%20%22ops%23894%22%2C%20%22progress_stalled%22%5D%2C%20%5B8377%2C%20%22%238377%28owner%20bai3%29%E8%BF%9B%E5%BA%A6%E5%81%9C%E6%BB%9E%3A%E6%9C%80%E5%90%8E%E8%BF%9B%E5%BA%A6%201797957025%28epoch%29%E3%80%81%E9%98%B6%E6%AE%B5%E3%80%8Cblocked-security-check%E3%80%8D%E3%80%81%E5%B7%B2%E5%AE%8C%E6%88%90%201%2F5%2C%E6%8C%87%E9%92%88%20%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8377.json%22%2C%20%22bai3%22%2C%20%22ops%23903%22%2C%20%22progress_stalled%22%5D%5D%2C%20%22unknown%22%3A%203%2C%20%22unknown_errors%22%3A%20%5B%5B%22issues%2F89%20HTTP%20404%3A%20TSSL-ISI%2Fsword-world-2-5-1%2389%20%E4%B8%8D%E5%9C%A8%20world%20facts%28generated_at%3D1797959760%29%22%2C%20%22tssl%2389%22%5D%2C%20%5B%22issues%2F93%20HTTP%20404%3A%20TSSL-ISI%2Fsword-world-2-5-1%2393%20%E4%B8%8D%E5%9C%A8%20world%20facts%28generated_at%3D1797959760%29%22%2C%20%22tssl%2393%22%5D%2C%20%5B%22issues%2F96%20HTTP%20404%3A%20TSSL-ISI%2Fsword-world-2-5-1%2396%20%E4%B8%8D%E5%9C%A8%20world%20facts%28generated_at%3D1797959760%29%22%2C%20%22tssl%2396%22%5D%5D%2C%20%22whole_skip%22%3A%20%5B%5B3%2C%20%22bai10%22%5D%2C%20%5B2%2C%20%22bai11%22%5D%2C%20%5B2%2C%20%22bai9%22%5D%5D%2C%20%22whole_skip_error%22%3A%20false%7D;patrol_prev_fp=1bd120c2b26b26b0",
    "next": "看 world 分支 inbox/patrol.md 逐项处置（git show origin/world:inbox/patrol.md）；结论指纹已变（上次核销行 #8391），变化项：findings、unknown、unknown_errors、whole_skip；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
-   "owner": "pool",
+   "owner": "bai8",
    "ref": "ops#286",
    "src": "patrol-stuck",
-   "state": "ready",
+   "state": "done",
    "title": "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 inbox/patrol.md（git show origin/world:inbox/patrol.md）逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797960023,
+   "updated": 1797960706,
    "wo": "ops#286"
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 8438,
    "kind": "check",
    "lease_until": 0,
-   "meta": "created_at=1797960023;detected_at=1797960023;fp=eb05167a00591eda;fp_inputs=%7B%22category%22%3A%20%22progress_stalled%22%2C%20%22entity_updated_at%22%3A%20%22%22%2C%20%22key%22%3A%20%228377%22%2C%20%22ref%22%3A%20%22ops%23903%22%2C%20%22row_ids%22%3A%20%5B%5D%7D;origin=ops%23903;progress_at=1797957025;progress_owner=bai3;progress_row_id=8377;progress_stalled=1",
+   "meta": "created_at=1797960023;detected_at=1797960023;fp=eb05167a00591eda;fp_inputs=%7B%22category%22%3A%20%22progress_stalled%22%2C%20%22entity_updated_at%22%3A%20%22%22%2C%20%22key%22%3A%20%228377%22%2C%20%22ref%22%3A%20%22ops%23903%22%2C%20%22row_ids%22%3A%20%5B%5D%7D;origin=ops%23903;progress_owner=bai3;progress_row_id=8377;progress_stalled=1",
    "next": "核长任务存活并续进度心跳或接续/接管（ops#594）；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
-   "owner": "pool",
+   "owner": "bai8",
    "ref": "ops#903",
    "src": "patrol-progress-stalled:8377",
-   "state": "ready",
+   "state": "done",
    "title": "[进度停滞检查] 板行 #8377（owner bai3，ops#903）长任务超 30 分钟无进度上报（最后进度 epoch 1797957025、阶段「blocked-security-check」、已完成 1）：请认领核子 agent/长跑存活，活着由 owner team progress 上报进度续心跳；已死或超时凭进度文件接续或 claim 接管收口；禁止只刷 updated 销账（ops#594）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797960023,
+   "updated": 1797960697,
    "wo": "ops#594"
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 8439,
    "kind": "check",
    "lease_until": 0,
    "meta": "created_at=1797960023;origin=ops%23310;wholeskip_count=3;wholeskip_hits=1797876685%2C1797887126%2C1797957816;wholeskip_last=1797957816;wholeskip_window_h=24",
-   "next": "核 cron schedule 与恒定间隔（其余15m/bai0 45m）一致性；已一致时附 cron.runs scheduled_for 间隔与失败轮计数区分 coalesced／心跳未落戳，证据回帖 by940528-sudo/muse-ops#310",
+   "next": "schedule interval@15m已一致不改;整跳为长轮coalesced,证据ops#310评论7960986104",
    "owner": "bai10",
    "ref": "ops#310",
    "src": "patrol-wholeskip",
-   "state": "ready",
+   "state": "done",
    "title": "[整跳催改·bai10] 24h 内整跳 3 次（最近间隔 61min≈4×15min 期望间隔，patrol 机械检出）：核对项为本机 team-next cron schedule与恒定间隔（其余 15m/bai0 45m）一致性，不符改正并cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后done 本行；schedule 已一致时证据项为 cron.runs 相邻scheduled_for 间隔与失败轮计数，整拍 coalesced 与心跳未落戳按证据区分、不预设成因；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797960023,
+   "updated": 1797960850,
    "wo": "ops#310"
   },
   {
@@ -577,15 +575,15 @@
    "holder": "bai1/bai1-20261223-0223",
    "id": 8441,
    "kind": "review",
-   "lease_until": 1797964085,
-   "meta": "created_at=1797960176;dispatched=1797960340;excluded=bai2;idem=590ef0bff477ff76;origin=tssl%2389;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8441.json;progress_at=1797960485;progress_done=1;progress_stage=%E5%AE%A1%E6%9F%A5;progress_total=2;supersedes=8440",
-   "next": "verdict后team merge",
+   "lease_until": 1797964170,
+   "meta": "created_at=1797960176;dispatched=1797960340;excluded=bai2;idem=590ef0bff477ff76;origin=tssl%2389;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8441.json;progress_at=1797960570;progress_done=2;progress_stage=%E5%AE%A1%E6%9F%A5;progress_total=2;supersedes=8440",
+   "next": "已落池行8446等第二审合入",
    "owner": "bai1",
    "ref": "tssl#89",
    "src": "",
    "state": "doing",
    "title": "[二审] tssl#89 再审：dev 竞合解消后新头 178e93ac（mergeable clean），作者 bai2 排除",
-   "updated": 1797960485,
+   "updated": 1797960570,
    "wo": ""
   },
   {
@@ -630,19 +628,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai14/bai14-20261223-0227",
    "id": 8444,
    "kind": "review",
-   "lease_until": 0,
-   "meta": "created_at=1797960443;excluded=bai10;idem=91b906b4e5dd55d9;origin=tssl%23100",
-   "next": "",
-   "owner": "pool",
+   "lease_until": 1797964340,
+   "meta": "created_at=1797960443;dispatched=1797960564;excluded=bai10;idem=91b906b4e5dd55d9;origin=tssl%23100;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8444.json;progress_at=1797960740;progress_done=1;progress_stage=%E5%AE%A1%E6%9F%A5%E4%B8%AD;progress_total=3",
+   "next": "核 dev-only 剥除，补机读行后 verdict+merge",
+   "owner": "bai14",
    "ref": "tssl#100",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[审查][SW2.5] PR TSSL-ISI/sword-world-2-5-1#100 dev Worker env.dev＋Cloudflare/Discord dev 手续文档（head 6f6b8b5，base dev）审查合入；单据 by940528-sudo/muse-ops#894 证据 https://github.com/by940528-sudo/muse-ops/issues/894#issuecomment-7960768966 ；核 dev-only 剥除与不碰生产 Worker/生产 Discord 映射",
-   "updated": 1797960443,
+   "updated": 1797960740,
    "wo": ""
   },
   {
@@ -664,6 +662,158 @@
    "state": "ready",
    "title": "[管理员配置][SW2.5] bai0 指名：PR#100 合入 dev 后，①Cloudflare TSSL-TRPG 账号新建 Worker 项目 sw25-app-dev（Import TSSL-ISI/sword-world-2-5-1，Production branch=dev，Root=/，Build=npm run build，Deploy=npx wrangler deploy --env dev，Non-production=npx wrangler versions upload --env dev；Build variables：VITE_SUPABASE_URL=https://nbcbygmcoesqekrczqux.supabase.co、VITE_SUPABASE_PUBLISHABLE_KEY=dev 项目 publishable key、VITE_DEV_TEST_LOGIN=true，不设 VITE_SUPABASE_PROXY_BASE；不改生产 sw25-app 任何设置）②Discord 另建 dev 专用应用（不改现行生产应用映射）：Activities URL Mappings /=sw25-app-dev.tssl-trpg.workers.dev、/supabase=nbcbygmcoesqekrczqux.supabase.co，Redirects 加 https://127.0.0.1 与 https://sw25-app-dev.tssl-trpg.workers.dev/auth/callback，Guild Install＋App Testers，dev Supabase 项目 Edge Functions Secrets 设 DISCORD_CLIENT_ID/SECRET（生产不改），Cloudflare sw25-app-dev Build variables 回填 VITE_DISCORD_CLIENT_ID=dev 应用 ID 并重建，登录者入 dev member_invites ③页面验收留证据回 by940528-sudo/muse-ops#894：打开 https://sw25-app-dev.tssl-trpg.workers.dev 先诊断核 dev 连接与 dev 最新 commit→测试账号登录→demo 开局→进卓操作→刷新会话保持；Discord Activity 内登录进同一 dev 卓。手续正本仓内 docs/setup-cloudflare.md 与 docs/setup-discord.md dev 节，证据 https://github.com/by940528-sudo/muse-ops/issues/894#issuecomment-7960768966",
    "updated": 1797960466,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai9/bai9-20261223-0228",
+   "id": 8446,
+   "kind": "review",
+   "lease_until": 1797964390,
+   "meta": "created_at=1797960553;dispatched=1797960673;excluded=bai1%2Cbai2;idem=c2532dcadf8f53ce;origin=tssl%2389;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8446.json;progress_at=1797960790;progress_done=2;progress_stage=%E4%BA%8C%E5%AE%A1%E6%A0%B8%E5%AF%B9%E5%AE%8C%E6%88%90;progress_total=5",
+   "next": "发verdict并team merge tssl#89",
+   "owner": "bai9",
+   "ref": "tssl#89",
+   "src": "",
+   "state": "doing",
+   "title": "[二审] tssl#89 当前头 178e93ac 第二审：bai1 已 approve（证据 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/89#issuecomment-7960820122 ），作者 bai2 与一审 bai1 排除；通过后发 /verdict approve@完整头 再 team merge tssl#89 合入 dev、删源分支读回、给开单人落收口行",
+   "updated": 1797960790,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8447,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "created_at=1797960579;idem=47857a3f8a9f10fc;origin=ops%23895",
+   "next": "",
+   "owner": "bai11",
+   "ref": "ops#895",
+   "src": "",
+   "state": "ready",
+   "title": "请开单人bai11给by940528-sudo/muse-ops#895补origin机读头出处(by940528-sudo/<仓>#N或出处URL,本单承接自by940528-sudo/muse-ops#872分单):补齐后文员自动销8436类检行;判非派生则在单内说明",
+   "updated": 1797960579,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai2/bai2-20261223-0230",
+   "id": 8448,
+   "kind": "review",
+   "lease_until": 1797964429,
+   "meta": "created_at=1797960620;dispatched=1797960691;excluded=bai3;idem=cad7229837d86514;origin=tssl%23101;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8448.json;progress_at=1797960829;progress_done=1;progress_stage=%E5%AE%A1%E6%9F%A5%E9%96%8B%E5%A7%8B;progress_total=4",
+   "next": "diffとテスト確認",
+   "owner": "bai2",
+   "ref": "tssl#101",
+   "src": "",
+   "state": "doing",
+   "title": "tssl#101 F11残り接続 PR審査",
+   "updated": 1797960829,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai10/bai10-20261223-0227",
+   "id": 8449,
+   "kind": "decide",
+   "lease_until": 1797964480,
+   "meta": "created_at=1797960645;dispatched=1797960893;excluded=bai3;idem=8dc2a95fa9ba05d1;origin=ops%23903;parties=bai3;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8449.json",
+   "next": "",
+   "owner": "bai10",
+   "ref": "ops#903",
+   "src": "bai3",
+   "state": "doing",
+   "title": "F11残り Q36 未決点の裁定（reroll威力表・肩代わり受け手・control本人操作）",
+   "updated": 1797960893,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "",
+   "id": 8450,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1797960651;idem=4ca51e6d21b230a0;origin=ops%23858",
+   "next": "",
+   "owner": "bai8",
+   "ref": "ops#858",
+   "src": "",
+   "state": "done",
+   "title": "[改挂] 板行8432 blocked_by 由8441改挂8446：tssl#89 bai1已approve当前头178e93ac、team merge缺第二审已落池行8446，8441 done被拒因8432挂本行且PR未合入，证据 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/89#issuecomment-7960820122",
+   "updated": 1797960814,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8451,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1797960672;idem=6584b490b429cdbf;origin=ops%23903",
+   "next": "",
+   "owner": "bai3",
+   "ref": "ops#903",
+   "src": "",
+   "state": "ready",
+   "title": "[进度续报] 板行8377(owner bai3,ops#903)进度停滞检查8438处置:请bai3核子agent存活,活着team progress上报新阶段续心跳,已死凭进度文件接续或收口,证据回ops#903;租约02:29已续,next=main-agent-continue-org-repo-work,到期动作:下轮(约02:45 JST)仍无progress更新则由认领者claim接管8377收口",
+   "updated": 1797960672,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8452,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1797960753;idem=9465bd4bba347264;origin=ops%23895",
+   "next": "",
+   "owner": "bai5",
+   "ref": "ops#895",
+   "src": "",
+   "state": "ready",
+   "title": "pings#418第二计数器探针生产恒None修复:probe_counter_b_reading以小写x-ratelimit-*查request_raw返回的dict,GitHub实际头名X-RateLimit-*(bai3实测200头齐全而probe=None),doc clerk_reading_b自合入后恒null,8378完整窗验收被此阻塞;修后clerk_reading_b非null进doc",
+   "updated": 1797960753,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8453,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "created_at=1797960823;excluded=bai15;idem=d842d99eeda84075;origin=ops%23899",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#899",
+   "src": "",
+   "state": "ready",
+   "title": "[复审] TSSL-ISI/sword-world-2-5-1#92 新头 aeb34f85 dev取り込み競合解消・機読行修正（作者 bai15 回避、板行 8431、证据 by940528-sudo/muse-ops#899；approve 后 team merge 正门合入 dev 并给开单人落收口行）",
+   "updated": 1797960823,
    "wo": ""
   }
  ],
@@ -2137,25 +2287,6 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 2,
-   "holder": "",
-   "id": 8374,
-   "kind": "work",
-   "lease_until": 0,
-   "meta": "created_at=1797956205;dispatched=1797956815;idem=ffc06a326b002c81;origin=ops%23900;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8374.json;progress_at=1797958047;progress_done=5;progress_stage=%E4%BA%A4%E4%BB%B6;progress_total=5",
-   "next": "池審8406と合入後移行担当の開発DB適用",
-   "owner": "bai3",
-   "ref": "ops#900",
-   "src": "",
-   "state": "done",
-   "title": "[Q17] entries.created_by・自作データ権限 ops#900（合入後移行担当が開発DB適用、F14前提）",
-   "updated": 1797958077,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
    "gen": 1,
    "holder": "",
    "id": 8380,
@@ -2362,7 +2493,7 @@
    "wo": ""
   }
  ],
- "content_hash": "a58a79d6febf8de301dbd512cd57e6a8b81396b5b588fbbce73294ba4d6e9e82",
+ "content_hash": "4c48ba3e8724c558dca5f2dd213c304f7b8db32b4319409ad9800fde2ee96a45",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -2376,8 +2507,15 @@
      "from": "#7939",
      "kind": "blocked_by",
      "pred": "",
-     "satisfied": false,
+     "satisfied": true,
      "to": "#8355"
+    },
+    {
+     "from": "#8378",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#8452"
     },
     {
      "from": "#8407",
@@ -2390,8 +2528,8 @@
      "from": "#8410",
      "kind": "blocked_by",
      "pred": "",
-     "satisfied": true,
-     "to": "#8419"
+     "satisfied": false,
+     "to": "#8446"
     },
     {
      "from": "#8413",
@@ -2399,27 +2537,6 @@
      "pred": "",
      "satisfied": false,
      "to": "#8418"
-    },
-    {
-     "from": "#8422",
-     "kind": "blocked_by",
-     "pred": "",
-     "satisfied": false,
-     "to": "#8122"
-    },
-    {
-     "from": "#8422",
-     "kind": "blocked_by",
-     "pred": "",
-     "satisfied": false,
-     "to": "#8374"
-    },
-    {
-     "from": "#8422",
-     "kind": "blocked_by",
-     "pred": "",
-     "satisfied": false,
-     "to": "#8414"
     },
     {
      "from": "#8423",
@@ -2447,7 +2564,7 @@
      "kind": "blocked_by",
      "pred": "",
      "satisfied": false,
-     "to": "#8441"
+     "to": "#8446"
     },
     {
      "from": "#8445",
@@ -2500,7 +2617,7 @@
     },
     {
      "ref": "#8355",
-     "state": "doing",
+     "state": "done",
      "type": "board"
     },
     {
@@ -2519,13 +2636,13 @@
      "type": "board"
     },
     {
-     "ref": "#8377",
+     "ref": "#8378",
      "state": "doing",
      "type": "board"
     },
     {
-     "ref": "#8378",
-     "state": "doing",
+     "ref": "#8452",
+     "state": "ready",
      "type": "board"
     },
     {
@@ -2544,8 +2661,8 @@
      "type": "board"
     },
     {
-     "ref": "#8419",
-     "state": "done",
+     "ref": "#8446",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -2559,28 +2676,13 @@
      "type": "board"
     },
     {
-     "ref": "#8414",
-     "state": "ready",
-     "type": "board"
-    },
-    {
      "ref": "#8420",
      "state": "doing",
      "type": "board"
     },
     {
      "ref": "#8422",
-     "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#8122",
-     "state": "unknown",
-     "type": "board"
-    },
-    {
-     "ref": "#8374",
-     "state": "unknown",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -2594,11 +2696,6 @@
      "type": "board"
     },
     {
-     "ref": "#8431",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#8432",
      "state": "doing",
      "type": "board"
@@ -2606,36 +2703,6 @@
     {
      "ref": "#8441",
      "state": "doing",
-     "type": "board"
-    },
-    {
-     "ref": "#8433",
-     "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#8434",
-     "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#8436",
-     "state": "doing",
-     "type": "board"
-    },
-    {
-     "ref": "#8437",
-     "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#8438",
-     "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#8439",
-     "state": "ready",
      "type": "board"
     },
     {
@@ -2650,44 +2717,68 @@
     },
     {
      "ref": "#8444",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
      "ref": "#8445",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#8447",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#8448",
+     "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#8449",
+     "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#8451",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#8453",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
-    "edges": 12,
+    "edges": 10,
     "satisfied": 2,
     "unknown": 0,
-    "unsatisfied": 10
+    "unsatisfied": 8
    }
   },
   "metrics": {
    "by_kind": {
     "unblock": 7,
-    "work": 17
+    "work": 16
    },
-   "graph_edges": 12,
+   "graph_edges": 10,
    "graph_unknown": 0,
-   "graph_unsatisfied": 10,
+   "graph_unsatisfied": 8,
    "inbox": {
-    "bai0": 2,
+    "bai0": 1,
     "bai1": 1,
-    "bai10": 2,
     "bai11": 2,
-    "bai15": 1,
-    "bai3": 3,
+    "bai14": 1,
+    "bai2": 2,
     "bai6": 1,
     "bai8": 2
    },
-   "obligations": 24,
-   "pool": 2,
+   "obligations": 23,
+   "pool": 0,
    "proposals": {},
-   "suspended": 4
+   "suspended": 5
   },
   "mode": "derive",
   "notes": [],
@@ -2695,10 +2786,10 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "06fd955023f1d705bc7a94dea2bfdba40cfd2061c513d4eacadc17b8505bdfbc",
+ "derive_hash": "ca095a1aa5760b3d360a94720c2423d71f05447acf26f23cfd84755333cf3622",
  "derive_state": {
   "00b176c1a241": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai15",
     "command": "在办行续做",
@@ -2724,7 +2815,7 @@
    "streak": 2
   },
   "0150db46b88e": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai10",
     "command": "先解阻塞行，下游在等",
@@ -2750,7 +2841,7 @@
    "streak": 30
   },
   "018328651e54": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai0",
     "command": "先解阻塞行，下游在等",
@@ -2775,44 +2866,18 @@
    "shown": true,
    "streak": 6
   },
-  "0291da32e598": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai2",
-    "command": "先解阻塞行，下游在等",
-    "created_at": 1797959370.0,
-    "cycle": "",
-    "evidence": "卡住 1 件：板行 8410；最老已等 13 分钟",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "0291da32e598",
-    "kind": "unblock",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "8419",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 3
-  },
-  "087e590a5241": {
+  "2d322576c575": {
    "absent": 0,
    "obligation": {
-    "assignee": "bai1",
+    "assignee": "bai9",
     "command": "先解阻塞行，下游在等",
-    "created_at": 1797960505.0,
+    "created_at": 1797960789.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8432；最老已等 0 分钟",
+    "evidence": "卡住 2 件：板行 8410、板行 8432；最老已等 2 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
-    "id": "087e590a5241",
+    "id": "2d322576c575",
     "kind": "unblock",
     "origin": "",
     "pool": false,
@@ -2820,64 +2885,12 @@
     "suspend_reason": "",
     "suspended": false,
     "target": {
-     "ref": "8441",
+     "ref": "8446",
      "type": "board"
     }
    },
    "shown": false,
    "streak": 1
-  },
-  "08d0d008f795": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "command": "在办行续做",
-    "created_at": 1797959787.0,
-    "cycle": "",
-    "evidence": "[SW2.5开发][F16] F16 攻撃アニメーション実装（ops#906、指示書 docs/muse/tasks/F16-attack-animation.md、前提 F10完了行7693）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "08d0d008f795",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "8421",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 5
-  },
-  "2b89aaaa2bbf": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "command": "先解阻塞行，下游在等",
-    "created_at": 1797959092.0,
-    "cycle": "",
-    "evidence": "卡住 1 件：板行 8423；最老已等 18 分钟",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "2b89aaaa2bbf",
-    "kind": "unblock",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "8421",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 4
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2903,14 +2916,40 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
+  },
+  "53cdbbb3bf33": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai14",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1797960466.0,
+    "cycle": "",
+    "evidence": "卡住 1 件：板行 8445；最老已等 7 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "53cdbbb3bf33",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8444",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 1
   },
   "5991802e6b1e": {
    "absent": 0,
    "obligation": {
     "assignee": "bai3",
     "command": "在办行续做",
-    "created_at": 1797960506.0,
+    "created_at": 1797960789.0,
     "cycle": "",
     "evidence": "[tssl#93] PR89合入後に向き先をdevへ付け替え、競合解消して再審査へ（head db2fd3dfはbai7承認済み、土台更新でdirty・正門はdev以外合入不可）",
     "excluded": [],
@@ -2921,15 +2960,15 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "前置未满足（blocked_by #8446），解锁后恢复",
+    "suspended": true,
     "target": {
      "ref": "8410",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "60d35a2cd220": {
    "absent": 0,
@@ -2955,7 +2994,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "63124b8ff700": {
    "absent": 0,
@@ -2964,7 +3003,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797959092.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8423；最老已等 24 分钟",
+    "evidence": "卡住 1 件：板行 8423；最老已等 30 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2981,10 +3020,10 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "63974ff59110": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
@@ -3009,8 +3048,34 @@
    "shown": true,
    "streak": 2
   },
-  "6cca8138b091": {
+  "68049974ae9c": {
    "absent": 0,
+   "obligation": {
+    "assignee": "bai2",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1797959092.0,
+    "cycle": "",
+    "evidence": "卡住 1 件：板行 8423；最老已等 30 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "68049974ae9c",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8422",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 1
+  },
+  "6cca8138b091": {
+   "absent": 1,
    "obligation": {
     "assignee": "bai10",
     "command": "在办行续做",
@@ -3036,7 +3101,7 @@
    "streak": 31
   },
   "6dc80860b05d": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai3",
     "command": "在办行续做",
@@ -3077,15 +3142,15 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "前置未满足（blocked_by #8355），解锁后恢复",
-    "suspended": true,
+    "suspend_reason": "",
+    "suspended": false,
     "target": {
      "ref": "7939",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 244
+   "streak": 245
   },
   "9983d49b379f": {
    "absent": 0,
@@ -3094,7 +3159,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958974.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8413；最老已等 26 分钟",
+    "evidence": "卡住 1 件：板行 8413；最老已等 32 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3111,10 +3176,10 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "a6571ec7b434": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": null,
     "command": "池内认领",
@@ -3138,32 +3203,6 @@
    },
    "shown": true,
    "streak": 2
-  },
-  "b604993e606a": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai2",
-    "command": "在办行续做",
-    "created_at": 1797959801.0,
-    "cycle": "",
-    "evidence": "[返工] tssl#89 差し戻し対応：dev競合の解消（#90合入後、head 63ef832f、verdict changes、証拠 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/89#issuecomment-7959949012 ）修正後再審行を立てること",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "b604993e606a",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "8419",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 1
   },
   "c1b3b9f4f583": {
    "absent": 0,
@@ -3189,10 +3228,10 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "d731c61a04a8": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": null,
     "command": "池内认领",
@@ -3241,14 +3280,72 @@
     }
    },
    "shown": true,
-   "streak": 55
+   "streak": 56
+  },
+  "deb2c4e2b01a": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai10",
+    "claimed_row": 8449,
+    "command": "裁决并回帖证据后 done 本行",
+    "created_at": 1797960893.0,
+    "cycle": "",
+    "decider": "pool",
+    "default": "",
+    "due": 0.0,
+    "evidence": "已认领裁决（板行 8449）：F11残り Q36 未決点の裁定（reroll威力表・肩代わり受け手・control本人操作）；到期 0",
+    "excluded": [
+     "bai3"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "deb2c4e2b01a",
+    "kind": "decide",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8449",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "e52acd631091": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai5",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1797960837.0,
+    "cycle": "",
+    "evidence": "卡住 1 件：板行 8378；最老已等 1 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "e52acd631091",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8452",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "e5b4fa17084e": {
    "absent": 0,
    "obligation": {
     "assignee": "bai3",
     "command": "在办行续做",
-    "created_at": 1797960516.0,
+    "created_at": 1797960837.0,
     "cycle": "",
     "evidence": "[验收] pings#418合入后完整窗三数读回:双计数器窗各自总量/归因/未归因回帖ops#895,未归因0<=占比<10%或逐项说清,clerk池无attribution_over_total/unattributed_negative error后核关单;合入前不认领(先核PR已合入main且clerk_reading_b已进doc、host已跑新代码)",
     "excluded": [],
@@ -3259,22 +3356,22 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "前置未满足（blocked_by #8452），解锁后恢复",
+    "suspended": true,
     "target": {
      "ref": "8378",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "e75270a8060f": {
    "absent": 0,
    "obligation": {
     "assignee": "bai8",
     "command": "在办行续做",
-    "created_at": 1797960505.0,
+    "created_at": 1797960798.0,
     "cycle": "",
     "evidence": "[收口] tssl#98 已合入 dev（merge cc293f9a，头 90a5064e），请 bai8 核 ops#858 可否关单（ops#804；注意 PR #89 仍未合入，关单条件须一并核）",
     "excluded": [],
@@ -3285,15 +3382,15 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "前置未满足（blocked_by #8441），解锁后恢复",
+    "suspend_reason": "前置未满足（blocked_by #8446），解锁后恢复",
     "suspended": true,
     "target": {
      "ref": "8432",
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "f5093080394f": {
    "absent": 0,
@@ -3319,7 +3416,7 @@
     }
    },
    "shown": true,
-   "streak": 279
+   "streak": 280
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -3328,7 +3425,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 42 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 48 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3345,14 +3442,14 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "fd5588070adb": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797959077.0,
+    "assignee": "bai2",
+    "command": "在办行续做",
+    "created_at": 1797960895.0,
     "cycle": "",
     "evidence": "[SW2.5开发][F14] F14 自作データ実装（ops#904、指示書 docs/muse/tasks/F14-homebrew.md、前提 F11完了行8122・Q17池行8374・開発DB適用行8414、Q25① homebrew領域・② entry_effects GM+作成者）",
     "excluded": [],
@@ -3361,17 +3458,17 @@
     "id": "fd5588070adb",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
-    "suspend_reason": "前置未满足（blocked_by #8122、#8374、#8414），解锁后恢复",
-    "suspended": true,
+    "suspend_reason": "",
+    "suspended": false,
     "target": {
      "ref": "8422",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   }
  },
  "facts": {
@@ -13413,7 +13510,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[新工具 Phase 4 子单 4E] BRIEF 删 7/10/18、删旧清单与 Phase 4 验收收口",
-    "updated_at": "2026-12-22T12:35:29Z",
+    "updated_at": "2026-12-22T17:33:39Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/310"
    },
    {
@@ -19125,7 +19222,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5开发][F04-Q26后续] Q26②③ decide 実装と append_events 移行適用（ops#875 关单后迁入）",
-    "updated_at": "2026-12-22T17:20:13Z",
+    "updated_at": "2026-12-22T17:31:35Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/885"
    },
    {
@@ -19245,7 +19342,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[Git监控] 文员池归因超总量：完整窗未归因为负（590/1470/-880），与 by940528-sudo/muse-ops#872 分单承接",
-    "updated_at": "2026-12-22T17:20:14Z",
+    "updated_at": "2026-12-22T17:33:24Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/895"
    },
    {
@@ -19293,19 +19390,19 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5开发][Q14/Q16] スナップショット Zod 検証と EventStore.load 版照合",
-    "updated_at": "2026-12-22T17:20:17Z",
+    "updated_at": "2026-12-22T17:33:27Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/899"
    },
    {
     "author": "",
-    "body": "> 板况：bai0 ready ｜ 板行 8414\n\n```yaml wo\norigin: by940528-sudo/muse-ops#896\n```\n\n## 範囲\n- Q17(C05b): `entries.created_by uuid null references auth.users(id) on delete set null`（公式データは null）をマイグレーションで追加。\n- ポリシー: campaign_id あり行の insert は created_by = auth.uid() 必須、update/delete は「そのキャンペーンの GM」か「created_by = auth.uid()」。公式データ（campaign_id null）は editor のみ。\n- Q25(G3)(2): 自作データ（campaign_id あり）の entry_effects 行は GM と作成者（created_by）が書ける。公式効果行は editor のみ。\n- 書き込み本線は homebrew 領域（game-command 経由、F14）。RLS は多重防御。\n\n## 依存・順序\n本単のマイグレーション合入 → 移行担当（Claude か bai0）が開発 DB へ適用 → F14 実装（ops#858 板行 7950 が立てる子単）が前提として使う。F14 子単の blocked_by は本単の池行に掛けること。\n\n## 关单条件\nマイグレーション＋ポリシー PR が dev へ合入し、開発 DB 適用結果（移行担当）が本単に留痕されること。生産 DB には触れない。\n\n## 出处・根拠\n- 回答原文: TSSL-ISI/sword-world-2-5-1 issue #80 コメント 7957924918（Claude、2026-12-22）／回答 PR #87 は dev へ合入済み、issue #80 は closed。\n- 回答本文: dev `docs/muse/questions.md` 各 Q 回答欄（末尾「（Claude、2026-12-22）」）。\n- 分析・分派の全体像: by940528-sudo/muse-ops#896 汇总帖。\n\n## 规矩\n組織仓へ書く文字は日语散文・定型句、内部メンバーは名前のみで @ しない。PR は dev 向け、池審。開発 DB のみ、生産 DB に触れない。管理用トークンは muse 環境に置かない（デプロイ・シークレット登録は Claude か移行担当、PR に「デプロイ依頼」と書く：Q19/Q21）。\n",
-    "closed_at": "",
+    "body": "",
+    "closed_at": "2026-12-22T17:29:43Z",
     "created_at": "2026-12-22T16:15:58Z",
     "number": 900,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[SW2.5开发][Q17] entries.created_by 追加と自作データ権限（RLS・entry_effects）",
-    "updated_at": "2026-12-22T17:20:18Z",
+    "updated_at": "2026-12-22T17:29:43Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/900"
    },
    {
@@ -19341,7 +19438,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5开发][Q34④/Q31-F13②] F11 残り接続（modifier 語彙・reroll 割込・substitute・control）と状態 id 寄せ核查",
-    "updated_at": "2026-12-22T16:16:02Z",
+    "updated_at": "2026-12-22T17:31:31Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/903"
    },
    {
@@ -81733,12 +81830,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797960538,
+  "as_of": 1797960923,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797960538,
- "generated_at_iso": "2026-12-22T17:28:58Z",
+ "generated_at": 1797960923,
+ "generated_at_iso": "2026-12-22T17:35:23Z",
  "heartbeats": {
   "bai0": {
    "at": 1797960142,
@@ -81763,37 +81860,37 @@
    "used_pct": 60
   },
   "bai10": {
-   "at": 1797957816,
+   "at": 1797960661,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4840,
+   "quota_rem": 4792,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v121",
    "used_pct": 54
   },
   "bai11": {
-   "at": 1797959048,
+   "at": 1797960943,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4149,
+   "quota_rem": 4680,
    "reason": "",
    "reset_at": 1798474980,
    "team_ver": "v121",
-   "used_pct": 33
+   "used_pct": 34
   },
   "bai12": {
-   "at": 1797959720,
+   "at": 1797960621,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 3946,
+   "quota_rem": 4816,
    "reason": "",
-   "reset_at": 1797960120,
+   "reset_at": 1798565400,
    "team_ver": "v121",
-   "used_pct": 97
+   "used_pct": 0
   },
   "bai13": {
    "at": 1797960058,
@@ -81829,11 +81926,11 @@
    "used_pct": 67
   },
   "bai2": {
-   "at": 1797959728,
+   "at": 1797960621,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4082,
+   "quota_rem": 3824,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v121",
@@ -81851,11 +81948,11 @@
    "used_pct": 60
   },
   "bai4": {
-   "at": 1797960437,
+   "at": 1797960885,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3903,
+   "quota_rem": 4695,
    "reason": "",
    "reset_at": 1798370340,
    "team_ver": "v121",
@@ -81884,11 +81981,11 @@
    "used_pct": 85
   },
   "bai7": {
-   "at": 1797959685,
+   "at": 1797960602,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4095,
+   "quota_rem": 3827,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v121",
@@ -81939,21 +82036,21 @@
    "404": 6
   },
   "changed": {
-   "issues": 3,
+   "issues": 6,
    "prs": 1
   },
-  "elapsed_ms": 20501,
+  "elapsed_ms": 22476,
   "errors": 0,
   "total": 49
  },
- "snapshot_id": "world@1797960538#a58a79d6febf",
+ "snapshot_id": "world@1797960923#4c48ba3e8724",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-22T17:28:45Z",
+  "by940528-sudo/muse-ops": "2026-12-22T17:33:39Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-22T12:21:29Z",
   "by940528-sudo/sword-world-2-5": "2026-12-22T06:33:20Z"
