@@ -237,6 +237,70 @@ class PublishGate(unittest.TestCase):
         self.assertIn("unattributed_negative", codes)
         self.assertFalse(os.path.exists(self.out))
 
+    def _clerk_gap(self, unattributed, reset_at=RESET):
+        # Clerk window overlapping members RESET window, total 55,
+        # attributed 55-unattributed (the known patrol/world gap).
+        return (good_readings("clerk", reset_at),
+                [stamp(-1000, actor="clerk", pool="clerk",
+                       reset_at=reset_at,
+                       count=55 - unattributed)])
+
+    def test_over_total_within_clerk_gap_publishes_with_marker(self):
+        # Members over by 10 (35+30 vs total 55); clerk same-window
+        # unattributed 313-style gap of 40 covers it: warning grade,
+        # publishes, payload carries the error-state marker.
+        readings, stamps = self._clerk_gap(40)
+        seed_store(self.data_dir, good_readings() + readings,
+                   good_stamps() + stamps
+                   + [stamp(-500, count=30)])
+        result = publish(self.data_dir, self.out,
+                         generated_at=RESET + 100)
+        self.assertTrue(result.published)
+        self.assertTrue(result.violations)
+        self.assertTrue(all(v.severity == "warning"
+                            for v in result.violations))
+        with open(self.out, encoding="utf-8") as f:
+            payload = json.load(f)
+        self.assertEqual(
+            {w["code"] for w in payload["warnings"]},
+            {"attribution_over_total", "unattributed_negative"})
+        self.assertTrue(all(w["severity"] == "warning"
+                            for w in payload["warnings"]))
+        entry = payload["pools"]["members"]["windows"][0]
+        self.assertEqual(entry["unattributed"], -10)  # not clamped
+
+    def test_over_total_above_clerk_gap_never_publishes(self):
+        # Members over by 10, clerk gap only 9: zero tolerance.
+        readings, stamps = self._clerk_gap(9)
+        seed_store(self.data_dir, good_readings() + readings,
+                   good_stamps() + stamps
+                   + [stamp(-500, count=30)])
+        result = publish(self.data_dir, self.out,
+                         generated_at=RESET + 100)
+        self.assertFalse(result.published)
+        self.assertTrue(any(v.blocking for v in result.violations))
+        self.assertFalse(os.path.exists(self.out))
+
+    def test_over_total_non_overlapping_clerk_gap_does_not_cover(self):
+        # Clerk gap window two hours later does not overlap the
+        # members over-total window: known gap is zero, blocked.
+        readings, stamps = self._clerk_gap(40, reset_at=RESET + 7200)
+        seed_store(self.data_dir, good_readings() + readings,
+                   good_stamps() + stamps
+                   + [stamp(-500, count=30)])
+        result = publish(self.data_dir, self.out,
+                         generated_at=RESET + 100)
+        self.assertFalse(result.published)
+
+    def test_clean_publish_carries_empty_warnings(self):
+        seed_store(self.data_dir, good_readings(), good_stamps())
+        result = publish(self.data_dir, self.out,
+                         generated_at=RESET + 100)
+        self.assertTrue(result.published)
+        self.assertEqual(result.violations, [])
+        with open(self.out, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["warnings"], [])
+
     def test_real_shaped_reading_publishes(self):
         # Shape of a live /rate_limit core reading as the collector
         # stores it (limit/remaining/used/reset from the real body).

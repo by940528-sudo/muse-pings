@@ -74,6 +74,24 @@ class PanelAlignment(unittest.TestCase):
     def test_all_combinations_align(self):
         self.assertEqual(check_alignment(self.payload), [])
 
+    def test_negative_unattributed_needs_warning_marker(self):
+        # ops#872: graded warning payload aligns; same numbers
+        # without the marker are a problem.
+        payload = copy.deepcopy(self.payload)
+        w = payload["pools"]["members"]["windows"][-1]
+        w["by_actor"]["bai1"] += w["unattributed"] + 5
+        w["by_category"]["repo_read"] += w["unattributed"] + 5
+        w["unattributed"] = -5
+        self.assertTrue(any("unattributed negative" in p
+                            for p in check_alignment(payload)))
+        payload["warnings"] = [{
+            "code": "attribution_over_total", "pool": "members",
+            "reset_at": w["reset_at"], "detail": "over 5",
+            "severity": "warning"}]
+        self.assertEqual(check_alignment(payload), [])
+        self.assertEqual(view(payload, "members", 1, "actor")
+                         ["warnings"], payload["warnings"])
+
     def test_eight_cycles_slices_and_one_is_last_window(self):
         eight = view(self.payload, "members", 8, "actor")
         one = view(self.payload, "members", 1, "actor")

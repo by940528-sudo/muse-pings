@@ -1,8 +1,9 @@
 <!doctype html>
 <!-- Git monitor panel (by940528-sudo/muse-ops#810, step 4/5).
      Reads only the published payload (default ./payload.json, or
-     ?data=<url>). The publish gate guarantees qualified data, so
-     this page renders no error state (DESIGN.md section 6). Every
+     ?data=<url>). Error-grade violations never publish; warning-
+     grade ones (ops#872) ride in payload.warnings and render as
+     the error-state marker below. Every
      number below is derived from that one payload exactly as
      gitmonitor/panel.py derives it: cycles slice the window list,
      the pie sums one dimension over the selected windows plus the
@@ -43,6 +44,7 @@
     <label><input type="radio" name="dimension" value="category">类别</label>
   </fieldset>
 </div>
+<div id="warnings" role="alert"></div>
 <div class="counts" id="counts"></div>
 <h2>用量曲线（每段一个重置窗）</h2>
 <canvas id="curve" width="960" height="320"></canvas>
@@ -127,6 +129,13 @@ function drawPie(v) {
 function render() {
   if (!payload) return;
   const v = view();
+  const warnings = payload.warnings || [];
+  document.getElementById("warnings").innerHTML = warnings.length
+    ? "<p><b>警告（已发布，错误态标记）：</b></p><ul>" +
+      warnings.map(w => `<li>${esc(w.code)} pool=${esc(w.pool)} ` +
+        `reset_at=${esc(w.reset_at)}：${esc(w.detail)}</li>`).join("") +
+      "</ul>"
+    : "";
   document.getElementById("counts").innerHTML =
     [["窗数", v.counts.windows], ["总量", v.counts.total],
      ["已归因", v.counts.attributed], ["未归因", v.counts.unattributed]]

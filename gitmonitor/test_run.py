@@ -191,6 +191,14 @@ class ExitCodeSeparation(unittest.TestCase):
                                       "detail": "x"}])
         self.assertEqual(run.exit_code(out), 1)
 
+    def test_warning_violations_published_exit_zero(self):
+        # ops#872: warning-grade over-total publishes with marker
+        # and must not fail the round.
+        out = self._out(violations=[{
+            "code": "attribution_over_total", "pool": "members",
+            "detail": "x", "severity": "warning"}])
+        self.assertEqual(run.exit_code(out), 0)
+
     def test_snapshot_and_mirror_failures_exit_one(self):
         for failure in ("snapshot fetch: RuntimeError: boom",
                         "world mirror write failed",
