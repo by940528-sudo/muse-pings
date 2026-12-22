@@ -457,6 +457,13 @@ class RequestTimePoolBindingTest(unittest.TestCase):
                 root, "schedule", "dry-run", self.reset, full_scan=False)
         self.assertEqual(doc["gm"]["actor"], "clerk")
         self.assertEqual(doc["gm"]["cum"], 1)
+        # ops#866 裁定 B：本地账本仍计 actions-token（上文
+        # snap 断言），发射文档 segments/ledger_segments
+        # 只含已登记标签，未登记桶停发。
+        self.assertEqual(doc["gm"]["segments"], {
+            f"{self.reset}|clerk-pat|issues_pulls_read": 1})
+        self.assertEqual(doc["gm"]["ledger_segments"], {
+            f"{self.reset}|clerk-pat|issues_pulls_read": 1})
         self.assertNotIn("buckets", doc)
 
 
@@ -586,8 +593,11 @@ class SingleBucketDocTest(unittest.TestCase):
                 doc = reconciler.emit_gm(
                     root, "schedule", "dry-run", 2000,
                     full_scan=False)
-                self.assertEqual(doc["gm"]["segments"],
-                                 {key: 2, other: 1})
+                # ops#866 裁定 B：未登记桶停发，segments 与
+                # ledger_segments 均无 actions-token 键。
+                self.assertEqual(doc["gm"]["segments"], {key: 2})
+                self.assertEqual(doc["gm"]["ledger_segments"],
+                                 {key: 2})
                 self.assertEqual(doc["gm"]["cum"], 2)
                 for now, want in ((3000, 3), (4000, 4)):
                     with open(path, "w", encoding="utf-8") as f:
@@ -599,8 +609,9 @@ class SingleBucketDocTest(unittest.TestCase):
                         full_scan=False)
                     self.assertEqual(doc["gm"]["segments"][key],
                                      want)
-                    self.assertEqual(doc["gm"]["segments"][other],
-                                     1)
+                    self.assertNotIn(other, doc["gm"]["segments"])
+                    self.assertNotIn(
+                        other, doc["gm"]["ledger_segments"])
                     self.assertEqual(doc["gm"]["cum"], want)
                 # 同一账本再记一笔重发：基数扣回账本量，不翻倍。
                 with open(path, "w", encoding="utf-8") as f:
@@ -611,6 +622,93 @@ class SingleBucketDocTest(unittest.TestCase):
                     full_scan=False)
                 self.assertEqual(doc["gm"]["segments"][key], 5)
                 self.assertEqual(doc["gm"]["cum"], 5)
+
+    def test_emit_gm_stops_unregistered_segments(self):
+        # ops#866 裁定 B 验收钉：含 actions-token 的账本与
+        # 残留未登记键的旧文档，发射后 segments/
+        # ledger_segments 无该标签、clerk-pat 累计精确、
+        # 二次发射（同账本重发 + fresh 账本）不复活不双计；
+        # 本地账本计数保留；新文档经摄入 quarantined=0、
+        # 无 unregistered errors（隔离逻辑本身由
+        # gitmonitor/test_ingest 继续钉住）。
+        import reconciler
+        from gitmonitor.collector import Store
+        from gitmonitor.ingest import ingest_clerk_doc
+        key = f"{self.reset}|clerk-pat|issues_pulls_read"
+        other = f"{self.reset}|actions-token|issues_pulls_read"
+
+        def rec(label):
+            transport.record_response(
+                "GET", f"{API}/repos/o/r/issues",
+                headers(100, 4900, self.reset), auth_label=label,
+                status=200)
+
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "metrics"))
+            path = os.path.join(root, "metrics", "rest-clerk.json")
+            with mock.patch.object(
+                    transport, "probe_core_reading",
+                    return_value=None):
+                # 同一账本已记 clerk 3 / actions 4，旧文档
+                # 累计 clerk 5（账本量 2）/ actions 7（账本量 3）：
+                # 基数 clerk 5-2=3，发射累计 3+3=6，未登记键
+                # 不得随 restore 复活。
+                for _ in range(3):
+                    rec("clerk-pat")
+                for _ in range(4):
+                    rec("actions-token")
+                ledger_id = transport.gm_snapshot()["ledger_id"]
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump({"generated_at": 1000, "gm": {
+                        "actor": "clerk", "cum": 5,
+                        "segments": {key: 5, other: 7},
+                        "ledger_segments": {key: 2, other: 3},
+                        "ledger_id": ledger_id,
+                        "interval_start": 900}}, f)
+                doc = reconciler.emit_gm(
+                    root, "schedule", "dry-run", 2000,
+                    full_scan=False)
+                self.assertEqual(doc["gm"]["segments"], {key: 6})
+                self.assertEqual(doc["gm"]["ledger_segments"],
+                                 {key: 3})
+                self.assertEqual(doc["gm"]["cum"], 6)
+                # 本地账本审计切分保留：快照仍有 actions-token。
+                self.assertEqual(
+                    transport.gm_snapshot()["segments"][other], 4)
+                # 同账本再记 clerk 1 重发：累计 7，不双计。
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(doc, f)
+                rec("clerk-pat"); rec("actions-token")
+                doc = reconciler.emit_gm(
+                    root, "schedule", "dry-run", 3000,
+                    full_scan=False)
+                self.assertEqual(doc["gm"]["segments"], {key: 7})
+                self.assertEqual(doc["gm"]["cum"], 7)
+                # fresh 账本（Actions 新一轮）：累计 8，
+                # 未登记键仍不复活。
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(doc, f)
+                count_file = os.environ["TEAM_REST_COUNT_FILE"]
+                if os.path.exists(count_file):
+                    os.remove(count_file)
+                transport._reset_counts_for_test()
+                rec("clerk-pat"); rec("actions-token")
+                doc = reconciler.emit_gm(
+                    root, "schedule", "dry-run", 4000,
+                    full_scan=False)
+                self.assertEqual(doc["gm"]["segments"], {key: 8})
+                self.assertEqual(doc["gm"]["ledger_segments"],
+                                 {key: 1})
+                self.assertEqual(doc["gm"]["cum"], 8)
+            # 新文档经摄入：零隔离、零 unregistered errors。
+            with tempfile.TemporaryDirectory() as data_dir:
+                state = {"member_cum": {}, "clerk_segments": {},
+                         "clerk_reading_at": 0}
+                result, _reading = ingest_clerk_doc(
+                    Store(data_dir), state, doc)
+                self.assertEqual(result["quarantined"], 0)
+                self.assertEqual(result["errors"], [])
+                self.assertEqual(result["stamps"], 8)
 
     def test_emit_gm_three_process_actors_same_ledger(self):
         # ops#872：clerk/patrol/world 共用同一账本文件、靠

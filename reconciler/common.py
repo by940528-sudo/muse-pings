@@ -58,6 +58,25 @@ def _gm_counts(value):
     return out
 
 
+def _gm_registered(counts):
+    """发射边界过滤（未登记桶停发裁定）：文员文档只发已登记桶
+    segments。登记表正本是监控侧 DEFAULT_POOL_BY_LABEL
+    （member/clerk-pat/tssl-org）；actions-token 等未登记桶
+    无权威 readings、建不了池，停发其 segments，免采集侧
+    逐轮隔离噪音。本地账本的标签绑定与计数不在此动（审计
+    切分保留），监控侧未登记隔离逻辑亦保留不动——本过滤
+    只收窄发射面，不放行任何未登记桶入池。键形
+    <reset>|<label>|<category>，label 不在登记表（含键形
+    残缺）一律不发。"""
+    from gitmonitor.collector import DEFAULT_POOL_BY_LABEL
+    out = {}
+    for k, v in counts.items():
+        parts = k.split("|")
+        if len(parts) > 1 and parts[1] in DEFAULT_POOL_BY_LABEL:
+            out[k] = v
+    return out
+
+
 def _gm_cumulative(repo_root, snap):
     """本轮账本快照 -> 真累计 segments/quarantine。
 
@@ -71,7 +90,13 @@ def _gm_cumulative(repo_root, snap):
     上一份累计-上一份账本量，不重复累加；fresh 账本则整份
     上一累计作基数。无 ledger_* 的旧新-schema doc：账本
     interval_start 不晚于其 generated_at 视为同一账本已入账、
-    基数 0，否则按 fresh 累加。"""
+    基数 0，否则按 fresh 累加。
+
+    发射边界过滤（未登记桶停发裁定）在此一并落：上一份
+    segments/ledger_segments 与本轮 snap 三处同过
+    _gm_registered，未登记键不进累计、不进 ledger_segments，
+    旧文档里残留的未登记键 restore 后不复活；clerk-pat
+    基数扣账逻辑只在已登记键上算，不双计、不回退。"""
     prev_doc, prev_gm = {}, {}
     try:
         with open(os.path.join(repo_root, "metrics",
@@ -83,8 +108,9 @@ def _gm_cumulative(repo_root, snap):
             prev_gm = prev_doc["gm"]
     except Exception:
         prev_doc, prev_gm = {}, {}
-    prev_segments = _gm_counts(prev_gm.get("segments"))
-    prev_ledger = _gm_counts(prev_gm.get("ledger_segments"))
+    prev_segments = _gm_registered(_gm_counts(prev_gm.get("segments")))
+    prev_ledger = _gm_registered(
+        _gm_counts(prev_gm.get("ledger_segments")))
     prev_quarantine = prev_gm.get("quarantine")
     prev_quarantine = prev_quarantine if isinstance(
         prev_quarantine, int) and not isinstance(
@@ -93,7 +119,7 @@ def _gm_cumulative(repo_root, snap):
     prev_ledger_q = prev_ledger_q if isinstance(
         prev_ledger_q, int) and not isinstance(
         prev_ledger_q, bool) and prev_ledger_q > 0 else 0
-    snap_segments = _gm_counts(snap.get("segments"))
+    snap_segments = _gm_registered(_gm_counts(snap.get("segments")))
     snap_quarantine = snap.get("quarantine")
     snap_quarantine = snap_quarantine if isinstance(
         snap_quarantine, int) and not isinstance(
@@ -135,8 +161,9 @@ def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
     """文员 gm 发射（Git 监控切换裁定一/二过渡态）：同形状聚合计数
     （clerk-pat 池内按 segment 键 actor 段分 clerk/patrol/world
     三进程，三进程共用账本文件，workflow 末尾统一
-    发射一轮才齐；actions-token 等未登记桶在 segments
-    内单列、采集侧隔离披露不进池）写入 metrics/rest-clerk.json
+    发射一轮才齐；segments 只含已登记标签、现为 clerk-pat，
+    actions-token 等未登记桶按停发裁定不发——本地账本
+    计数保留、采集侧隔离逻辑保留）写入 metrics/rest-clerk.json
     新 schema 的 gm 段，带区间与累计；事件轮与 schedule 轮同写。
     累计以 restore 的上一份 gm 段为基数（_gm_cumulative），
     Actions fresh 账本下亦为真累计。过渡态 clerk 读数同文件
@@ -153,7 +180,11 @@ def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
     except Exception as e:
         log(f"gm 快照读取失败（{type(e).__name__}: {e}），本轮不发射")
         return None
-    cumulative = _gm_cumulative(repo_root, snap)
+    try:
+        cumulative = _gm_cumulative(repo_root, snap)
+    except Exception as e:
+        log(f"gm 累计失败（{type(e).__name__}: {e}），本轮不发射")
+        return None
     segments = cumulative["segments"]
     clerk_cum = sum(v for k, v in segments.items()
                     if k.split("|")[1:2] == ["clerk-pat"])
