@@ -333,6 +333,26 @@ def _parse_rate_limit(pool, status, payload, observed_at, run_id):
                    used=fields["used"], run_id=run_id)
 
 
+def _parse_counter_b(pool, probe, observed_at, run_id):
+    fields = {}
+    for name in ("limit", "remaining", "used", "reset"):
+        value = probe.get(name)
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise ValueError(
+                f"{pool}: counter_b.{name} not an int: {value!r}")
+        fields[name] = value
+    reset_at = fields["reset"]
+    at = int(probe.get("at") or observed_at)
+    if not (reset_at - WINDOW_SECONDS <= at < reset_at):
+        raise ValueError(
+            f"{pool}: counter_b at {at} outside window "
+            f"[{reset_at - WINDOW_SECONDS}, {reset_at})")
+    return Reading(pool=pool, observed_at=at, reset_at=reset_at,
+                   limit=fields["limit"],
+                   remaining=fields["remaining"],
+                   used=fields["used"], run_id=run_id)
+
+
 class Collector:
     """One collection round: fixed-credential reads + stamp gathering."""
 
@@ -355,8 +375,13 @@ class Collector:
                 raise ValueError(f"fixed credential for unknown pool "
                                  f"{pool!r}")
 
-    def collect(self, fetcher, *, run_id=None, now=None, pools=POOLS):
+    def collect(self, fetcher, *, run_id=None, now=None, pools=POOLS,
+                counter_b_probe=None):
         """Run one round. fetcher(auth_spec) -> (status, payload).
+        counter_b_probe(auth_spec) -> reading dict or None reads the
+        second core counter /rate_limit does not report (ops#895);
+        its reading joins the same append-only stream and forms its
+        own offset-reset windows.
 
         A pool whose read fails records an error and writes no sample;
         the other pools still collect (DESIGN.md section 5). Stamp
@@ -381,6 +406,17 @@ class Collector:
                 continue
             self.store.append_reading(reading)
             result.readings.append(reading)
+            if counter_b_probe is not None:
+                try:
+                    probe = counter_b_probe(auth)
+                    if probe:
+                        reading_b = _parse_counter_b(
+                            pool, probe, now, run_id)
+                        self.store.append_reading(reading_b)
+                        result.readings.append(reading_b)
+                except Exception as e:
+                    result.errors.append(
+                        f"{pool}: counter_b {type(e).__name__}: {e}")
         self._gather(result)
         return result
 
@@ -473,6 +509,17 @@ def default_fetcher(auth_spec):
     return status, payload
 
 
+def default_counter_b_probe(auth_spec):
+    """Second-counter reading via transport probe (ops#895)."""
+    from gh.transport import probe_counter_b_reading
+
+    label = "clerk-pat" if auth_spec == "env:CLERK_GH_TOKEN" \
+        else "member"
+    return probe_counter_b_reading(label, "collector",
+                                   auth=auth_spec,
+                                   auth_label=label)
+
+
 def main(argv=None):
     import argparse
 
@@ -486,7 +533,7 @@ def main(argv=None):
     collector = Collector(Store(args.data_dir),
                           cutover_epoch=args.cutover_epoch)
     result = collector.collect(
-        default_fetcher,
+        default_fetcher, counter_b_probe=default_counter_b_probe,
         pools=tuple(p for p in args.pools.split(",") if p))
     print(json.dumps({
         "run_id": result.run_id, "ok": result.ok,

@@ -171,6 +171,22 @@ class CollectTest(unittest.TestCase):
             Collector(self.store, fixed_credentials={
                 "org": "surrogate:custom.github-tssl"})
 
+    def test_counter_b_probe_adds_second_counter_reading(self):
+        # ops#895: the counter /rate_limit does not report gets its
+        # own reading and offset-reset window per pool.
+        def probe(auth):
+            return {"used": 77, "remaining": 4923,
+                    "reset": RESET + 935, "limit": 5000,
+                    "at": NOW}
+        result = self.collector.collect(
+            ALL_OK, now=NOW, pools=("members",),
+            counter_b_probe=probe)
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(
+            [(r.reset_at, r.used) for r in result.readings],
+            [(RESET, 10), (RESET + 935, 77)])
+        self.assertEqual(len(self.store.load_readings()), 2)
+
     def test_failed_pool_writes_no_sample_others_collect(self):
         fetch = fetcher_by_auth({
             "surrogate:custom.github": (200, rate_payload()),

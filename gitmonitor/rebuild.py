@@ -165,9 +165,11 @@ def rebuild_ingest_state(member_stamps=(), clerk_doc=None,
             clerk_segments[key] = max(
                 int(clerk_segments.get(key) or 0), cum)
     state["clerk_segments"] = clerk_segments
-    state.setdefault("clerk_reading_at", 0)
-    reading = (clerk_doc or {}).get("clerk_reading") or {}
-    if isinstance(reading.get("at"), int):
-        state["clerk_reading_at"] = max(
-            int(state["clerk_reading_at"] or 0), reading["at"])
+    for key, cursor in (("clerk_reading", "clerk_reading_at"),
+                        ("clerk_reading_b", "clerk_reading_b_at")):
+        state.setdefault(cursor, 0)
+        reading = (clerk_doc or {}).get(key) or {}
+        if isinstance(reading.get("at"), int):
+            state[cursor] = max(
+                int(state[cursor] or 0), reading["at"])
     return state

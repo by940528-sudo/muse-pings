@@ -54,6 +54,29 @@ def good_stamps(pool="members", reset_at=RESET):
 
 
 class Aggregation(unittest.TestCase):
+    def test_dual_counter_stamps_join_own_window(self):
+        # ops#895: B-counter stamps flushed inside the A window
+        # must not land in it; each counter's attribution is
+        # judged against its own total.
+        readings = [reading(-60, 590, "clerk", RESET),
+                    reading(-60, 1500, "clerk", RESET + 935)]
+        stamps = [
+            AttributionStamp(ts=RESET - 100, pool="clerk",
+                             actor="world", category="repo_read",
+                             count=237, segment_reset=RESET - 1),
+            AttributionStamp(ts=RESET - 100, pool="clerk",
+                             actor="world",
+                             category="issues_pulls_read",
+                             count=1233, segment_reset=RESET + 935),
+        ]
+        windows, violations = build_windows(readings, stamps)
+        self.assertEqual(violations, [])
+        by_reset = {w.reset_at: w for w in windows["clerk"]}
+        self.assertEqual(by_reset[RESET].unattributed, 590 - 237)
+        self.assertEqual(by_reset[RESET + 935].unattributed,
+                         1500 - 1233)
+        self.assertEqual(gate(windows), [])
+
     def test_window_aggregation_single_derivation(self):
         windows, violations = build_windows(
             good_readings(), good_stamps())
@@ -201,9 +224,10 @@ class PublishGate(unittest.TestCase):
                                 generated_at=RESET + 100).published)
         with open(self.out, "rb") as f:
             before = f.read()
-        # 892s fake window: structural bad grid, error grade.
+        # 4000s fake window: same-grid interval off whole windows,
+        # structural bad grid, error grade.
         store = Store(self.data_dir)
-        for r in good_readings(reset_at=RESET + 892):
+        for r in good_readings(reset_at=RESET + 4000):
             store.append_reading(r)
         result = publish(self.data_dir, self.out,
                          generated_at=RESET + 200)

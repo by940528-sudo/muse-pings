@@ -193,8 +193,14 @@ def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
     try:
         from gh import transport
         probe = None
+        probe_b = None
         if os.environ.get("CLERK_GH_TOKEN"):
             probe = transport.probe_core_reading(
+                "clerk-pat", "clerk", auth="env:CLERK_GH_TOKEN",
+                auth_label="clerk-pat")
+            # 第二计数器读数（ops#895）：/rate_limit 只报一个
+            # 计数器，另一计数器的总量靠 issues 探针响应头。
+            probe_b = transport.probe_counter_b_reading(
                 "clerk-pat", "clerk", auth="env:CLERK_GH_TOKEN",
                 auth_label="clerk-pat")
         snap = transport.gm_snapshot()
@@ -233,7 +239,8 @@ def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
                   "ledger_quarantine":
                       cumulative["ledger_quarantine"],
                   "ledger_id": cumulative["ledger_id"]},
-           "clerk_reading": probe}
+           "clerk_reading": probe,
+           "clerk_reading_b": probe_b}
     if mode != "live":
         log("GM_EMIT " + json.dumps(doc, ensure_ascii=False,
                                      sort_keys=True))

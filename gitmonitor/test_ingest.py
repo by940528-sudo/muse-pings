@@ -134,13 +134,13 @@ class IngestTest(unittest.TestCase):
                "clerk_reading": {"at": RESET - 100, "reset": RESET,
                                  "used": 5, "remaining": 4995,
                                  "limit": 5000}}
-        r, reading = ingest_clerk_doc(self.store, self.state, doc)
+        r, readings = ingest_clerk_doc(self.store, self.state, doc)
         self.assertEqual(r["stamps"], 5)
         self.assertEqual(r["quarantined"], 2)
-        self.assertIsNotNone(reading)
-        r2, reading2 = ingest_clerk_doc(self.store, self.state, doc)
+        self.assertEqual(len(readings), 1)
+        r2, readings2 = ingest_clerk_doc(self.store, self.state, doc)
         self.assertEqual(r2["stamps"], 0)
-        self.assertIsNone(reading2)
+        self.assertEqual(readings2, [])
 
     def test_crash_replay_idempotent(self):
         # Append done, save_state not yet: replay the same member
@@ -208,6 +208,31 @@ class IngestTest(unittest.TestCase):
                          {"clerk": 2, "patrol": 3, "world": 4})
         r2, _ = ingest_clerk_doc(self.store, self.state, doc)
         self.assertEqual(r2["stamps"], 0)
+
+    def test_clerk_doc_dual_counter(self):
+        # ops#895: segment reset rides on the stamp and the second
+        # counter's reading returns alongside the /rate_limit one.
+        doc = {"generated_at": RESET - 100,
+               "gm": {"actor": "clerk", "cum": 9, "segments": {
+                   f"{RESET}|clerk-pat|world|repo_read": 4,
+                   f"{RESET + 935}|clerk-pat|world|"
+                   "issues_pulls_read": 5}},
+               "clerk_reading": {"at": RESET - 100, "reset": RESET,
+                                 "used": 4, "remaining": 4996,
+                                 "limit": 5000},
+               "clerk_reading_b": {"at": RESET - 90,
+                                   "reset": RESET + 935,
+                                   "used": 5, "remaining": 4995,
+                                   "limit": 5000}}
+        r, readings = ingest_clerk_doc(self.store, self.state, doc)
+        self.assertEqual(r["stamps"], 9)
+        self.assertEqual([x["reset"] for x in readings],
+                         [RESET, RESET + 935])
+        seg = {s.segment_reset: s.count
+               for s in self.store.load_stamps()}
+        self.assertEqual(seg, {RESET: 4, RESET + 935: 5})
+        r2, readings2 = ingest_clerk_doc(self.store, self.state, doc)
+        self.assertEqual((r2["stamps"], readings2), (0, []))
 
     def test_pre_cutover_skipped(self):
         r = ingest_member_stamp(
