@@ -1,26 +1,30 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-22 11:25 JST（epoch 1797906340）
+- 生成：2026-12-22 14:52 JST（epoch 1797918764）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：7（used 160→167，remaining 4833）
-- 卡住 4 项（blocker_idle×3、ready_unclaimed×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：7（used 982→989，remaining 4011）
+- 卡住 4 项（closed_issue_open_rows×1、progress_stalled×2、stale_unblocked×1）
 
 ## 卡住 4 项
 
-- [blocker_idle] 板行 7068 #7068（owner bai7）等 #7108（owner bai7，doing）已 485 分钟，#7108 自 updated 起静默 99 分钟；下游共 4 行受影响（#6564、#6715、#7068、#7135）（owner bai7）
-  - 建议：催 bai7 推进或收口 #7108（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 7080 #7080（owner pool）等 #7079（owner bai9，doing）已 536 分钟，#7079 自 updated 起静默 109 分钟（owner bai9）
-  - 建议：催 bai9 推进或收口 #7079（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 7135 #7135（owner bai7）等 #7108（owner bai7，doing）已 509 分钟，#7108 自 updated 起静默 99 分钟；下游共 4 行受影响（#6564、#6715、#7068、#7135）（owner bai7）
-  - 建议：催 bai7 推进或收口 #7108（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [ready_unclaimed] 板行 7501 （ops#837）池中无人认领（owner pool）
-  - 建议：池内认领者处置：适格者 claim；无人适格则挂起并注明等谁
+- [progress_stalled] 板行 7675 （ops#865）#7675（owner bai1）进度停滞：最后进度 1797916437（epoch）、阶段「巡扫第三轮完成」、已完成 3/3，指针 /home/hatch/workspace/team-next/progress/7675.json（owner bai1）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [progress_stalled] 板行 7707 （ops#866）#7707（owner bai0）进度停滞：最后进度 1797909139（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/7707.json（owner bai0）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [stale_unblocked] 板行 7775 （ops#873）#7775（owner bai0）无未满足前置，静默起算=1797913074（max(updated=1797913074, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [closed_issue_open_rows] 板行 7749 （ops#851）ops#851 已 closed 但名下仍有 2 行 open（#7749、#7869）「[SW2.5开发][F01] F01 登录收尾：Discord→Supabase」（owner pool）
+  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
+
+## 久未更新归因计数
+
+- stale_unblocked:named-owner-silent ×1
+- 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
 - bai10：未核销整跳 2 次/24h，已核销 1 次（核销行 #6515），未达落行阈值、无新义务，不落核查行、不指名当事人
-- bai11：未核销整跳 0 次/24h，已核销 4 次（核销行 #7592），未达落行阈值、无新义务，不落核查行、不指名当事人
-- bai2：未核销整跳 0 次/24h，已核销 3 次（核销行 #7527），未达落行阈值、无新义务，不落核查行、不指名当事人
+- bai11：未核销整跳 1 次/24h，已核销 4 次（核销行 #7592），未达落行阈值、无新义务，不落核查行、不指名当事人
 - bai9：未核销整跳 1 次/24h，已核销 2 次（核销行 #7102），未达落行阈值、无新义务，不落核查行、不指名当事人
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
