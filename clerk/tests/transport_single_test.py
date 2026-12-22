@@ -193,6 +193,54 @@ class TransportSingleTest(unittest.TestCase):
                     transport.download("https://example.invalid/x"),
                     b"zip-text")
 
+    def test_counter_b_probe_header_case_insensitive(self):
+        # ops#895 板行 8452：生产头名为 X-RateLimit-*（bai3
+        # 实测），request_raw 返回普通 dict 后小写精确键查不到，
+        # probe 恒 None、clerk_reading_b 恒 null。大小写任意
+        # 形态都须读到，缺头仍回 None。
+        forms = [
+            {"X-RateLimit-Used": "321", "X-RateLimit-Remaining": "4679",
+             "X-RateLimit-Reset": str(RESET), "X-RateLimit-Limit": "5000"},
+            {"x-ratelimit-used": "321", "x-ratelimit-remaining": "4679",
+             "x-ratelimit-reset": str(RESET), "x-ratelimit-limit": "5000"},
+            {"X-RATELIMIT-USED": "321", "x-RateLimit-Remaining": "4679",
+             "X-ratelimit-RESET": str(RESET), "x-ratelimit-LIMIT": "5000"},
+        ]
+        for hdrs in forms:
+            with mock.patch.object(
+                    transport, "request_raw",
+                    return_value=(200, hdrs, b"[]")):
+                r = transport.probe_counter_b_reading(
+                    "clerk-pat", "clerk")
+            self.assertIsNotNone(r, hdrs)
+            self.assertEqual(
+                (r["used"], r["remaining"], r["reset"], r["limit"],
+                 r["channel"]),
+                (321, 4679, RESET, 5000, "counter_b"))
+        for hdrs in ({}, {"X-RateLimit-Used": "321"}, None):
+            with mock.patch.object(
+                    transport, "request_raw",
+                    return_value=(200, hdrs, b"[]")):
+                self.assertIsNone(transport.probe_counter_b_reading(
+                    "clerk-pat", "clerk"))
+
+    def test_header_lookup_case_insensitive_record_and_etag(self):
+        # 同类通查：record_response 的 resource/remaining/reset
+        # 与 etag 查找同走大小写不敏感归一（dict 形态入参）。
+        transport.record_response(
+            "GET", "https://api.github.com/repos/o/r/issues/1",
+            {"X-RateLimit-Resource": "core",
+             "X-RateLimit-Remaining": "4990",
+             "X-RateLimit-Reset": str(RESET)},
+            auth_label="clerk-pat", status=200)
+        segs, _cum, _s = transport.peek_gm_delta()
+        self.assertEqual([s["reset"] for s in segs], [RESET])
+        self.assertEqual(transport.last_response_remaining(), 4990)
+        self.assertEqual(
+            transport._header_value({"eTaG": "abc"}, "etag"), "abc")
+        self.assertIsNone(transport._header_value({}, "etag"))
+        self.assertIsNone(transport._header_value(None, "etag"))
+
     def test_old_aliases_deleted(self):
         self.assertFalse(hasattr(gh.batch, "call_api"))
         self.assertFalse(hasattr(gh.batch, "call_root"))

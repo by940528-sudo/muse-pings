@@ -120,12 +120,12 @@ def _repo_read_snapshot(full, branch, base, tree, meta, _request):
             f"GET commits/{branch} HTTP {status}："
             f"{payload.decode('utf-8', 'replace')[:200]}")
     head = json.loads(payload)["sha"]
-    etag = hdrs.get("ETag") or hdrs.get("etag")
+    etag = transport._header_value(hdrs, "etag")
     if head == meta.get("head") and os.path.isdir(tree):
         return head, 1, False, etag
     status, hdrs, payload = _request(
         "GET", f"/repos/{full}/zipball/{branch}")
-    location = hdrs.get("Location") or hdrs.get("location")
+    location = transport._header_value(hdrs, "location")
     if status not in (301, 302, 303, 307, 308) or not location:
         raise RuntimeError(
             f"GET zipball/{branch} HTTP {status}，无下载重定向")
