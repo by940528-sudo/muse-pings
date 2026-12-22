@@ -1,54 +1,44 @@
 {
  "schema": 1,
- "generated_at": 1797974034,
- "generated_jst": "2026-12-23 06:13",
+ "generated_at": 1797976385,
+ "generated_jst": "2026-12-23 06:53",
  "wake": true,
  "reasons": [
-  "卡住 2 项（expected_wait_expired×2）"
+  "卡住 1 项（progress_stalled×1）"
  ],
- "hash": "31efd64931066074",
- "count": 2,
+ "hash": "60f781428b9997ce",
+ "count": 1,
  "findings": [
   {
-   "category": "expected_wait_expired",
-   "row_id": 8520,
-   "owner": "bai5",
-   "ref": "ops#903",
-   "waiting_on": "#8520（owner bai5）预期等待到期（until=1797970806）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/903#issuecomment-7965342249",
-   "since": 1797970806,
-   "action": "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避",
-   "expected_wait_until": 1797970806,
-   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/903#issuecomment-7965342249"
-  },
-  {
-   "category": "expected_wait_expired",
-   "row_id": 8536,
-   "owner": "bai5",
-   "ref": "ops#286",
-   "waiting_on": "#8536（owner bai5）预期等待到期（until=1797970806）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/286#issuecomment-7965343212",
-   "since": 1797970806,
-   "action": "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避",
-   "expected_wait_until": 1797970806,
-   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/286#issuecomment-7965343212"
+   "category": "progress_stalled",
+   "row_id": 8326,
+   "owner": "bai8",
+   "ref": "ops#865",
+   "waiting_on": "#8326（owner bai8）进度停滞：最后进度 1797973562（epoch）、阶段「巡扫第八轮完成」、已完成 8，指针 /home/hatch/workspace/team-next/progress/8326.json",
+   "since": 1797973562,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/8326.json",
+   "progress_at": 1797973562,
+   "progress_stage": "巡扫第八轮完成",
+   "progress_done": 8,
+   "progress_total": null
   }
  ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [
-   "local:ages"
-  ],
+  "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 29.4
+  "elapsed_sec": 25.1
  },
  "error": null,
  "rest": {
-  "delta": 1,
-  "used_before": 486,
-  "used_after": 487,
-  "remaining_after": 4513,
-  "reset": 1797974303
+  "delta": 0,
+  "used_before": 210,
+  "used_after": 210,
+  "remaining_after": 4790,
+  "reset": 1797977905
  },
  "whole_skip": {
   "members": {
