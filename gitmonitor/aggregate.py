@@ -12,11 +12,13 @@ board row 6712), on top of the collector's append-only store:
   the publish criterion (DESIGN.md section 7). Category stamps outside
   the 8-class enum fixed by decide row 6709 are refused here.
 - Atomic publish: the candidate payload is built and gated first; only
-  a clean candidate replaces the live payload, via a same-directory
-  temp file, fsync and os.replace. Any violation: nothing is
-  published, the previous payload stays byte-identical, and the detail
-  goes to the program log (stderr / return value), never the payload.
-  The frontend therefore only ever receives qualified data.
+  a candidate with no error-severity violation replaces the live
+  payload, via a same-directory temp file, fsync and os.replace. An
+  error violation: nothing is published, the previous payload stays
+  byte-identical, and the detail goes to the program log. Warning
+  violations (ops#872 graded attribution over-total within the
+  same-window known gap) publish with the payload and ride in its
+  top-level "warnings" list as the panel error-state marker.
 
 Every number in the payload is derived once from the same window
 aggregation (DESIGN.md section 6): curve segments, totals, both
@@ -107,19 +109,50 @@ def build_windows(readings, stamps, cutover_epoch=0):
     return windows_by_pool, violations
 
 
+def _known_unattributed(windows_by_pool, pool):
+    """reset_at -> same-window known gap for one pool (ops#872).
+
+    The known attribution gap (patrol/world spending on the clerk
+    token before it entered the ledger) surfaces as the other
+    pool's positive unattributed residual. For each window of
+    `pool`, sum the positive unattributed of other-pool windows
+    whose [start, reset_at) interval overlaps it. No overlapping
+    other-pool window means a known gap of zero.
+    """
+    known = {}
+    others = [w for other in POOLS if other != pool
+              for w in windows_by_pool.get(other, [])]
+    for w in windows_by_pool.get(pool, []):
+        amount = 0
+        for o in others:
+            if o.unattributed is None or o.unattributed <= 0:
+                continue
+            if o.start < w.reset_at and w.start < o.reset_at:
+                amount += o.unattributed
+        known[w.reset_at] = amount
+    return known
+
+
 def gate(windows_by_pool, extra_violations=(),
          window_tolerance=DEFAULT_WINDOW_TOLERANCE):
-    """All invariant violations across pools; empty means publishable."""
+    """All invariant violations across pools.
+
+    Publishable means no error-severity violation; warning-severity
+    entries (graded attribution over-total, ops#872) may remain and
+    are carried into the payload as the error-state marker.
+    """
     violations = list(extra_violations)
     for pool in POOLS:
         violations.extend(check_windows(
             windows_by_pool.get(pool, []),
-            window_tolerance=window_tolerance))
+            window_tolerance=window_tolerance,
+            known_unattributed=_known_unattributed(
+                windows_by_pool, pool)))
     return violations
 
 
 def build_payload(windows_by_pool, generated_at,
-                  gap_seconds=DEFAULT_GAP_SECONDS):
+                  gap_seconds=DEFAULT_GAP_SECONDS, warnings=()):
     """Assemble the publish payload from aggregated windows.
 
     One derivation per fact (DESIGN.md section 6): each window entry
@@ -153,6 +186,13 @@ def build_payload(windows_by_pool, generated_at,
         "schema": SCHEMA_VERSION,
         "generated_at": int(generated_at),
         "pools": pools,
+        # Panel error-state marker (ops#872): warning-severity gate
+        # violations that published anyway; empty when fully clean.
+        "warnings": [{
+            "code": v.code, "pool": v.pool,
+            "reset_at": v.reset_at, "detail": v.detail,
+            "severity": v.severity,
+        } for v in warnings],
     }
 
 
@@ -197,11 +237,13 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
             window_tolerance=DEFAULT_WINDOW_TOLERANCE,
             gap_seconds=DEFAULT_GAP_SECONDS, snapshot_items=None,
             stale_seconds=DEFAULT_STALE_SECONDS):
-    """Aggregate the store, gate it, publish only if clean.
+    """Aggregate the store, gate it, publish if no error violation.
 
-    On any violation the live payload at out_path is left untouched
-    (byte-identical) and the violations are returned for the program
-    log; the payload itself never carries an error state.
+    On an error-severity violation the live payload at out_path is
+    left untouched (byte-identical) and all violations are returned
+    for the program log. Warning-severity violations publish: they
+    are returned in the result and embedded in the payload's
+    "warnings" list as the panel error-state marker (ops#872).
     """
     generated_at = int(time.time()) if generated_at is None \
         else int(generated_at)
@@ -220,15 +262,18 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
             snapshot_items, generated_at, stale_seconds=stale_seconds)
         violations = violations + snap_violations
     counts = {p: len(windows_by_pool[p]) for p in POOLS}
-    if violations:
+    if any(v.blocking for v in violations):
         return PublishResult(False, out_path, generated_at,
                              violations, counts)
+    warnings = [v for v in violations if not v.blocking]
     payload = build_payload(windows_by_pool, generated_at,
-                            gap_seconds=gap_seconds)
+                            gap_seconds=gap_seconds,
+                            warnings=warnings)
     if snapshot is not None:
         payload["snapshot"] = snapshot
     _atomic_write_json(out_path, payload)
-    return PublishResult(True, out_path, generated_at, [], counts)
+    return PublishResult(True, out_path, generated_at,
+                         warnings, counts)
 
 
 def main(argv=None):
@@ -250,11 +295,10 @@ def main(argv=None):
     result = publish(args.data_dir, args.out,
                      cutover_epoch=args.cutover_epoch,
                      snapshot_items=snapshot_items)
-    if not result.published:
-        for v in result.violations:
-            print(f"violation {v.code} pool={v.pool} "
-                  f"reset_at={v.reset_at}: {v.detail}",
-                  file=sys.stderr)
+    for v in result.violations:
+        print(f"violation[{v.severity}] {v.code} pool={v.pool} "
+              f"reset_at={v.reset_at}: {v.detail}",
+              file=sys.stderr)
     print(json.dumps({
         "published": result.published,
         "out": result.out_path,
@@ -262,7 +306,8 @@ def main(argv=None):
         "windows": result.windows,
         "violations": [
             {"code": v.code, "pool": v.pool,
-             "reset_at": v.reset_at, "detail": v.detail}
+             "reset_at": v.reset_at, "detail": v.detail,
+             "severity": v.severity}
             for v in result.violations
         ],
     }, ensure_ascii=False, sort_keys=True))

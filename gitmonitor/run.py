@@ -102,7 +102,9 @@ def _pool_read_failures(errors, pools):
 def exit_code(out):
     """Process exit code for one round (by940528-sudo/muse-ops#866).
 
-    0 when the round published with no violations and no failures.
+    0 when the round published with no error violations/failures.
+    Warning-severity violations (ops#872 graded over-total) publish
+    with the payload and do not fail the round.
     Data-quality signals -- quarantined unregistered buckets such as
     actions-token, gm_cum gaps, unknown categories -- stay listed in
     out["errors"] every round but do not fail the unit: a permanent,
@@ -110,7 +112,9 @@ def exit_code(out):
     Publish failure, violations, snapshot failure, mirror failure,
     rest-clerk parse failure and pool read failures are in
     out["failures"] (or published/violations) and exit 1."""
-    if out.get("published") and not out.get("violations") \
+    if out.get("published") and not any(
+            v.get("severity", "error") != "warning"
+            for v in out.get("violations") or []) \
             and not out.get("failures"):
         return 0
     return 1
@@ -304,7 +308,9 @@ def run_round(cfg, now=None):
             "clerk_reading_source": source,
             "rebuild": rebuild_info,
             "violations": [{"code": v.code, "pool": v.pool,
-                            "detail": v.detail}
+                            "reset_at": v.reset_at,
+                            "detail": v.detail,
+                            "severity": v.severity}
                            for v in pub.violations],
             "errors": errors, "failures": failures}
 

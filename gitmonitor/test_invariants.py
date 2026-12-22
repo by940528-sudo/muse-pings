@@ -83,6 +83,42 @@ class MainInvariants(unittest.TestCase):
         self.assertIn("unattributed_negative", got)
         self.assertLess(w.unattributed, 0)  # never clamped to zero
 
+    def _over_window(self, extra):
+        # good_window: total 55, attributed 35; +extra stamps make
+        # attributed 35+extra, overage = extra-20 when extra > 20.
+        w = good_window()
+        w.stamps.append(stamp(-500, count=extra))
+        return w.aggregate()
+
+    def test_over_total_default_zero_tolerance_error(self):
+        # No known-gap amount supplied: pre-grading behaviour.
+        vs = check_windows([self._over_window(30)])  # over 10
+        self.assertTrue(vs)
+        self.assertTrue(all(v.severity == "error" for v in vs))
+        self.assertTrue(all(v.blocking for v in vs))
+
+    def test_over_total_at_known_gap_boundary_is_warning(self):
+        # over 10 == known gap 10: ruling <= grades warning, and
+        # unattributed_negative grades with it (same source).
+        vs = check_windows([self._over_window(30)],
+                           known_unattributed={RESET: 10})
+        self.assertEqual({v.code for v in vs},
+                         {"attribution_over_total",
+                          "unattributed_negative"})
+        self.assertTrue(all(v.severity == "warning" for v in vs))
+        self.assertFalse(any(v.blocking for v in vs))
+
+    def test_over_total_one_above_known_gap_is_error(self):
+        vs = check_windows([self._over_window(31)],  # over 11
+                           known_unattributed={RESET: 10})
+        self.assertTrue(vs)
+        self.assertTrue(all(v.severity == "error" for v in vs))
+
+    def test_over_total_known_gap_other_window_does_not_apply(self):
+        vs = check_windows([self._over_window(30)],
+                           known_unattributed={RESET + 3600: 999})
+        self.assertTrue(all(v.severity == "error" for v in vs))
+
     def test_unattributed_exactly_zero_passes(self):
         w = good_window()
         w.stamps.append(stamp(-500, count=20))

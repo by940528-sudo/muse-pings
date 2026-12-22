@@ -17,9 +17,11 @@ entry, even when zero (requirement 5).
 check_alignment() is the acceptance gate for step 4/5: it walks all
 2x2x2 combinations of a real published payload and verifies curve,
 pie, counts and list against each other and against the payload
-fields. It reports problems; it never repairs numbers. Qualified
-data only reaches the page (publish gate, step 2/5), so the page
-itself renders no error state.
+fields. It reports problems; it never repairs numbers. Error-grade
+violations never reach the page (publish gate, step 2/5); warning-
+grade violations (ops#872 graded over-total) publish inside the
+payload "warnings" list and the page renders that error-state
+marker verbatim.
 """
 from __future__ import annotations
 
@@ -86,6 +88,7 @@ def view(payload, pool, cycles, dimension):
         },
         "list": snapshot["items"],
         "list_counts": snapshot["counts"],
+        "warnings": payload.get("warnings") or [],
     }
 
 
@@ -156,7 +159,12 @@ def check_alignment(payload):
                     + v["counts"]["unattributed"]
                     != v["counts"]["total"]):
                 problems.append(f"{tag} attributed+unattributed != total")
-            if v["counts"]["unattributed"] < 0:
+            if v["counts"]["unattributed"] < 0 and not any(
+                    w.get("pool") == pool
+                    and w.get("severity") == "warning"
+                    for w in payload.get("warnings") or []):
+                # Negative residual is publishable only as a graded
+                # warning with its marker in the payload (ops#872).
                 problems.append(f"{tag} unattributed negative")
             for line in v["curve"]:
                 points = [p for seg in line["segments"] for p in seg]
