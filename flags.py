@@ -65,6 +65,11 @@ REGISTRY = {
     "TEAM_REST_COUNT_FILE": ("internal", "",
                              "gh.transport/execsnap 内部钉账本路径",
                              "2026-12-19", None),
+    "TEAM_GM_ACTOR": ("internal", "",
+                      "reconcile.yml 按进程注入 gm 归因 actor"
+                      "（clerk/patrol/world）；"
+                      "未置时 segment 键保持旧三段形态",
+                      "2026-12-22", None),
     # ---- 到期类：D8 未核清（他机任务正文不可见）或回滚面，
     # 登记默认到期 2027-01-02（登记日+14 天）；到期未删 CI
     # 报红，届时删开关或举证在用续登记 ----
