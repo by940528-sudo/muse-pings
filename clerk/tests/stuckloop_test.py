@@ -496,7 +496,7 @@ class AttributionLoopTest(unittest.TestCase):
             self.assertIsNone(
                 stuckloop.note_next_wait_guard(
                     prose, [], {}, "1798000000"), prose)
-        # 管理员/账号侧通道等待整类拦截（板行 8541/8445 原文形态）
+        # 管理员/账号侧通道等待整类拦截（原文形态＋同类）
         for prose in (
                 "余配置须账号侧管理员通道执行、本轮无此通道、"
                 "已随回报交主聊天定执行路径；下游阻塞于此",
