@@ -1,38 +1,41 @@
 {
  "schema": 1,
- "generated_at": 1797895943,
- "generated_jst": "2026-12-22 08:32",
+ "generated_at": 1797897899,
+ "generated_jst": "2026-12-22 09:04",
  "wake": true,
  "reasons": [
-  "卡住 2 项（expected_wait_expired×1、progress_stalled×1）"
+  "卡住 3 项（board_gh_conflict×1、ready_unclaimed×2）"
  ],
- "hash": "34eed02352e6833e",
- "count": 2,
+ "hash": "21de8fbecfb53211",
+ "count": 3,
  "findings": [
   {
-   "category": "progress_stalled",
+   "category": "ready_unclaimed",
+   "row_id": 7582,
+   "owner": "pool",
+   "ref": "ops#717",
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai2、bai3、bai4、bai5、bai6、bai8、bai10、bai11、bai12、bai13、bai14、bai15）",
+   "since": 1797897800,
+   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  },
+  {
+   "category": "ready_unclaimed",
+   "row_id": 7589,
+   "owner": "pool",
+   "ref": "ops#717",
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai2、bai3、bai4、bai5、bai6、bai7、bai8、bai9、bai10、bai11、bai12、bai13、bai14、bai15）",
+   "since": 1797897652,
+   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
+  },
+  {
+   "category": "board_gh_conflict",
    "row_id": 7550,
    "owner": "bai4",
    "ref": "sw#67",
-   "waiting_on": "#7550（owner bai4）进度停滞：最后进度 1797894108（epoch）、阶段「审查」、已完成 4/4，指针 /home/hatch/workspace/team-next/progress/7550.json",
-   "since": 1797894108,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/7550.json",
-   "progress_at": 1797894108,
-   "progress_stage": "审查",
-   "progress_done": 4,
-   "progress_total": 4
-  },
-  {
-   "category": "expected_wait_expired",
-   "row_id": 7108,
-   "owner": "bai7",
-   "ref": "ops#810",
-   "waiting_on": "#7108（owner bai7）预期等待到期（until=1797894289）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/810#issuecomment-7927292584",
-   "since": 1797894289,
-   "action": "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避",
-   "expected_wait_until": 1797894289,
-   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/810#issuecomment-7927292584"
+   "closed_at_unknown": false,
+   "waiting_on": "sw#67 已合入但行 #7550 未 done",
+   "since": 1797897619,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
   }
  ],
  "expected_waiting": [],
@@ -47,10 +50,10 @@
  },
  "error": null,
  "rest": {
-  "delta": 6,
-  "used_before": 205,
-  "used_after": 211,
-  "remaining_after": 4789,
+  "delta": 0,
+  "used_before": 669,
+  "used_after": 669,
+  "remaining_after": 4331,
   "reset": 1797898552
  },
  "whole_skip": {
@@ -67,11 +70,11 @@
     "open_row_id": null
    },
    "bai11": {
-    "count_24h": 2,
-    "detected_24h": 3,
+    "count_24h": 3,
+    "detected_24h": 4,
     "verified_24h": 1,
-    "last_epoch": 1797886216,
-    "last_gap_min": 30.4,
+    "last_epoch": 1797896822,
+    "last_gap_min": 30.9,
     "last_multiple": 2,
     "last_interval_min": 15,
     "last_verified_row_id": 7201,
