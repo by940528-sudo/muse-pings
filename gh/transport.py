@@ -285,9 +285,36 @@ def _save_count_file(d):
     os.replace(tmp, path)
 
 
+def _header_value(headers, name):
+    """响应头大小写不敏感查找，缺头回 None。
+
+    headers 可能是 HTTPMessage（.get 本身大小写不敏感），也可能
+    是 request_raw 返回的普通 dict——其键大小写随传输层原样保留
+    （GitHub 生产形态为 X-RateLimit-*），精确键匹配会恒查不到
+    （第二计数器探针曾因此在生产恒回 None）。故先精确 get，
+    未中再按 lower 归一扫键。"""
+    if headers is None:
+        return None
+    try:
+        v = headers.get(name)
+    except Exception:
+        return None
+    if v is not None:
+        return v
+    try:
+        items = headers.items()
+    except Exception:
+        return None
+    want = name.lower()
+    for k, val in items:
+        if isinstance(k, str) and k.lower() == want:
+            return val
+    return None
+
+
 def _header_int(headers, name):
     try:
-        v = headers.get(name) if headers is not None else None
+        v = _header_value(headers, name)
         return int(v) if v is not None else None
     except (TypeError, ValueError):
         return None
@@ -346,8 +373,8 @@ def record_response(method, url, headers, auth_label=None,
     try:
         pool = auth_label or _auth_label(auth_raw)
         try:
-            resource = (headers.get("x-ratelimit-resource")
-                        if headers is not None else None) or "core"
+            resource = _header_value(
+                headers, "x-ratelimit-resource") or "core"
         except Exception:
             resource = "core"
         rem = _header_int(headers, "x-ratelimit-remaining")
@@ -681,7 +708,7 @@ def request_raw(method, path, body=None, headers=None, auth=None,
             out_headers = dict(getattr(resp, "headers", None) or {})
             if resp.status == 304 and cached:
                 return cached[1], dict(cached[2]), cached[3]
-            etag = out_headers.get("ETag") or out_headers.get("etag")
+            etag = _header_value(out_headers, "etag")
             if method.upper() == "GET" and resp.status == 200 \
                     and etag and not explicit_etag:
                 _etag_put(etag_key,
