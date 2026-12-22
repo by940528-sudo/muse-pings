@@ -159,7 +159,9 @@ def _gm_cumulative(repo_root, snap):
 
 def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
     """文员 gm 发射（Git 监控切换裁定一/二过渡态）：同形状聚合计数
-    （actor=clerk；segments 只含已登记标签、现为 clerk-pat，
+    （clerk-pat 池内按 segment 键 actor 段分 clerk/patrol/world
+    三进程，三进程共用账本文件，workflow 末尾统一
+    发射一轮才齐；segments 只含已登记标签、现为 clerk-pat，
     actions-token 等未登记桶按停发裁定不发——本地账本
     计数保留、采集侧隔离逻辑保留）写入 metrics/rest-clerk.json
     新 schema 的 gm 段，带区间与累计；事件轮与 schedule 轮同写。
@@ -190,7 +192,13 @@ def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
            "mode": mode,
            "last_full_scan_at": now if full_scan
            else _prev_full_scan_at(repo_root),
-           "gm": {"actor": "clerk", "segments": segments,
+           "gm": {"actor": "clerk",
+                  "actors": sorted({
+                      (k.split("|")[2]
+                       if len(k.split("|")) == 4 else "clerk")
+                      for k in segments
+                      if k.split("|")[1:2] == ["clerk-pat"]}),
+                  "segments": segments,
                   "cum": clerk_cum,
                   "quarantine": cumulative["quarantine"],
                   "interval_start": cumulative["interval_start"],
