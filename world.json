@@ -27,15 +27,15 @@
    "holder": "bai1/bai1-20261222-2326",
    "id": 7696,
    "kind": "work",
-   "lease_until": 1797953428,
-   "meta": "created_at=1797907280;excluded=bai7;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F869%23issuecomment-7947403617;gated_at=1797935874;gated_by=bai14;idem=81d609e69e386c33;origin=ops%23870;rewired_actor=bai2;rewired_at=1797949131;rewired_from=8122;rewired_to=8321;unblocked_at=1797949828",
-   "next": "",
+   "lease_until": 1797953481,
+   "meta": "created_at=1797907280;dispatched=1797949839;excluded=bai7;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F869%23issuecomment-7947403617;gated_at=1797935874;gated_by=bai14;idem=81d609e69e386c33;origin=ops%23870;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F7696.json;rewired_actor=bai2;rewired_at=1797949131;rewired_from=8122;rewired_to=8321;unblocked_at=1797949828",
+   "next": "已派子agent实施F12（ops#870），交件开PR向dev落池审行后done本行",
    "owner": "bai1",
    "ref": "ops#870",
    "src": "",
    "state": "doing",
    "title": "[SW2.5开发][F12] F12 魔物の自動行動実装と prototype 削除（ops#870、指示書 docs/muse/tasks/F12-monster-auto.md、前提 F11）",
-   "updated": 1797949828,
+   "updated": 1797949881,
    "wo": ""
   },
   {
@@ -723,15 +723,15 @@
    "holder": "bai6/bai6-20261222-2326",
    "id": 8327,
    "kind": "review",
-   "lease_until": 1797953409,
-   "meta": "created_at=1797949633;dispatched=1797949718;excluded=bai4;idem=8bd3b275b9e54277;origin=pings%23416;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8327.json;progress_at=1797949809;progress_done=1;progress_stage=%E6%8E%A5%E5%AE%A1;progress_total=4",
-   "next": "核diff/checks/作者证据后发verdict",
+   "lease_until": 1797953470,
+   "meta": "created_at=1797949633;dispatched=1797949718;excluded=bai4;idem=8bd3b275b9e54277;origin=pings%23416;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8327.json;progress_at=1797949870;progress_done=2;progress_stage=verdict%E5%B7%B2%E5%8F%91;progress_total=4",
+   "next": "team merge正门合入",
    "owner": "bai6",
    "ref": "pings#416",
    "src": "",
    "state": "doing",
    "title": "[复审] pings#416 新头 0b557b2f 再审（板行8322返工，作者bai4排除）：机读行/净行数登记+20/-1/注释去板行号，checks全绿；合入后回 by940528-sudo/muse-ops#891 引合入证据关归因行8311",
-   "updated": 1797949809,
+   "updated": 1797949870,
    "wo": ""
   },
   {
@@ -2582,7 +2582,7 @@
    "wo": ""
   }
  ],
- "content_hash": "4f17fa9cb5f84a479cb5c2dc9ea4aa933520e7f55467bc86a3a6d1ac96bb9ac6",
+ "content_hash": "8639e10281f3edbdd362a95c57a6f1aca69f50fed20c6c19968f98956d1a36e5",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#416 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -2753,7 +2753,7 @@
   "metrics": {
    "by_kind": {
     "re-review": 1,
-    "unblock": 5,
+    "unblock": 4,
     "work": 9
    },
    "graph_edges": 6,
@@ -2762,11 +2762,12 @@
    "inbox": {
     "bai0": 3,
     "bai1": 1,
+    "bai10": 1,
     "bai7": 2,
     "bai8": 2,
-    "bai9": 2
+    "bai9": 1
    },
-   "obligations": 15,
+   "obligations": 14,
    "pool": 0,
    "proposals": {},
    "suspended": 3
@@ -2777,7 +2778,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "3d8bbe71b6901bd13b56cc2b72cdbf6578690bedcedb36fa4ca7765346ab6f1c",
+ "derive_hash": "ed426c11a92c37268f373c12afb615ee0a623e57f5fe2c41dd3ca9b4eb836589",
  "derive_state": {
   "0d12974395b1": {
    "absent": 0,
@@ -2803,7 +2804,33 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
+  },
+  "175fdbc78fbb": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai6",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#416 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1797949863.0,
+    "cycle": "",
+    "evidence": "verdict approve by bai6",
+    "excluded": [],
+    "head_pushed_at": 1797949420.0,
+    "head_sha": "0b557b2fd91ed3a96d684dcba6452a47e1832a6f",
+    "id": "175fdbc78fbb",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/416",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#416",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "21fec9664cdf": {
    "absent": 0,
@@ -2829,7 +2856,7 @@
     }
    },
    "shown": true,
-   "streak": 121
+   "streak": 122
   },
   "26ffe8866172": {
    "absent": 0,
@@ -2838,7 +2865,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797935968.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8082；最老已等 231 分钟",
+    "evidence": "卡住 1 件：板行 8082；最老已等 232 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2855,7 +2882,7 @@
     }
    },
    "shown": true,
-   "streak": 105
+   "streak": 106
   },
   "2a75b9579275": {
    "absent": 0,
@@ -2881,7 +2908,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "318faddba846": {
    "absent": 0,
@@ -2890,7 +2917,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797948823.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8311；最老已等 17 分钟",
+    "evidence": "卡住 1 件：板行 8311；最老已等 18 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2907,14 +2934,14 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "4ea2170632b6": {
    "absent": 0,
    "obligation": {
     "assignee": "bai1",
     "command": "在办行续做",
-    "created_at": 1797949828.0,
+    "created_at": 1797949881.0,
     "cycle": "",
     "evidence": "[SW2.5开发][F12] F12 魔物の自動行動実装と prototype 削除（ops#870、指示書 docs/muse/tasks/F12-monster-auto.md、前提 F11）",
     "excluded": [],
@@ -2933,7 +2960,7 @@
     }
    },
    "shown": true,
-   "streak": 268
+   "streak": 269
   },
   "541a471f1270": {
    "absent": 0,
@@ -2942,7 +2969,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797948842.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7939；最老已等 16 分钟",
+    "evidence": "卡住 1 件：板行 7939；最老已等 17 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2959,7 +2986,7 @@
     }
    },
    "shown": true,
-   "streak": 51
+   "streak": 52
   },
   "5c9ee77c569d": {
    "absent": 0,
@@ -2968,7 +2995,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797930762.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7950；最老已等 318 分钟",
+    "evidence": "卡住 1 件：板行 7950；最老已等 319 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2985,33 +3012,7 @@
     }
    },
    "shown": true,
-   "streak": 192
-  },
-  "7313e3dcebb2": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai3",
-    "command": "在办行续做",
-    "created_at": 1797949635.0,
-    "cycle": "",
-    "evidence": "[巡扫第十二轮][核关] ops#882 关联板行9行全done（8277/8308收口、PR#414已合入main）单仍open且无未终局承接行，核关单条件：齐则关单回帖留痕，未齐写明差什么并落行给该动的成员（巡扫ops#865）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "7313e3dcebb2",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "8325",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 4
+   "streak": 193
   },
   "764980698e97": {
    "absent": 0,
@@ -3037,10 +3038,10 @@
     }
    },
    "shown": true,
-   "streak": 194
+   "streak": 195
   },
   "adedb4a7f925": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai9",
     "claimed_row": 8316,
@@ -3068,32 +3069,6 @@
    "shown": true,
    "streak": 4
   },
-  "bb1d48267c0e": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai1",
-    "command": "先解阻塞行，下游在等",
-    "created_at": 1797949131.0,
-    "cycle": "",
-    "evidence": "卡住 1 件：板行 7696；最老已等 9 分钟",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "bb1d48267c0e",
-    "kind": "unblock",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "8321",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 7
-  },
   "de8db56a0ee2": {
    "absent": 0,
    "obligation": {
@@ -3118,7 +3093,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "dfe1a1ff43d2": {
    "absent": 0,
@@ -3143,8 +3118,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "eda219b0c8a3": {
    "absent": 0,
@@ -3170,7 +3145,7 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "f5093080394f": {
    "absent": 0,
@@ -3196,7 +3171,7 @@
     }
    },
    "shown": true,
-   "streak": 229
+   "streak": 230
   }
  },
  "facts": {
@@ -62337,7 +62312,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[工具] 等待声明门扩同义等待词表（板行8311归因 missing_dependency）",
-    "updated_at": "2026-12-22T14:30:03Z",
+    "updated_at": "2026-12-22T14:31:03Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/416",
     "verdicts": [
      {
@@ -62345,6 +62320,12 @@
       "by": "bai9",
       "head_sha": "be637cd2",
       "value": "changes"
+     },
+     {
+      "at": "2026-12-22T14:31:03Z",
+      "by": "bai6",
+      "head_sha": "0b557b2fd91ed3a96d684dcba6452a47e1832a6f",
+      "value": "approve"
      }
     ]
    },
@@ -81306,12 +81287,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797949845,
+  "as_of": 1797949910,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797949845,
- "generated_at_iso": "2026-12-22T14:30:45Z",
+ "generated_at": 1797949910,
+ "generated_at_iso": "2026-12-22T14:31:50Z",
  "heartbeats": {
   "bai0": {
    "at": 1797949326,
@@ -81513,14 +81494,14 @@
    "404": 6
   },
   "changed": {
-   "issues": 3,
+   "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 18822,
+  "elapsed_ms": 20886,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1797949845#4f17fa9cb5f8",
+ "snapshot_id": "world@1797949910#8639e10281f3",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
