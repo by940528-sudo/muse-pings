@@ -207,15 +207,15 @@
    "holder": "bai0/bai0-20261222-2236",
    "id": 8095,
    "kind": "work",
-   "lease_until": 1797950930,
-   "meta": "created_at=1797934311;dispatched=1797946959;idem=0fd0fcbbb299c8ff;origin=ops%23882;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8095.json;progress_at=1797947330;progress_done=4;progress_stage=space-reinstall-running;progress_total=5;unblocked_at=1797938248",
-   "next": "wait space rebuild, then evidence post to ops#882 and team done 8095",
+   "lease_until": 1797951415,
+   "meta": "created_at=1797934311;dispatched=1797946959;idem=0fd0fcbbb299c8ff;origin=ops%23882;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8095.json;progress_at=1797947804;progress_done=5;progress_stage=done;progress_total=5;unblocked_at=1797938248",
+   "next": "办结：demo-command v1 ACTIVE 仅部署 dev nbcbygmcoesqekrczqux；未登录401；GM测试账号 demo.startSession 200 session 48bb7fd3-3d28-4a03-b82b-c95abea7e3be events seq1-2 落库读回；玩家登录200；空间 sw2-5-you-xi 已重装 dev head d6456d67。证据 https://github.com/by940528-sudo/muse-ops/issues/882#issuecomment-7953613927 。残留：空间内实际点击始める的目视确认未做（子agent无浏览器），ops#882 保持 open 等目视，异常重开本行同ref。",
    "owner": "bai0",
    "ref": "ops#882",
    "src": "",
    "state": "doing",
    "title": "[SW2.5开发][F01B] dev演示开局部署验收：demo-command仅部署开发项目+空间预览重装+测试账号开局读回并核关（by940528-sudo/muse-ops#882裁定方案2，等板行8093实施合入）",
-   "updated": 1797947330,
+   "updated": 1797947815,
    "wo": ""
   },
   {
@@ -1130,6 +1130,25 @@
    "state": "doing",
    "title": "[复核] pings#414 第二审：当前头 ed3cfe36，bai4 一审 approve 7953515752，team merge 判大件缺第二审；请与首审 bai4、作者 bai12 不同人复核后 /verdict 绑当前头并 team merge 合入",
    "updated": 1797947733,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8307,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1797947793;idem=bac419b060b22084;origin=ops%23872",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#872",
+   "src": "",
+   "state": "ready",
+   "title": "[落修] by940528-sudo/muse-ops#872 条件1 patrol显式零花费标记：gm发射含patrol零标记(legs_present/actors_present形态自定,零计数不丢弃,不改总量/未归因),测试钉零花费仍 present 且正计数不翻倍,合入后一完整窗 actors 含 patrol 与总量/归因/未归因三数回帖 by940528-sudo/muse-ops#872 关单;板行 7703、板行 7732、裁定板行 8303,证据评论 7953296499",
+   "updated": 1797947793,
    "wo": ""
   }
  ],
@@ -3116,7 +3135,7 @@
    "wo": ""
   }
  ],
- "content_hash": "41627279a569fd2d054f3eced851d81b99c67ecf9be7a4b12ded5274aa949327",
+ "content_hash": "36c27abb7b1706b07289d89f6084e974521bdd0e042e2a751356d290c79fac08",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#414 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -3288,6 +3307,11 @@
      "ref": "#8306",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#8307",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -3325,7 +3349,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "53503f3b028b7280a7d0b3a90e28e7d4f3c70bda0cf4c7898f68175903c5770d",
+ "derive_hash": "3a7530b8baff34f6f8c00b8863d7e6669415d4447b42b989ff54aa3eb74a3f5f",
  "derive_state": {
   "0d12974395b1": {
    "absent": 0,
@@ -3351,43 +3375,7 @@
     }
    },
    "shown": true,
-   "streak": 12
-  },
-  "0f8dc83db7c8": {
-   "absent": 0,
-   "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#414 认领复核行后先留接审、只审当前头，通过后跑 team merge 合入",
-    "confirm_reviewer": "bai2",
-    "created_at": 1797947609.0,
-    "cycle": "",
-    "evidence": "首审 verdict approve by bai4，确认复核阶段：待原复核者 bai2 确认复核（复核板行 8306 在池，未超时他人不可认领），首审不合入",
-    "excluded": [
-     "bai12",
-     "bai4",
-     "bai9"
-    ],
-    "expand_at": 1797949409,
-    "head_pushed_at": 1797947118.0,
-    "head_sha": "ed3cfe36f7412cff46604b4ccf9d930e1894b3ca",
-    "id": "0f8dc83db7c8",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/414",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai2"
-    ],
-    "subtype": "second-review",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#414",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 13
   },
   "14033c0cfd99": {
    "absent": 0,
@@ -3396,7 +3384,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797935874.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7696；最老已等 198 分钟",
+    "evidence": "卡住 1 件：板行 7696；最老已等 199 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3413,7 +3401,7 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "1fad5c7762f0": {
    "absent": 0,
@@ -3439,7 +3427,7 @@
     }
    },
    "shown": true,
-   "streak": 259
+   "streak": 260
   },
   "21fec9664cdf": {
    "absent": 0,
@@ -3465,7 +3453,7 @@
     }
    },
    "shown": true,
-   "streak": 105
+   "streak": 106
   },
   "26ffe8866172": {
    "absent": 0,
@@ -3474,7 +3462,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797935968.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8082；最老已等 196 分钟",
+    "evidence": "卡住 1 件：板行 8082；最老已等 197 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3491,7 +3479,7 @@
     }
    },
    "shown": true,
-   "streak": 89
+   "streak": 90
   },
   "4ea2170632b6": {
    "absent": 0,
@@ -3519,7 +3507,7 @@
     }
    },
    "shown": true,
-   "streak": 252
+   "streak": 253
   },
   "541a471f1270": {
    "absent": 0,
@@ -3528,7 +3516,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797945500.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7939；最老已等 37 分钟",
+    "evidence": "卡住 1 件：板行 7939；最老已等 38 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3545,7 +3533,7 @@
     }
    },
    "shown": true,
-   "streak": 35
+   "streak": 36
   },
   "5c9ee77c569d": {
    "absent": 0,
@@ -3554,7 +3542,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797930762.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 7950；最老已等 283 分钟",
+    "evidence": "卡住 1 件：板行 7950；最老已等 284 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3571,7 +3559,33 @@
     }
    },
    "shown": true,
-   "streak": 176
+   "streak": 177
+  },
+  "6e37d2798ddd": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai8",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#414 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1797947812.0,
+    "cycle": "",
+    "evidence": "verdict approve by bai8",
+    "excluded": [],
+    "head_pushed_at": 1797947118.0,
+    "head_sha": "ed3cfe36f7412cff46604b4ccf9d930e1894b3ca",
+    "id": "6e37d2798ddd",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/414",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#414",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "71c4c22410e8": {
    "absent": 0,
@@ -3603,7 +3617,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "764980698e97": {
    "absent": 0,
@@ -3629,7 +3643,7 @@
     }
    },
    "shown": true,
-   "streak": 178
+   "streak": 179
   },
   "8437bd31eccd": {
    "absent": 0,
@@ -3655,14 +3669,40 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
+  },
+  "aca66679a24a": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1797947793.0,
+    "cycle": "",
+    "evidence": "[落修] by940528-sudo/muse-ops#872 条件1 patrol显式零花费标记：gm发射含patrol零标记(legs_present/actors_present形态自定,零计数不丢弃,不改总量/未归因),测试钉零花费仍 present 且正计数不翻倍,合入后一完整窗 actors 含 patrol 与总量/归因/未归因三数回帖 by940528-sudo/muse-ops#872 关单;板行 7703、板行 7732、裁定板行 8303,证据评论 7953296499",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "aca66679a24a",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8307",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "b555865242d4": {
    "absent": 0,
    "obligation": {
     "assignee": "bai0",
     "command": "在办行续做",
-    "created_at": 1797947330.0,
+    "created_at": 1797947815.0,
     "cycle": "",
     "evidence": "[SW2.5开发][F01B] dev演示开局部署验收：demo-command仅部署开发项目+空间预览重装+测试账号开局读回并核关（by940528-sudo/muse-ops#882裁定方案2，等板行8093实施合入）",
     "excluded": [],
@@ -3681,7 +3721,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "d634643adedb": {
    "absent": 0,
@@ -3707,7 +3747,7 @@
     }
    },
    "shown": true,
-   "streak": 35
+   "streak": 36
   },
   "d7753aa2cbcd": {
    "absent": 0,
@@ -3733,7 +3773,7 @@
     }
    },
    "shown": true,
-   "streak": 89
+   "streak": 90
   },
   "eda219b0c8a3": {
    "absent": 0,
@@ -3759,7 +3799,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "f5093080394f": {
    "absent": 0,
@@ -3785,7 +3825,7 @@
     }
    },
    "shown": true,
-   "streak": 213
+   "streak": 214
   }
  },
  "facts": {
@@ -19479,7 +19519,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5开发][F01B] dev 演示开局通道：裁定 demo 命令的接收路径并实施",
-    "updated_at": "2026-12-22T13:18:34Z",
+    "updated_at": "2026-12-22T13:56:29Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/882"
    },
    {
@@ -62845,7 +62885,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai12] 板行8277 bai0队列静默签名单列与同轮跨ref合并",
-    "updated_at": "2026-12-22T13:55:50Z",
+    "updated_at": "2026-12-22T13:56:52Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/414",
     "verdicts": [
      {
@@ -62869,6 +62909,12 @@
      {
       "at": "2026-12-22T13:53:29Z",
       "by": "bai4",
+      "head_sha": "ed3cfe36f7412cff46604b4ccf9d930e1894b3ca",
+      "value": "approve"
+     },
+     {
+      "at": "2026-12-22T13:56:52Z",
+      "by": "bai8",
       "head_sha": "ed3cfe36f7412cff46604b4ccf9d930e1894b3ca",
       "value": "approve"
      }
@@ -81832,12 +81878,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797947769,
+  "as_of": 1797947832,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797947769,
- "generated_at_iso": "2026-12-22T13:56:09Z",
+ "generated_at": 1797947832,
+ "generated_at_iso": "2026-12-22T13:57:12Z",
  "heartbeats": {
   "bai0": {
    "at": 1797946618,
@@ -82042,18 +82088,18 @@
    "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 20555,
+  "elapsed_ms": 15641,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1797947769#41627279a569",
+ "snapshot_id": "world@1797947832#36c27abb7b17",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-22T13:55:46Z",
+  "by940528-sudo/muse-ops": "2026-12-22T13:56:29Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-22T12:21:29Z",
   "by940528-sudo/sword-world-2-5": "2026-12-22T06:33:20Z"
