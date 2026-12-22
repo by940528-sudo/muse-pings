@@ -102,6 +102,38 @@ class WakeBriefTest(unittest.TestCase):
             "bai5", rows=[], inbox=inbox, now=NOW))
         self.assertIn("须与作者/首审不同人", text)
 
+    def test_review_hints_carry_verdict_and_merge_gate(self):
+        # 板行 8155（pings#410 板行 8144 裁定）：全部审查呈现
+        # （池认领/收件箱/复审/第二审/返工复审）同带机读
+        # verdict 绑头＋team merge 正门＋同账号 approve 不可用
+        # 不构成例外；池行认领入口不吞提示。
+        keys = ("/verdict approve@<当前头>", "team merge 正门",
+                "同账号 GitHub approve 不可用不构成例外",
+                "普通评论不算结论")
+        ref = "by940528-sudo/muse-pings#410"
+        cases = [
+            {"kind": "review", "pool": True,
+             "target": {"type": "pr", "ref": ref}, "evidence": "待审"},
+            {"kind": "review", "pool": True, "board_id": 8155,
+             "target": {"type": "pr", "ref": ref}, "evidence": "待审"},
+            {"kind": "review",
+             "target": {"type": "pr", "ref": ref}, "evidence": "待审"},
+            {"kind": "re-review",
+             "target": {"type": "pr", "ref": ref}, "evidence": "待复审"},
+            {"kind": "review", "subtype": "second-review",
+             "target": {"type": "pr", "ref": ref}, "evidence": "待第二审"},
+            {"kind": "review", "subtype": "rework-done",
+             "target": {"type": "pr", "ref": ref}, "evidence": "待复审"},
+        ]
+        for ob in cases:
+            line = render._ob_line(ob, NOW)
+            for kw in keys:
+                self.assertIn(kw, line, (ob, kw))
+        self.assertIn("认领：team claim " + ref,
+                      render._ob_line(cases[0], NOW))
+        self.assertIn("认领：team claim 8155",
+                      render._ob_line(cases[1], NOW))
+
     def test_bai0_no_pool_segment(self):
         pool = [{"kind": "review", "target": {"type": "pr",
                                               "ref": "muse-pings#1"},
