@@ -484,6 +484,23 @@ class AttributionLoopTest(unittest.TestCase):
             "等对方确认", [], {}, None, via="progress")
         self.assertIn("team note", msg)
         self.assertIn("team gate", msg)
+        # 同义等待声明整类拦截（板行 8311：8182 next 原文形态
+        # 「等回答，跟进归巡扫，保持 open 不销」曾绕过本门）
+        for prose in (
+                "余下实质＝等回答，跟进归 ops#865 巡扫，"
+                "保持 open 不销",
+                "等待对方回答", "待反馈", "等外部答复",
+                "催办归巡扫", "保持open不销"):
+            self.assertIsNotNone(
+                stuckloop.note_next_wait_guard(
+                    prose, [], {}, None), prose)
+            self.assertIsNone(
+                stuckloop.note_next_wait_guard(
+                    prose, [], {}, "1798000000"), prose)
+        # 可行动步提及回答本身不误拦
+        self.assertIsNone(stuckloop.note_next_wait_guard(
+            "现在转达并回帖，回答到后另落实施行进池",
+            [], {}, None))
 
     def test_duty_text_close_conditions(self):
         duty = stuckloop.ATTRIBUTION_DUTY
