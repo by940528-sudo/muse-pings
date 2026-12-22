@@ -51,7 +51,8 @@ def view(payload, pool, cycles, dimension):
     """One switch combination, derived once from the payload.
 
     Curve: the selected windows' published segments verbatim (one
-    line per window, gaps already broken at publish time). Pie: the
+    joined line per window, shaped at publish time per ops#887).
+    Pie: the
     dimension's attribution summed over the selected windows, plus
     the unattributed residual as its own always-present slice.
     Counts: totals summed from the same selected windows. List: the

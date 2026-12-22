@@ -99,7 +99,7 @@ function drawCurve(v) {
   const py = u => c.height - 10 - u / ymax * (c.height - 20);
   v.windows.forEach((w, i) => {
     x.strokeStyle = `hsl(${i * 47 % 360} 70% 45%)`;
-    for (const seg of w.segments) {  // gaps stay broken: no joining
+    for (const seg of w.segments) {  // one joined segment per window (ops#887)
       x.beginPath();
       seg.forEach(([t, u], j) =>
         j ? x.lineTo(px(t), py(u)) : x.moveTo(px(t), py(u)));
