@@ -28,7 +28,12 @@ counted by filtering the same list:
   documentation, which step 4/5 checks item by item against the live
   panel before cutover. Blocked issues are excluded: their wait is
   already explained by the blocker, counting them again would double
-  report one fact.
+  report one fact. The exclusion also reads the issue's board rows
+  in the same pass (the panel's documented stale_pool definition):
+  an issue whose live board rows are all held by unresolved
+  blocked_by (gate waiting), or whose live rows carry an unexpired
+  expected wait (board meta expected_wait_until, placed with ruling
+  evidence), is legitimately waiting, not silently stale.
 - bai0 mentions: open items that name bai0 (title/body mention as
   derived by the fetcher, or a board row owned by bai0, which is a
   named row by construction).
@@ -204,6 +209,10 @@ def board_item_from_tsv(row_id, text, known_ids):
     m = re.search(r"created_at=(\d+)", row.get("meta") or "")
     if m:
         created = int(m.group(1))
+    wait_until = None
+    m = re.search(r"expected_wait_until=(\d+)", row.get("meta") or "")
+    if m:
+        wait_until = int(m.group(1))
     try:
         updated = int(row.get("updated") or 0)
     except ValueError:
@@ -228,6 +237,7 @@ def board_item_from_tsv(row_id, text, known_ids):
         "title": row.get("title") or "",
         "state": "closed" if state in ("done", "cancelled") else "open",
         "board_state": state,
+        "expected_wait_until": wait_until,
         "created_at": created if created is not None else updated,
         "updated_at": updated,
         "blocked_by": blocked,
@@ -246,6 +256,34 @@ def board_items_from_tsvs(tsvs):
         if it:
             out.append(it)
     return out
+
+
+def _stale_excluded(rows, by_id, generated_at):
+    """Board-row exclusions for the stale metric (panel definition).
+
+    An issue is not silently stale while its wait is explained by
+    its board rows: either every live row is held by an unresolved
+    blocked_by (gate waiting), or some live row carries an
+    unexpired expected wait (meta expected_wait_until in the
+    future, placed with ruling evidence via team note --wait-until).
+    Live rows are rows neither done nor cancelled. A blocker counts
+    as unresolved only while the blocking item itself is open --
+    the same single status vocabulary as the rest of the snapshot.
+    """
+    live = [r for r in rows
+            if r.get("state") == "open"
+            and r.get("board_state") not in ("done", "cancelled")]
+
+    def gate_held(r):
+        return any((by_id.get(bid) or {}).get("state") == "open"
+                   for bid in r.get("blocked_by") or [])
+
+    if live and all(gate_held(r) for r in live):
+        return True
+    return any(
+        isinstance(r.get("expected_wait_until"), int)
+        and r["expected_wait_until"] > generated_at
+        for r in live)
 
 
 def build_snapshot(items, generated_at,
@@ -285,12 +323,14 @@ def build_snapshot(items, generated_at,
                          if by_id[bid]["state"] == "open"]
         named_bai0 = bool(it.get("mentions_bai0")) or (
             it["kind"] == "board" and it.get("owner") == "bai0")
-        stale = (
-            it["kind"] == "issue" and not open_blockers
-            and generated_at - it["updated_at"] > stale_seconds)
         item_ref = (repo_ref(it["repo"], it["number"])
                     if it.get("repo") and isinstance(
                         it.get("number"), int) else it["id"])
+        stale = (
+            it["kind"] == "issue" and not open_blockers
+            and not _stale_excluded(rows_by_ref.get(item_ref, []),
+                                    by_id, generated_at)
+            and generated_at - it["updated_at"] > stale_seconds)
         work_status, work_owners = "", []
         if it["kind"] in ("issue", "pull"):
             work_status, work_owners = _work_status(
