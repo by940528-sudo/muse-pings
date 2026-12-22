@@ -11,14 +11,14 @@ board row 6712), on top of the collector's append-only store:
   invariants.py: the same check_windows() that the tests exercise is
   the publish criterion (DESIGN.md section 7). Category stamps outside
   the 8-class enum fixed by decide row 6709 are refused here.
-- Atomic publish: the candidate payload is built and gated first; only
-  a candidate with no error-severity violation replaces the live
-  payload, via a same-directory temp file, fsync and os.replace. An
-  error violation: nothing is published, the previous payload stays
-  byte-identical, and the detail goes to the program log. Warning
-  violations (ops#872 graded attribution over-total within the
-  same-window known gap) publish with the payload and ride in its
-  top-level "warnings" list as the panel error-state marker.
+- Atomic publish: the candidate payload is built and gated first,
+  then always replaces the live payload, via a same-directory temp
+  file, fsync and os.replace. The gate grades violations but never
+  refuses the panel payload (ops#872 user ruling 2026-12-22):
+  violations of either severity ride in the payload's top-level
+  "warnings" list as the panel error-state marker, and an
+  error-severity violation fails the round's exit code for
+  team/agent consumers instead of freezing the owner's view.
 
 Every number in the payload is derived once from the same window
 aggregation (DESIGN.md section 6): curve segments, totals, both
@@ -137,9 +137,13 @@ def gate(windows_by_pool, extra_violations=(),
          window_tolerance=DEFAULT_WINDOW_TOLERANCE):
     """All invariant violations across pools.
 
-    Publishable means no error-severity violation; warning-severity
-    entries (graded attribution over-total, ops#872) may remain and
-    are carried into the payload as the error-state marker.
+    Every violation is graded: warning-severity entries (graded
+    attribution over-total within the known gap, ops#872) and
+    error-severity entries alike are carried into the payload as
+    the panel error-state marker. Severity decides the round's
+    outcome for team/agent consumers (the run exit code), never
+    whether the panel payload publishes (ops#872 user ruling
+    2026-12-22: the gate guards consumers, not the owner's view).
     """
     violations = list(extra_violations)
     for pool in POOLS:
@@ -186,8 +190,8 @@ def build_payload(windows_by_pool, generated_at,
         "schema": SCHEMA_VERSION,
         "generated_at": int(generated_at),
         "pools": pools,
-        # Panel error-state marker (ops#872): warning-severity gate
-        # violations that published anyway; empty when fully clean.
+        # Panel error-state marker (ops#872): gate violations that
+        # published anyway, severity preserved; empty when clean.
         "warnings": [{
             "code": v.code, "pool": v.pool,
             "reset_at": v.reset_at, "detail": v.detail,
@@ -237,13 +241,14 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
             window_tolerance=DEFAULT_WINDOW_TOLERANCE,
             gap_seconds=DEFAULT_GAP_SECONDS, snapshot_items=None,
             stale_seconds=DEFAULT_STALE_SECONDS):
-    """Aggregate the store, gate it, publish if no error violation.
+    """Aggregate the store, gate it, and always publish.
 
-    On an error-severity violation the live payload at out_path is
-    left untouched (byte-identical) and all violations are returned
-    for the program log. Warning-severity violations publish: they
-    are returned in the result and embedded in the payload's
-    "warnings" list as the panel error-state marker (ops#872).
+    The gate grades violations but never refuses the panel payload
+    (ops#872 user ruling 2026-12-22: refusal guards team/agent
+    consumers, not the owner's panel). All violations are returned
+    for the program log and embedded in the payload's "warnings"
+    list as the panel error-state marker, severity preserved;
+    error severity is what fails the round's exit code.
     """
     generated_at = int(time.time()) if generated_at is None \
         else int(generated_at)
@@ -262,18 +267,19 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
             snapshot_items, generated_at, stale_seconds=stale_seconds)
         violations = violations + snap_violations
     counts = {p: len(windows_by_pool[p]) for p in POOLS}
-    if any(v.blocking for v in violations):
-        return PublishResult(False, out_path, generated_at,
-                             violations, counts)
-    warnings = [v for v in violations if not v.blocking]
+    # The panel payload always publishes (ops#872 user ruling
+    # 2026-12-22): every violation, warning- and error-severity
+    # alike, travels in the payload's "warnings" marker list, and
+    # error severity fails the round's exit code for team/agent
+    # consumers instead of freezing the owner's view.
     payload = build_payload(windows_by_pool, generated_at,
                             gap_seconds=gap_seconds,
-                            warnings=warnings)
+                            warnings=violations)
     if snapshot is not None:
         payload["snapshot"] = snapshot
     _atomic_write_json(out_path, payload)
     return PublishResult(True, out_path, generated_at,
-                         warnings, counts)
+                         violations, counts)
 
 
 def main(argv=None):
@@ -311,7 +317,7 @@ def main(argv=None):
             for v in result.violations
         ],
     }, ensure_ascii=False, sort_keys=True))
-    return 0 if result.published else 1
+    return 0 if not any(v.blocking for v in result.violations) else 1
 
 
 if __name__ == "__main__":

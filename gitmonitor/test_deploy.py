@@ -114,7 +114,12 @@ class Rebuild(unittest.TestCase):
             ts=RESET + 100, pool="members", actor="bai1",
             category="repo_read", count=3, event_id="orphan1"))
         result = publish(self.data, self.out, generated_at=RESET)
-        self.assertFalse(result.published)
+        # The orphan stamp grades error and marks the payload, but
+        # no longer freezes publication (ops#872 ruling 2026-12-22);
+        # quarantine is what removes it from the ledger.
+        self.assertTrue(result.published)
+        self.assertIn("stamp_outside_window",
+                      [v.code for v in result.violations])
         self.assertEqual(quarantine_orphan_stamps(self.store), 1)
         quarantine = self.store.load_quarantine()
         self.assertEqual(quarantine[0]["reason"],

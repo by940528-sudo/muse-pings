@@ -212,16 +212,20 @@ class FetchAndPublish(unittest.TestCase):
             self.assertEqual(payload["snapshot"]["generated_at"], NOW)
             self.assertEqual(
                 payload["snapshot"]["counts"]["open_issues"], 1)
-            with open(out, "rb") as f:
-                before = f.read()
             bad = publish(data, out, generated_at=NOW + 60,
                           snapshot_items=[
                               item("r#1", blocked_by=["r#404"])])
-            self.assertFalse(bad.published)
+            # Same gate, same generated_at -- but the panel payload
+            # still publishes with the violation as its marker
+            # (ops#872 user ruling 2026-12-22).
+            self.assertTrue(bad.published)
             self.assertEqual([v.code for v in bad.violations],
                              ["snapshot_unknown_blocker"])
-            with open(out, "rb") as f:
-                self.assertEqual(f.read(), before)
+            with open(out) as f:
+                payload = json.load(f)
+            self.assertEqual(payload["generated_at"], NOW + 60)
+            self.assertEqual([w["code"] for w in payload["warnings"]],
+                             ["snapshot_unknown_blocker"])
 
 
 class OrgRepo(unittest.TestCase):
