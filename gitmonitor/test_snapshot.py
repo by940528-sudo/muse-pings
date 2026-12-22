@@ -16,8 +16,11 @@ from .model import Reading
 from .snapshot import (
     ORG_AUTH_SPEC,
     ORG_REPOS,
+    block_graph,
     board_items_from_tsvs,
     build_snapshot,
+    check_block_graph,
+    direct_blockers,
     fetch_all_github_items,
     fetch_github_items,
     github_issue_item,
@@ -280,6 +283,134 @@ class FetchAndPublish(unittest.TestCase):
             self.assertEqual(payload["generated_at"], NOW + 60)
             self.assertEqual([w["code"] for w in payload["warnings"]],
                              ["snapshot_unknown_blocker"])
+
+
+class BlockGraph(unittest.TestCase):
+    """Item-level blocked graph (DESIGN.md section 8): an issue's
+    direct blockers roll up through its board rows, but rows of the
+    same issue gating each other are internal sequencing -- an
+    issue never blocks itself (ops#848 regression, 2026-12-22)."""
+
+    def _item(self, iid, kind="issue", ref="", blocked_by=(),
+              state="open"):
+        return {"id": iid, "kind": kind, "ref": ref, "state": state,
+                "blocked_by": list(blocked_by)}
+
+    def _graph(self, items):
+        return block_graph(items)
+
+    def test_same_issue_row_gate_is_not_a_self_block(self):
+        # The ops#848 shape: row 7648 (doing) gated by row 7632 of
+        # the SAME issue. Rolled up naively the issue blocks
+        # itself; the canonical derivation excludes its own rows.
+        issue = self._item("r#848", ref="ops#848")
+        own_ready = self._item("board:7632", kind="board",
+                               ref="ops#848")
+        own_doing = self._item("board:7648", kind="board",
+                               ref="ops#848",
+                               blocked_by=["board:7632"])
+        items = [issue, own_ready, own_doing]
+        graph = self._graph(items)
+        self.assertEqual(graph["r#848"], [])
+        # The row-level gate itself is real and stays.
+        self.assertEqual(graph["board:7648"], ["board:7632"])
+        self.assertEqual(check_block_graph(items), [])
+
+    def test_cross_issue_block_survives_rollup(self):
+        issue_a = self._item("r#1", ref="ops#1")
+        row_a = self._item("board:11", kind="board", ref="ops#1",
+                           blocked_by=["board:22"])
+        row_b = self._item("board:22", kind="board", ref="ops#2")
+        issue_b = self._item("r#2", ref="ops#2")
+        items = [issue_a, row_a, row_b, issue_b]
+        graph = self._graph(items)
+        self.assertEqual(graph["r#1"], ["board:22"])
+        self.assertEqual(check_block_graph(items), [])
+
+    def test_issue_own_blocked_by_other_issue_kept(self):
+        items = [self._item("r#1", ref="ops#1", blocked_by=["r#2"]),
+                 self._item("r#2", ref="ops#2")]
+        self.assertEqual(self._graph(items)["r#1"], ["r#2"])
+        self.assertEqual(check_block_graph(items), [])
+
+    def test_closed_blocker_never_blocks(self):
+        items = [self._item("r#1", ref="ops#1",
+                            blocked_by=["board:22"]),
+                 self._item("board:22", kind="board", ref="ops#2",
+                            state="closed")]
+        self.assertEqual(self._graph(items)["r#1"], [])
+
+    def test_two_row_cycle_flagged(self):
+        # Rows of two issues gating each other in a loop: the
+        # derived graph cycles (row -> row, and each issue rolls
+        # up to the other issue's row).
+        items = [
+            self._item("r#1", ref="ops#1"),
+            self._item("board:11", kind="board", ref="ops#1",
+                       blocked_by=["board:22"]),
+            self._item("r#2", ref="ops#2"),
+            self._item("board:22", kind="board", ref="ops#2",
+                       blocked_by=["board:11"]),
+        ]
+        violations = check_block_graph(items)
+        self.assertEqual([v.code for v in violations],
+                         ["snapshot_blocked_cycle"])
+        self.assertIn("board:11", violations[0].detail)
+        self.assertIn("board:22", violations[0].detail)
+        self.assertEqual(violations[0].severity, "error")
+
+    def test_checker_flags_self_edge_in_supplied_graph(self):
+        # The checker inspects the raw fields independently of the
+        # derivation: a graph that (through a derivation
+        # regression) lets a same-issue row into an issue's blocker
+        # set is flagged, as is a literal self-loop.
+        items = [
+            self._item("r#848", ref="ops#848"),
+            self._item("board:7632", kind="board", ref="ops#848"),
+            self._item("board:7648", kind="board", ref="ops#848",
+                       blocked_by=["board:7632"]),
+        ]
+        bad = block_graph(items)
+        bad["r#848"] = ["board:7632"]
+        violations = check_block_graph(items, graph=bad)
+        self.assertEqual([v.code for v in violations],
+                         ["snapshot_self_blocked"])
+        bad2 = {"r#848": ["r#848"], "board:7632": [],
+                "board:7648": ["board:7632"]}
+        codes = [v.code for v in check_block_graph(items, graph=bad2)]
+        self.assertIn("snapshot_self_blocked", codes)
+        self.assertIn("snapshot_blocked_cycle", codes)
+
+    def test_gate_wiring_publishes_with_cycle_violation(self):
+        # aggregate.publish: a blocked cycle in the snapshot items
+        # rides in the payload warnings at error severity and the
+        # snapshot still publishes (ops#872 grading).
+        with tempfile.TemporaryDirectory() as d:
+            data = os.path.join(d, "data")
+            out = os.path.join(d, "p.json")
+            Store(data).append_reading(Reading(
+                pool="members", observed_at=NOW - 60, reset_at=NOW,
+                limit=5000, remaining=4900, used=100))
+            items = [
+                item("r#1"),
+                item("board:11", kind="board", repo="", number=None,
+                     ref="ops#1", board_state="doing",
+                     blocked_by=["board:22"]),
+                item("r#2", number=2),
+                item("board:22", kind="board", repo="", number=None,
+                     ref="ops#2", board_state="doing",
+                     blocked_by=["board:11"]),
+            ]
+            result = publish(data, out, generated_at=NOW,
+                             snapshot_items=items)
+            self.assertTrue(result.published)
+            codes = [(v.code, v.severity) for v in result.violations]
+            self.assertIn(("snapshot_blocked_cycle", "error"), codes)
+            with open(out) as f:
+                payload = json.load(f)
+            self.assertIn("snapshot", payload)
+            self.assertIn("snapshot_blocked_cycle",
+                          [w["code"] for w in payload["warnings"]])
 
 
 class OrgRepo(unittest.TestCase):
