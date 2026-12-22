@@ -244,7 +244,8 @@ def _drop_bad_windows(windows_by_pool, data_dir, generated_at):
     return dropped
 
 
-def build_payload(windows_by_pool, generated_at, warnings=()):
+def build_payload(windows_by_pool, generated_at, warnings=(),
+                  last_reading_by_pool=None, collector_code=None):
     """Assemble the publish payload from aggregated windows.
 
     One derivation per fact (DESIGN.md section 6): each window entry
@@ -259,9 +260,16 @@ def build_payload(windows_by_pool, generated_at, warnings=()):
     for pool in POOLS:
         windows = sorted(windows_by_pool.get(pool, []),
                          key=lambda w: w.reset_at)
-        last_reading_at = max(
-            (r.observed_at for w in windows for r in w.readings),
-            default=None)
+        # Freshness is a fact about readings received, not about
+        # windows that survived the bad-window drop: a pool whose
+        # newest windows were all dropped must still report its
+        # newest reading, or a live collector looks dead and the
+        # real fault (the dropped windows) is misdiagnosed.
+        last_reading_at = (last_reading_by_pool or {}).get(pool)
+        if last_reading_at is None:
+            last_reading_at = max(
+                (r.observed_at for w in windows for r in w.readings),
+                default=None)
         pools[pool] = {
             "last_reading_at": last_reading_at,
             "windows": [{
@@ -278,7 +286,7 @@ def build_payload(windows_by_pool, generated_at, warnings=()):
                 ],
             } for w in windows],
         }
-    return {
+    payload = {
         "schema": SCHEMA_VERSION,
         "generated_at": int(generated_at),
         "pools": pools,
@@ -290,6 +298,14 @@ def build_payload(windows_by_pool, generated_at, warnings=()):
             "severity": v.severity,
         } for v in warnings],
     }
+    if collector_code is not None:
+        # Which code produced this payload, and what the newest
+        # merged code was at collection time. A host that never
+        # updates its clone otherwise publishes fresh-looking
+        # payloads from stale code indefinitely, and no consumer
+        # can tell merged fixes from deployed ones.
+        payload["collector_code"] = collector_code
+    return payload
 
 
 @dataclass
@@ -333,7 +349,8 @@ def _atomic_write_json(path, payload):
 def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
             window_tolerance=DEFAULT_WINDOW_TOLERANCE,
             snapshot_items=None,
-            stale_seconds=DEFAULT_STALE_SECONDS):
+            stale_seconds=DEFAULT_STALE_SECONDS,
+            collector_code=None):
     """Aggregate the store, gate it, and always publish.
 
     The gate grades violations but never refuses the panel payload
@@ -357,6 +374,11 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
     # set and archived to the data dir. The violations stay on the
     # result and in the payload warnings -- deletion removes the
     # wrong numbers from the panel, not the error signal.
+    last_reading_by_pool = {
+        pool: max((r.observed_at
+                   for w in windows_by_pool.get(pool, [])
+                   for r in w.readings), default=None)
+        for pool in POOLS}
     dropped = _drop_bad_windows(windows_by_pool, data_dir,
                                  generated_at)
     # Snapshot (DESIGN.md section 8) shares this gate and this
@@ -384,8 +406,10 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
     # alike, travels in the payload's "warnings" marker list, and
     # error severity fails the round's exit code for team/agent
     # consumers instead of freezing the owner's view.
-    payload = build_payload(windows_by_pool, generated_at,
-                            warnings=violations)
+    payload = build_payload(
+        windows_by_pool, generated_at, warnings=violations,
+        last_reading_by_pool=last_reading_by_pool,
+        collector_code=collector_code)
     if snapshot is not None:
         payload["snapshot"] = snapshot
     _atomic_write_json(out_path, payload)

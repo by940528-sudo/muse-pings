@@ -142,6 +142,18 @@ def check_payload(payload_path, now,
                 "generated_at": generated_at}
     age = max(age, 0)
     faults = ["publish_stale"] if age > max_age_seconds else []
+    # A payload that cannot name the code that produced it, or
+    # whose producing code lags the newest merged code the host
+    # itself fetched, is a deployment fault: merged fixes that
+    # never reach the host must wake, not silently wait for an
+    # acceptance read-back to notice missing behaviour.
+    code = payload.get("collector_code") \
+        if isinstance(payload, dict) else None
+    if not isinstance(code, dict) or not code.get("head"):
+        faults.append("collector_code_unknown")
+    elif code.get("origin_main") \
+            and code["head"] != code["origin_main"]:
+        faults.append("collector_code_stale")
     return {"faults": faults, "age_min": age / 60.0,
             "generated_at": generated_at}
 
