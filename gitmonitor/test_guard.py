@@ -72,16 +72,30 @@ class PayloadCheck(unittest.TestCase):
             json.dump(obj, f)
 
     def test_fresh_payload_healthy_age_never_negative(self):
-        self.write({"generated_at": NOW - 60})
+        self.write({"generated_at": NOW - 60,
+                    "collector_code": {"head": "a" * 40,
+                                       "origin_main": "a" * 40}})
         r = check_payload(self.path, NOW)
         self.assertEqual(r["faults"], [])
         self.assertEqual(r["age_min"], 1.0)
 
     def test_stale_payload_faults(self):
-        self.write({"generated_at": NOW - 3600})
+        self.write({"generated_at": NOW - 3600,
+                    "collector_code": {"head": "a" * 40,
+                                       "origin_main": "a" * 40}})
         r = check_payload(self.path, NOW)
         self.assertEqual(r["faults"], ["publish_stale"])
         self.assertEqual(r["age_min"], 60.0)
+
+    def test_stale_or_unknown_collector_code_faults(self):
+        self.write({"generated_at": NOW - 60,
+                    "collector_code": {"head": "a" * 40,
+                                       "origin_main": "b" * 40}})
+        self.assertEqual(check_payload(self.path, NOW)["faults"],
+                         ["collector_code_stale"])
+        self.write({"generated_at": NOW - 60})
+        self.assertEqual(check_payload(self.path, NOW)["faults"],
+                         ["collector_code_unknown"])
 
     def test_missing_payload_named_fault_no_sentinel(self):
         r = check_payload(self.path, NOW)
@@ -128,7 +142,7 @@ class HeartbeatAndRun(unittest.TestCase):
 
     def test_run_guard_writes_heartbeat_and_wake_file(self):
         with open(self.payload, "w", encoding="utf-8") as f:
-            json.dump({"generated_at": NOW - 3600}, f)
+            json.dump({"generated_at": NOW - 3600, "collector_code": {"head": "a" * 40, "origin_main": "a" * 40}}, f)
         r = run_guard(payload_path=self.payload,
                       heartbeat_path=self.beat,
                       state_path=self.state, wake_path=self.wake,
@@ -177,7 +191,7 @@ class WakeProtocol(unittest.TestCase):
 
     def write_payload(self, generated_at):
         with open(self.payload, "w", encoding="utf-8") as f:
-            json.dump({"generated_at": generated_at}, f)
+            json.dump({"generated_at": generated_at, "collector_code": {"head": "a" * 40, "origin_main": "a" * 40}}, f)
 
     def payload_round(self, now):
         return run_guard(payload_path=self.payload,

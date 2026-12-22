@@ -34,7 +34,17 @@ and collection wedged with no recovery path.)
    window, post the evidence to by940528-sudo/muse-ops#810, then
    flip clerk_reading_source to direct. Never put token values in
    chat, comments or repo files.
-4. Install gitmonitor.service/.timer and
+4. Updating the host code is part of deploying a merge: pull
+   the host clone to origin/main and restart the timers, then
+   read back the next timer-triggered payload's
+   `collector_code.head` equals `collector_code.origin_main`.
+   The service executes the clone working tree, so a merge that
+   nobody pulls never reaches production while payloads keep
+   looking fresh; the guard faults `collector_code_stale` /
+   `collector_code_unknown` for exactly that state. Acceptance
+   of a collector fix is that read-back plus the fix's own
+   payload evidence, never the merge alone.
+5. Install gitmonitor.service/.timer and
    gitmonitor-guard.service/.timer (user units; %h paths).
    Enable both timers; verify two consecutive 5-minute publishes,
    payload pools exactly {members, clerk}, per-pool

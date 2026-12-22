@@ -46,6 +46,20 @@ def _git(clone, *args):
                           capture_output=True, text=True)
 
 
+def _collector_code(clone):
+    """Code identity of this round: the clone HEAD actually
+    executing, beside the origin/main the round fetched. The
+    service runs from the clone working tree, so a clone nobody
+    updates runs stale code while every payload still looks
+    fresh; stamping both shas makes that state mechanically
+    visible to the guard and to acceptance read-backs."""
+    def rev(ref):
+        r = _git(clone, "rev-parse", ref)
+        sha = r.stdout.strip()
+        return sha if r.returncode == 0 and sha else None
+    return {"head": rev("HEAD"), "origin_main": rev("origin/main")}
+
+
 def _show(clone, ref_path):
     r = _git(clone, "show", ref_path)
     return r.stdout if r.returncode == 0 else None
@@ -301,8 +315,17 @@ def run_round(cfg, now=None):
             # not only an error note.
             errors.append(f"board fetch: {type(e).__name__}: {e}")
             failures.append(f"board fetch: {type(e).__name__}: {e}")
+    collector_code = _collector_code(clone)
+    if collector_code["head"] and collector_code["origin_main"] \
+            and collector_code["head"] != collector_code["origin_main"]:
+        errors.append(
+            "collector code stale: head "
+            f"{collector_code['head'][:12]} != origin/main "
+            f"{collector_code['origin_main'][:12]}; update the "
+            "host clone and restart the timer")
     pub = publish(cfg["data_dir"], cfg["out_path"], generated_at=now,
-                  cutover_epoch=cutover, snapshot_items=items)
+                  cutover_epoch=cutover, snapshot_items=items,
+                  collector_code=collector_code)
     mirrored = False
     if pub.published and cfg.get("mirror"):
         mirrored = _mirror(cfg, pub)
@@ -312,6 +335,7 @@ def run_round(cfg, now=None):
     return {"generated_at": now, "published": pub.published,
             "windows": pub.windows, "mirrored": mirrored,
             "clerk_reading_source": source,
+            "collector_code": collector_code,
             "rebuild": rebuild_info,
             "violations": [{"code": v.code, "pool": v.pool,
                             "reset_at": v.reset_at,

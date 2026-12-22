@@ -175,6 +175,25 @@ class Payload(unittest.TestCase):
         self.assertIsNone(payload["pools"]["clerk"]["last_reading_at"])
         self.assertNotIn("org", payload["pools"])
 
+    def test_last_reading_survives_bad_window_drop(self):
+        # Freshness reports readings received even when every
+        # recent window was dropped as a broken measurement;
+        # otherwise a live collector reads as dead.
+        windows, violations = build_windows(
+            good_readings(), good_stamps())
+        payload = build_payload(
+            {"members": [], "clerk": []},
+            generated_at=RESET + 60,
+            last_reading_by_pool={"members": RESET - 60,
+                                  "clerk": None},
+            collector_code={"head": "a" * 40,
+                            "origin_main": "b" * 40})
+        self.assertEqual(
+            payload["pools"]["members"]["last_reading_at"],
+            RESET - 60)
+        self.assertEqual(payload["collector_code"]["head"],
+                         "a" * 40)
+
     def test_missing_window_absent_not_fabricated(self):
         # k=2 interval (one whole window missing) publishes; the
         # payload simply has no entry for the absent window.
