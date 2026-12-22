@@ -124,4 +124,4 @@ within one guard cycle (5 minutes), and post the evidence
 (guard-wake.json content before consumption, --consume-wake output, heartbeat, wake receipt time) to
 by940528-sudo/muse-ops#864. Manual guard runs are debugging
 evidence only; the acceptance wake must come from the timer
-path (EXP-0009).
+path, consumed via --consume-wake (EXP-0009).
