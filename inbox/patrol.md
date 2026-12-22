@@ -1,16 +1,33 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-22 17:54 JST（epoch 1797929660）
+- 生成：2026-12-22 18:48 JST（epoch 1797932923）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 508→510，remaining 4490）
-- 卡住 2 项（progress_stalled×1、ready_unclaimed×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：1（used 474→475，remaining 4525）
+- 卡住 5 项（blocker_idle×1、closed_issue_open_rows×1、progress_stalled×1、stale_unblocked×2）
+- GitHub 侧 1 处读不到（unknown 不当干净）
 
-## 卡住 2 项
+## 卡住 5 项
 
-- [progress_stalled] 板行 7854 （ops#850）#7854（owner bai8）进度停滞：最后进度 1797926572（epoch）、阶段「交接」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/7854.json（owner bai8）
+- [progress_stalled] 板行 7854 （ops#850）#7854（owner bai8）进度停滞：最后进度 1797929821（epoch）、阶段「等待确认」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/7854.json（owner bai8）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [ready_unclaimed] 板行 7928 （ops#823）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai5）（owner pool）
-  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
+- [stale_unblocked] 板行 7949 （ops#858）#7949（owner bai0）无未满足前置，静默起算=1797926375（max(updated=1797926375, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [stale_unblocked] 板行 7988 （ops#879）#7988（owner bai5）无未满足前置，静默起算=1797926669（max(updated=1797926669, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai5）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [blocker_idle] 板行 8015 #8015（owner pool）等 #8014（owner bai0，ready）已 65 分钟，#8014 自 updated 起静默 65 分钟（owner bai0）
+  - 建议：催 bai0 推进或收口 #8014（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
+- [closed_issue_open_rows] 板行 8014 （ops#875）ops#875 已 closed 但名下仍有 3 行 open（#8014、#8015、#8035）「[SW2.5开发][F04] F04 キャラクター作成（ops#856 子单）」（owner pool）
+  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
+
+## 久未更新归因计数
+
+- stale_unblocked:named-owner-silent ×2
+- 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
+
+## 读不到（不当干净）
+
+- 1 个 ref 的 GitHub 状态读不到
+- tssl#21：issues/21 HTTP 404: TSSL-ISI/sword-world-2-5-1#21 不在 world facts（generated_at=1797932814）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
