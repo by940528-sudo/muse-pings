@@ -93,14 +93,32 @@ def build_windows(readings, stamps, cutover_epoch=0):
                 "unknown_pool", s.pool, None,
                 f"stamp for unregistered/reserved pool {s.pool!r}"))
             continue
-        # Window interval is [reset_at-3600, reset_at); the only
-        # candidate key for ts is the smallest reset_at > ts on the
-        # pool's grid, found by direct key lookup over known windows.
+        # A stamp with a segment reset joins the window of the
+        # counter it actually hit: GitHub core is at
+        # least two counters with offset reset windows, and
+        # assigning by flush ts mixes the second counter's calls
+        # into the /rate_limit counter's window, where attribution
+        # then exceeds that counter's total. Segment resets can
+        # sit a second or two off the reading reset of the same
+        # counter window, hence the tolerance match. Legacy stamps
+        # without a segment reset join by ts as before.
         target = None
-        for (pool, reset_at), w in by_key.items():
-            if pool == s.pool and reset_at - WINDOW_SECONDS <= s.ts < reset_at:
-                target = w
-                break
+        seg_reset = int(getattr(s, "segment_reset", 0) or 0)
+        if seg_reset:
+            best = None
+            for (pool, reset_at), w in by_key.items():
+                if pool != s.pool:
+                    continue
+                delta = abs(reset_at - seg_reset)
+                if delta <= DEFAULT_WINDOW_TOLERANCE and (
+                        best is None or delta < best[0]):
+                    best = (delta, w)
+            target = best[1] if best else None
+        else:
+            for (pool, reset_at), w in by_key.items():
+                if pool == s.pool and reset_at - WINDOW_SECONDS <= s.ts < reset_at:
+                    target = w
+                    break
         if target is None:
             violations.append(Violation(
                 "stamp_outside_window", s.pool, None,

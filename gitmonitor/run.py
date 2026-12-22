@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(
 
 from gitmonitor.aggregate import publish          # noqa: E402
 from gitmonitor.collector import (               # noqa: E402
-    Collector, Store, default_fetcher)
+    Collector, Store, default_counter_b_probe, default_fetcher)
 from gitmonitor.ingest import (                  # noqa: E402
     ingest_clerk_doc, ingest_member_stamp, load_state, save_state)
 from gitmonitor.model import Reading             # noqa: E402
@@ -242,6 +242,7 @@ def run_round(cfg, now=None):
         rebuild_info["cursors_preseeded"] = preseeded
         if preseeded:
             reading_at = state.get("clerk_reading_at") or 0
+            reading_b_at = state.get("clerk_reading_b_at") or 0
             state = rebuild_ingest_state(
                 member_stamps=preseed_members,
                 clerk_doc=preseed_clerk, existing=state)
@@ -249,6 +250,7 @@ def run_round(cfg, now=None):
             # must still land this round (freshness), so its
             # cursor is not advanced by the pre-seed.
             state["clerk_reading_at"] = reading_at
+            state["clerk_reading_b_at"] = reading_b_at
             errors.append(
                 "rebuild: ingest cursors pre-seeded before ingest "
                 f"for {sorted(a for a, _ in preseed_members)}"
@@ -261,24 +263,28 @@ def run_round(cfg, now=None):
             gm_segments=stamp["gm_segments"],
             cutover_epoch=cutover)
         errors += r["errors"]
-    clerk_reading = None
+    clerk_readings = []
     if clerk_doc is not None:
-        r, clerk_reading = ingest_clerk_doc(
+        r, clerk_readings = ingest_clerk_doc(
             store, state, clerk_doc, cutover_epoch=cutover)
         errors += r["errors"]
     save_state(cfg["data_dir"], state)
     pools = ("members", "clerk") if source == "direct" else ("members",)
     collector = Collector(store, cutover_epoch=cutover)
-    result = collector.collect(default_fetcher, now=now, pools=pools)
+    result = collector.collect(
+        default_fetcher, now=now, pools=pools,
+        counter_b_probe=default_counter_b_probe)
     errors += result.errors
     failures += _pool_read_failures(result.errors, pools)
-    if source == "transport" and clerk_reading:
-        store.append_reading(Reading(
-            pool="clerk", observed_at=int(clerk_reading["at"]),
-            reset_at=int(clerk_reading["reset"]),
-            limit=int(clerk_reading["limit"]),
-            remaining=int(clerk_reading["remaining"]),
-            used=int(clerk_reading["used"]), run_id=result.run_id))
+    if source == "transport":
+        for clerk_reading in clerk_readings:
+            store.append_reading(Reading(
+                pool="clerk", observed_at=int(clerk_reading["at"]),
+                reset_at=int(clerk_reading["reset"]),
+                limit=int(clerk_reading["limit"]),
+                remaining=int(clerk_reading["remaining"]),
+                used=int(clerk_reading["used"]),
+                run_id=result.run_id))
     items = None
     try:
         items = _snapshot_items(cfg)

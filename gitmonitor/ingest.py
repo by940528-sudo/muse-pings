@@ -36,11 +36,12 @@ def load_state(data_dir):
             d.setdefault("member_cum", {})
             d.setdefault("clerk_segments", {})
             d.setdefault("clerk_reading_at", 0)
+            d.setdefault("clerk_reading_b_at", 0)
             return d
     except (OSError, ValueError):
         pass
     return {"member_cum": {}, "clerk_segments": {},
-            "clerk_reading_at": 0}
+            "clerk_reading_at": 0, "clerk_reading_b_at": 0}
 
 
 def save_state(data_dir, state):
@@ -87,7 +88,7 @@ def _expand(store, result, *, actor, flush_ts, segments, cutover,
         if not store.append_stamp(AttributionStamp(
                 ts=_ts(flush_ts, reset), pool=pool, actor=actor,
                 category=category, count=count, event_id=event_id,
-                credential_label=label)):
+                credential_label=label, segment_reset=int(reset))):
             result["duplicate"] = True
             continue
         result["stamps"] += count
@@ -144,14 +145,16 @@ def ingest_member_stamp(store, state, *, actor, epoch, gm_cum,
 def ingest_clerk_doc(store, state, doc, *, cutover_epoch=0,
                      pool_by_label=None):
     """rest-clerk.json new schema: gm cumulative segments diffed
-    against state; returns (result, clerk_reading_or_None)."""
+    against state; returns (result, [clerk_reading, ...]) with the
+    /rate_limit counter reading and, when present, the second
+    counter's reading (clerk_reading_b)."""
     result = {"stamps": 0, "quarantined": 0, "errors": [],
               "duplicate": False, "gap": 0}
     gm = (doc or {}).get("gm") or {}
     flush_ts = int((doc or {}).get("generated_at") or 0)
     if flush_ts < cutover_epoch:
         result["duplicate"] = True
-        return result, None
+        return result, []
     by_actor = {}
     new_state = dict(state["clerk_segments"])
     for key, cum in sorted((gm.get("segments") or {}).items()):
@@ -170,9 +173,12 @@ def ingest_clerk_doc(store, state, doc, *, cutover_epoch=0,
                 cutover=cutover_epoch,
                 pool_by_label=pool_by_label or DEFAULT_POOL_BY_LABEL)
     state["clerk_segments"] = new_state
-    reading = (doc or {}).get("clerk_reading")
-    if reading and int(reading.get("at") or 0) > int(
-            state.get("clerk_reading_at") or 0):
-        state["clerk_reading_at"] = int(reading["at"])
-        return result, reading
-    return result, None
+    readings = []
+    for key, cursor in (("clerk_reading", "clerk_reading_at"),
+                        ("clerk_reading_b", "clerk_reading_b_at")):
+        reading = (doc or {}).get(key)
+        if reading and int(reading.get("at") or 0) > int(
+                state.get(cursor) or 0):
+            state[cursor] = int(reading["at"])
+            readings.append(reading)
+    return result, readings

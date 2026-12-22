@@ -473,6 +473,40 @@ def probe_core_reading(pool, source, auth=None, auth_label=None):
         return None
 
 
+# 第二计数器探针端点：GitHub core 至少两个偏移重置窗
+# 的计数器，/rate_limit 只报其一；issues 列表实测恒走另一计数器
+# （reset 偏移约 935 秒、used 独立推进），其响应头即第二计数器
+# 的权威读数。探针本身是一次真实 counted 调用，照常入账本。
+COUNTER_B_PROBE_PATH = (
+    "/repos/by940528-sudo/muse-pings/issues?per_page=1")
+
+
+def probe_counter_b_reading(pool, source, auth=None,
+                            auth_label=None):
+    """以指定凭据探第二计数器一次，取响应头 used/reset 单条读数；
+    失败回 None。channel=counter_b，与 /rate_limit 读数同为权威
+    总量来源、各自成窗。"""
+    try:
+        status, headers, _payload = request_raw(
+            "GET", COUNTER_B_PROBE_PATH, auth=auth,
+            auth_label=auth_label or pool, timeout=30,
+            headers={"If-None-Match": "gitmonitor-counter-b"})
+        if status not in (200, 304):
+            return None
+        vals = tuple(_header_int(headers, f"x-ratelimit-{name}")
+                     for name in ("used", "remaining", "reset",
+                                  "limit"))
+        if not all(isinstance(v, int) for v in vals):
+            return None
+        used, rem, reset, limit = vals
+        return {"pool": pool, "resource": "core", "used": used,
+                "remaining": rem, "reset": reset, "limit": limit,
+                "at": int(time.time()), "source": source,
+                "channel": "counter_b"}
+    except Exception:
+        return None
+
+
 def single_doc_readings(probe, pool, source):
     """文档 readings 契约门：只许 probe 单读数入档且声明一致。"""
     if not isinstance(probe, dict):

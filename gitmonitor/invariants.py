@@ -75,20 +75,31 @@ def check_windows(
     pool = windows[0].pool
     ordered = sorted(windows, key=lambda w: w.reset_at)
 
-    # 1. Window length: consecutive reset_at values about k*3600s
-    # apart for some integer k >= 1; k >= 2 is whole missing windows,
-    # which stay absent rather than being fabricated (DESIGN.md 2).
-    for prev, cur in zip(ordered, ordered[1:]):
-        length = cur.reset_at - prev.reset_at
-        k = round(length / WINDOW_SECONDS)
-        if length <= 0 or k < 1 or abs(
-                length - k * WINDOW_SECONDS) > window_tolerance:
-            violations.append(Violation(
-                "window_length", pool, cur.reset_at,
-                f"reset interval {length}s is not within "
-                f"{window_tolerance}s of a whole number of "
-                f"{WINDOW_SECONDS}s windows",
-            ))
+    # 1. Window length: each counter grid's reset_at values about
+    # k*3600s apart for some integer k >= 1; k >= 2 is whole
+    # missing windows, which stay absent rather than being
+    # fabricated (DESIGN.md 2). GitHub core is at least two
+    # counters with offset reset windows, so grids
+    # interleave: for each window the next reset at least one
+    # window later must sit a whole number of windows away, while
+    # a nearer reset is the other counter's grid, not a short
+    # window.
+    resets = [w.reset_at for w in ordered]
+    for i, prev in enumerate(resets):
+        for cur in resets[i + 1:]:
+            length = cur - prev
+            if length < WINDOW_SECONDS - window_tolerance:
+                continue
+            k = round(length / WINDOW_SECONDS)
+            if k < 1 or abs(length - k * WINDOW_SECONDS) \
+                    > window_tolerance:
+                violations.append(Violation(
+                    "window_length", pool, cur,
+                    f"reset interval {length}s is not within "
+                    f"{window_tolerance}s of a whole number of "
+                    f"{WINDOW_SECONDS}s windows",
+                ))
+            break
 
     for w in ordered:
         # Pool isolation: nothing from another pool inside this window.
@@ -111,7 +122,11 @@ def check_windows(
                     "pool_isolation", w.pool, w.reset_at,
                     f"stamp pool={s.pool} inside window pool={w.pool}",
                 ))
-            if not (w.start <= s.ts < w.reset_at):
+            # Segment-reset stamps are clamped to their segment
+            # window, which can sit a second or two off the
+            # reading window of the same counter.
+            if not (w.start - window_tolerance <= s.ts
+                    < w.reset_at + window_tolerance):
                 violations.append(Violation(
                     "sample_outside_window", w.pool, w.reset_at,
                     f"stamp at {s.ts} outside [{w.start}, {w.reset_at})",

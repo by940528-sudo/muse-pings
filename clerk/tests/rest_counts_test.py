@@ -468,9 +468,10 @@ class RequestTimePoolBindingTest(unittest.TestCase):
 
 
 class SingleBucketDocTest(unittest.TestCase):
-    """机器文档 readings 单桶契约：同一凭据的 core 响应头按
-    端点族分两套重置时刻，包络整包入档必然双链；文档只许
-    /rate_limit 直读的单条读数，探针失败发空、不回退包络。"""
+    """机器文档 readings 双计数器契约：同一凭据的
+    core 响应头按端点族分两套重置时刻，两计数器各一条直读
+    读数入档（/rate_limit 一条、issues 探针一条），探针失败
+    发空、不回退包络。"""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -483,8 +484,12 @@ class SingleBucketDocTest(unittest.TestCase):
         transport.set_thread_auth(None)
         transport._reset_counts_for_test()
         self.reset = int(time.time()) + 3600
+        self.probe_b = mock.patch.object(
+            transport, "probe_counter_b_reading", return_value=None)
+        self.probe_b.start()
 
     def tearDown(self):
+        self.probe_b.stop()
         transport.set_thread_auth(None)
         self.env.stop()
         self.tmp.cleanup()

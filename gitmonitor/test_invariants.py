@@ -53,9 +53,18 @@ class MainInvariants(unittest.TestCase):
         self.assertEqual(ws[0].unattributed, 20)
 
     def test_window_length_deviation(self):
-        # 892s is not within tolerance of any whole number of windows.
-        ws = [good_window(RESET), good_window(RESET + 892)]
+        # 4000s is not within tolerance of any whole number of
+        # windows on the same counter grid.
+        ws = [good_window(RESET), good_window(RESET + 4000)]
         self.assertIn("window_length", codes(ws))
+
+    def test_interleaved_counter_grids_pass(self):
+        # Two core counters with offset reset windows
+        # interleave; each grid is 3600s, neither is a short window.
+        ws = [good_window(RESET), good_window(RESET + 935),
+              good_window(RESET + 3600),
+              good_window(RESET + 935 + 3600)]
+        self.assertNotIn("window_length", codes(ws))
 
     def test_whole_missing_window_allowed(self):
         # A 7200s interval is one whole window absent, not a violation.

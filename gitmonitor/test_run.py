@@ -114,7 +114,7 @@ class RebuildCursorPreseed(unittest.TestCase):
             def __init__(self, store, cutover_epoch=0):
                 pass
 
-            def collect(self, fetcher, now=None, pools=()):
+            def collect(self, fetcher, now=None, pools=(), **kw):
                 return types.SimpleNamespace(run_id="t",
                                              errors=[])
 
@@ -234,7 +234,7 @@ class BoardItemsFailure(unittest.TestCase):
             def __init__(self, store, cutover_epoch=0):
                 pass
 
-            def collect(self, fetcher, now=None, pools=()):
+            def collect(self, fetcher, now=None, pools=(), **kw):
                 return types.SimpleNamespace(run_id="t", errors=[])
 
         cfg = {"data_dir": case.data, "out_path": case.out,
