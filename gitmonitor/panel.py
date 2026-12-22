@@ -28,6 +28,8 @@ from __future__ import annotations
 import json
 import sys
 
+from .snapshot import block_depths, block_graph, check_block_graph
+
 PAGE_POOLS = ("members", "clerk")  # org reserved: no payload, no view
 CYCLES = (8, 1)
 DIMENSIONS = ("actor", "category")
@@ -126,6 +128,25 @@ def _check_snapshot(payload, problems):
                 problems.append(
                     f"{x['id']} blocked_by {bid} not in top-level list "
                     f"(closed or unknown blocker must not block)")
+    # Item-level blocked graph (snapshot.py canonical derivation):
+    # no item in its own derived blocker set, no cycle. The page
+    # renders exactly this graph, so a problem here is a problem
+    # on the page.
+    for v in check_block_graph(items):
+        problems.append(f"snapshot block graph: {v.detail}")
+    # Label/dot consistency: work_status "blocked" must be exactly
+    # "blocked depth > 0" over the same graph. The page shows the
+    # label only at depth 0 and the dot always, so a payload whose
+    # label claims blocked at depth 0 (ops#858) renders a direct
+    # contradiction; flag it here instead of on the user's phone.
+    depths = block_depths(block_graph(items))
+    for x in items:
+        if x["kind"] in ("issue", "pull"):
+            depth = depths.get(x["id"], 0)
+            if (x["work_status"] == "blocked") != (depth > 0):
+                problems.append(
+                    f"{x['id']} work_status {x['work_status']!r} "
+                    f"disagrees with blocked depth {depth}")
 
 
 def check_alignment(payload):

@@ -44,7 +44,8 @@ import time
 from dataclasses import dataclass, field
 
 from .collector import Store
-from .snapshot import DEFAULT_STALE_SECONDS, build_snapshot
+from .snapshot import (
+    DEFAULT_STALE_SECONDS, build_snapshot, check_block_graph)
 from .invariants import Violation, check_windows, curve_segments
 from .model import (
     DEFAULT_GAP_SECONDS,
@@ -346,6 +347,17 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
         snapshot, snap_violations = build_snapshot(
             snapshot_items, generated_at, stale_seconds=stale_seconds)
         violations = violations + snap_violations
+        if snapshot is not None:
+            # Item-level blocked-graph invariant (snapshot.py):
+            # no item in its own derived blocker set, no cycle.
+            # Graded like every other violation -- the payload
+            # still publishes with these in its warnings marker
+            # and error severity fails the round's exit code; the
+            # snapshot itself is NOT withheld, because the derived
+            # graph the panel renders already excludes self-edges
+            # by construction.
+            violations = violations + check_block_graph(
+                snapshot["items"])
     counts = {p: len(windows_by_pool[p]) for p in POOLS}
     # The panel payload always publishes (ops#872 user ruling
     # 2026-12-22): every violation, warning- and error-severity

@@ -74,6 +74,19 @@ class PanelAlignment(unittest.TestCase):
     def test_all_combinations_align(self):
         self.assertEqual(check_alignment(self.payload), [])
 
+    def test_work_status_must_agree_with_blocked_depth(self):
+        # ops#858 gate check: a payload whose label claims
+        # "blocked" at canonical depth 0 (or hides it at depth
+        # > 0) is an alignment problem, not a rendering choice.
+        payload = copy.deepcopy(self.payload)
+        issue = next(x for x in payload["snapshot"]["items"]
+                     if x["id"] == "by940528-sudo/muse-ops#810")
+        self.assertEqual(issue["work_status"], "no_row")
+        issue["work_status"] = "blocked"
+        problems = check_alignment(payload)
+        self.assertTrue(any("work_status" in p and "#810" in p
+                            for p in problems), problems)
+
     def test_negative_unattributed_needs_warning_marker(self):
         # ops#872: graded warning payload aligns; same numbers
         # without the marker are a problem.
@@ -139,6 +152,29 @@ class PanelAlignment(unittest.TestCase):
         self.assertEqual(v["list_counts"]["blocked"], 1)
         self.assertEqual(v["list_counts"]["bai0_mentions"], 1)
         self.assertEqual(len(v["list"]), 2)  # closed item not listed
+
+    def test_blocked_cycle_in_snapshot_is_caught(self):
+        # Two board rows gating each other in a loop: the derived
+        # item-level graph cycles and the alignment gate names it
+        # (the page renders this graph; a cycle must not pass).
+        bad = copy.deepcopy(self.payload)
+        items = bad["snapshot"]["items"]
+        for row_id, other in ((9001, 9002), (9002, 9001)):
+            items.append({
+                "id": f"board:{row_id}", "ref": "ops#810",
+                "kind": "board", "repo": "", "repo_short": "",
+                "number": None, "title": "loop", "state": "open",
+                "owner": "bai1", "created_at": GEN - 50,
+                "updated_at": GEN - 50, "url": "",
+                "blocked_by": [f"board:{other}"], "blocked": True,
+                "stale": False, "mentions_bai0": False,
+                "board_state": "doing", "work_status": "",
+                "work_owners": []})
+        bad["snapshot"]["counts"]["board_rows"] += 2
+        bad["snapshot"]["counts"]["blocked"] += 2
+        problems = check_alignment(bad)
+        self.assertTrue(
+            any("blocked cycle" in p for p in problems), problems)
 
     def test_tampered_payload_is_caught(self):
         bad = copy.deepcopy(self.payload)

@@ -16,8 +16,12 @@ from .model import Reading
 from .snapshot import (
     ORG_AUTH_SPEC,
     ORG_REPOS,
+    block_depths,
+    block_graph,
     board_items_from_tsvs,
     build_snapshot,
+    check_block_graph,
+    direct_blockers,
     fetch_all_github_items,
     fetch_github_items,
     github_issue_item,
@@ -282,6 +286,171 @@ class FetchAndPublish(unittest.TestCase):
                              ["snapshot_unknown_blocker"])
 
 
+class BlockGraph(unittest.TestCase):
+    """Item-level blocked graph (DESIGN.md section 8): an issue's
+    direct blockers roll up through its board rows, but rows of the
+    same issue gating each other are internal sequencing -- an
+    issue never blocks itself (ops#848 regression, 2026-12-22)."""
+
+    def _item(self, iid, kind="issue", ref="", blocked_by=(),
+              state="open"):
+        return {"id": iid, "kind": kind, "ref": ref, "state": state,
+                "blocked_by": list(blocked_by)}
+
+    def _graph(self, items):
+        return block_graph(items)
+
+    def test_same_issue_row_gate_is_not_a_self_block(self):
+        # The ops#848 shape: row 7648 (doing) gated by row 7632 of
+        # the SAME issue. Rolled up naively the issue blocks
+        # itself; the canonical derivation excludes its own rows.
+        issue = self._item("r#848", ref="ops#848")
+        own_ready = self._item("board:7632", kind="board",
+                               ref="ops#848")
+        own_doing = self._item("board:7648", kind="board",
+                               ref="ops#848",
+                               blocked_by=["board:7632"])
+        items = [issue, own_ready, own_doing]
+        graph = self._graph(items)
+        self.assertEqual(graph["r#848"], [])
+        # The row-level gate itself is real and stays.
+        self.assertEqual(graph["board:7648"], ["board:7632"])
+        self.assertEqual(check_block_graph(items), [])
+
+    def test_cross_issue_block_survives_rollup(self):
+        issue_a = self._item("r#1", ref="ops#1")
+        row_a = self._item("board:11", kind="board", ref="ops#1",
+                           blocked_by=["board:22"])
+        row_b = self._item("board:22", kind="board", ref="ops#2")
+        issue_b = self._item("r#2", ref="ops#2")
+        items = [issue_a, row_a, row_b, issue_b]
+        graph = self._graph(items)
+        self.assertEqual(graph["r#1"], ["board:22"])
+        self.assertEqual(check_block_graph(items), [])
+
+    def test_issue_own_blocked_by_other_issue_kept(self):
+        items = [self._item("r#1", ref="ops#1", blocked_by=["r#2"]),
+                 self._item("r#2", ref="ops#2")]
+        self.assertEqual(self._graph(items)["r#1"], ["r#2"])
+        self.assertEqual(check_block_graph(items), [])
+
+    def test_closed_blocker_never_blocks(self):
+        items = [self._item("r#1", ref="ops#1",
+                            blocked_by=["board:22"]),
+                 self._item("board:22", kind="board", ref="ops#2",
+                            state="closed")]
+        self.assertEqual(self._graph(items)["r#1"], [])
+
+    def test_two_row_cycle_flagged(self):
+        # Rows of two issues gating each other in a loop: the
+        # derived graph cycles (row -> row, and each issue rolls
+        # up to the other issue's row).
+        items = [
+            self._item("r#1", ref="ops#1"),
+            self._item("board:11", kind="board", ref="ops#1",
+                       blocked_by=["board:22"]),
+            self._item("r#2", ref="ops#2"),
+            self._item("board:22", kind="board", ref="ops#2",
+                       blocked_by=["board:11"]),
+        ]
+        violations = check_block_graph(items)
+        self.assertEqual([v.code for v in violations],
+                         ["snapshot_blocked_cycle"])
+        self.assertIn("board:11", violations[0].detail)
+        self.assertIn("board:22", violations[0].detail)
+        self.assertEqual(violations[0].severity, "error")
+
+    def test_checker_flags_self_edge_in_supplied_graph(self):
+        # The checker inspects the raw fields independently of the
+        # derivation: a graph that (through a derivation
+        # regression) lets a same-issue row into an issue's blocker
+        # set is flagged, as is a literal self-loop.
+        items = [
+            self._item("r#848", ref="ops#848"),
+            self._item("board:7632", kind="board", ref="ops#848"),
+            self._item("board:7648", kind="board", ref="ops#848",
+                       blocked_by=["board:7632"]),
+        ]
+        bad = block_graph(items)
+        bad["r#848"] = ["board:7632"]
+        violations = check_block_graph(items, graph=bad)
+        self.assertEqual([v.code for v in violations],
+                         ["snapshot_self_blocked"])
+        bad2 = {"r#848": ["r#848"], "board:7632": [],
+                "board:7648": ["board:7632"]}
+        codes = [v.code for v in check_block_graph(items, graph=bad2)]
+        self.assertIn("snapshot_self_blocked", codes)
+        self.assertIn("snapshot_blocked_cycle", codes)
+
+    def test_alias_ref_rollup_excludes_self_and_keeps_cross(self):
+        # Alias shape (bai1 first review, PR #404): the issue
+        # carries the panel ref sw2.5#94 while its board rows
+        # carry the registry ref sw#94. The canonical key must
+        # roll the rows up: the same-issue row gate is excluded
+        # (no self-block) and the cross-issue row (sw#95) is kept.
+        issue = self._item("by940528-sudo/sword-world-2-5#94",
+                           ref="sw2.5#94")
+        own_gate = self._item("board:201", kind="board", ref="sw#94",
+                              blocked_by=["board:202"])
+        own_row = self._item("board:202", kind="board", ref="sw#94")
+        cross_row = self._item("board:203", kind="board", ref="sw#94",
+                               blocked_by=["board:301"])
+        other_row = self._item("board:301", kind="board", ref="sw#95")
+        other = self._item("by940528-sudo/sword-world-2-5#95",
+                           ref="sw2.5#95")
+        items = [issue, own_gate, own_row, cross_row, other_row, other]
+        graph = self._graph(items)
+        self.assertEqual(graph[issue["id"]], ["board:301"])
+        self.assertEqual(check_block_graph(items), [])
+
+    def test_checker_flags_derived_same_ref_row_without_raw_edge(self):
+        # The gate hole (bai1 first review, PR #404): the derived
+        # set contains a same-ref board row although no raw
+        # blocked_by anywhere carries that edge. The checker
+        # judges the derived set directly, so it must still flag
+        # snapshot_self_blocked -- here in alias form as well
+        # (issue sw2.5#94, row sw#94).
+        issue = self._item("by940528-sudo/sword-world-2-5#94",
+                           ref="sw2.5#94")
+        row = self._item("board:201", kind="board", ref="sw#94")
+        items = [issue, row]
+        bad = {issue["id"]: ["board:201"], "board:201": []}
+        violations = check_block_graph(items, graph=bad)
+        self.assertEqual([v.code for v in violations],
+                         ["snapshot_self_blocked"])
+
+    def test_gate_wiring_publishes_with_cycle_violation(self):
+        # aggregate.publish: a blocked cycle in the snapshot items
+        # rides in the payload warnings at error severity and the
+        # snapshot still publishes (ops#872 grading).
+        with tempfile.TemporaryDirectory() as d:
+            data = os.path.join(d, "data")
+            out = os.path.join(d, "p.json")
+            Store(data).append_reading(Reading(
+                pool="members", observed_at=NOW - 60, reset_at=NOW,
+                limit=5000, remaining=4900, used=100))
+            items = [
+                item("r#1"),
+                item("board:11", kind="board", repo="", number=None,
+                     ref="ops#1", board_state="doing",
+                     blocked_by=["board:22"]),
+                item("r#2", number=2),
+                item("board:22", kind="board", repo="", number=None,
+                     ref="ops#2", board_state="doing",
+                     blocked_by=["board:11"]),
+            ]
+            result = publish(data, out, generated_at=NOW,
+                             snapshot_items=items)
+            self.assertTrue(result.published)
+            codes = [(v.code, v.severity) for v in result.violations]
+            self.assertIn(("snapshot_blocked_cycle", "error"), codes)
+            with open(out) as f:
+                payload = json.load(f)
+            self.assertIn("snapshot", payload)
+            self.assertIn("snapshot_blocked_cycle",
+                          [w["code"] for w in payload["warnings"]])
+
+
 class OrgRepo(unittest.TestCase):
     """ops#845: org repo sw2.5.1 read-only via its own channel."""
 
@@ -521,6 +690,108 @@ class BoardWiring(unittest.TestCase):
                  ref="ops#9", owner="bai5", board_state="doing"),
         ])
         self.assertEqual(ws, "blocked")
+
+    def test_same_issue_gate_is_not_blocked(self):
+        # ops#858 shape (2026-12-22): row 7950 gated by row 7949 of
+        # the SAME issue is internal sequencing -- the old
+        # _work_status said "blocked" while the canonical depth
+        # was 0, so the card showed 被阻塞 next to a green dot.
+        ws, wo = self._status([
+            self._issue(),
+            self._board(1, "ready", owner="bai0"),
+            self._board(2, "ready", owner="bai8",
+                        blocked_by=["board:1"]),
+        ])
+        self.assertEqual((ws, wo), ("ready", []))
+
+    def test_cross_issue_gate_outranks_doing(self):
+        # ops#866 shape: a doing row carrying an unresolved
+        # cross-issue gate -- the stored row state never overrides
+        # the gate, so label and depth agree (blocked, depth 1).
+        ws, wo = self._status([
+            self._issue(),
+            self._board(1, "doing", owner="bai5",
+                        blocked_by=["board:9"]),
+            self._board(9, "ready", ref="ops#9"),
+        ])
+        self.assertEqual((ws, wo), ("blocked", ["bai5"]))
+
+    def test_done_row_owner_not_named_blocked(self):
+        # bai15 review of PR #405: a done row carrying the same
+        # gate as the open row that blocks the issue must not
+        # name its owner as a blocked owner -- the canonical
+        # rollup only reads open rows.
+        ws, wo = self._status([
+            self._issue(),
+            self._board(1, "doing", owner="bai5",
+                        blocked_by=["board:9"]),
+            self._board(2, "done", owner="bai7",
+                        blocked_by=["board:9"]),
+            self._board(9, "ready", ref="ops#9"),
+        ])
+        self.assertEqual((ws, wo), ("blocked", ["bai5"]))
+
+    def test_done_blocker_row_does_not_block(self):
+        # Only an open blocker blocks: a gate whose target row is
+        # done resolves nothing and blocks nothing.
+        ws, _ = self._status([
+            self._issue(),
+            self._board(1, "ready", blocked_by=["board:2"]),
+            self._board(2, "done", ref="ops#9"),
+        ])
+        self.assertEqual(ws, "ready")
+
+    def test_tssl_row_gate_blocks_issue(self):
+        # Board refs use the registry name (tssl#N), snapshot items
+        # the panel name (sw2.5.1#N): the canonical graph must
+        # still roll a cross-issue row gate up to the org issue.
+        boards = board_items_from_tsvs({
+            "201": tsv(201, "bai5", "ready", "tssl#94",
+                       blocked_by="202"),
+            "202": tsv(202, "bai6", "ready", "tssl#95"),
+        })
+        gh = item("TSSL-ISI/sword-world-2-5-1#94",
+                  repo="TSSL-ISI/sword-world-2-5-1", number=94)
+        snap, violations = build_snapshot([gh] + boards, NOW)
+        self.assertEqual(violations, [])
+        got = {x["id"]: x for x in snap["items"]}[
+            "TSSL-ISI/sword-world-2-5-1#94"]
+        self.assertEqual(got["work_status"], "blocked")
+
+    def test_work_status_blocked_iff_depth_positive(self):
+        # Consistency invariant (ops#858): for every issue/PR the
+        # label fact and the dot fact are the same fact --
+        # work_status == "blocked" exactly when the canonical
+        # blocked depth is > 0.
+        items = [
+            self._issue(1),
+            self._board(11, "doing", owner="bai5", ref="ops#1"),
+            self._issue(2),
+            self._board(21, "ready", ref="ops#2"),
+            self._board(22, "ready", owner="bai8", ref="ops#2",
+                        blocked_by=["board:21"]),
+            self._issue(3),
+            self._board(31, "doing", owner="bai5", ref="ops#3",
+                        blocked_by=["board:9"]),
+            self._board(9, "ready", ref="ops#9"),
+            item("by940528-sudo/muse-ops#4", number=4,
+                 blocked_by=["by940528-sudo/muse-ops#1"]),
+            self._issue(5),
+            self._issue(6),
+            self._board(61, "ready", ref="ops#6",
+                        blocked_by=["board:62"]),
+            self._board(62, "done", ref="ops#9"),
+        ]
+        snap, violations = build_snapshot(items, NOW)
+        self.assertEqual(violations, [])
+        depths = block_depths(block_graph(items))
+        for x in snap["items"]:
+            if x["kind"] in ("issue", "pull"):
+                self.assertEqual(
+                    x["work_status"] == "blocked",
+                    depths.get(x["id"], 0) > 0,
+                    f"{x['id']}: work_status={x['work_status']} "
+                    f"depth={depths.get(x['id'], 0)}")
 
 
 
