@@ -160,6 +160,94 @@ class RebuildCursorPreseed(unittest.TestCase):
         self.assertEqual(counts, [("bai1", 40), ("clerk", 30)])
 
 
+class BoardItemsFailure(unittest.TestCase):
+    """pings#396 re-review (board row 7781): board reads must fail
+    loudly. _board_items returning an empty/partial set on a failed
+    fetch, ls-tree or show would publish board_rows=0 / a false
+    no_row with exit 0 -- the original defect in silent form."""
+
+    def _git_result(self, returncode=0, stdout="", stderr="boom"):
+        return types.SimpleNamespace(
+            returncode=returncode, stdout=stdout, stderr=stderr)
+
+    def test_missing_clone_raises_not_empty(self):
+        with self.assertRaises(Exception):
+            run._board_items({"clone": "/tmp/does-not-exist-7781"})
+
+    def test_fetch_failure_raises_even_with_stale_ref(self):
+        with mock.patch.object(
+                run, "_git",
+                return_value=self._git_result(returncode=128)):
+            with self.assertRaises(RuntimeError):
+                run._board_items({"clone": "/tmp/x"})
+
+    def test_ls_tree_failure_raises(self):
+        results = [self._git_result(returncode=0),
+                   self._git_result(returncode=128)]
+        with mock.patch.object(run, "_git", side_effect=results):
+            with self.assertRaises(RuntimeError):
+                run._board_items({"clone": "/tmp/x"})
+
+    def test_one_row_show_failure_raises_not_dropped(self):
+        results = [self._git_result(returncode=0),
+                   self._git_result(
+                       returncode=0, stdout="board/101.tsv\n")]
+        with mock.patch.object(run, "_git", side_effect=results), \
+                mock.patch.object(run, "_show", return_value=None):
+            with self.assertRaises(RuntimeError):
+                run._board_items({"clone": "/tmp/x"})
+
+    def test_board_failure_lands_in_failures_and_exits_one(self):
+        # Reuse the rebuild fixture's round machinery, with a
+        # snapshot present so the board step is reached.
+        case = RebuildCursorPreseed(
+            methodName="test_stamps_lost_full_reexpand_rebuilds")
+        case.setUp()
+        try:
+            with mock.patch.object(
+                    run, "_board_items",
+                    side_effect=RuntimeError("fetch down")), \
+                    mock.patch.object(run, "_snapshot_items",
+                                      lambda cfg: []):
+                result = self._round_with(case)
+            self.assertTrue(any(
+                f.startswith("board fetch:")
+                for f in result["failures"]), result)
+            self.assertEqual(run.exit_code(result), 1)
+        finally:
+            case.tearDown()
+
+    @staticmethod
+    def _round_with(case):
+        # Same fake git/show/collector wiring as
+        # RebuildCursorPreseed._round, minus its cfg (repos empty
+        # there, so the board step would be skipped).
+        stamp_text = (f"{RESET - 500}\ngm_cum: 40\n")
+
+        def fake_git(clone, *args):
+            return types.SimpleNamespace(returncode=0, stdout="")
+
+        def fake_show(clone, ref_path):
+            return None
+
+        class FakeCollector:
+            def __init__(self, store, cutover_epoch=0):
+                pass
+
+            def collect(self, fetcher, now=None, pools=()):
+                return types.SimpleNamespace(run_id="t", errors=[])
+
+        cfg = {"data_dir": case.data, "out_path": case.out,
+               "clone": case.tmp.name, "repos": ["x/y"],
+               "org_repos": [], "mirror": False}
+        with mock.patch.object(run, "validate_config",
+                               lambda c: c), \
+                mock.patch.object(run, "_git", fake_git), \
+                mock.patch.object(run, "_show", fake_show), \
+                mock.patch.object(run, "Collector", FakeCollector):
+            return run.run_round(cfg, now=RESET)
+
+
 QUARANTINE_ERROR = ("clerk: label 'actions-token' category "
                     "'repo_write' quarantined x2")
 
@@ -190,6 +278,14 @@ class ExitCodeSeparation(unittest.TestCase):
                                       "pool": "clerk",
                                       "detail": "x"}])
         self.assertEqual(run.exit_code(out), 1)
+
+    def test_warning_violations_published_exit_zero(self):
+        # ops#872: warning-grade over-total publishes with marker
+        # and must not fail the round.
+        out = self._out(violations=[{
+            "code": "attribution_over_total", "pool": "members",
+            "detail": "x", "severity": "warning"}])
+        self.assertEqual(run.exit_code(out), 0)
 
     def test_snapshot_and_mirror_failures_exit_one(self):
         for failure in ("snapshot fetch: RuntimeError: boom",

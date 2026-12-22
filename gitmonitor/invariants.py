@@ -2,8 +2,9 @@
 
 These pure functions are both the program-side test target and the publish
 gate: the publisher calls check_windows() on the candidate payload and
-refuses to publish when the returned violation list is non-empty. Error
-detail stays in program logs; the frontend only ever receives clean data.
+refuses to publish when any error-severity violation is returned.
+Warning-severity violations (ops#872 grading, below) do not block
+publishing; they travel in the payload as the panel error-state marker.
 """
 from __future__ import annotations
 
@@ -24,11 +25,21 @@ class Violation:
     pool: str
     reset_at: int | None
     detail: str
+    # "error" blocks publishing; "warning" is recorded and shown on
+    # the panel but does not block (ops#872 grading). Every code is
+    # error-severity except a graded attribution over-total (and its
+    # same-source unattributed_negative) within the known gap.
+    severity: str = "error"
+
+    @property
+    def blocking(self) -> bool:
+        return self.severity != "warning"
 
 
 def check_windows(
     windows: list[Window],
     window_tolerance: int = DEFAULT_WINDOW_TOLERANCE,
+    known_unattributed: dict[int, int] | None = None,
 ) -> list[Violation]:
     """Run every invariant over one pool's windows (any order).
 
@@ -43,6 +54,17 @@ def check_windows(
     as zero. Whole missing windows are allowed: a reset interval of
     about k*3600s (integer k >= 1) is conforming, k >= 2 meaning the
     intervening windows are simply absent.
+
+    known_unattributed maps reset_at -> the same-window known
+    attribution gap amount (ops#872 ruling 7937592436): an
+    attribution over-total no larger than that amount is fully
+    explained by the known gap and grades warning (does not block);
+    a larger overage stays zero-tolerance error. The amount is the
+    overlapping other pool's positive unattributed, computed by the
+    gate -- within one pool overage and unattributed are exact
+    negatives of each other, so the known gap can only be read from
+    the other pool's same-window residual. Absent entry means a
+    known gap of zero: zero tolerance, the pre-grading behaviour.
     """
     violations: list[Violation] = []
     if not windows:
@@ -163,22 +185,42 @@ def check_windows(
                     f"{name} {got} != recomputed from stamps {expected}",
                 ))
 
-        # 3. Attribution never exceeds the authoritative total.
+        # 3. Attribution over the authoritative total, graded by the
+        # same-window known gap (ops#872): overage <= known gap is
+        # warning, overage > known gap is error (zero tolerance).
+        known_gap = (known_unattributed or {}).get(w.reset_at, 0)
+        if known_gap < 0:
+            known_gap = 0
+        over_severity = "error"
         if total is not None:
             for name, s in (("by_actor", actor_sum),
                             ("by_category", category_sum)):
                 if s > total:
+                    over = s - total
+                    severity = ("warning" if over <= known_gap
+                                else "error")
+                    if name == "by_actor":
+                        over_severity = severity
                     violations.append(Violation(
                         "attribution_over_total", w.pool, w.reset_at,
-                        f"{name} sum {s} > total {total}",
+                        f"{name} sum {s} > total {total} "
+                        f"(over {over}, same-window known "
+                        f"unattributed {known_gap})",
+                        severity=severity,
                     ))
 
-        # 4. Unattributed is a single, non-negative residual.
+        # 4. Unattributed is a single residual; negative is the same
+        # overage as item 3 seen from the residual side, so it grades
+        # with item 3 -- otherwise the warning grade could never
+        # publish. A negative residual with no actor overage is a
+        # tampered/inconsistent window and stays error (the mismatch
+        # check below also fires).
         if w.unattributed is not None and total is not None:
             if w.unattributed < 0:
                 violations.append(Violation(
                     "unattributed_negative", w.pool, w.reset_at,
                     f"unattributed {w.unattributed} < 0",
+                    severity=over_severity,
                 ))
             if w.unattributed != total - actor_sum:
                 violations.append(Violation(

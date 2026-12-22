@@ -78,13 +78,11 @@ jobs:
       CLERK_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'live' }}
       WORLD_MODE: ${{ github.event_name == 'workflow_dispatch' && (inputs.mode == 'live' && 'publish' || 'dry-run') || 'publish' }}
       CLERK_LIVE_ENABLE: "1"
-      # gm 归因共用账本（ops#872）：reconciler/patrol/worldrun
-      # 三进程花同一 CLERK_GH_TOKEN，必须记同一账本文件并靠
-      # 各步 TEAM_GM_ACTOR 分 actor；此前 patrol 账本落
-      # TEAM_CLONE 旁、world 计数在文员发射之后无人发射，
-      # 两进程调用全落面板未归因。账本在 runner.temp 不入仓，
-      # 末尾 Emit gm attribution 步统一发射累计段。
-      TEAM_REST_COUNT_FILE: ${{ runner.temp }}/gm-ledger.json
+      # gm 归因共用账本路径不在此置：job env 不可用 runner
+      # 上下文（置之 workflow 整体无效、schedule 不触发、
+      # push 即时失败，2026-12-22 world 快照过期事故，
+      # by940528-sudo/muse-ops#379），由 checkout 后
+      # Set gm ledger path 步写 $GITHUB_ENV 单点下发。
       # stale-lease 自动送池定版默认开(by940528-sudo/muse-ops#638
       # 删仓内文件开关):reconciler/team/world 三面同判,不在此
       # 置 env 分叉。
@@ -93,6 +91,15 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.ref || github.ref }}
           fetch-depth: 0 # stamps/world 分支直读需全量提交记录
+      - name: Set gm ledger path
+        # ops#872：reconciler/patrol/worldrun 三进程花同一
+        # CLERK_GH_TOKEN，必须记同一账本文件并靠各步
+        # TEAM_GM_ACTOR 分 actor；此前 patrol 账本落
+        # TEAM_CLONE 旁、world 计数在文员发射之后无人发射，
+        # 两进程调用全落面板未归因。账本在 RUNNER_TEMP
+        # 不入仓，末尾 Emit gm attribution 步统一发射累计段。
+        # 经 $GITHUB_ENV 单点下发（job env 无 runner 上下文）。
+        run: echo "TEAM_REST_COUNT_FILE=$RUNNER_TEMP/gm-ledger.json" >> "$GITHUB_ENV"
       - name: Capture event payload (fixture making)
         # 只留 dispatch 载荷作夹具；定时载荷无夹具价值，省每轮上传。
         if: ${{ github.event_name == 'workflow_dispatch' }}
@@ -237,7 +244,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Emit gm attribution (clerk + patrol + world)
-        # ops#872：三进程共用账本（job env TEAM_REST_COUNT_FILE）
+        # ops#872：三进程共用账本（$GITHUB_ENV 单点下发）
         # + 各步 TEAM_GM_ACTOR 分段，job 末尾统一发射
         # rest-clerk.json，patrol/world 的 CLERK_GH_TOKEN 调用
         # 才并入 gm 归因段（文员自身发射在 reconciler 步内、
