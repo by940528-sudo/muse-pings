@@ -715,7 +715,10 @@ def stale_signature(finding):
     """久未更新机读签名（同类判定代理，归因前可算）：类别＋
     形态。stale_entity 分单/PR 与有无静默可行动行（无行＝
     覆盖/派生缺口形态，有行静默＝流转/提醒缺口形态）；
-    stale_unblocked 分池行无人认领/指名行静默/归因行自指。
+    stale_unblocked 分池行无人认领/指名行静默/bai0 队列
+    静默/归因行自指。bai0 单列（板行 8277）：bai0 ready
+    行豁免回收与 SLA、单通道绑定行只能排队，与普通指名
+    静默混签会让复发引用错形态、同轮跨 ref 逐行繁殖。
     签名只作去重并入与复发计数的同类代理，归因类别以认领者
     登记的 gap_category 为准，两者不互相冒充。"""
     f = finding or {}
@@ -729,8 +732,11 @@ def stale_signature(finding):
         if f.get("attribution_row"):
             return "stale_unblocked:attribution-row"
         owner = f.get("owner") or ""
-        return ("stale_unblocked:pool-unclaimed" if owner == "pool"
-                else "stale_unblocked:named-owner-silent")
+        if owner == "pool":
+            return "stale_unblocked:pool-unclaimed"
+        if owner == "bai0":
+            return "stale_unblocked:bai0-queue-silent"
+        return "stale_unblocked:named-owner-silent"
     return ""
 
 
@@ -873,7 +879,10 @@ def attribution_handle(board_dir, rows, live_checks, key, finding,
     首落行（批量拆分同批静默是可判定的同类面，首行未被
     认领归因前逐行落行只会让归因行与实质行争认领容量、
     再繁殖二代归因行）。跨轮次未归因同签名仍不并入（同类
-    与否归因前不可知），不同 ref 同轮不并入。
+    与否归因前不可知），不同 ref 同轮不并入——唯一例外
+    bai0-queue-silent（板行 8277）：bai0 队列是 owner 级
+    卡点不是 ref 级，同轮跨 ref 并入首落行，逐行落行只
+    会为同一队列繁殖多张归因行、谁也动不了绑定原行。
     返回动作 dict 或 None（None＝照常落新行）。"""
     if key in live_checks:
         row0 = live_checks[key]
@@ -904,9 +913,10 @@ def attribution_handle(board_dir, rows, live_checks, key, finding,
             return None
         if meta.get("gap_category"):
             return 0
-        if (finding.get("ref")
-                and r.get("ref") == finding.get("ref")
-                and meta.get("detected_at") == str(now)):
+        if (meta.get("detected_at") == str(now)
+                and (sig == "stale_unblocked:bai0-queue-silent"
+                     or (finding.get("ref")
+                         and r.get("ref") == finding.get("ref")))):
             return 1
         return None
 
