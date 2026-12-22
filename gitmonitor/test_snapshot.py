@@ -119,6 +119,60 @@ class Metrics(unittest.TestCase):
         snap, _ = build_snapshot(items, NOW)
         self.assertEqual(snap["stale_issue_ids"], [])
 
+    def _board(self, row_id, ref="ops#1", blocked_by=None,
+               board_state="ready", state="open", **kw):
+        return item(f"board:{row_id}", kind="board", repo="",
+                    number=None, ref=ref, state=state,
+                    blocked_by=blocked_by or [],
+                    board_state=board_state, **kw)
+
+    def test_stale_excludes_gate_blocked_issue(self):
+        # The issue's only live board row is held by an unresolved
+        # blocked_by: legitimately waiting, not silently stale
+        # (the F-series chain shape).
+        items = [
+            item("r#1", number=1, updated_ago=3 * HOUR),
+            self._board(1, blocked_by=["board:2"]),
+            self._board(2, ref="ops#2"),
+        ]
+        snap, violations = build_snapshot(items, NOW)
+        self.assertEqual(violations, [])
+        self.assertEqual(snap["stale_issue_ids"], [])
+        self.assertEqual(snap["counts"]["stale_issues"], 0)
+
+    def test_stale_counts_issue_with_one_free_row(self):
+        # One gate-held row plus one free live row: not all rows
+        # are held, so the issue still counts as stale.
+        items = [
+            item("r#1", number=1, updated_ago=3 * HOUR),
+            self._board(1, blocked_by=["board:2"]),
+            self._board(2, ref="ops#2"),
+            self._board(3),
+        ]
+        snap, _ = build_snapshot(items, NOW)
+        self.assertEqual(snap["stale_issue_ids"], ["r#1"])
+
+    def test_stale_gate_lifts_when_blocker_row_done(self):
+        items = [
+            item("r#1", number=1, updated_ago=3 * HOUR),
+            self._board(1, blocked_by=["board:2"]),
+            self._board(2, ref="ops#2", board_state="done",
+                        state="closed"),
+        ]
+        snap, _ = build_snapshot(items, NOW)
+        self.assertEqual(snap["stale_issue_ids"], ["r#1"])
+
+    def test_stale_excludes_expected_wait_until_expiry(self):
+        items = [
+            item("r#1", number=1, updated_ago=3 * HOUR),
+            self._board(1, expected_wait_until=NOW + HOUR),
+        ]
+        snap, _ = build_snapshot(items, NOW)
+        self.assertEqual(snap["stale_issue_ids"], [])
+        items[1]["expected_wait_until"] = NOW - HOUR
+        snap, _ = build_snapshot(items, NOW)
+        self.assertEqual(snap["stale_issue_ids"], ["r#1"])
+
     def test_bai0_mentions_from_flag_and_board_owner(self):
         items = [
             item("r#1", number=1, mentions_bai0=True),
@@ -372,6 +426,19 @@ def tsv(row_id, owner, state, ref, blocked_by="", updated=NOW - 300,
 
 
 class BoardWiring(unittest.TestCase):
+    def test_tsv_expected_wait_until_parsed_from_meta(self):
+        row = [str(101), "bai5", "ready", "", "", "1", "ops#801",
+               "row title", str(NOW - 300), "work", "", "", "",
+               f"created_at={NOW - 9000};"
+               f"expected_wait_until={NOW + 3600}",
+               "", "", ""]
+        items = board_items_from_tsvs(
+            {"101": TSV_HEADER + "\n" + "\t".join(row) + "\n"})
+        self.assertEqual(items[0]["expected_wait_until"], NOW + 3600)
+        items = board_items_from_tsvs(
+            {"101": tsv(101, "bai5", "ready", "ops#801")})
+        self.assertIsNone(items[0]["expected_wait_until"])
+
     def test_tsv_normalization_and_archived_blocker_dropped(self):
         items = board_items_from_tsvs({
             "101": tsv(101, "bai5", "doing", "ops#801",

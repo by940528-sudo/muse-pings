@@ -258,6 +258,51 @@ class PublishGate(unittest.TestCase):
         self.assertTrue(all(w["severity"] == "error"
                             for w in payload["warnings"]))
 
+    def test_negative_unattributed_window_dropped_and_archived(self):
+        # Window RESET: stamps 20+15+40=75 over total 55 -> -20, a
+        # broken measurement. Window RESET+3600 stays clean (+20).
+        # User ruling 2026-12-22: the bad window is deleted from
+        # the payload whole and archived in the data dir, once.
+        seed_store(
+            self.data_dir,
+            good_readings() + good_readings(reset_at=RESET + 3600),
+            good_stamps()
+            + [stamp(-500, actor="bai3", count=40)]
+            + good_stamps(reset_at=RESET + 3600))
+        result = publish(self.data_dir, self.out,
+                         generated_at=RESET + 3700)
+        self.assertTrue(result.published)
+        self.assertEqual(result.windows, {"members": 1, "clerk": 0})
+        self.assertEqual(
+            result.dropped,
+            [{"pool": "members", "reset_at": RESET,
+              "unattributed": -20}])
+        with open(self.out, encoding="utf-8") as f:
+            payload = json.load(f)
+        windows = payload["pools"]["members"]["windows"]
+        self.assertEqual([w["reset_at"] for w in windows],
+                         [RESET + 3600])
+        # The gate still graded the broken window: the consumer
+        # error signal survives the deletion.
+        self.assertIn("unattributed_negative",
+                      [v.code for v in result.violations])
+        archive = os.path.join(self.data_dir,
+                               "dropped-bad-windows.jsonl")
+        with open(archive, encoding="utf-8") as f:
+            lines = [json.loads(l) for l in f if l.strip()]
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0]["pool"], "members")
+        self.assertEqual(lines[0]["reset_at"], RESET)
+        self.assertEqual(lines[0]["total"], 55)
+        self.assertEqual(lines[0]["unattributed"], -20)
+        self.assertEqual(lines[0]["by_actor"],
+                         {"bai1": 20, "bai2": 15, "bai3": 40})
+        # Republishing the same store does not duplicate the
+        # archive record for the same bad value.
+        publish(self.data_dir, self.out, generated_at=RESET + 3800)
+        with open(archive, encoding="utf-8") as f:
+            self.assertEqual(len([l for l in f if l.strip()]), 1)
+
     def _clerk_gap(self, unattributed, reset_at=RESET):
         # Clerk window overlapping members RESET window, total 55,
         # attributed 55-unattributed (the known patrol/world gap).
@@ -266,10 +311,14 @@ class PublishGate(unittest.TestCase):
                        reset_at=reset_at,
                        count=55 - unattributed)])
 
-    def test_over_total_within_clerk_gap_publishes_with_marker(self):
+    def test_over_total_within_clerk_gap_drops_window_keeps_warning(self):
         # Members over by 10 (35+30 vs total 55); clerk same-window
         # unattributed 313-style gap of 40 covers it: warning grade,
-        # publishes, payload carries the error-state marker.
+        # publishes, payload carries the error-state marker. The
+        # negative window itself is still deleted whole (user
+        # ruling 2026-12-22: bad values are deleted at any grade --
+        # a negative residual cannot be drawn); the warning marker
+        # and the drop record carry the fact.
         readings, stamps = self._clerk_gap(40)
         seed_store(self.data_dir, good_readings() + readings,
                    good_stamps() + stamps
@@ -287,8 +336,14 @@ class PublishGate(unittest.TestCase):
             {"attribution_over_total", "unattributed_negative"})
         self.assertTrue(all(w["severity"] == "warning"
                             for w in payload["warnings"]))
-        entry = payload["pools"]["members"]["windows"][0]
-        self.assertEqual(entry["unattributed"], -10)  # not clamped
+        self.assertEqual(payload["pools"]["members"]["windows"], [])
+        self.assertEqual(
+            result.dropped,
+            [{"pool": "members", "reset_at": RESET,
+              "unattributed": -10}])
+        clerk_windows = payload["pools"]["clerk"]["windows"]
+        self.assertEqual(len(clerk_windows), 1)
+        self.assertEqual(clerk_windows[0]["unattributed"], 40)
 
     def test_over_total_above_clerk_gap_publishes_with_error_marker(self):
         # Members over by 10, clerk gap only 9: zero tolerance --

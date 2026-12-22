@@ -19,6 +19,15 @@ board row 6712), on top of the collector's append-only store:
   "warnings" list as the panel error-state marker, and an
   error-severity violation fails the round's exit code for
   team/agent consumers instead of freezing the owner's view.
+- Bad-window deletion (user ruling 2026-12-22, ops#872): a window
+  whose attribution exceeds its sampled total (unattributed < 0)
+  is a broken measurement, not a presentable number. It is removed
+  from the published payload whole -- the curve simply has no
+  window there (a gap, never a zero and never a repaired figure) --
+  and its full record is archived once per distinct value to
+  dropped-bad-windows.jsonl in the data dir (a local audit trail,
+  never published). The gate still grades the violation before
+  the drop, so team/agent consumers keep the error signal.
 
 Every number in the payload is derived once from the same window
 aggregation (DESIGN.md section 6): curve segments, totals, both
@@ -155,6 +164,68 @@ def gate(windows_by_pool, extra_violations=(),
     return violations
 
 
+def _drop_bad_windows(windows_by_pool, data_dir, generated_at):
+    """Delete broken windows (unattributed < 0) before publish.
+
+    User ruling 2026-12-22 (ops#872): wrong values are deleted,
+    not presented and not repaired. A window whose attribution
+    exceeds its sampled total is removed from windows_by_pool in
+    place -- whatever its gate grade: a warning-grade overage
+    (covered by the known cross-pool gap) still leaves a negative
+    residual, which no view can present; the grade survives in
+    the violations/warnings for team/agent consumers. Its full
+    record is appended to
+    dropped-bad-windows.jsonl in the data dir, once per distinct
+    (pool, reset_at, unattributed) -- a closed window is archived
+    exactly once, a still-open window once per distinct bad value
+    it takes. The archive is a local audit trail only; nothing of
+    it enters the payload, and the dropped window leaves a gap
+    in the curve (never a zero, never an interpolated figure).
+    Returns the dropped windows.
+    """
+    archive_path = os.path.join(data_dir, "dropped-bad-windows.jsonl")
+    seen = set()
+    if os.path.exists(archive_path):
+        with open(archive_path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                seen.add((rec.get("pool"), rec.get("reset_at"),
+                          rec.get("unattributed")))
+    dropped = []
+    for pool in POOLS:
+        kept = []
+        for w in windows_by_pool.get(pool, []):
+            if w.unattributed is not None and w.unattributed < 0:
+                dropped.append(w)
+            else:
+                kept.append(w)
+        windows_by_pool[pool] = kept
+    fresh = [w for w in dropped
+             if (w.pool, w.reset_at, w.unattributed) not in seen]
+    if fresh:
+        with open(archive_path, "a", encoding="utf-8") as f:
+            for w in fresh:
+                f.write(json.dumps({
+                    "archived_at": int(generated_at),
+                    "pool": w.pool,
+                    "reset_at": w.reset_at,
+                    "start": w.start,
+                    "total": w.total,
+                    "unattributed": w.unattributed,
+                    "by_actor": dict(sorted(w.by_actor.items())),
+                    "by_category": dict(sorted(w.by_category.items())),
+                }, ensure_ascii=False, sort_keys=True) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+    return dropped
+
+
 def build_payload(windows_by_pool, generated_at,
                   gap_seconds=DEFAULT_GAP_SECONDS, warnings=()):
     """Assemble the publish payload from aggregated windows.
@@ -207,6 +278,7 @@ class PublishResult:
     generated_at: int
     violations: list = field(default_factory=list)
     windows: dict = field(default_factory=dict)  # pool -> window count
+    dropped: list = field(default_factory=list)  # bad windows deleted
 
     @property
     def ok(self):
@@ -258,6 +330,14 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
         cutover_epoch=cutover_epoch)
     violations = gate(windows_by_pool, build_violations,
                       window_tolerance=window_tolerance)
+    # Bad-window deletion (user ruling 2026-12-22, ops#872): the
+    # gate has graded every window above; windows whose measurement
+    # is broken (unattributed < 0) are now deleted from the publish
+    # set and archived to the data dir. The violations stay on the
+    # result and in the payload warnings -- deletion removes the
+    # wrong numbers from the panel, not the error signal.
+    dropped = _drop_bad_windows(windows_by_pool, data_dir,
+                                 generated_at)
     # Snapshot (DESIGN.md section 8) shares this gate and this
     # generated_at: a snapshot violation refuses the whole payload,
     # so the panel never sees usage and lists from different facts.
@@ -278,8 +358,10 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
     if snapshot is not None:
         payload["snapshot"] = snapshot
     _atomic_write_json(out_path, payload)
-    return PublishResult(True, out_path, generated_at,
-                         violations, counts)
+    return PublishResult(
+        True, out_path, generated_at, violations, counts,
+        dropped=[{"pool": w.pool, "reset_at": w.reset_at,
+                  "unattributed": w.unattributed} for w in dropped])
 
 
 def main(argv=None):
@@ -310,6 +392,7 @@ def main(argv=None):
         "out": result.out_path,
         "generated_at": result.generated_at,
         "windows": result.windows,
+        "dropped": result.dropped,
         "violations": [
             {"code": v.code, "pool": v.pool,
              "reset_at": v.reset_at, "detail": v.detail,
