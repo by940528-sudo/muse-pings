@@ -620,9 +620,20 @@ TEACHING_LINE = ("提示：进队友工具输出的文字（板行/单据标题�
                  "整轮分派停滞（ops#535）。")
 MAX_LINES = 40
 
+# 审查收口提示单点（板行 8155，pings#410 板行 8144 裁定）：
+# 全部审查呈现（首审/复审/第二审/返工复审，池与收件箱）共用
+# 本常量，防各呈现面口径漂移。误解点：同账号 GitHub approve
+# 不可用被当成普通评论加直合的例外——机读 verdict 本是评论
+# 形态，不依赖原生 approve。
+REVIEW_CLOSE_HINT = (
+    "通过后先发绑当前头的机读结论"
+    "/verdict approve@<当前头>｜理由，再跑 team merge 正门合入"
+    "（正门核 verdict 链）；同账号 GitHub approve 不可用不构成"
+    "例外，普通评论不算结论，禁止直调 merge API")
+
 _HINTS = {
-    "review": "认领后先留接审、只审当前头",
-    "re-review": "复审只看新头与原打回意见",
+    "review": "认领后先留接审、只审当前头；" + REVIEW_CLOSE_HINT,
+    "re-review": "复审只看新头与原打回意见；" + REVIEW_CLOSE_HINT,
     "rework": "原分支改完推新头并核复审行",
     "conflict": "先合入目标分支解冲突再推新头",
     "unblock": "先解阻塞行，下游在等",
@@ -673,10 +684,12 @@ def _row_line(row):
 # 误导回接审；second-review 明示须不同人。
 _SUBTYPE_HINTS = {
     "merge-ready": "审查已通过，跑 team merge 正门合入目标分支（核 verdict 链＋merge-trace＋删源分支读回，禁止直调 merge API/gh merge-pr）",
-    "second-review": "待第二审（须与作者/首审不同人），认领后先留接审、只审当前头",
+    "second-review": ("待第二审（须与作者/首审不同人），认领后先留"
+                      "接审、只审当前头；" + REVIEW_CLOSE_HINT),
     "touches-overlap": "与先到单 touches 重叠，协调合并序或改范围",
     "merge-conflict": "先合入目标分支解冲突再推新头",
-    "rework-done": "正文类返工已回执、头未变，认领后先留接审、复审当前头与原打回意见",
+    "rework-done": ("正文类返工已回执、头未变，认领后先留接审、"
+                    "复审当前头与原打回意见；" + REVIEW_CLOSE_HINT),
 }
 
 
@@ -720,6 +733,13 @@ def _ob_line(ob, now=None):
         # team claim <ref> 入口，不再在此另写 kind 名单
         line += f"｜认领：team claim {ref}"
     elif hint:
+        line += f"｜{hint}"
+        return line
+    # 池审查义务带认领入口时 hint 原被吞（板行 8155）：审查类
+    # 认领入口后仍附收口提示，池/收件箱同口径；merge-ready
+    # 已通过待合入，其 hint 本含正门，不重复附审查收口。
+    if hint and ob.get("kind") in ("review", "re-review") \
+            and ob.get("subtype") != "merge-ready":
         line += f"｜{hint}"
     return line
 
