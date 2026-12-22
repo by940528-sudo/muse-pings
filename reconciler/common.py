@@ -58,6 +58,19 @@ def _gm_counts(value):
     return out
 
 
+def _gm_legs(value):
+    """legs_present 表清洗：只认 {actor: 正 int 时刻}，其余
+    丢弃不猜（与 _gm_counts 同口径，但零花费腿的 present
+    登记本身不是计数，不因计数为零被丢弃）。"""
+    out = {}
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if isinstance(k, str) and k and isinstance(v, int) \
+                    and not isinstance(v, bool) and v > 0:
+                out[k] = v
+    return out
+
+
 def _gm_registered(counts):
     """发射边界过滤（未登记桶停发裁定）：文员文档只发已登记桶
     segments。登记表正本是监控侧 DEFAULT_POOL_BY_LABEL
@@ -145,6 +158,13 @@ def _gm_cumulative(repo_root, snap):
     segments = dict(base)
     for k, v in snap_segments.items():
         segments[k] = segments.get(k, 0) + v
+    # legs_present 跨发射携带：上一份 doc 的登记时刻与本账本登记取较新者，
+    # 任一腿零花费也持续 present 且时刻可判新旧（接线断裂
+    # 后时刻停滞可查，不冒充新鲜）；只带 present 事实，
+    # 不进 segments/cum，总量与未归因不变。
+    legs_present = _gm_legs(prev_gm.get("legs_present"))
+    for k, v in _gm_legs(snap.get("legs_present")).items():
+        legs_present[k] = max(legs_present.get(k, 0), v)
     interval_start = prev_gm.get("interval_start") \
         if prev_segments else None
     return {"segments": dict(sorted(segments.items())),
@@ -154,6 +174,7 @@ def _gm_cumulative(repo_root, snap):
             else snap.get("interval_start"),
             "ledger_segments": snap_segments,
             "ledger_quarantine": snap_quarantine,
+            "legs_present": dict(sorted(legs_present.items())),
             "ledger_id": snap.get("ledger_id")}
 
 
@@ -193,11 +214,16 @@ def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
            "last_full_scan_at": now if full_scan
            else _prev_full_scan_at(repo_root),
            "gm": {"actor": "clerk",
+                  # actors = 有计数段的 actor ∪ legs_present
+                  # 登记腿：零花费腿（如 patrol）也显式
+                  # present，不靠凑计数段（不改 cum/总量）。
                   "actors": sorted({
                       (k.split("|")[2]
                        if len(k.split("|")) == 4 else "clerk")
                       for k in segments
-                      if k.split("|")[1:2] == ["clerk-pat"]}),
+                      if k.split("|")[1:2] == ["clerk-pat"]}
+                      | set(cumulative["legs_present"])),
+                  "legs_present": cumulative["legs_present"],
                   "segments": segments,
                   "cum": clerk_cum,
                   "quarantine": cumulative["quarantine"],

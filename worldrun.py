@@ -36,6 +36,11 @@ def main(argv=None):
     sh.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
     if args.cmd == "publish":
+        try:  # gm 腿 present 登记：零花费轮也显式 present
+            from gh import transport
+            transport.register_gm_leg()
+        except Exception:
+            pass
         summary = worldbuild.run_publish(
             root=args.root, branch=args.branch,
             event_name=args.event_name, event_path=args.event_path,

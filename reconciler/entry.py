@@ -524,6 +524,16 @@ def _sweep_stale_copies(applier, board_snap):
         log(f"已归档旧副本清扫：deleted={swept} "
             f"failed={sweep_failed}")
 
+def _register_gm_leg(now):
+    """文员腿 gm present 登记：零花费轮也显式 present，
+    不产生计数；失败不拖垮文员轮。"""
+    try:
+        from gh import transport
+        transport.register_gm_leg(now=now or int(time.time()))
+    except Exception:
+        pass
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="文员（ops #27）：默认 dry-run，workflow 自动事件 live")
     ap.add_argument("--event-name", required=True,
@@ -544,14 +554,14 @@ def main(argv=None):
 
     mode = args.mode or ("live" if args.live else None) \
         or flags.get("CLERK_MODE")
-    if args.dry_run:
-        mode = "dry-run"  # --dry-run 真生效：旗标压过一切模式来源
+    if args.dry_run: mode = "dry-run"  # 旗标压过一切模式来源
     if mode == "live" and flags.get("CLERK_LIVE_ENABLE") != "1":
         print(f"{PREFIX} 拒绝：live 接线已备但未放行——转正切换由池内认领者"
               f"经 PR 置 CLERK_LIVE_ENABLE=1 后才可实写（转正门 #212），本次拒绝",
               file=sys.stderr)
         return 2
     degraded = []  # 降级计数随运行结果披露（ops#94），不静默
+    _register_gm_leg(args.now)
     path = args.event_file or os.environ.get("GITHUB_EVENT_PATH")
     if not path:
         print(f"{PREFIX} 缺事件文件：传 --event-file 或置 $GITHUB_EVENT_PATH", file=sys.stderr)
