@@ -448,7 +448,13 @@ def _org_facts_leg(member, root, now, dry_run, degraded):
         if not isinstance(rows, list):
             return {"published": False,
                     "reason": "world.json 板面不可读，跳过"}
-        return orgfacts.publish(root, member, rows, now=now)
+        out = orgfacts.publish(root, member, rows, now=now)
+        if not out.get("published") and out.get("errors"):
+            # 全失败不写面（orgfacts 口径）：出声 degraded，
+            # 不让无/失效凭据成员静默占节流窗。
+            degraded.append(
+                f"组织仓状态发布未写面：{out.get('reason')}")
+        return out
     except Exception as e:  # 发布失败出声，下轮/他机补发布
         degraded.append(f"组织仓状态发布失败：{e}")
         return {"published": False, "reason": f"发布失败：{e}"}

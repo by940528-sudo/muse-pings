@@ -48,6 +48,10 @@ FRESH_SEC = 45 * 60
 # 生产者节流：world 上已有未超此龄的发布面则本轮跳过，
 # 多成员同窗只一台真读组织仓（同 worldbuild 新鲜守卫口径）。
 PUBLISH_MIN_INTERVAL_SEC = 10 * 60
+# 未来时间戳容差：generated_at/fetched_at 超 now 加此容差
+# 按无效处理（生产者时钟快不得饿死节流、不得绕新鲜线；
+# 容差内小偏差按正常时钟差接受）。
+FUTURE_SKEW_SEC = 5 * 60
 _CACHE = {}
 
 
@@ -164,8 +168,14 @@ def collect(refs, now, prev=None, api=None):
             out[ref] = fetch_entry(ref, now, api=api)
         except Exception as e:  # 单 ref 失败不拖垮整面发布
             errors.append(f"{ref}: {e}")
-            if ref in prev_refs:
-                out[ref] = prev_refs[ref]
+            prev_entry = prev_refs.get(ref)
+            fetched = (prev_entry or {}).get("fetched_at")
+            # 未来 fetched_at 的旧条目是毒面，不带进新面
+            # 继续冒充新鲜（消费面同口径拒收，见 _fresh_entry）。
+            if isinstance(prev_entry, dict) and not (
+                    isinstance(fetched, (int, float))
+                    and fetched > now + FUTURE_SKEW_SEC):
+                out[ref] = prev_entry
     return {"version": 1, "generated_at": now, "refs": out}, errors
 
 
@@ -214,6 +224,11 @@ def _fresh_entry(doc, repo, num, now):
         return None, (f"{repo}#{num} 不在组织仓状态发布面"
                       f"（generated_at={doc.get('generated_at')}）")
     fetched = entry.get("fetched_at")
+    if isinstance(fetched, (int, float)) \
+            and fetched > now + FUTURE_SKEW_SEC:
+        return None, (f"{repo}#{num} 组织仓状态事实时间戳在"
+                      f"未来（fetched_at={fetched}，now={now}，"
+                      f"容差 {FUTURE_SKEW_SEC}s），按无效处理")
     if not isinstance(fetched, (int, float)) \
             or now - fetched > FRESH_SEC:
         age = (now - fetched) if isinstance(
@@ -283,8 +298,12 @@ def publish(root, member, rows, now=None, api=None,
             backend=None):
     """成员机生产者一轮：板面组织 ref 现读后发布 world
     org-facts.json。节流：发布面 generated_at 未超
-    PUBLISH_MIN_INTERVAL_SEC 跳过（多成员错峰只一台真读）；
-    无组织 ref 且发布面已空/缺失跳过。返回说明 dict；
+    PUBLISH_MIN_INTERVAL_SEC 跳过（多成员错峰只一台真读；
+    generated_at 在未来超容差为毒面，不认节流、照常真读
+    覆盖）；refs 非空且无一 ref 新鲜取到（真 404 error
+    条目算取到）时不写面、不刷 generated_at——失败成员
+    不得重置节流窗饿死持凭据成员；无组织 ref 且发布面
+    已空/缺失跳过。返回说明 dict；
     失败抛 store.WriteError/OrgFactsError 由调用方
     best-effort 记 degraded，不拖垮门铃。"""
     now = int(time.time()) if now is None else now
@@ -292,6 +311,7 @@ def publish(root, member, rows, now=None, api=None,
     prev = load_doc(root)
     gen = (prev or {}).get("generated_at")
     if isinstance(gen, (int, float)) \
+            and gen <= now + FUTURE_SKEW_SEC \
             and now - gen < PUBLISH_MIN_INTERVAL_SEC:
         return {"published": False, "refs": refs,
                 "reason": f"发布面新鲜（age={int(now - gen)}s），"
@@ -300,6 +320,11 @@ def publish(root, member, rows, now=None, api=None,
         return {"published": False, "refs": refs,
                 "reason": "板面无组织仓 ref，跳过"}
     doc, errors = collect(refs, now, prev=prev, api=api)
+    if refs and len(errors) >= len(refs):
+        return {"published": False, "refs": refs,
+                "errors": errors,
+                "reason": "组织仓 ref 全部现读失败，不写发布面、"
+                          "不刷 generated_at（不重置节流窗）"}
     doc["generated_by"] = member
     text = json.dumps(doc, ensure_ascii=False, sort_keys=True,
                       indent=1) + "\n"

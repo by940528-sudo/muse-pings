@@ -164,6 +164,18 @@ class PublishedFactsTest(unittest.TestCase):
         self.assertIsNone(st)
         self.assertIn("过期", err)
 
+    def test_future_fetched_at_still_unknown(self):
+        # 时钟快生产者的未来条目不得绕 45 分钟新鲜线
+        future = entry(96, fetched=NOW + 86400)
+        st, err = detail_via_published("tssl#96", doc_of(future))
+        self.assertIsNone(st)
+        self.assertIn("未来", err)
+        # 容差内小偏差按正常时钟差接受
+        ok = entry(96, fetched=NOW + orgfacts.FUTURE_SKEW_SEC)
+        st, err = detail_via_published("tssl#96", doc_of(ok))
+        self.assertEqual(err, "")
+        self.assertEqual(st["state"], "open")
+
     def test_missing_surface_still_unknown(self):
         st, err = detail_via_published("tssl#96", None)
         self.assertIsNone(st)
@@ -319,6 +331,105 @@ class ProducerTest(unittest.TestCase):
         self.assertEqual(branch, "world")
         self.assertEqual(path, "org-facts.json")
         self.assertIn('"merged": true', text)
+
+    def _publish(self, prev, api, rows):
+        calls = []
+
+        class FakeStore:
+            def __init__(self, backend):
+                pass
+
+            def write_file(self, path, text, message,
+                           branch=None, retries=0,
+                           on_retry=None):
+                calls.append((path, text, message, branch))
+                return 200
+
+        with mock.patch.object(orgfacts, "load_doc",
+                               return_value=prev), \
+                mock.patch.object(orgfacts.store, "Store",
+                                  FakeStore):
+            out = orgfacts.publish(
+                "/nonexistent", "bai5", rows, now=NOW,
+                api=api, backend=object())
+        return out, calls
+
+    def test_publish_all_fail_no_write_no_throttle_reset(self):
+        # 无/失效组织凭据成员全失败：不写面、不刷
+        # generated_at，节流窗不被失败成员重置饿死持凭据成员
+        def boom(method, repo, path, body=None):
+            raise RuntimeError("凭据通道缺失")
+
+        prev = doc_of(entry(96, fetched=NOW - 900),
+                      generated=NOW - 900)
+        out, calls = self._publish(
+            prev, boom, [mkrow(1, "tssl#96")])
+        self.assertFalse(out["published"])
+        self.assertEqual(calls, [])
+        self.assertEqual(len(out["errors"]), 1)
+        self.assertIn("不刷 generated_at", out["reason"])
+
+    def test_publish_partial_success_still_writes(self):
+        def fake(method, repo, path, body=None):
+            if path == "issues/96":
+                return 500, {"message": "boom"}
+            return 200, {"state": "open", "title": "件",
+                         "body": "首行",
+                         "user": {"login": "by940528-sudo"}}
+
+        prev = doc_of(entry(96, fetched=NOW - 900),
+                      generated=NOW - 900)
+        out, calls = self._publish(
+            prev, fake, [mkrow(1, "tssl#96"),
+                         mkrow(2, "tssl#101")])
+        self.assertTrue(out["published"])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(out["errors"]), 1)
+
+    def test_publish_all_true_404_counts_as_fetched(self):
+        # 真 404 error 条目算新鲜取到：照写面（权威读不到）
+        def fake(method, repo, path, body=None):
+            return 404, {"message": "Not Found"}
+
+        out, calls = self._publish(
+            None, fake, [mkrow(1, "tssl#999")])
+        self.assertTrue(out["published"])
+        self.assertEqual(len(calls), 1)
+        self.assertIn("HTTP 404", calls[0][1])
+
+    def test_publish_future_generated_at_not_throttled(self):
+        # 时钟快 +1 天写出的毒面不得让全队节流跳过到该时刻
+        def fake(method, repo, path, body=None):
+            return 200, {"state": "open", "title": "件",
+                         "body": "首行",
+                         "user": {"login": "by940528-sudo"}}
+
+        prev = doc_of(entry(96, fetched=NOW + 86400),
+                      generated=NOW + 86400)
+        out, calls = self._publish(
+            prev, fake, [mkrow(1, "tssl#96")])
+        self.assertTrue(out["published"])
+        self.assertEqual(len(calls), 1)
+        # 容差内未来 generated_at 仍认节流（正常时钟差）
+        prev_ok = doc_of(
+            entry(96),
+            generated=NOW + orgfacts.FUTURE_SKEW_SEC)
+        out, calls = self._publish(
+            prev_ok, fake, [mkrow(1, "tssl#96")])
+        self.assertFalse(out["published"])
+        self.assertEqual(calls, [])
+        self.assertIn("节流", out["reason"])
+
+    def test_collect_drops_future_prev_entry(self):
+        # 瞬时失败保留 prev 时，未来 fetched_at 毒条目不带进新面
+        def fake(method, repo, path, body=None):
+            return 500, {"message": "boom"}
+
+        prev = doc_of(entry(96, fetched=NOW + 86400))
+        doc, errors = orgfacts.collect(
+            ["tssl#96"], NOW, prev=prev, api=fake)
+        self.assertNotIn("tssl#96", doc["refs"])
+        self.assertEqual(len(errors), 1)
 
 
 if __name__ == "__main__":
