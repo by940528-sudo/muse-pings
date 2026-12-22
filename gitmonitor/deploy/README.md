@@ -125,3 +125,4 @@ within one guard cycle (5 minutes), and post the evidence
 by940528-sudo/muse-ops#864. Manual guard runs are debugging
 evidence only; the acceptance wake must come from the timer
 path, consumed via --consume-wake (EXP-0009).
+Record the consumed wake_id in the evidence post.
