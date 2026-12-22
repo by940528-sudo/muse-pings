@@ -1,44 +1,14 @@
 {
  "schema": 1,
- "generated_at": 1797960023,
- "generated_jst": "2026-12-23 02:20",
+ "generated_at": 1797962490,
+ "generated_jst": "2026-12-23 03:01",
  "wake": true,
  "reasons": [
-  "卡住 2 项（progress_stalled×2）",
-  "GitHub 侧 3 处读不到（unknown 不当干净）"
+  "GitHub 侧 4 处读不到（unknown 不当干净）"
  ],
- "hash": "93b47c5f20fb443c",
- "count": 2,
- "findings": [
-  {
-   "category": "progress_stalled",
-   "row_id": 8355,
-   "owner": "bai10",
-   "ref": "ops#894",
-   "waiting_on": "#8355（owner bai10）进度停滞：最后进度 1797957938（epoch）、阶段「子agent超时中断后本轮接续重派」、已完成 1/4，指针 /home/hatch/workspace/team-next/progress/8355.json",
-   "since": 1797957938,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/8355.json",
-   "progress_at": 1797957938,
-   "progress_stage": "子agent超时中断后本轮接续重派",
-   "progress_done": 1,
-   "progress_total": 4
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 8377,
-   "owner": "bai3",
-   "ref": "ops#903",
-   "waiting_on": "#8377（owner bai3）进度停滞：最后进度 1797957025（epoch）、阶段「blocked-security-check」、已完成 1/5，指针 /home/hatch/workspace/team-next/progress/8377.json",
-   "since": 1797957025,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/8377.json",
-   "progress_at": 1797957025,
-   "progress_stage": "blocked-security-check",
-   "progress_done": 1,
-   "progress_total": 5
-  }
- ],
+ "hash": "0c7d6778ee524927",
+ "count": 0,
+ "findings": [],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
@@ -47,55 +17,45 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 28.7,
+  "elapsed_sec": 27.7,
   "gh_unknown_detail": {
-   "tssl#89": "issues/89 HTTP 404: TSSL-ISI/sword-world-2-5-1#89 不在 world facts（generated_at=1797959760）",
-   "tssl#93": "issues/93 HTTP 404: TSSL-ISI/sword-world-2-5-1#93 不在 world facts（generated_at=1797959760）",
-   "tssl#96": "issues/96 HTTP 404: TSSL-ISI/sword-world-2-5-1#96 不在 world facts（generated_at=1797959760）"
+   "tssl#101": "issues/101 HTTP 404: TSSL-ISI/sword-world-2-5-1#101 不在 world facts（generated_at=1797962368）",
+   "tssl#89": "issues/89 HTTP 404: TSSL-ISI/sword-world-2-5-1#89 不在 world facts（generated_at=1797962368）",
+   "tssl#93": "issues/93 HTTP 404: TSSL-ISI/sword-world-2-5-1#93 不在 world facts（generated_at=1797962368）",
+   "tssl#96": "issues/96 HTTP 404: TSSL-ISI/sword-world-2-5-1#96 不在 world facts（generated_at=1797962368）"
   },
-  "gh_unknown_refs": 3
+  "gh_unknown_refs": 4
  },
  "error": null,
  "rest": {
-  "delta": 0,
-  "used_before": 35,
-  "used_after": 35,
-  "remaining_after": 4965,
+  "delta": 2,
+  "used_before": 646,
+  "used_after": 648,
+  "remaining_after": 4352,
   "reset": 1797963490
  },
  "whole_skip": {
   "members": {
    "bai10": {
-    "count_24h": 3,
+    "count_24h": 0,
     "detected_24h": 3,
-    "verified_24h": 0,
+    "verified_24h": 3,
     "last_epoch": 1797957816,
     "last_gap_min": 61.1,
     "last_multiple": 4,
     "last_interval_min": 15,
-    "last_verified_row_id": null,
+    "last_verified_row_id": 8439,
     "open_row_id": null
    },
    "bai11": {
-    "count_24h": 2,
-    "detected_24h": 6,
+    "count_24h": 3,
+    "detected_24h": 7,
     "verified_24h": 4,
-    "last_epoch": 1797923096,
-    "last_gap_min": 30.8,
+    "last_epoch": 1797960913,
+    "last_gap_min": 31.1,
     "last_multiple": 2,
     "last_interval_min": 15,
     "last_verified_row_id": 7592,
-    "open_row_id": null
-   },
-   "bai9": {
-    "count_24h": 2,
-    "detected_24h": 3,
-    "verified_24h": 1,
-    "last_epoch": 1797941582,
-    "last_gap_min": 28.4,
-    "last_multiple": 2,
-    "last_interval_min": 15,
-    "last_verified_row_id": 7102,
     "open_row_id": null
    }
   },
