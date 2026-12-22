@@ -1,20 +1,16 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-22 17:03 JST（epoch 1797926607）
+- 生成：2026-12-22 17:54 JST（epoch 1797929660）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：8（used 624→632，remaining 4368）
-- 卡住 4 项（closed_issue_open_rows×1、progress_stalled×3）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 508→510，remaining 4490）
+- 卡住 2 项（progress_stalled×1、ready_unclaimed×1）
 
-## 卡住 4 项
+## 卡住 2 项
 
-- [progress_stalled] 板行 7821 （ops#874）#7821（owner bai0）进度停滞：最后进度 1797917117（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/7821.json（owner bai0）
+- [progress_stalled] 板行 7854 （ops#850）#7854（owner bai8）进度停滞：最后进度 1797926572（epoch）、阶段「交接」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/7854.json（owner bai8）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [progress_stalled] 板行 7915 （ops#873）#7915（owner bai0）进度停滞：最后进度 1797922791（epoch）、阶段「停步留痕」、已完成 0/2，指针 /home/hatch/workspace/team-next/progress/7915.json（owner bai0）
-  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [progress_stalled] 板行 7926 （ops#873）#7926（owner bai0）进度停滞：最后进度 1797922817（epoch）、阶段「停步留痕」、已完成 0/1，指针 /home/hatch/workspace/team-next/progress/7926.json（owner bai0）
-  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [closed_issue_open_rows] 板行 7928 （ops#823）ops#823 已 closed 但名下仍有 1 行 open（#7928）「[SW2.5 实施链 4.2/5] 表記正規化：同物异形统一＋格式检查器钉住」（owner pool）
-  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
+- [ready_unclaimed] 板行 7928 （ops#823）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai5）（owner pool）
+  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 

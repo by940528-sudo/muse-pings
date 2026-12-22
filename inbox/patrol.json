@@ -1,70 +1,36 @@
 {
  "schema": 1,
- "generated_at": 1797926607,
- "generated_jst": "2026-12-22 17:03",
+ "generated_at": 1797929660,
+ "generated_jst": "2026-12-22 17:54",
  "wake": true,
  "reasons": [
-  "卡住 4 项（closed_issue_open_rows×1、progress_stalled×3）"
+  "卡住 2 项（progress_stalled×1、ready_unclaimed×1）"
  ],
- "hash": "0a8dfa830bf6675e",
- "count": 4,
+ "hash": "3328047a28fa4689",
+ "count": 2,
  "findings": [
   {
    "category": "progress_stalled",
-   "row_id": 7821,
-   "owner": "bai0",
-   "ref": "ops#874",
-   "waiting_on": "#7821（owner bai0）进度停滞：最后进度 1797917117（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/7821.json",
-   "since": 1797917117,
+   "row_id": 7854,
+   "owner": "bai8",
+   "ref": "ops#850",
+   "waiting_on": "#7854（owner bai8）进度停滞：最后进度 1797926572（epoch）、阶段「交接」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/7854.json",
+   "since": 1797926572,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/7821.json",
-   "progress_at": 1797917117,
-   "progress_stage": "",
-   "progress_done": null,
-   "progress_total": null
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/7854.json",
+   "progress_at": 1797926572,
+   "progress_stage": "交接",
+   "progress_done": 3,
+   "progress_total": 4
   },
   {
-   "category": "progress_stalled",
-   "row_id": 7915,
-   "owner": "bai0",
-   "ref": "ops#873",
-   "waiting_on": "#7915（owner bai0）进度停滞：最后进度 1797922791（epoch）、阶段「停步留痕」、已完成 0/2，指针 /home/hatch/workspace/team-next/progress/7915.json",
-   "since": 1797922791,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/7915.json",
-   "progress_at": 1797922791,
-   "progress_stage": "停步留痕",
-   "progress_done": 0,
-   "progress_total": 2
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 7926,
-   "owner": "bai0",
-   "ref": "ops#873",
-   "waiting_on": "#7926（owner bai0）进度停滞：最后进度 1797922817（epoch）、阶段「停步留痕」、已完成 0/1，指针 /home/hatch/workspace/team-next/progress/7926.json",
-   "since": 1797922817,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/7926.json",
-   "progress_at": 1797922817,
-   "progress_stage": "停步留痕",
-   "progress_done": 0,
-   "progress_total": 1
-  },
-  {
-   "category": "closed_issue_open_rows",
+   "category": "ready_unclaimed",
    "row_id": 7928,
-   "row_ids": [
-    7928
-   ],
    "owner": "pool",
    "ref": "ops#823",
-   "entity_title": "[SW2.5 实施链 4.2/5] 表記正規化：同物异形统一＋格式检查器钉住",
-   "closed_at": 1797926130,
-   "closed_at_unknown": false,
-   "waiting_on": "ops#823 已 closed 但名下仍有 1 行 open（#7928）「[SW2.5 实施链 4.2/5] 表記正規化：同物异形统一＋格式检查器钉住」",
-   "since": 1797926130,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai5）",
+   "since": 1797922878,
+   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   }
  ],
  "expected_waiting": [],
@@ -75,15 +41,15 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.8
+  "elapsed_sec": 27.7
  },
  "error": null,
  "rest": {
-  "delta": 8,
-  "used_before": 624,
-  "used_after": 632,
-  "remaining_after": 4368,
-  "reset": 1797927420
+  "delta": 2,
+  "used_before": 508,
+  "used_after": 510,
+  "remaining_after": 4490,
+  "reset": 1797931022
  },
  "whole_skip": {
   "members": {
