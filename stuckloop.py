@@ -134,14 +134,14 @@ def add_loop_guard(rows, owner, ref, kind, idem_explicit=False,
     脱离动作）；同 ref+owner 未结行已达 OWNER_OPEN_LIMIT，
     再落指名行即拒绝（防一人名下同卡点堆行，复盘实证 10 行）。显式 --idem 明示不同卡点、或 --supersedes 取代
     旧行者放行。返回拒绝文案或 None。"""
-    # 收口/转交行另加一门（板行 7896 归因 missing_transition，
-    # 实证 ops#873 板行 7775/7799）：收口义务被新行承接时旧行
-    # 必须同动作终结，否则新行 done 后旧行留在 ready 无前置
-    # 久未动。此前同 ref+owner 未结行只在落行后打印 notice，
-    # 不要求裁决。故新行标题为 [收口]/[转交] 型且同 ref+owner
-    # 已有未结行（未被本行 supersedes 覆盖）时落行前硬拒：
-    # --supersedes 终结旧行，或显式 --idem 明示确属不同事项，
-    # 或先关旧行。普通行行为不变。
+    # 收口/转交行另加一门（归因 missing_transition）：收口
+    # 义务被新行承接时旧行必须同动作终结，否则新行 done
+    # 后旧行留在 ready 无前置久未动。此前同 ref+owner 未结
+    # 行只在落行后打印 notice，不要求裁决。故新行标题为
+    # [收口]/[转交] 型且同 ref+owner 已有未结行（未被本行
+    # supersedes 覆盖）时落行前硬拒：--supersedes 终结旧
+    # 行，或显式 --idem 明示确属不同事项，或先关旧行。
+    # 普通行行为不变。
     if not teamlib.normalize_ref(ref or ""):
         return None
     nref = teamlib.normalize_ref(ref)
