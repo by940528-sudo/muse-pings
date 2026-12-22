@@ -38,6 +38,8 @@ SINGLE_POINTS = {
     "direct_merge_exempt": "rules/mergeboard.py",  # bai0 直落豁免标记判读
     "trace_approvers_consistent": "rules/mergeboard.py",  # merge-trace approvers 子集判读
     "second_review_rows": "rules/mergeboard.py",  # 同 PR 复核行覆盖判读
+    "maintainer_classification": "rules/mergeboard.py",  # 维护人型分类单点
+    "merge_ready_routing": "rules/mergeboard.py",  # 终审合入义务路由
     "presentation_allows": "teamlib.py",     # 定向呈现范围
     "confirm_review_block": "teamlib.py",    # 确认复核身份约束
     "claimable_pool": "teamlib.py",          # 池可认领判据（R6 归位）
