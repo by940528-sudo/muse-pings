@@ -484,8 +484,7 @@ class AttributionLoopTest(unittest.TestCase):
             "等对方确认", [], {}, None, via="progress")
         self.assertIn("team note", msg)
         self.assertIn("team gate", msg)
-        # 同义等待声明整类拦截（板行 8311：8182 next 原文形态
-        # 「等回答，跟进归巡扫，保持 open 不销」曾绕过本门）
+        # 同义等待声明整类拦截（「等回答，跟进归巡扫，保持 open 不销」）
         for prose in (
                 "余下实质＝等回答，跟进归 ops#865 巡扫，"
                 "保持 open 不销",
