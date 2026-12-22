@@ -47,6 +47,7 @@ SELFCHECK_FILES = (
     "gh/__init__.py", "gh/batch.py", "gh/client.py", "gh/entity.py",
     "gh/repo.py", "gh/source.py", "gh/sync.py", "gh/transport.py",
     "gh/xrepo.py", "inbox.py", "localfacts.py", "mergegate.py",
+    "orgfacts.py",
     "rules/__init__.py", "rules/close.py",
     "rules/predicates.py",
     "rules/registry.py", "rules/reviewhold.py", "rules/scans.py", "rules/lease.py",

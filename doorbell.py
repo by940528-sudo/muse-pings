@@ -72,6 +72,7 @@ if __name__ == "__main__":
     if _snap_rc is not None:
         raise SystemExit(_snap_rc)
 import inbox  # noqa: E402 收件箱判读面（判据层）
+import orgfacts  # noqa: E402 组织仓 ref 状态成员机发布面
 import teamlib  # noqa: E402 档位/额度/戳解析唯一正本
 
 DOORBELL_VER = "doorbell-8"  # doorbell-8＝by940528-sudo/muse-ops#614 板行 4351 命令层瘦身（收件箱判读面下沉 inbox 判据层、claimable_pool 归位 teamlib，门铃只解析与调度；沿革在 git 历史）
@@ -429,6 +430,36 @@ class SingleInstance:
 
 # ---------------------------------------------------------------- 主流程
 
+def _org_facts_leg(member, root, now, dry_run, degraded):
+    """组织仓 ref 状态成员机发布腿（裁定 A 发布面）：持组织凭据的成员机每轮门铃顺带把板面组织
+    ref 状态发布 world org-facts.json 供 Actions patrol
+    消费（文员凭据读不到组织仓、不给 Actions 新增组织
+    令牌）。best-effort：失败记 degraded 出声、不改空轮
+    判读、不拖垮心跳；发布面节流在 orgfacts.publish 内，
+    多成员同窗只一台真读。板面行取刚 fetch 的 world.json
+    board 段；world 缺失/坏档跳过（不拿空板面清发布面）。"""
+    if dry_run:
+        return {"published": False, "reason": "dry-run 跳过"}
+    try:
+        text = inbox.read_branch_file(
+            root, inbox.WORLD_BRANCH, "world.json")
+        doc = json.loads(text) if text else None
+        rows = (doc or {}).get("board")
+        if not isinstance(rows, list):
+            return {"published": False,
+                    "reason": "world.json 板面不可读，跳过"}
+        out = orgfacts.publish(root, member, rows, now=now)
+        if not out.get("published") and out.get("errors"):
+            # 全失败不写面（orgfacts 口径）：出声 degraded，
+            # 不让无/失效凭据成员静默占节流窗。
+            degraded.append(
+                f"组织仓状态发布未写面：{out.get('reason')}")
+        return out
+    except Exception as e:  # 发布失败出声，下轮/他机补发布
+        degraded.append(f"组织仓状态发布失败：{e}")
+        return {"published": False, "reason": f"发布失败：{e}"}
+
+
 def run(member, root=".", state_dir=None, dry_run=False,
         no_heartbeat=False, capability=None, now=None,
         transport=None, report_fn=None,
@@ -500,6 +531,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
     # 2) fetch world＋stamps，失败记 degraded 继续
     degraded += (fetch_fn or fetch_branches)(
         root, [inbox.WORLD_BRANCH, STAMPS_BRANCH])
+    org_facts = _org_facts_leg(member, root, now, dry_run, degraded)
     # 3) 收件箱：新鲜用 world，过期/缺失/坏档响亮报红（不现算）
     _inbox = inbox.world_inbox_full(
         root, member, now, fresh_sec=fresh_sec)
@@ -561,9 +593,8 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         "source": source, "world_stale": world_stale,
         "world_generated_at": generated,
         "freshness": freshness, "snapshot_id": snapshot,
-        "quota_freshness": teamlib.freshness(
-            now, "门铃本轮取数（subscription-status＋写戳响应头）",
-            now),
+        "quota_freshness": teamlib.freshness(now, "门铃本轮取数（subscription-status＋写戳响应头）", now),
+        "org_facts": org_facts,
         "heartbeat": heartbeat, "capability": cap, "template": template_state(state_dir, member, now),
         "quota": report,
         "quota_route": teamlib.quota_route_text(member, report, now),

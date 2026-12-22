@@ -13,6 +13,7 @@ import sys
 from urllib.parse import quote
 
 import localfacts
+import orgfacts
 import schema
 from gh import batch as gh_batch
 from gh import entity as gh_entity
@@ -247,11 +248,23 @@ def live_review_facts(norm, id_rows):
 
 
 def org_api(method, repo, path, body=None):
-    """组织仓 API 现读单点：组织仓不进 world 快照，claim 侧
-    现查（合同 decider/ref 状态）对组织仓走注册凭据 API，
-    与 merge/ready 同路。团队仓不经此，常态零 REST 不变。"""
-    with transport.auth_scope(schema.repo_auth(repo)):
-        return transport.call_api(method, repo, path, body)
+    """组织仓 ref 状态读单点（裁定 B＋A 发布面，出处见 rules.registry）：
+    组织仓不进 world 快照，持注册凭据面（成员机）现读 API，
+    与 merge/ready 同路；现读不可用（凭据通道缺失抛错——
+    Actions patrol 无 surrogate——或网络层 status=0）时回退
+    成员机生产者发布面 orgfacts（world org-facts.json，
+    新鲜度内才供数，缺失/过期/真 404 照报读不到不豁免）。
+    现读已答 HTTP 状态（含 404/403）为权威结果，不回退
+    旧事实掩盖。团队仓不经此，常态零 REST 不变。"""
+    try:
+        with transport.auth_scope(schema.repo_auth(repo)):
+            status, data = transport.call_api(
+                method, repo, path, body)
+    except Exception:
+        return orgfacts.api(method, repo, path, body)
+    if status == 0:
+        return orgfacts.api(method, repo, path, body)
+    return status, data
 
 
 def claim_facts(norm, id_rows, team_detail):
@@ -272,13 +285,31 @@ def issue_get(repo, num, team_get):
 
 
 def ref_api(ref, local_api):
-    """ref 状态读取路由：组织仓返回 API 现读入口，团队仓
-    返回本地事实入口（零 REST）。"""
+    """ref 状态读取路由单点：组织仓返回 org_api（注册凭据
+    现读＋发布面回退，stuck/find/fetch_ref_status/claim
+    同路），团队仓返回本地事实入口（零 REST）。"""
     parsed = schema.parse_ref(ref or "")
     if parsed and schema.is_org_repo(
             schema.repo_full_target(parsed[0])):
         return org_api
     return local_api
+
+
+def ref_api_budget(ref, local_api, remaining, on_timeout):
+    """stuck 逐 ref 读的预算门控路由：团队仓直回 local_api
+    （已带预算门控的 localfacts 包装）；组织仓 org_api 外
+    包一层剩余预算检查，耗尽调 on_timeout 并抛 TimeoutError
+    标 unknown，不让组织现读挂起整轮 stuck。"""
+    routed = ref_api(ref, local_api)
+    if routed is local_api:
+        return routed
+
+    def call(method, repo, path, body=None):
+        if remaining() <= 0:
+            on_timeout()
+            raise TimeoutError("stuck 时延预算耗尽")
+        return routed(method, repo, path, body)
+    return call
 
 
 def org_sync_guard(norm, repo, sync_files, error_cls):

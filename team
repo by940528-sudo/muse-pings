@@ -4511,8 +4511,11 @@ def cmd_find(me, query, as_json=False):
     plan = render.resolve_query(snap, query)
     gh_by_ref = {}
     for ref in plan["refs"]:
-        st, err = _GH.entity_detail(ref)
-        vs = (_GH.verdicts(ref)
+        # 逐 ref 路由单点 mergegate.ref_api：组织仓现读/发布面回退、团队仓零 REST，迟绑定保夹具替换。
+        client = gh.Client(mergegate.ref_api(
+            ref, lambda *a, **k: localfacts.api(*a, **k)))
+        st, err = client.entity_detail(ref)
+        vs = (client.verdicts(ref)
               if st and st.get("is_pr") else None)
         gh_by_ref[ref] = {"status": st, "verdicts": vs, "error": err}
     res = render.find_result(snap, query, now(), gh_by_ref=gh_by_ref, plan=plan)
@@ -4566,22 +4569,8 @@ def cmd_load(me, who, as_json=False):
 
 
 def cmd_stuck(me, as_json=False, strict=False):
-    """查询面 stuck（只读）：板侧谓词＋板/GitHub 打架＋僵尸单，
-    一次列全（待审/返工/复审看 derive 义务呈现）。
-    --strict 有卡住项退出码 1（供巡查脚本消费）。
-
-    时延预算与进度降级（by940528-sudo/muse-ops#379 板行 3832，
-    方案 B）：总预算缺省 55 秒（TEAM_STUCK_BUDGET_SEC 可调，
-    夹具调小验降级）；本地板面段（零 REST）先行输出，跨仓段
-    分段进度出 stderr（--json 的 stdout 保持纯 JSON）；跨仓
-    取数只走 open 列表轻快照（判读只消费 open 面，全量快照的
-    closed 列表与逐 PR extras 是旧超时大头）；单请求超时
-    min(15 秒, 剩余预算)；预算耗尽/在途超时的仓/ref 段与
-    本地 ages 未算完段以 unknown 披露
-    （disclosures.unknown_segments），不当干净、不整命令挂起
-    零输出。本地段同样在预算内：开始前先打 progress，ages
-    段上限为总预算一半（余量留跨仓段），超时降级 ages
-    unknown（首审必改 2，pings#201 评论 7790558909）。"""
+    """查询面 stuck（只读）：板侧谓词＋板/GitHub 打架＋僵尸单一次列全；--strict 有卡住项退出码 1（巡查消费）。
+    时延预算与进度降级（方案 B，出处见 rules.registry）：总预算缺省 55 秒（TEAM_STUCK_BUDGET_SEC 可调）；本地板面段零 REST 先行输出，跨仓段进度出 stderr（--json stdout 纯 JSON）；跨仓只走 open 列表轻快照，单请求超时 min(15 秒, 剩余预算)；预算耗尽/在途超时段与 ages 未算完段以 unknown 披露（disclosures.unknown_segments），不当干净、不挂起零输出；ages 段上限总预算一半。"""
     import time as _time
     import render
     start = _time.monotonic()
@@ -4669,7 +4658,12 @@ def cmd_stuck(me, as_json=False, strict=False):
             continue
         progress(f"ref 状态：{ref}")
         timed_out["hit"] = False
-        gh_facts[ref], gh_errors[ref] = gh.Client(api).entity_detail(ref)
+        # 逐 ref 路由单点 mergegate.ref_api_budget：组织仓现读/发布面回退、团队仓零 REST，预算门控同路。
+        routed = mergegate.ref_api_budget(
+            ref, api, remaining,
+            lambda: timed_out.__setitem__("hit", True))
+        gh_facts[ref], gh_errors[ref] = \
+            gh.Client(routed).entity_detail(ref)
         if gh_facts[ref] is None and (timed_out["hit"]
                                 or remaining() <= 0):
             # 在途超时（含第二请求 pulls 超时，ref_status 返回
