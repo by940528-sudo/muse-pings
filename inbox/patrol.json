@@ -1,71 +1,45 @@
 {
  "schema": 1,
- "generated_at": 1797935578,
- "generated_jst": "2026-12-22 19:32",
+ "generated_at": 1797938274,
+ "generated_jst": "2026-12-22 20:17",
  "wake": true,
  "reasons": [
-  "卡住 7 项（blocker_idle×1、expected_wait_expired×2、progress_stalled×2、ready_unclaimed×1、stale_unblocked×1）",
-  "GitHub 侧 1 处读不到（unknown 不当干净）"
+  "卡住 8 项（board_gh_conflict×1、closed_issue_open_rows×2、expected_wait_expired×2、progress_stalled×1、ready_unclaimed×2）",
+  "GitHub 侧 2 处读不到（unknown 不当干净）"
  ],
- "hash": "02f34a63dbf4ff77",
- "count": 7,
+ "hash": "8eb5796e409e0bc1",
+ "count": 8,
  "findings": [
   {
    "category": "progress_stalled",
-   "row_id": 7675,
+   "row_id": 8120,
    "owner": "bai1",
-   "ref": "ops#865",
-   "waiting_on": "#7675（owner bai1）进度停滞：最后进度 1797932200（epoch）、阶段「巡扫第八轮完成」、已完成 8，指针 /home/hatch/workspace/team-next/progress/7675.json",
-   "since": 1797932200,
+   "ref": "ops#869",
+   "waiting_on": "#8120（owner bai1）进度停滞：最后进度 1797936474（epoch）、阶段「等池复审」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/8120.json",
+   "since": 1797936474,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/7675.json",
-   "progress_at": 1797932200,
-   "progress_stage": "巡扫第八轮完成",
-   "progress_done": 8,
-   "progress_total": null
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/8120.json",
+   "progress_at": 1797936474,
+   "progress_stage": "等池复审",
+   "progress_done": 3,
+   "progress_total": 4
   },
   {
-   "category": "progress_stalled",
-   "row_id": 8058,
-   "owner": "bai6",
-   "ref": "ops#876",
-   "waiting_on": "#8058（owner bai6）进度停滞：最后进度 1797933446（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/8058.json",
-   "since": 1797933446,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/8058.json",
-   "progress_at": 1797933446,
-   "progress_stage": "",
-   "progress_done": null,
-   "progress_total": null
-  },
-  {
-   "category": "stale_unblocked",
-   "row_id": 7949,
-   "owner": "bai0",
-   "ref": "ops#858",
-   "waiting_on": "#7949（owner bai0）无未满足前置，静默起算=1797926375（max(updated=1797926375, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797926375,
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
-   "attribution_row": 0
-  },
-  {
-   "category": "blocker_idle",
-   "row_id": 7950,
-   "owner": "bai0",
-   "waiting_on": "#7950（owner bai8）等 #7949（owner bai0，ready）已 80 分钟，#7949 自 updated 起静默 153 分钟",
-   "since": 1797930762,
-   "action": "催 bai0 推进或收口 #7949（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
-   "affected_row_ids": [
-    7950
-   ]
+   "category": "ready_unclaimed",
+   "row_id": 7939,
+   "owner": "pool",
+   "ref": "ops#854",
+   "waiting_on": "池中无人认领",
+   "since": 1797922049,
+   "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"
   },
   {
    "category": "ready_unclaimed",
    "row_id": 8088,
    "owner": "pool",
    "ref": "ops#884",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai5、bai8、bai15）",
-   "since": 1797935324,
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai5）",
+   "since": 1797936977,
    "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   },
   {
@@ -73,22 +47,62 @@
    "row_id": 7703,
    "owner": "bai7",
    "ref": "ops#872",
-   "waiting_on": "#7703（owner bai7）预期等待到期（until=1797934640）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7946519112",
-   "since": 1797934640,
+   "waiting_on": "#7703（owner bai7）预期等待到期（until=1797938242）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7947389251",
+   "since": 1797938242,
    "action": "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避",
-   "expected_wait_until": 1797934640,
-   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7946519112"
+   "expected_wait_until": 1797938242,
+   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7947389251"
   },
   {
    "category": "expected_wait_expired",
    "row_id": 7732,
    "owner": "bai7",
    "ref": "ops#872",
-   "waiting_on": "#7732（owner bai7）预期等待到期（until=1797934640）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7946519112",
-   "since": 1797934640,
+   "waiting_on": "#7732（owner bai7）预期等待到期（until=1797938242）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7947389251",
+   "since": 1797938242,
    "action": "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避",
-   "expected_wait_until": 1797934640,
-   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7946519112"
+   "expected_wait_until": 1797938242,
+   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/872#issuecomment-7947389251"
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 8145,
+   "owner": "bai0",
+   "ref": "pings#409",
+   "closed_at_unknown": false,
+   "waiting_on": "pings#409 已关闭但行 #8145 未 done",
+   "since": 1797936715,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
+  },
+  {
+   "category": "closed_issue_open_rows",
+   "row_id": 8129,
+   "row_ids": [
+    8129
+   ],
+   "owner": "pool",
+   "ref": "ops#852",
+   "entity_title": "[SW2.5开发][F02] F02 キャンペーン/セッション/参加：ロビー正式化（ops#822 子单）",
+   "closed_at": 1797936104,
+   "closed_at_unknown": false,
+   "waiting_on": "ops#852 已 closed 但名下仍有 1 行 open（#8129）「[SW2.5开发][F02] F02 キャンペーン/セッション/参加：ロビー正式」",
+   "since": 1797936104,
+   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
+  },
+  {
+   "category": "closed_issue_open_rows",
+   "row_id": 8118,
+   "row_ids": [
+    8118
+   ],
+   "owner": "pool",
+   "ref": "ops#876",
+   "entity_title": "[SW2.5开发][F05] F05 キャラクターシート（ops#856 子单）",
+   "closed_at": 1797936940,
+   "closed_at_unknown": false,
+   "waiting_on": "ops#876 已 closed 但名下仍有 1 行 open（#8118）「[SW2.5开发][F05] F05 キャラクターシート（ops#856 子单）」",
+   "since": 1797936940,
+   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
   }
  ],
  "expected_waiting": [],
@@ -101,31 +115,21 @@
   "budget_sec": 55.0,
   "elapsed_sec": 27.8,
   "gh_unknown_detail": {
-   "tssl#71": "issues/71 HTTP 404: TSSL-ISI/sword-world-2-5-1#71 不在 world facts（generated_at=1797935509）"
+   "ops#890": "issues/890 HTTP 404: by940528-sudo/muse-ops#890 不在 world facts（generated_at=1797938188）",
+   "tssl#78": "issues/78 HTTP 404: TSSL-ISI/sword-world-2-5-1#78 不在 world facts（generated_at=1797938188）"
   },
-  "gh_unknown_refs": 1
+  "gh_unknown_refs": 2
  },
  "error": null,
  "rest": {
-  "delta": 7,
-  "used_before": 396,
-  "used_after": 403,
-  "remaining_after": 4597,
-  "reset": 1797938242
+  "delta": 9,
+  "used_before": 10,
+  "used_after": 19,
+  "remaining_after": 4981,
+  "reset": 1797941850
  },
  "whole_skip": {
   "members": {
-   "bai10": {
-    "count_24h": 2,
-    "detected_24h": 3,
-    "verified_24h": 1,
-    "last_epoch": 1797887126,
-    "last_gap_min": 28.4,
-    "last_multiple": 2,
-    "last_interval_min": 15,
-    "last_verified_row_id": 6515,
-    "open_row_id": null
-   },
    "bai11": {
     "count_24h": 2,
     "detected_24h": 6,
