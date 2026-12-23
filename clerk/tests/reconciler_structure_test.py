@@ -30,6 +30,7 @@ BLOCK_FILES = [
     "reconciler/common.py", "reconciler/review.py", "reconciler/close.py",
     "reconciler/hygiene.py", "reconciler/commands.py",
     "reconciler/misc.py", "reconciler/xrepo.py",
+    "reconciler/mergeaudit.py",
     "reconciler/apply.py", "reconciler/entry.py",
 ]
 

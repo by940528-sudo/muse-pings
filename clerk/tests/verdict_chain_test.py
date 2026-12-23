@@ -1086,6 +1086,312 @@ class AuditTest(unittest.TestCase):
         self.assertIn("身份未知", rows[0]["draft"])
 
 
+class CarrierAuditTest(unittest.TestCase):
+    """板行 8993：superseded/union 被并 PR 载体识别。
+    正例取 by940528-sudo/muse-pings#444/#446 实证形态
+    （板行 8987 裁定）：被并 PR 头为 union 载体头父提交、
+    其 merge_commit_sha 等于载体头、载体双审 approve 后
+    正门合入带 merge-trace。反例逐项抽掉一份证据，
+    fail-closed 照旧落 decide。"""
+
+    OWN_HEAD = "6631503e4c24b92bcaad1b5253e0509a02fc18b8"
+    CARRIER_HEAD = "15f9ff3993d79700643956f43c1657c91f6dfc84"
+    CARRIER_MERGE = "998fa34dfa4128404b7d2a00457cfb5dae8bc310"
+    FLAGS_HEAD = "80a21a639a4de954a72b8f6df78bdf5a5a129e7f"
+
+    def pair(self):
+        own = merged_pr(
+            number=444, title="[bai13] mech-gates 瘦身",
+            body="代次：2｜执行人：bai13｜审查者：pool"
+                 "｜验收人：pool",
+            merged_at="2026-12-23T20:48:06Z",
+            head_sha=self.OWN_HEAD,
+            head_commit_message="[bai13] 瘦身",
+            head_commit_parents=["47f89f0e" + "0" * 32],
+            merge_commit_sha=self.CARRIER_HEAD,
+            merge_commit_parents=[self.FLAGS_HEAD,
+                                  self.OWN_HEAD],
+            merge_commit_message="Merge branch work/bai13",
+            changed_files=["team"],
+            comments=[{"body": "[bai10] 内容通过、checks 红"
+                               "\n/verdict changes head="
+                               + self.OWN_HEAD[:8],
+                       "created_at": "2026-12-23T19:51:41Z"}])
+        carrier = merged_pr(
+            number=446, title="[bai4] flags 修复 union",
+            body="代次：1｜执行人：bai4｜审查者：pool"
+                 "｜验收人：pool",
+            merged_at="2026-12-23T20:48:04Z",
+            head_sha=self.CARRIER_HEAD,
+            head_commit_message="[bai4] union 合并",
+            head_commit_parents=[self.FLAGS_HEAD,
+                                 self.OWN_HEAD],
+            merge_commit_sha=self.CARRIER_MERGE,
+            merge_commit_parents=["f70dd178" + "0" * 32,
+                                  self.CARRIER_HEAD],
+            merge_commit_message=(
+                "Merge pings#446 into main\n\nmerge-trace: "
+                f"head={self.CARRIER_HEAD} merger=bai14 "
+                "approvers=bai11,bai14 big=yes"),
+            changed_files=["spec/协作规范.md"],
+            comments=[
+                {"body": "[bai11] 通过\n/verdict approve head="
+                         + self.CARRIER_HEAD[:8],
+                 "created_at": "2026-12-23T20:39:16Z"},
+                {"body": "[bai14] 复核通过\n/verdict approve "
+                         "head=" + self.CARRIER_HEAD[:8],
+                 "created_at": "2026-12-23T20:47:27Z"}])
+        return own, carrier
+
+    def audit_many(self, items):
+        return CA.reconcile_merged_verdict_audit(
+            "muse-pings", {"merged_prs": items}, [], {})
+
+    def own_rows(self, actions):
+        return [a for a in actions if a.get("row")
+                and a["row"]["ref"] == "pings#444"]
+
+    def test_union_superseded_carrier_noop_no_decide(self):
+        own, carrier = self.pair()
+        actions = self.audit_many([own, carrier])
+        self.assertFalse(any(a.get("row") for a in actions))
+        self.assertTrue(any(
+            "知悉" in a.get("text", "")
+            and "pings#444" in a["text"]
+            and "pings#446" in a["text"]
+            and self.CARRIER_HEAD[:8] in a["text"]
+            and self.CARRIER_MERGE[:8] in a["text"]
+            and "bai11" in a["text"]
+            and "bai14" in a["text"]
+            and "不落 decide" in a["text"]
+            for a in actions), actions)
+
+    def test_direct_merge_no_carrier_still_decide(self):
+        own, _carrier = self.pair()
+        rows = self.own_rows(self.audit_many([own]))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["row"]["kind"], "decide")
+
+    def test_carrier_evidence_gaps_fail_closed(self):
+        # 逐项抽证据：载体无 trace／trace 头不符／approvers
+        # 与载体链不符／本头非载体头祖先／merge_commit_sha
+        # 不指向载体／载体合入时刻窗外——照旧落 decide。
+        def no_trace(own, carrier):
+            carrier["merge_commit_message"] = \
+                "Merge pings#446 into main"
+
+        def trace_head_mismatch(own, carrier):
+            carrier["merge_commit_message"] = carrier[
+                "merge_commit_message"].replace(
+                    self.CARRIER_HEAD, "c" * 40)
+
+        def approvers_mismatch(own, carrier):
+            carrier["merge_commit_message"] = carrier[
+                "merge_commit_message"].replace(
+                    "bai11,bai14", "bai11,bai9")
+
+        def head_not_ancestor(own, carrier):
+            carrier["head_commit_parents"] = [
+                self.FLAGS_HEAD, "e" * 40]
+            own["merge_commit_parents"] = [
+                self.FLAGS_HEAD, "e" * 40]
+
+        def merge_sha_not_carrier(own, carrier):
+            own["merge_commit_sha"] = "d" * 40
+
+        def carrier_outside_window(own, carrier):
+            own["merged_at"] = "2026-12-25T20:48:06Z"
+
+        for mutate in (no_trace, trace_head_mismatch,
+                       approvers_mismatch, head_not_ancestor,
+                       merge_sha_not_carrier,
+                       carrier_outside_window):
+            with self.subTest(mutate=mutate.__name__):
+                own, carrier = self.pair()
+                mutate(own, carrier)
+                rows = self.own_rows(
+                    self.audit_many([own, carrier]))
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]["row"]["kind"],
+                                 "decide")
+
+    def test_exempt_carrier_noop_no_decide(self):
+        # 载体走有效豁免痕迹合入：同样降知悉并明示 exempt。
+        own, carrier = self.pair()
+        carrier["comments"] = []
+        carrier["merge_commit_message"] = (
+            "Merge pings#446 into main\n\nmerge-trace: "
+            f"head={self.CARRIER_HEAD} merger=bai0 "
+            "approvers=- big=yes exempt=user-direct "
+            "basis=ops#525")
+        actions = self.audit_many([own, carrier])
+        self.assertFalse(self.own_rows(actions))
+        self.assertTrue(any(
+            "pings#446" in a.get("text", "")
+            and "exempt=user-direct" in a["text"]
+            for a in actions), actions)
+
+    def test_carrier_of_carrier_chain_noop(self):
+        # union 再被 union 并入：中间载体无 trace、其
+        # merge_commit_sha 指向终载体头，递归识别终载体
+        # 合规链后降知悉，文案明示经中间载体。
+        own, mid = self.pair()
+        ult_head = "a1" * 20
+        ult_merge = "b2" * 20
+        mid["merge_commit_sha"] = ult_head
+        mid["merge_commit_parents"] = ["f0" * 20,
+                                       self.CARRIER_HEAD]
+        mid["merge_commit_message"] = "Merge branch union2"
+        ult = merged_pr(
+            number=447, title="[bai5] union2",
+            body="代次：1｜执行人：bai5｜审查者：pool"
+                 "｜验收人：pool",
+            merged_at="2026-12-23T20:48:05Z",
+            head_sha=ult_head,
+            head_commit_message="[bai5] union2",
+            head_commit_parents=["f0" * 20,
+                                 self.CARRIER_HEAD],
+            merge_commit_sha=ult_merge,
+            merge_commit_parents=["f70dd178" + "0" * 32,
+                                  ult_head],
+            merge_commit_message=(
+                "Merge pings#447 into main\n\nmerge-trace: "
+                f"head={ult_head} merger=bai14 "
+                "approvers=bai11,bai14 big=yes"),
+            changed_files=["spec/协作规范.md"],
+            comments=[
+                {"body": "[bai11] 通过\n/verdict approve head="
+                         + ult_head[:8],
+                 "created_at": "2026-12-23T20:40:00Z"},
+                {"body": "[bai14] 复核\n/verdict approve head="
+                         + ult_head[:8],
+                 "created_at": "2026-12-23T20:47:30Z"}])
+        actions = self.audit_many([own, mid, ult])
+        self.assertFalse(any(a.get("row") for a in actions),
+                         actions)
+        self.assertTrue(any(
+            "pings#447" in a.get("text", "")
+            and "经载体 pings#446" in a["text"]
+            for a in actions), actions)
+
+
+class CarrierFactsTest(unittest.TestCase):
+    """载体关系事实两路同形：REST 与 GraphQL 快照的
+    merged_prs 均带 merge_commit_sha 与头/merge commit
+    父链，值一致。"""
+
+    NOW = 1798070400  # 2026-12-24T00:00:00Z 前后
+    OWN = CarrierAuditTest.OWN_HEAD
+    CARRIER = CarrierAuditTest.CARRIER_HEAD
+    FLAGS = CarrierAuditTest.FLAGS_HEAD
+
+    def _rest_snapshot(self):
+        def api(method, repo, path):
+            if "issues?state=open" in path:
+                return 200, []
+            if "issues?state=closed" in path:
+                return 200, [{
+                    "number": 444, "title": "[bai13] x",
+                    "body": "代次：2｜执行人：bai13"
+                            "｜审查者：pool｜验收人：pool",
+                    "created_at": "2026-12-23T19:00:00Z",
+                    "updated_at": "2026-12-23T20:48:06Z",
+                    "pull_request": {
+                        "merged_at": "2026-12-23T20:48:06Z"}}]
+            if path == "pulls/444":
+                return 200, {
+                    "head": {"sha": self.OWN, "ref": "work/x"},
+                    "base": {"ref": "main"},
+                    "merge_commit_sha": self.CARRIER}
+            if path == f"commits/{self.OWN}":
+                return 200, {
+                    "commit": {"message": "[bai13] x",
+                               "committer": {
+                                   "date":
+                                   "2026-12-23T19:30:00Z"}},
+                    "parents": [{"sha": "47f89f0e" + "0" * 32}]}
+            if path == f"commits/{self.CARRIER}":
+                return 200, {
+                    "commit": {"message": "Merge branch x"},
+                    "parents": [{"sha": self.FLAGS},
+                                {"sha": self.OWN}]}
+            if path.startswith("pulls/444/files"):
+                return 200, [{"filename": "team"}]
+            if path.startswith("issues/444/comments"):
+                return 200, []
+            return 404, {}
+        return gh.XRepoSource(api=api).build_snapshot(
+            repos=("muse-pings",), now=self.NOW)
+
+    def _gql_snapshot(self):
+        def conn(nodes):
+            return {"totalCount": len(nodes),
+                    "pageInfo": {"hasNextPage": False,
+                                 "endCursor": None},
+                    "nodes": nodes}
+
+        def graphql(query, variables=None):
+            if "closedPrs:" in query:
+                nodes = [{
+                    "id": "P444", "number": 444,
+                    "title": "[bai13] x",
+                    "body": "代次：2｜执行人：bai13"
+                            "｜审查者：pool｜验收人：pool",
+                    "createdAt": "2026-12-23T19:00:00Z",
+                    "updatedAt": "2026-12-23T20:48:06Z",
+                    "mergedAt": "2026-12-23T20:48:06Z",
+                    "closedAt": "2026-12-23T20:48:06Z",
+                    "baseRefName": "main",
+                    "headRefOid": self.OWN,
+                    "commits": {"nodes": [{"commit": {
+                        "committedDate":
+                        "2026-12-23T19:30:00Z",
+                        "message": "[bai13] x",
+                        "parents": {"nodes": [
+                            {"oid": "47f89f0e" + "0" * 32}]}}}]},
+                    "mergeCommit": {
+                        "oid": self.CARRIER,
+                        "message": "Merge branch x",
+                        "parents": {"nodes": [
+                            {"oid": self.FLAGS},
+                            {"oid": self.OWN}]}},
+                    "files": {"totalCount": 1,
+                              "nodes": [{"path": "team"}]},
+                    "comments": conn([])}]
+                return 200, {"data": {"repository": {
+                    "closedPrs": conn(nodes)}}}
+            for name in ("openIssues", "closedIssues",
+                         "openPrs"):
+                if name + ":" in query:
+                    return 200, {"data": {"repository": {
+                        name: conn([])}}}
+            return 400, {"errors": [{"message": "unknown"}]}
+
+        def api(method, repo, path):
+            return 404, {}
+        return gh.XRepoSource(api=api, graphql=graphql)\
+            .build_snapshot(repos=("muse-pings",),
+                            now=self.NOW)
+
+    def test_rest_and_graphql_carrier_facts_same_shape(self):
+        rest = self._rest_snapshot()["muse-pings"][
+            "merged_prs"][0]
+        gql = self._gql_snapshot()["muse-pings"][
+            "merged_prs"][0]
+        for item in (rest, gql):
+            self.assertEqual(item["merge_commit_sha"],
+                             self.CARRIER)
+            self.assertEqual(item["head_commit_parents"],
+                             ["47f89f0e" + "0" * 32])
+            self.assertEqual(item["merge_commit_parents"],
+                             [self.FLAGS, self.OWN])
+        for key in ("head_sha", "merge_commit_sha",
+                    "merge_commit_message",
+                    "head_commit_parents",
+                    "merge_commit_parents", "changed_files"):
+            self.assertEqual(rest[key], gql[key], key)
+
+
 class TeamMergeTest(unittest.TestCase):
     def run_merge(self, fact, me="bai1", snapshot="fact",
                   live="fact", live_calls=None, board=None,
