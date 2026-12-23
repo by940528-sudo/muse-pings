@@ -254,8 +254,13 @@ def expected_wait(row):
 # 坏值不认；到期未终结由 expected_wait_expired 落 decide
 # 承接，同 _row_blocked 口径不双报）、ref 与本单不同
 # （同 ref 行走既有实质行判定）。普通提及他单号（无处置
-# 语境的裸号、异仓同号显式引用）不认。
-_CROSS_WAIT_DISPOSITION = "关闭|关单|处置|收口|核销|关"
+# 语境的裸号、异仓同号显式引用）不认。裸「关」不进处置
+# 词表窗口匹配：「关注/关于/相关」等普通提及里的「关」
+# 不是关闭处置（by940528-sudo/muse-pings#443 一审返工），
+# 只认「关」紧贴裸号的动词形态（「关#N」「#N关」），且
+# 前置形态排除「相关/有关/无关/开关 #N」、后置形态要求
+# 「关」后不接汉字复合词（「#N 相关/关注/关于」不认）。
+_CROSS_WAIT_DISPOSITION = "关闭|关单|关掉|处置|收口|核销"
 
 
 def cross_ref_wait_rows(rows, ref):
@@ -268,11 +273,16 @@ def cross_ref_wait_rows(rows, ref):
     if not parsed:
         return []
     short, num = parsed
+    bare = r"(?<![A-Za-z0-9_-])#" + str(num) + r"(?!\d)"
     bare_re = re.compile(
         r"(?:" + _CROSS_WAIT_DISPOSITION + r")[^#\d，。；;]{0,6}"
-        r"(?<![A-Za-z0-9_-])#" + str(num) + r"(?!\d)"
-        r"|(?<![A-Za-z0-9_-])#" + str(num) + r"(?!\d)"
-        r"[^，。；;]{0,8}(?:" + _CROSS_WAIT_DISPOSITION + r")")
+        + bare
+        + r"|" + bare
+        + r"[^，。；;]{0,8}(?:" + _CROSS_WAIT_DISPOSITION + r")"
+        # 裸「关」只认紧贴裸号的动词形态，普通提及复合词
+        # （关注/关于/相关/有关/无关/开关）不认，见上注。
+        + r"|(?<![相有无开])关\s*" + bare
+        + r"|" + bare + r"\s*关(?:(?=可否|了)|(?![\u4e00-\u9fff]))")
     out = []
     for r in rows or ():
         if r.get("virtual") or teamlib.dependency_terminal(r):

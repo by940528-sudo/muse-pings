@@ -874,11 +874,29 @@ class StaleEntityTest(unittest.TestCase):
         res = self._res(rows, issues=[self._issue(101, 5)],
                         repo="sword-world-2-5")
         self.assertEqual(self._stale(res), [])
+        # 裸「关」紧贴裸号的动词形态仍认承接
+        for title in ("到期关#927", "#927关可否"):
+            rows = [mkrow(8868, owner="bai15", state="ready",
+                          ref="tssl#119", title=title,
+                          meta=teamlib.fmt_meta({
+                              "expected_wait_until":
+                                  str(NOW + 3 * 86400),
+                              "expected_wait_evidence":
+                                  "https://example.invalid/wait"}))]
+            res = self._res(rows, issues=[self._issue(927, 5)])
+            self.assertEqual(self._stale(res), [], title)
         # 反例：双件缺一、普通提及裸号、异仓同号显式引用、
-        # 裸号与等待行自身 ref 同号，均不认承接、照报
+        # 裸号与等待行自身 ref 同号，均不认承接、照报；
+        # 「关注/关于/相关」等普通提及里的「关」不是关闭
+        # 处置（by940528-sudo/muse-pings#443 一审返工）
         for title, meta, ref in (
                 ("到期收口关ops#927", "", "tssl#120"),
                 ("参考 #927 的做法", wait, "tssl#120"),
+                ("关注 #927 进展", wait, "tssl#120"),
+                ("关于 #927 的等待", wait, "tssl#120"),
+                ("#927 相关事项等待中", wait, "tssl#120"),
+                ("相关 #927 事项", wait, "tssl#120"),
+                ("有关 #927 的记录", wait, "tssl#120"),
                 ("到期处置 sw#927", wait, "tssl#120"),
                 ("处置#927 关闭可否", wait, "tssl#927")):
             rows = [mkrow(7, owner="bai8", state="doing", ref=ref,
