@@ -1,16 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-23 14:23 JST（epoch 1798003425）
+- 生成：2026-12-23 16:43 JST（epoch 1798011832）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 16→18，remaining 4982）
-- 卡住 2 项（ready_unclaimed×1、stale_unblocked×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 128→128，remaining 4872）
+- 卡住 1 项（stale_unblocked×1）
 
-## 卡住 2 项
+## 卡住 1 项
 
-- [stale_unblocked] 板行 8633 （ops#915）#8633（owner bai0）无未满足前置，静默起算=1797997115（max(updated=1797997115, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
+- [stale_unblocked] 板行 8672 （ops#916）#8672（owner bai0）无未满足前置，静默起算=1798004797（max(updated=1798004797, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [ready_unclaimed] 板行 8660 （ops#850）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai2、bai3、bai4、bai5、bai6、bai7、bai8、bai9、bai10、bai11、bai12、bai13、bai14、bai15）（owner pool）
-  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
 
 ## 久未更新归因计数
 

@@ -1,51 +1,40 @@
 {
  "schema": 1,
- "generated_at": 1798003425,
- "generated_jst": "2026-12-23 14:23",
+ "generated_at": 1798011832,
+ "generated_jst": "2026-12-23 16:43",
  "wake": true,
  "reasons": [
-  "卡住 2 项（ready_unclaimed×1、stale_unblocked×1）"
+  "卡住 1 项（stale_unblocked×1）"
  ],
- "hash": "da1db1783ef79ad5",
- "count": 2,
+ "hash": "21cdcb0844c53588",
+ "count": 1,
  "findings": [
   {
    "category": "stale_unblocked",
-   "row_id": 8633,
+   "row_id": 8672,
    "owner": "bai0",
-   "ref": "ops#915",
-   "waiting_on": "#8633（owner bai0）无未满足前置，静默起算=1797997115（max(updated=1797997115, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1797997115,
+   "ref": "ops#916",
+   "waiting_on": "#8672（owner bai0）无未满足前置，静默起算=1798004797（max(updated=1798004797, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798004797,
    "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
    "attribution_row": 0
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 8660,
-   "owner": "pool",
-   "ref": "ops#850",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai2、bai3、bai4、bai5、bai6、bai7、bai8、bai9、bai10、bai11、bai12、bai13、bai14、bai15）",
-   "since": 1798003408,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   }
  ],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [
-   "local:ages"
-  ],
+  "unknown_segments": [],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.8
+  "elapsed_sec": 25.9
  },
  "error": null,
  "rest": {
-  "delta": 2,
-  "used_before": 16,
-  "used_after": 18,
-  "remaining_after": 4982,
-  "reset": 1798006919
+  "delta": 0,
+  "used_before": 128,
+  "used_after": 128,
+  "remaining_after": 4872,
+  "reset": 1798014179
  },
  "whole_skip": {
   "members": {},
