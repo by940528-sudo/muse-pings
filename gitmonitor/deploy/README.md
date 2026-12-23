@@ -145,3 +145,15 @@ by940528-sudo/muse-ops#864. Manual guard runs are debugging
 evidence only; the acceptance wake must come from the timer
 path, consumed via --consume-wake (EXP-0009).
 Record the consumed wake_id in the evidence post.
+
+## Install package (ops#926)
+
+The single source of truth for the whole monitor is in this repo:
+`gitmonitor/` core + `gitmonitor/deploy/` (install.sh, systemd unit
+templates, space_aux_build.py, stale_series.py, sync-clone.sh,
+config skeleton) + `gitmonitor/space/` (space source). See
+`MANIFEST.md` in this directory for package contents, install steps,
+known gaps (space build via artifact tooling, guard wake hook
+installed separately), one-off file disposition, and the host
+cutover sequence. `install.sh --dry-run` renders units without
+writing; `--prefix DIR` is the blank-checkout acceptance mode.
