@@ -153,7 +153,7 @@ GM_LEDGER_VERSION = 2
 
 
 # 组织共用连接 -> tssl-org 标签：该标签只作凭据身份识别，
-# 其调用退出用量计数（用户 2026-12-23 裁定，ops#914，decide
+# 其调用退出用量计数（用户 2026-12-23 裁定，decide
 # 6915 作废），不进 gm 段/gm_cum，也不随进程主人落进
 # member/clerk-pat。键是连接名（凭据标识本身），不按仓名判。
 _ORG_CONN_LABELS = {"custom.github-tssl": "tssl-org"}
@@ -396,7 +396,7 @@ def record_response(method, url, headers, auth_label=None,
                 _PROC["last_remaining"] = rem
                 _PROC["last_remaining_at"] = _now
             if kind == "exclude" or pool == "tssl-org":
-                # tssl-org 退出用量计数（ops#914）：不落 gm 段、
+                # tssl-org 退出用量计数：不落 gm 段、
                 # 不动 gm_cum；组织仓单据展示的只读调用本身不受影响。
                 return
             d = _load_count_file()

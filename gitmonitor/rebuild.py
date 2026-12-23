@@ -109,6 +109,8 @@ def rebuild_readings_from_mirror(store, payload):
             if reset_at not in best or total > best[reset_at][1]:
                 best[reset_at] = (pool, total, observed)
     for reset_at, (pool, total, observed) in sorted(best.items()):
+        if (pool, reset_at) in existing:
+            continue
         store.append_reading(Reading(
             pool=pool, observed_at=observed, reset_at=reset_at,
             limit=total, remaining=0, used=total,
