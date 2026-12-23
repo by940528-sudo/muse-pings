@@ -224,14 +224,14 @@
    "id": 8608,
    "kind": "check",
    "lease_until": 1797997816,
-   "meta": "created_at=1797994081;idem=32a1fd3f886691ae;origin=ops%23914",
+   "meta": "created_at=1797994081;dispatched=1797994249;idem=32a1fd3f886691ae;origin=ops%23914;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8608.json",
    "next": "",
    "owner": "bai4",
    "ref": "ops#914",
    "src": "ops-issue-norow-914",
    "state": "doing",
    "title": "[检] muse-ops#914「[计数模型改版] 组织仓数退出计数、clerk/成员并为单池、world 计数查」无对应板行：请落行或关单，真行落下后本行文员自动销（ops#84 B，by940528-sudo/muse-ops#526 板行 3780）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797994216,
+   "updated": 1797994249,
    "wo": ""
   },
   {
@@ -257,19 +257,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai13/bai13-20261223-1150",
    "id": 8610,
    "kind": "check",
-   "lease_until": 0,
+   "lease_until": 1797997887,
    "meta": "closed_issue=1;closed_ref=ops%23895;created_at=1797994104;detected_at=1797994104;fp=773cab4c47d85410;fp_inputs=%7B%22category%22%3A%20%22closed_issue_open_rows%22%2C%20%22entity_updated_at%22%3A%20%22%22%2C%20%22key%22%3A%20%22ops%23895%22%2C%20%22ref%22%3A%20%22ops%23895%22%2C%20%22row_ids%22%3A%20%5B8378%5D%7D;open_row_ids=8378;origin=ops%23895",
    "next": "逐行判 done/cancel 并回帖关单单据（ops#537）；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
-   "owner": "pool",
+   "owner": "bai13",
    "ref": "ops#895",
    "src": "patrol-closed-issue:ops#895",
-   "state": "ready",
+   "state": "doing",
    "title": "[关单收尾] ops#895 已 closed 但名下仍有 1 行 open（#8378）「[Git监控] 文员池归因超总量：完整窗未归因为负（590/1470/-880）」：请认领逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办重开单或落新单改指，不许留 open 行挂已关单（ops#537）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1797994104,
+   "updated": 1797994287,
    "wo": "ops#537"
   }
  ],
@@ -1797,7 +1797,7 @@
    "wo": ""
   }
  ],
- "content_hash": "55205fab33058e9b6d4810f4f79c8685daf5b874606c0fc536b4f49bd194b65b",
+ "content_hash": "62d9830bf0fac15a327edee3e589e7a41c4be9a0b5eae24e66aa1963422e49eb",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -1892,7 +1892,7 @@
     },
     {
      "ref": "#8610",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -1914,12 +1914,13 @@
    "inbox": {
     "bai0": 2,
     "bai11": 1,
+    "bai13": 1,
     "bai3": 1,
     "bai4": 1,
     "bai8": 2
    },
    "obligations": 9,
-   "pool": 1,
+   "pool": 0,
    "proposals": {},
    "suspended": 1
   },
@@ -1929,7 +1930,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "48edb77880ab5309a0d4caa02c2906d213f08488483636b0c714d4df75907316",
+ "derive_hash": "6a84fe9da1edd6de8b30c8bcf239c103cf201711b9512b5d27a99f5033ab4d5e",
  "derive_state": {
   "2f784372e5a8": {
    "absent": 0,
@@ -1938,7 +1939,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 8347、板行 8600；最老已等 432 分钟",
+    "evidence": "卡住 2 件：板行 8347、板行 8600；最老已等 433 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1955,7 +1956,7 @@
     }
    },
    "shown": true,
-   "streak": 151
+   "streak": 152
   },
   "341a5b810b3b": {
    "absent": 0,
@@ -1981,7 +1982,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2007,14 +2008,14 @@
     }
    },
    "shown": true,
-   "streak": 164
+   "streak": 165
   },
   "8f903d6b8aa8": {
    "absent": 0,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
-    "created_at": 1797994216.0,
+    "created_at": 1797994249.0,
     "cycle": "",
     "evidence": "[检] muse-ops#914「[计数模型改版] 组织仓数退出计数、clerk/成员并为单池、world 计数查」无对应板行：请落行或关单，真行落下后本行文员自动销（ops#84 B，by940528-sudo/muse-ops#526 板行 3780）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -2033,7 +2034,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "de8db56a0ee2": {
    "absent": 0,
@@ -2059,7 +2060,7 @@
     }
    },
    "shown": true,
-   "streak": 208
+   "streak": 209
   },
   "e5b4fa17084e": {
    "absent": 0,
@@ -2085,14 +2086,14 @@
     }
    },
    "shown": true,
-   "streak": 174
+   "streak": 175
   },
   "f3667f30da93": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1797994104.0,
+    "assignee": "bai13",
+    "command": "在办行续做",
+    "created_at": 1797994287.0,
     "cycle": "",
     "evidence": "[关单收尾] ops#895 已 closed 但名下仍有 1 行 open（#8378）「[Git监控] 文员池归因超总量：完整窗未归因为负（590/1470/-880）」：请认领逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办重开单或落新单改指，不许留 open 行挂已关单（ops#537）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -2101,7 +2102,7 @@
     "id": "f3667f30da93",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -2111,7 +2112,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "f5093080394f": {
    "absent": 0,
@@ -2137,7 +2138,7 @@
     }
    },
    "shown": true,
-   "streak": 432
+   "streak": 433
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2146,7 +2147,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 604 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 605 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2163,7 +2164,7 @@
     }
    },
    "shown": true,
-   "streak": 164
+   "streak": 165
   }
  },
  "facts": {
@@ -81209,12 +81210,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797994257,
+  "as_of": 1797994321,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797994257,
- "generated_at_iso": "2026-12-23T02:50:57Z",
+ "generated_at": 1797994321,
+ "generated_at_iso": "2026-12-23T02:52:01Z",
  "heartbeats": {
   "bai0": {
    "at": 1797992523,
@@ -81294,11 +81295,11 @@
    "used_pct": 57
   },
   "bai15": {
-   "at": 1797993396,
+   "at": 1797994289,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4916,
+   "quota_rem": 4798,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
@@ -81395,34 +81396,34 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 2,
-   "commits": 2,
+   "comments": 1,
+   "commits": 1,
    "contents": 8,
    "issues": 8,
-   "pulls": 33
+   "pulls": 31
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 40,
+   "by940528-sudo/muse-pings": 36,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 47,
+   "200": 43,
    "404": 6
   },
   "changed": {
    "issues": 0,
-   "prs": 2
+   "prs": 1
   },
-  "elapsed_ms": 17529,
+  "elapsed_ms": 16293,
   "errors": 0,
-  "total": 53
+  "total": 49
  },
- "snapshot_id": "world@1797994257#55205fab3305",
+ "snapshot_id": "world@1797994321#62d9830bf0fa",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
