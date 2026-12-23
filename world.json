@@ -820,14 +820,14 @@
    "id": 8689,
    "kind": "review",
    "lease_until": 1798014360,
-   "meta": "created_at=1798010665;excluded=bai15;idem=419110416bd433b7;origin=ops%23918",
+   "meta": "created_at=1798010665;dispatched=1798010775;excluded=bai15;idem=419110416bd433b7;origin=ops%23918;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8689.json",
    "next": "",
    "owner": "bai5",
    "ref": "ops#918",
    "src": "",
    "state": "doing",
    "title": "审查 muse-exp#49 作者自动喂清单+国王档组装（ops#918 板行8687）",
-   "updated": 1798010760,
+   "updated": 1798010775,
    "wo": ""
   }
  ],
@@ -2393,7 +2393,7 @@
    "wo": ""
   }
  ],
- "content_hash": "62709f7adcc5b50c5597480a958c125bfab3364ef2e739fa660de33137a8d226",
+ "content_hash": "36d248754ffb1afa36ff82bbd4d4c1f69d8d095e9992ffb396dfce2c927e46c6",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -2520,14 +2520,16 @@
   },
   "metrics": {
    "by_kind": {
+    "review": 1,
     "unblock": 2,
-    "work": 5
+    "work": 4
    },
    "graph_edges": 5,
    "graph_unknown": 0,
    "graph_unsatisfied": 5,
    "inbox": {
     "bai0": 2,
+    "bai5": 1,
     "bai8": 1
    },
    "obligations": 7,
@@ -2541,47 +2543,8 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "3583af2f787fca7dee032f8d8cde7c2c92062e5e61a7f09b91a7d44247ec49d6",
+ "derive_hash": "fe808098740aada6bb039efa2a246813767eafba0951c168045737d5afb2d374",
  "derive_state": {
-  "171ddc0fa721": {
-   "absent": 0,
-   "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-exp#49 认领后先留接审、审当前头",
-    "created_at": 1798010613.0,
-    "cycle": "",
-    "evidence": "open PR 待审",
-    "excluded": [
-     "bai15"
-    ],
-    "expand_at": 1798012413,
-    "head_pushed_at": 1798010590.0,
-    "head_sha": "66e7fe61d46bd9b3d667761fa49fcae40fda3403",
-    "id": "171ddc0fa721",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-exp/pull/49",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai2",
-     "bai4",
-     "bai7",
-     "bai9",
-     "bai10",
-     "bai11"
-    ],
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-exp#49",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
-  },
   "23a47f3c21e5": {
    "absent": 0,
    "obligation": {
@@ -2606,7 +2569,7 @@
     }
    },
    "shown": true,
-   "streak": 82
+   "streak": 83
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -2615,7 +2578,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 7854、板行 8619；最老已等 708 分钟",
+    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 7854、板行 8619；最老已等 716 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2632,7 +2595,7 @@
     }
    },
    "shown": true,
-   "streak": 236
+   "streak": 237
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2658,7 +2621,7 @@
     }
    },
    "shown": true,
-   "streak": 249
+   "streak": 250
   },
   "3ed8d9ae3f64": {
    "absent": 0,
@@ -2684,33 +2647,33 @@
     }
    },
    "shown": true,
-   "streak": 84
+   "streak": 85
   },
-  "977bd7893d5a": {
-   "absent": 1,
+  "ee9d2efafef5": {
+   "absent": 0,
    "obligation": {
-    "assignee": "bai15",
-    "command": "在办行续做",
-    "created_at": 1798010275.0,
+    "assignee": "bai5",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-exp#49 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1798010985.0,
     "cycle": "",
-    "evidence": "小说dev：作者每回合自动喂信息清单＋以国王档组装作者所见上下文（材料在muse-exp分析材料/国王档-20261223-1604.zip，结论回指bai0）",
+    "evidence": "verdict approve by bai5",
     "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "977bd7893d5a",
-    "kind": "work",
-    "origin": "",
+    "head_pushed_at": 1798010590.0,
+    "head_sha": "66e7fe61d46bd9b3d667761fa49fcae40fda3403",
+    "id": "ee9d2efafef5",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-exp/pull/49",
     "pool": false,
-    "subtype": "",
+    "subtype": "merge-ready",
     "suspend_reason": "",
     "suspended": false,
     "target": {
-     "ref": "8687",
-     "type": "board"
+     "ref": "by940528-sudo/muse-exp#49",
+     "type": "pr"
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 1
   },
   "f5093080394f": {
    "absent": 0,
@@ -2736,7 +2699,7 @@
     }
    },
    "shown": true,
-   "streak": 517
+   "streak": 518
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2745,7 +2708,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 879 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 888 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2762,7 +2725,7 @@
     }
    },
    "shown": true,
-   "streak": 249
+   "streak": 250
   }
  },
  "facts": {
@@ -26719,7 +26682,7 @@
    {
     "author": "bai15",
     "base_ref": "main",
-    "body": "[bai15] 关联单据 by940528-sudo/muse-ops#918（板行 8687）。\n\n## 背景\n用户要看：dev 分支作者每回合开始被自动喂什么，并以当前国王档组装作者下一回合实际所见上下文全文。\n\n## 内容\n- `10-游戏项目-互动小说/作者每回合自动喂清单-国王档第5回合组装-20261223.md`：自动喂逐项清单（唤起提示/领取包/note、soul、toolDocs、回合头 13 节，逐项来源代码/顺序/触发/截断/静态动态）、工具主动查边界、国王档实样要点、先例核对节。\n- `10-游戏项目-互动小说/分析材料/国王档-第5回合-作者所见上下文-20261223.md`：组装全文（真实组装路径产出：dev 代码 startTurn+assembleContext；唯一占位为尚未提交的玩家第 5 回合输入，文中已标注）。\n\n## 依据\n代码 muse-trpg dev 头 c33a7fe6；材料 muse-exp main 948e90cb 的国王档 zip（国王-20261223135044，正文 4 段）。组装副本与材料唯一差异为新增收件占位，事件/地点索引重算逐字一致。\n\n## 验收\n按 ops#918 四项交付：清单逐项指代码出处、边界单列、组装全文+不可复现标注、落 muse-exp 并回帖 ops#918 + 回指行给 bai0。本单只调查不改游戏文件。\n\n## 未决点\n国王档前提.md 文风写在文件头外、未进回合头（报告 §3）；是否补经验册条目留 bai0/用户定。\n",
+    "body": "Agent: bai15｜审查者：pool｜代次：板行 8687 gen=2\n\n[bai15] 关联单据 by940528-sudo/muse-ops#918（板行 8687）。\n\n## 背景\n用户要看：dev 分支作者每回合开始被自动喂什么，并以当前国王档组装作者下一回合实际所见上下文全文。\n\n## 内容\n- `10-游戏项目-互动小说/作者每回合自动喂清单-国王档第5回合组装-20261223.md`：自动喂逐项清单（唤起提示/领取包/note、soul、toolDocs、回合头 13 节，逐项来源代码/顺序/触发/截断/静态动态）、工具主动查边界、国王档实样要点、先例核对节。\n- `10-游戏项目-互动小说/分析材料/国王档-第5回合-作者所见上下文-20261223.md`：组装全文（真实组装路径产出：dev 代码 startTurn+assembleContext；唯一占位为尚未提交的玩家第 5 回合输入，文中已标注）。\n\n## 依据\n代码 muse-trpg dev 头 c33a7fe6；材料 muse-exp main 948e90cb 的国王档 zip（国王-20261223135044，正文 4 段）。组装副本与材料唯一差异为新增收件占位，事件/地点索引重算逐字一致。\n\n## 验收\n按 ops#918 四项交付：清单逐项指代码出处、边界单列、组装全文+不可复现标注、落 muse-exp 并回帖 ops#918 + 回指行给 bai0。本单只调查不改游戏文件。\n\n## 未决点\n国王档前提.md 文风写在文件头外、未进回合头（报告 §3）；是否补经验册条目留 bai0/用户定。\n",
     "changed_files": [
      "10-游戏项目-互动小说/作者每回合自动喂清单-国王档第5回合组装-20261223.md",
      "10-游戏项目-互动小说/分析材料/国王档-第5回合-作者所见上下文-20261223.md"
@@ -26742,9 +26705,16 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai15] 小说dev：作者每回合自动喂清单＋国王档第5回合组装实样（ops#918）",
-    "updated_at": "2026-12-23T07:23:33Z",
+    "updated_at": "2026-12-23T07:30:34Z",
     "url": "https://github.com/by940528-sudo/muse-exp/pull/49",
-    "verdicts": []
+    "verdicts": [
+     {
+      "at": "2026-12-23T07:29:45Z",
+      "by": "bai5",
+      "head_sha": "66e7fe61d46bd9b3d667761fa49fcae40fda3403",
+      "value": "approve"
+     }
+    ]
    },
    {
     "author": "bai7",
@@ -82256,12 +82226,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798010780,
+  "as_of": 1798011309,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798010780,
- "generated_at_iso": "2026-12-23T07:26:20Z",
+ "generated_at": 1798011309,
+ "generated_at_iso": "2026-12-23T07:35:09Z",
  "heartbeats": {
   "bai0": {
    "at": 1798008744,
@@ -82286,33 +82256,33 @@
    "used_pct": 65
   },
   "bai10": {
-   "at": 1798009950,
+   "at": 1798010854,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4645,
+   "quota_rem": 4500,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v121",
    "used_pct": 60
   },
   "bai11": {
-   "at": 1798010360,
+   "at": 1798011260,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4632,
+   "quota_rem": 4475,
    "reason": "",
    "reset_at": 1798474980,
    "team_ver": "v121",
    "used_pct": 43
   },
   "bai12": {
-   "at": 1798010122,
+   "at": 1798011026,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4711,
+   "quota_rem": 4951,
    "reason": "",
    "reset_at": 1798565400,
    "team_ver": "v121",
@@ -82330,33 +82300,33 @@
    "used_pct": 67
   },
   "bai14": {
-   "at": 1798009988,
+   "at": 1798010887,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4719,
+   "quota_rem": 4498,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v121",
    "used_pct": 58
   },
   "bai15": {
-   "at": 1798009621,
+   "at": 1798010796,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4747,
+   "quota_rem": 4507,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
    "used_pct": 71
   },
   "bai2": {
-   "at": 1798010128,
+   "at": 1798011027,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4634,
+   "quota_rem": 4949,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v121",
@@ -82374,11 +82344,11 @@
    "used_pct": 66
   },
   "bai4": {
-   "at": 1798010378,
+   "at": 1798011276,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4631,
+   "quota_rem": 4474,
    "reason": "",
    "reset_at": 1798370340,
    "team_ver": "v121",
@@ -82407,11 +82377,11 @@
    "used_pct": 1
   },
   "bai7": {
-   "at": 1798010093,
+   "at": 1798010991,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4713,
+   "quota_rem": 4955,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v121",
@@ -82429,11 +82399,11 @@
    "used_pct": 70
   },
   "bai9": {
-   "at": 1798010030,
+   "at": 1798010933,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4717,
+   "quota_rem": 4959,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v121",
@@ -82464,19 +82434,19 @@
    "404": 6
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 18095,
+  "elapsed_ms": 20469,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798010780#62709f7adcc5",
+ "snapshot_id": "world@1798011309#36d248754ffb",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
-  "by940528-sudo/muse-exp": "2026-12-23T07:23:33Z",
+  "by940528-sudo/muse-exp": "2026-12-23T07:30:34Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-23T07:24:07Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
