@@ -1,17 +1,15 @@
 <!doctype html>
-<!-- Git monitor panel (by940528-sudo/muse-ops#810, step 4/5).
+<!-- Git monitor panel (by940528-sudo/muse-ops#810, step 4/5;
+     single-pool model by by940528-sudo/muse-ops#914).
      Reads only the published payload (default ./payload.json, or
-     ?data=<url>). Error-grade violations never publish; warning-
-     grade ones (ops#872) ride in payload.warnings and render as
-     the error-state marker below. Every
-     number below is derived from that one payload exactly as
-     gitmonitor/panel.py derives it (merged view,
-     by940528-sudo/muse-ops#910): members/clerk windows at the same
-     reset moment merge (same counter, max not sum), split into
-     reset lanes, "8" = reset within the last 8 hours, "1" = each
-     lane's current window; one pie over all selected windows plus
-     the always-present unattributed slice (clamped at zero per
-     window); counts sum the same windows; list/counts are the
+     ?data=<url>), schema 2 with one "account" pool and no pool
+     switch. Violations ride in payload.warnings and render as
+     the error-state marker below. Every number is derived from
+     that one payload exactly as gitmonitor/panel.py derives it:
+     windows split into reset lanes, "8" = reset within the last
+     8 hours, "1" = each lane's current window; one pie over all
+     selected windows plus the always-present unattributed
+     slice; counts sum the same windows; list/counts are the
      payload snapshot verbatim. -->
 <html lang="zh-CN">
 <head>
@@ -131,7 +129,7 @@ function view() {
   const cycles = Number(selected("cycles"));
   const dimension = selected("dimension");
   const now = payload.generated_at || 0;
-  const pools = ["members", "clerk"]
+  const pools = ["account"]
     .map(p => payload.pools[p]).filter(p => p != null);
   const all = assignLanes(mergeWindows(
     pools.flatMap(p => p.windows), now));
@@ -143,7 +141,7 @@ function view() {
       pie[k] = (pie[k] || 0) + v;
   const attributed = Object.values(pie).reduce((s, n) => s + n, 0);
   const unattributed = windows.reduce(
-    (s, w) => s + Math.max(0, w.unattributed), 0);
+    (s, w) => s + w.unattributed, 0);
   pie.unattributed = unattributed;  // always present, even when 0
   const total = windows.reduce((s, w) => s + w.total, 0);
   const lanes = [...new Set(windows.map(w => w.lane))].map(lane => {

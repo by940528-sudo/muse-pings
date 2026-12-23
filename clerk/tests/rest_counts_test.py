@@ -878,10 +878,10 @@ class SingleBucketDocTest(unittest.TestCase):
 
 
 class OrgConnLabelTest(unittest.TestCase):
-    """组织共用连接（surrogate:custom.github-tssl）是它自己桶的
-    独立标签 tssl-org：组织令牌有独立限额桶与重置时刻，哪个进程
-    用它都记它自己的池——不许随进程主人落进 member/clerk-pat。
-    判据是连接名（凭据标识），不按仓名特判。"""
+    """组织共用连接（surrogate:custom.github-tssl）标签 tssl-org
+    只作凭据身份识别；其调用退出用量计数（ops#914），不进 gm
+    段/gm_cum，也不随进程主人落进 member/clerk-pat。判据是
+    连接名（凭据标识），不按仓名特判。"""
 
     ORG = "surrogate:custom.github-tssl"
     ORG_URL = f"{API}/repos/TSSL-ISI/sword-world-2-5/pulls/3"
@@ -931,7 +931,7 @@ class OrgConnLabelTest(unittest.TestCase):
         finally:
             transport.set_thread_auth(old)
 
-    def test_org_calls_counted_in_own_pool_under_clerk_process(self):
+    def test_org_calls_not_counted_under_clerk_process(self):
         with mock.patch.dict(os.environ,
                              {"TEAM_AUTH": "env:CLERK_GH_TOKEN"}):
             transport.record_response(
@@ -941,12 +941,12 @@ class OrgConnLabelTest(unittest.TestCase):
                 "GET", f"{API}/repos/by940528-sudo/muse-ops/issues/1",
                 self._h(701), status=200)
         snap = transport.gm_snapshot()
-        self.assertIn(f"{self.reset}|tssl-org|issues_pulls_read",
-                      snap["segments"])
+        self.assertNotIn(f"{self.reset}|tssl-org|issues_pulls_read",
+                         snap["segments"])
         self.assertIn(f"{self.reset}|clerk-pat|issues_pulls_read",
                       snap["segments"])
 
-    def test_org_calls_in_member_stamp_delta_not_member(self):
+    def test_org_calls_absent_from_member_stamp_delta(self):
         with mock.patch.dict(os.environ,
                              {"TEAM_AUTH": "surrogate:custom.github"}):
             transport.record_response(
@@ -957,9 +957,8 @@ class OrgConnLabelTest(unittest.TestCase):
                 self._h(51), status=200)
         segs, cum, _snap = transport.peek_gm_delta()
         self.assertEqual(segs, [{"reset": self.reset, "counts": {
-            "member|issues_pulls_read": 1,
-            "tssl-org|issues_pulls_read": 1}}])
-        self.assertEqual(cum, 2)
+            "member|issues_pulls_read": 1}}])
+        self.assertEqual(cum, 1)
 
 
 class StoreIssueApiAuthTest(unittest.TestCase):

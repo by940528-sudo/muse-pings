@@ -33,6 +33,7 @@ from dataclasses import asdict, dataclass, field
 
 from .model import (
     CATEGORIES,
+    EXCLUDED_CREDENTIAL_LABELS,
     POOLS,
     WINDOW_SECONDS,
     AttributionStamp,
@@ -47,23 +48,24 @@ _WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 # request time (gh.transport._auth_label); a new bucket must be
 # registered here before its calls enter any pool. Anything else
 # (e.g. actions-token) is unregistered and quarantined, not guessed.
-# Decide row 6915: tssl-org is the same bucket as members (same
-# account, readings identical), so its calls bind to members -- the
-# pool of the bucket actually consumed -- with actor/category
-# unchanged. Independent org metering is reserved/disabled.
+# User ruling 2026-12-23 (ops#914): member and clerk-pat channels
+# draw on the same account counters, so both bind to the single
+# "account" pool. tssl-org is absent on purpose: the org channel
+# is excluded from usage counting (EXCLUDED_CREDENTIAL_LABELS),
+# not pooled and not quarantined as unregistered. Decide row 6915
+# (tssl-org pooled into members) is void.
 DEFAULT_POOL_BY_LABEL = {
-    "member": "members",
-    "clerk-pat": "clerk",
-    "tssl-org": "members",
+    "member": "account",
+    "clerk-pat": "account",
 }
 
-# One fixed credential per enabled pool for the authoritative
+# One fixed credential for the single pool's authoritative
 # /rate_limit read (DESIGN.md sections 2 and 5), named by auth spec
-# only. No org entry: the collector never direct-reads an org
-# credential and never produces an org reading (decide row 6915).
+# only. Clerk-channel readings arriving by transport are extra
+# samples of the same counters and join the same pool; the org
+# credential is never direct-read for counting.
 FIXED_CREDENTIALS = {
-    "members": "surrogate:custom.github",
-    "clerk": "env:CLERK_GH_TOKEN",
+    "account": "surrogate:custom.github",
 }
 
 
@@ -278,6 +280,10 @@ def record_call(store, *, ts, credential_label, actor, method, path,
         kind, value = "count", "unclassified"
     if kind == "exclude":
         return {"outcome": "excluded", "reason": value}
+    if credential_label in EXCLUDED_CREDENTIAL_LABELS:
+        # Org channel: excluded from usage counting by ruling
+        # (ops#914) -- no stamp, no inbox event, no error.
+        return {"outcome": "excluded", "reason": "excluded_label"}
     event = {
         "event_id": event_id or uuid.uuid4().hex,
         "ts": int(ts),
@@ -301,6 +307,7 @@ class CollectResult:
     run_id: str
     readings: list = field(default_factory=list)
     stamps: int = 0
+    excluded: int = 0
     quarantined: int = 0
     skipped_pre_cutover: int = 0
     duplicates: int = 0
@@ -462,6 +469,9 @@ class Collector:
             self._quarantine(event, event["quarantine_reason"], result)
             return
         label = event.get("credential_label")
+        if label in EXCLUDED_CREDENTIAL_LABELS:
+            result.excluded += 1
+            return
         pool = self.pool_by_label.get(label)
         if pool is None:
             # Unregistered bucket: no pool, no guessing (section 1).

@@ -352,7 +352,12 @@ def run_round(cfg, now=None):
             store, state, clerk_doc, cutover_epoch=cutover)
         errors += r["errors"]
     save_state(cfg["data_dir"], state)
-    pools = ("members", "clerk") if source == "direct" else ("members",)
+    # Single pool (ops#914): the member channel direct-reads the
+    # account counters every round. clerk_reading_source stays
+    # accepted for config compatibility: "transport" additionally
+    # merges the clerk channel's readings as samples of the same
+    # counters; "direct" no longer opens a second pool.
+    pools = ("account",)
     collector = Collector(store, cutover_epoch=cutover)
     result = collector.collect(
         default_fetcher, now=now, pools=pools,
@@ -362,7 +367,7 @@ def run_round(cfg, now=None):
     if source == "transport":
         for clerk_reading in clerk_readings:
             store.append_reading(Reading(
-                pool="clerk", observed_at=int(clerk_reading["at"]),
+                pool="account", observed_at=int(clerk_reading["at"]),
                 reset_at=int(clerk_reading["reset"]),
                 limit=int(clerk_reading["limit"]),
                 remaining=int(clerk_reading["remaining"]),

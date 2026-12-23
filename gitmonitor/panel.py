@@ -8,21 +8,17 @@ curve, pie, counts, list -- is derived here from that one payload in
 one pass, and the page's script mirrors this same derivation, so no
 two places on the page can disagree (requirement 7).
 
-Merged view (ops#910, user spec v2): the members/clerk switch is
-gone. Windows from both pools with the same reset moment are the
-same counter (sample union never goes backwards), so they merge
-into one window -- samples unioned, total the maximum, never added.
+Single-pool view (ops#914, superseding the ops#910 display
+merge): the payload carries one "account" pool whose windows
+were merged at aggregation -- same counter, samples unioned,
+total the maximum, never added, org-channel stamps excluded.
 Merged windows split into lanes by reset offset (normally two
-lanes, one chart each, titled by the lane's latest reset minute).
-Cycles "8" means windows resetting within the last 8 hours, "1"
-means each lane's current unreset window. One pie covers every
-window in both charts; a merged window whose attribution exceeds
-its total (known double-count residue, ops#910) contributes a
-zero unattributed slice instead of a negative one, and the
-alignment check still flags it unless the payload warnings carry
-the gate marker. Metering stays per-pool in the payload; only the
-presentation merges. Org is reserved/disabled (decide row 6915):
-not in the payload, never in the view.
+lanes, one chart each, titled by the lane's latest reset
+minute). Cycles "8" means windows resetting within the last 8
+hours, "1" means each lane's current unreset window. One pie
+covers every window in both charts; every published window
+satisfies by_actor + unattributed = total with unattributed
+>= 0, and the alignment check enforces exactly that.
 """
 from __future__ import annotations
 
@@ -31,7 +27,7 @@ import sys
 
 from .snapshot import block_depths, block_graph, check_block_graph
 
-PAGE_POOLS = ("members", "clerk")  # org reserved: no payload, no view
+PAGE_POOLS = ("account",)  # single pool (ops#914); org never counted
 CYCLES = (8, 1)
 DIMENSIONS = ("actor", "category")
 _DIM_FIELD = {"actor": "by_actor", "category": "by_category"}
@@ -163,7 +159,7 @@ def view(payload, cycles, dimension):
         for key, value in w[field].items():
             pie[key] = pie.get(key, 0) + value
     attributed = sum(pie.values())
-    unattributed = sum(max(0, w["unattributed"]) for w in windows)
+    unattributed = sum(w["unattributed"] for w in windows)
     pie[UNATTRIBUTED] = unattributed  # always present, even when 0
     total = sum(w["total"] for w in windows)
     lanes = []
@@ -259,11 +255,27 @@ def check_alignment(payload):
     attribute the same sum.
     """
     problems = []
-    if payload.get("schema") != 1:
-        problems.append(f"schema {payload.get('schema')!r} != 1")
+    if payload.get("schema") != 2:
+        problems.append(f"schema {payload.get('schema')!r} != 2")
     for pool in PAGE_POOLS:
         if pool not in payload.get("pools", {}):
             problems.append(f"payload missing page pool {pool}")
+    extra = set(payload.get("pools", {})) - set(PAGE_POOLS)
+    if extra:
+        problems.append(
+            f"payload carries non-single pools {sorted(extra)}")
+    for pool in PAGE_POOLS:
+        for w in payload.get("pools", {}).get(pool, {}).get(
+                "windows", []):
+            if sum(w["by_actor"].values()) + w["unattributed"] \
+                    != w["total"]:
+                problems.append(
+                    f"window {w['reset_at']} by_actor sum + "
+                    f"unattributed != total {w['total']}")
+            if w["unattributed"] < 0:
+                problems.append(
+                    f"window {w['reset_at']} unattributed "
+                    f"{w['unattributed']} < 0 published")
     if problems:
         return problems
     now = payload.get("generated_at") or 0
