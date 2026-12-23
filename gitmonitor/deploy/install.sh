@@ -10,10 +10,80 @@
 #   install.sh --prefix DIR blank-checkout acceptance: everything
 #                           (home/clone/data/space/config/units)
 #                           lands under DIR; no systemctl calls
+#
+# The home directory is derived from this script's clone location,
+# never from the caller's HOME: a guard reinstall under sudo has
+# HOME=/root, and taking it at face value renders a whole empty
+# deployment under /root while the real one freezes. Set
+# GITMONITOR_HOME to override the derivation explicitly.
 set -euo pipefail
 
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLONE="$(cd "$DEPLOY_DIR/../.." && pwd)"
+
+# Print the deployment home for $CLONE, or fail. The clone lives
+# at <home>/workspace/<name> by layout, so when its parent dir is
+# named workspace the grandparent is the home -- even when that
+# home itself sits under some other workspace (a nested fixture).
+# Deeper checkouts (workspace/worktrees/<id>) fall back to the
+# prefix before the first /workspace/ segment. Either way the
+# caller's HOME never decides.
+resolve_home_dir() {
+  if [[ -n "${GITMONITOR_HOME:-}" ]]; then
+    printf '%s' "$GITMONITOR_HOME"; return 0
+  fi
+  local candidate="" parent="${CLONE%/*}"
+  if [[ "${parent##*/}" == workspace ]]; then
+    candidate="${parent%/*}"
+  fi
+  if [[ -z "$candidate" ]]; then
+    case "$CLONE" in
+      */workspace/*) candidate="${CLONE%%/workspace/*}" ;;
+    esac
+  fi
+  if [[ -n "$candidate" ]]; then
+    printf '%s' "$candidate"; return 0
+  fi
+  if [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != root ]]; then
+    candidate="$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || true)"
+    if [[ -n "$candidate" ]]; then
+      printf '%s' "$candidate"; return 0
+    fi
+  fi
+  # Last resort: the caller's HOME, unless it is root's while the
+  # clone lives elsewhere -- that combination is the sudo-reinstall
+  # trap, and rendering under /root is worse than refusing loudly.
+  if [[ -n "${HOME:-}" && ( "$HOME" != /root || "$CLONE" == /root/* ) ]]; then
+    printf '%s' "$HOME"; return 0
+  fi
+  return 1
+}
+
+# Expand a leading ~/ against the derived home, not the caller's.
+expand_home() {
+  case "$1" in
+    "~") printf '%s' "$HOME_DIR" ;;
+    "~/"*) printf '%s/%s' "$HOME_DIR" "${1#\~/}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+# Read one path key from the config, expanding ~/ against the
+# derived home. Prints nothing when the key is absent.
+config_path() {
+  python3 -c '
+import json, sys
+home, cfg_path, key = sys.argv[1:4]
+try:
+    value = json.load(open(cfg_path)).get(key)
+except Exception:
+    value = None
+if value:
+    if value == "~" or value.startswith("~/"):
+        value = home + value[1:]
+    print(value)
+' "$HOME_DIR" "$CONFIG" "$1"
+}
 MODE=install
 PREFIX=""
 while [[ $# -gt 0 ]]; do
@@ -60,23 +130,41 @@ json.dump(cfg, open(sys.argv[2], "w"), ensure_ascii=False, indent=2)
 PY
   fi
 else
-  HOME_DIR="$HOME"
-  CONFIG="${GITMONITOR_CONFIG:-$HOME/.config/gitmonitor/config.json}"
+  if ! HOME_DIR="$(resolve_home_dir)" || [[ -z "$HOME_DIR" ]]; then
+    echo "install.sh: cannot derive the deployment home from clone $CLONE (caller HOME=${HOME:-<unset>}); refusing to render under the caller's HOME -- set GITMONITOR_HOME" >&2
+    exit 2
+  fi
+  # Pin HOME for every child (config check/write, data_dir
+  # expansion): no subprocess may re-derive paths from a sudo
+  # caller's /root.
+  export HOME="$HOME_DIR"
+  CONFIG="$(expand_home "${GITMONITOR_CONFIG:-$HOME_DIR/.config/gitmonitor/config.json}")"
   if [[ ! -f "$CONFIG" && "$MODE" == dry-run ]]; then
     # dry-run writes nothing: no config skeleton (its cutover_epoch
     # must be stamped by the real install, not a preview); render
     # with the EXAMPLE default data_dir instead
-    DATA_DIR="$HOME/workspace/gitmonitor-host/data"
+    DATA_DIR="$HOME_DIR/workspace/gitmonitor-host/data"
   elif [[ ! -f "$CONFIG" ]]; then
     mkdir -p "$(dirname "$CONFIG")"
     (cd "$CLONE" && python3 -m gitmonitor.deploy.install --write "$CONFIG" \
-       --cutover-epoch "$(date +%s)")
-    DATA_DIR="$(python3 -c 'import json,os,sys; print(os.path.expanduser(json.load(open(sys.argv[1])).get("data_dir") or "~/workspace/gitmonitor-host/data"))' "$CONFIG")"
+       --home "$HOME_DIR" --cutover-epoch "$(date +%s)")
+    DATA_DIR="$(config_path data_dir)"
+    [[ -n "$DATA_DIR" ]] || DATA_DIR="$HOME_DIR/workspace/gitmonitor-host/data"
   else
-    (cd "$CLONE" && python3 -m gitmonitor.deploy.install --check "$CONFIG")
-    DATA_DIR="$(python3 -c 'import json,os,sys; print(os.path.expanduser(json.load(open(sys.argv[1])).get("data_dir") or "~/workspace/gitmonitor-host/data"))' "$CONFIG")"
+    (cd "$CLONE" && python3 -m gitmonitor.deploy.install --check "$CONFIG" \
+       --home "$HOME_DIR")
+    DATA_DIR="$(config_path data_dir)"
+    [[ -n "$DATA_DIR" ]] || DATA_DIR="$HOME_DIR/workspace/gitmonitor-host/data"
   fi
-  SPACE_DIR="${GITMONITOR_SPACE_DIR:-$HOME/workspace/ts-spaces/git-jian-kong}"
+  # Space dir: explicit override, else the config's own space_dir
+  # (the same value the space-sync script reads), else the default.
+  SPACE_DIR=""
+  if [[ -n "${GITMONITOR_SPACE_DIR:-}" ]]; then
+    SPACE_DIR="$(expand_home "$GITMONITOR_SPACE_DIR")"
+  elif [[ -f "$CONFIG" ]]; then
+    SPACE_DIR="$(config_path space_dir)"
+  fi
+  [[ -n "$SPACE_DIR" ]] || SPACE_DIR="$HOME_DIR/workspace/ts-spaces/git-jian-kong"
   UNIT_DIR="/etc/systemd/system"
 fi
 PAYLOAD="$DATA_DIR/payload.json"
