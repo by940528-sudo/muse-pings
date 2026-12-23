@@ -19,9 +19,14 @@ import os
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__)))))  # 仓根
+import flags  # noqa: E402 开关统一登记入口
+
 def _data_dir():
-    if os.environ.get("GITMONITOR_DATA_DIR"): return os.environ["GITMONITOR_DATA_DIR"]
-    cfg_path = os.environ.get("GITMONITOR_CONFIG") or os.path.expanduser("~/.config/gitmonitor/config.json")
+    data_dir = flags.get("GITMONITOR_DATA_DIR")
+    if data_dir: return data_dir
+    cfg_path = flags.get("GITMONITOR_CONFIG") or os.path.expanduser("~/.config/gitmonitor/config.json")
     try:
         with open(cfg_path) as f: return os.path.expanduser(json.load(f).get("data_dir") or "~/workspace/gitmonitor-host/data")
     except Exception:

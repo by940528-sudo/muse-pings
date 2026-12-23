@@ -235,13 +235,9 @@ LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈�
 ARCHIVED_IDS = set()  # archive 分支归档行 id（read_state 填）：不复用，blocked_by 指向视为已解
 STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自适应判读（teamlib.stamp_ttl_sec）取数处
 
-
 def _lease_until(me, t):
-    """doing 租约到期：基础租约随唤醒档位放宽（teamlib.lease_sec，
-    额度取本人上一戳三数，缺失按快档）。"""
-    return t + teamlib.lease_sec(me, STAMP_META.get(me), t,
-                                 base_sec=LEASE)
-
+    """doing 租约到期：基础租约随唤醒档位放宽（teamlib.lease_sec，额度取本人上一戳三数，缺失按快档）。"""
+    return t + teamlib.lease_sec(me, STAMP_META.get(me), t, base_sec=LEASE)
 
 BOARD_WRITE_BRANCH = ["board"]  # 唯一写分支；read_state 填，读不到即抛错
 
@@ -447,10 +443,9 @@ def batch_reserve_for_row(me, r, t):
 
 
 def batch_recheck_row(me, r, batch, strict, reserved_tid=None):
-    """事务快照行面批次复核（两入口共用）：行面标记须与
-    claim 前预留一致；新认领（非本人 doing 续办）必须已经过
-    台账互斥预留，快照陈旧/标记被改/预留目标行与实际认领行
-    不一致一律拒认领稍后重试，不许绕过互斥直领。"""
+    """事务快照行面批次复核（两入口共用）：行面标记须与 claim 前预留
+    一致；新认领必须已经过台账互斥预留，快照陈旧/标记被改/预留目标行与
+    实际认领行不一致一律拒认领稍后重试，不许绕过互斥直领。"""
     r_batch = teamlib.row_batch(r)
     if r_batch != batch or (r_batch and not strict
             and not (r["owner"] == me and r["state"] == "doing")) \
@@ -975,10 +970,9 @@ BEGIN_INFO = {}
 
 
 def holder_conflict(r, me):
-    """行被我另一会话持有 -> 返回 holder 串；无冲突返回 None。
-    holder 为空（老行）或正是我本会话 -> 无冲突。显式不同
-    TEAM_SESSION 或跨机同代号时靠它拦下另一会话的误认领，
-    --takeover 是确认旧会话已死后的接管口。"""
+    """行被我另一会话持有 -> 返回 holder 串；无冲突返回 None。holder
+    为空（老行）或正是我本会话 -> 无冲突。显式不同 TEAM_SESSION 或跨机
+    同代号时靠它拦下另一会话的误认领，--takeover 是接管口。"""
     h = (r.get("holder") or "").strip()
     if not h or h == my_holder(me):
         return None
@@ -1530,15 +1524,11 @@ def cmd_next(me):
     print("  戳三数来源：门铃脚本心跳本轮机械取数（team next 不写戳）")
     print("  " + teamlib.quota_numbers_line(
         me, BEGIN_INFO.get("report") or {}, t))
-    # 间隔按用量档位切换（用户 2026-12-24 亲令）：其余
-    # 15↔45 分钟 u>√t 切慢档、bai0 45 分钟↔2 小时 u>t 切慢档；
-    # 本轮额度三数机算本档，与本机 schedule 不一致当轮改并读回。
-    _interval = teamlib.wake_interval_min(
-        me, BEGIN_INFO.get("report") or {}, t)
-    print(f"  预定任务间隔：本档 {_interval} 分钟一轮（按用量档位"
-          f"切换，与门铃 interval_min 同判据；与本机 schedule "
-          f"不一致时当轮改 schedule 并 cron.view 读回）。"
-          f"存活戳由门铃脚本每轮写，不靠 LLM 轮落戳。")
+    # 间隔按用量档位切换（用户 2026-12-24 亲令）：其余 15↔45 分钟
+    # u>√t 切慢档、bai0 45 分钟↔2 小时 u>t 切慢档；本轮机算本档。
+    _interval = teamlib.wake_interval_min(me, BEGIN_INFO.get("report") or {}, t)
+    print(f"  预定任务间隔：本档 {_interval} 分钟一轮（按用量档位切换，与门铃 interval_min 同判据；"
+          f"与本机 schedule 不一致时当轮改 schedule 并 cron.view 读回）。存活戳由门铃脚本每轮写，不靠 LLM 轮落戳。")
     prev_epoch = BEGIN_INFO.get("prev_epoch")
     if prev_epoch:
         old_rows = board_at(prev_epoch)
@@ -1977,10 +1967,8 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
 
 def _add_dup_guard(rows, owner, title, ref, kind, idem, idem_key,
                    supersedes):
-    """cmd_add 写时重复守卫单点：同幂等键合并提示、卡点去重
-    门、一审行同 ref 去重、全同 ref+owner+title 硬拒。返回
-    near（同 ref+owner 近重行号，供落行后提示）；硬拒抛
-    BusinessError 不新建。"""
+    """cmd_add 写时重复守卫单点：同幂等键合并提示、卡点去重门、一审行同 ref 去重、
+    全同 ref+owner+title 硬拒。返回 near（近重行号）；硬拒抛 BusinessError。"""
     if idem_key:
         same = teamlib.same_obligation_rows(rows, idem_key, exclude_ids=set(supersedes))
         if same:

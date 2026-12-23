@@ -1822,17 +1822,14 @@ def clear_progress_meta(meta):
 
 
 def heartbeat_stale_sec(member, hb=None, now=None):
-    """心跳过期时限：随唤醒档位放宽，TTL=2×(间隔+15 分钟)——
-    其余 15 分钟档 1 小时、45 分钟档 2 小时；bai0 45 分钟档
-    2 小时、2 小时档 4.5 小时（用户 2026-12-24 亲令）。hb 带
-    used_pct/reset_at 时按档位判读，缺失按快档。"""
-    interval = wake_interval_min(member, hb, now)
-    return 2 * (interval + 15) * 60
+    """心跳过期时限：随唤醒档位放宽，TTL=2×(间隔+15 分钟)——其余
+    15/45 分钟档 1/2 小时，bai0 45 分钟/2 小时档 2/4.5 小时（用户
+    2026-12-24 亲令）。hb 带 used_pct/reset_at 时按档位判读，缺失按快档。"""
+    return 2 * (wake_interval_min(member, hb, now) + 15) * 60
 
 
 def degraded_verdict(member, hb, now):
-    """degraded 判读 -> {degraded, reason}：能力降级标记或心跳过期
-    （at/epoch 双形状）判 degraded 进池涉事排除；事实缺失不判。"""
+    """degraded 判读 -> {degraded, reason}：能力降级标记或心跳过期（at/epoch 双形状）判 degraded 进池涉事排除；事实缺失不判。"""
     hb = hb or {}
     if hb.get("degraded"):
         return {"degraded": True,
@@ -1944,11 +1941,9 @@ def claim_rejection_note(presented, now, current):
 
 def quota_allows_new_work(used_pct, reset_at, now):
     """软档线函数：已用比例 u 超过已过时间比例 t 的平方根时，不主动接活。
-
-    u = used_pct / 100；t = (now - (reset_at - 7d)) / 7d，夹到 [0, 1]。
-    返回 (allowed, u, t, limit)。allowed 为 False 只停接池行新活；
-    已接、点名、在办的活不受此限（调用方只在 claim 池行新活前查）。
-    口径经用户 2026-12-10 13:47 JST 裁定维持，不加烧速外推停接线。"""
+    u = used_pct / 100；t = (now - (reset_at - 7d)) / 7d，夹到 [0, 1]。返回
+    (allowed, u, t, limit)；allowed 为 False 只停接池行新活，已接/点名/在办
+    不受此限。口径经用户 2026-12-10 13:47 JST 裁定维持，不加烧速外推停接线。"""
     period = QUOTA_PERIOD_DAYS * 86400
     t = (now - (reset_at - period)) / period
     t = max(0.0, min(1.0, t))
@@ -2059,19 +2054,15 @@ def ref_target(ref):
 
 
 def stamp_ttl_sec(meta, t, member):
-    """戳过期时限（秒）：随唤醒档位放宽，TTL=2×(间隔+15 分钟)
-    ——其余 15/45 分钟档为 1/2 小时，bai0 45 分钟/2 小时档为
-    2/4.5 小时（用户 2026-12-24 亲令）。一切戳新鲜判读（回收
-    改派／候选人新鲜关／视图）共用本函数，meta 带额度字段时
-    按档位判读，缺失按快档。"""
+    """戳过期时限（秒）：随唤醒档位放宽，TTL=2×(间隔+15 分钟)——其余 15/45 分钟档
+    1/2 小时，bai0 45 分钟/2 小时档 2/4.5 小时（用户 2026-12-24 亲令）。一切戳新鲜
+    判读共用本函数，meta 带额度字段时按档位判读，缺失按快档。"""
     return heartbeat_stale_sec(member, meta, t)
 
 
-# team next 预定任务间隔（用户 2026-12-24 亲令）：按用量档位
-# 切换——其余成员 15↔45 分钟，判据 u>√t（与 claim 额度门同
-# 线）；bai0 45 分钟↔2 小时，判据 u>t（线性，不用 √t，bai0
-# 不认领池任务、用量只作降频）。额度缺失/unknown 按快档，
-# 不冒充超线。门铃每轮机算本档，简报指示改 schedule。
+# team next 预定任务间隔（用户 2026-12-24 亲令）：按用量档位切换——
+# 其余成员 15↔45 分钟判据 u>√t（与 claim 额度门同线）；bai0 45 分钟↔2 小时
+# 判据 u>t（线性不用 √t）。额度缺失/unknown 按快档，门铃每轮机算本档。
 WAKE_INTERVAL_MIN = 15
 WAKE_INTERVAL_SLOW_MIN = 45
 WAKE_INTERVAL_BAI0_MIN = 45
@@ -2079,17 +2070,13 @@ WAKE_INTERVAL_BAI0_SLOW_MIN = 120
 
 
 def wake_interval_min(member, meta=None, now=None):
-    """本人 team-next 预定任务间隔（分钟）：其余成员 u>√t 切
-    45、否则 15；bai0 u>t 切 120、否则 45。meta 带
-    used_pct/reset_at 才判档，缺失按快档。唯一实现，模板/
-    安装/指标/戳过期共用。"""
+    """本人 team-next 预定任务间隔（分钟）：其余成员 u>√t 切 45、否则
+    15；bai0 u>t 切 120、否则 45。meta 带 used_pct/reset_at 才判档，缺失
+    按快档。唯一实现，模板/安装/指标/戳过期共用。"""
     bai0 = member in AUTO_ASSIGN_EXCLUDED
     fast = WAKE_INTERVAL_BAI0_MIN if bai0 else WAKE_INTERVAL_MIN
-    slow = (WAKE_INTERVAL_BAI0_SLOW_MIN if bai0
-            else WAKE_INTERVAL_SLOW_MIN)
-    if not meta or now is None:
-        return fast
-    qn = quota_numbers(meta, now)
+    slow = WAKE_INTERVAL_BAI0_SLOW_MIN if bai0 else WAKE_INTERVAL_SLOW_MIN
+    qn = quota_numbers(meta, now) if meta and now is not None else None
     if qn is None:
         return fast
     u, t, limit, _qr = qn
@@ -2098,12 +2085,10 @@ def wake_interval_min(member, meta=None, now=None):
 
 
 def lease_sec(member, meta=None, now=None, base_sec=3600):
-    """doing 租约秒数：不短于基础租约，且覆盖本档一轮间隔
-    ＋15 分钟宽限——bai0 慢档 120 分钟时租约 135 分钟，
-    防 stale-lease 在下一轮唤醒前误回收；其余档位与 bai0
-    快档仍为基础租约。meta 缺失按快档。"""
-    return max(base_sec,
-               (wake_interval_min(member, meta, now) + 15) * 60)
+    """doing 租约秒数：不短于基础租约，且覆盖本档一轮间隔＋15 分钟
+    宽限——bai0 慢档 120 分钟时租约 135 分钟，防下一轮唤醒前误回收；
+    其余档位与 bai0 快档仍为基础租约。meta 缺失按快档。"""
+    return max(base_sec, (wake_interval_min(member, meta, now) + 15) * 60)
 
 
 def claim_pool_block(member, row_owner, row=None):
@@ -2167,17 +2152,13 @@ def _epoch_jst(epoch):
 
 
 def rate_limit_verdict(signal=None, core=None, now=None):
-    """GitHub 配额一句话判据（唯一实现，纯函数）。
-
-    signal＝最近一次响应事实 {status, retry_after_sec, remaining,
-    reset_at, message, at}（gh.transport 只捕获事实不判读）；
-    core＝/rate_limit 的 core 池读数 {remaining, limit, reset_at}
-    或戳内 quota_rem 归一形状。分类口径（GitHub 官方判读序）：
-    remaining=0 是 core（一级）耗尽；403/429 带 retry-after 或
-    正文 secondary rate limit 且 core 未耗尽是二级限流；读不到
-    明示未核实，绝不假绿。返回 {kind, can_continue, remaining,
-    limit, recover_at, summary, as_of, source}，kind ∈
-    core_exhausted/secondary/ok/unknown。"""
+    """GitHub 配额一句话判据（唯一实现，纯函数）。signal＝最近一次响应
+    事实 {status, retry_after_sec, remaining, reset_at, message, at}；
+    core＝/rate_limit 的 core 池读数或戳内 quota_rem 归一形状。分类口径：
+    remaining=0 是 core（一级）耗尽；403/429 带 retry-after 或正文
+    secondary rate limit 且 core 未耗尽是二级限流；读不到明示未核实，绝不
+    假绿。返回 {kind, can_continue, remaining, limit, recover_at, summary,
+    as_of, source}，kind ∈ core_exhausted/secondary/ok/unknown。"""
     signal = signal or {}
     core = core or {}
     now = int(now if now is not None else time.time())

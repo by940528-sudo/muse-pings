@@ -8,17 +8,20 @@ Idempotent; safe to run every minute. State in aux-state.json next to
 the gitmonitor data dir.
 """
 import json, os, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__)))))  # 仓根
+import flags  # noqa: E402 开关统一登记入口
 from datetime import datetime, timezone, timedelta
 
 def _config():
-    path = os.environ.get("GITMONITOR_CONFIG") or os.path.expanduser("~/.config/gitmonitor/config.json")
+    path = flags.get("GITMONITOR_CONFIG") or os.path.expanduser("~/.config/gitmonitor/config.json")
     try:
         with open(path) as f: return json.load(f)
     except Exception:
         return {}
 _CFG = _config()
-HOST_DATA = os.environ.get("GITMONITOR_DATA_DIR") or os.path.expanduser(_CFG.get("data_dir") or "~/workspace/gitmonitor-host/data")
-SPACE = os.environ.get("GITMONITOR_SPACE_DIR") or os.path.expanduser(_CFG.get("space_dir") or "~/workspace/ts-spaces/git-jian-kong")
+HOST_DATA = flags.get("GITMONITOR_DATA_DIR") or os.path.expanduser(_CFG.get("data_dir") or "~/workspace/gitmonitor-host/data")
+SPACE = flags.get("GITMONITOR_SPACE_DIR") or os.path.expanduser(_CFG.get("space_dir") or "~/workspace/ts-spaces/git-jian-kong")
 STATE_PATH = os.path.join(HOST_DATA, "aux-state.json")
 
 def _clone_path():
@@ -28,7 +31,7 @@ def _clone_path():
     # hardcoding it made every git call fail silently and the
     # quota file was rewritten empty (2026-12-22 page-2 outage).
     try:
-        with open(os.environ.get("GITMONITOR_CONFIG") or os.path.expanduser("~/.config/gitmonitor/config.json")) as f:
+        with open(flags.get("GITMONITOR_CONFIG") or os.path.expanduser("~/.config/gitmonitor/config.json")) as f:
             clone = json.load(f).get("clone")
         if clone and os.path.isdir(clone):
             return clone
