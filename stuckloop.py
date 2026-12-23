@@ -706,12 +706,12 @@ ATTRIBUTION_DUTY = (
 
 
 def is_attribution_row(row):
-    """久未更新归因行判读单点：src 为 stale 两类前缀（存量
-    检查行同前缀、同一回路承接，不靠 meta attribution 新标
-    区分存量）。"""
-    src = (row or {}).get("src") or ""
-    return src.startswith((teamlib.STALE_ENTITY_SRC_PREFIX,
-                           teamlib.STALE_ROW_SRC_PREFIX))
+    """归因行判读单点：stale 两类 src 前缀（存量同回路承接），
+    或标题带 [行级久未动归因] 标记（人工归因行无 patrol src）。"""
+    row = row or {}
+    return ((row.get("src") or "").startswith(
+        (teamlib.STALE_ENTITY_SRC_PREFIX, teamlib.STALE_ROW_SRC_PREFIX))
+        or (row.get("title") or "").startswith("[行级久未动归因]"))
 
 
 def stale_signature(finding):
