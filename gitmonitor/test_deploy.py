@@ -246,8 +246,7 @@ class CallerHomeIgnored(unittest.TestCase):
         shutil.copytree(
             os.path.join(repo_root, "gitmonitor", "deploy"),
             deploy_dst,
-            ignore=shutil.ignore_patterns(
-                "__pycache__", "install-one-click.sh"))
+            ignore=shutil.ignore_patterns("__pycache__"))
         for name in ("__init__.py", "hostconfig.py"):
             shutil.copy(
                 os.path.join(repo_root, "gitmonitor", name),
@@ -303,6 +302,48 @@ class CallerHomeIgnored(unittest.TestCase):
             derive_home("/home/tester/workspace/worktrees/8953"),
             "/home/tester")
         self.assertIsNone(derive_home("/opt/muse-pings"))
+
+    def test_sync_clone_carries_executable_bit(self):
+        # ExecStartPre points straight at the script; losing the
+        # bit silently skips the pre-round sync (ops#928 residual).
+        repo_root = os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__)))
+        for path in (
+                os.path.join(repo_root, "gitmonitor", "deploy",
+                             "sync-clone.sh"),
+                os.path.join(self.clone, "gitmonitor", "deploy",
+                             "sync-clone.sh")):
+            self.assertTrue(os.access(path, os.X_OK), path)
+
+    def test_one_click_ignores_caller_home(self):
+        # Same sudo trap as install.sh, one wrapper up: the hook
+        # registration and data dir must land under the derived
+        # home, never the caller's /root.
+        os.makedirs(os.path.join(self.clone, "data"))
+        for name in ("team-quota-data.jsonl",
+                     "team-usage-history.jsonl",
+                     "intervention-series.json", "payload.json"):
+            path = os.path.join(
+                self.clone, "payload.json" if name == "payload.json"
+                else os.path.join("data", name))
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("{}\n")
+        os.makedirs(os.path.join(
+            self.clone, "gitmonitor", "space"), exist_ok=True)
+        script = os.path.join(
+            self.clone, "gitmonitor", "deploy",
+            "install-one-click.sh")
+        outputs = []
+        for env in ({"PATH": os.environ["PATH"], "HOME": "/root"},
+                    {"PATH": os.environ["PATH"]}):
+            proc = subprocess.run(
+                ["bash", script, "--dry-run"], env=env,
+                capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            outputs.append(proc.stdout)
+        self.assertEqual(outputs[0], outputs[1])
+        self.assertIn("部署 home: " + self.home, outputs[0])
+        self.assertNotIn("/root", outputs[0])
 
     def test_check_tilde_config_under_root_home(self):
         proc = subprocess.run(

@@ -168,6 +168,13 @@ else
   UNIT_DIR="/etc/systemd/system"
 fi
 PAYLOAD="$DATA_DIR/payload.json"
+# ExecStartPre points straight at sync-clone.sh: it must carry the
+# executable bit in the clone (repo mode 100755), and a checkout
+# that lost it gets it back here instead of silently skipping the
+# pre-round sync behind the unit's "-" prefix.
+if [[ "$MODE" != dry-run ]]; then
+  chmod +x "$DEPLOY_DIR/sync-clone.sh"
+fi
 [[ "$MODE" == dry-run ]] || mkdir -p "$DATA_DIR"
 [[ -d "$SPACE_DIR" ]] || echo "install.sh: warning: space dir missing: $SPACE_DIR (build the space from gitmonitor/space/ first)" >&2
 
