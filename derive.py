@@ -995,10 +995,11 @@ REVIEW_EXPAND_AFTER = 1800  # 评审池义务 30 分钟无人认领超时扩呈�
 POOL_EXCLUDED = frozenset({"bai0"})  # bai0 不认领池任务（ops#361，与 teamlib.AUTO_ASSIGN_EXCLUDED 同口径；derive 零 IO 不 import teamlib，此处镜像常量、改口径两处同改）
 
 
-def heartbeat_stale_sec(member, hb=None):
-    """心跳过期时限：判据正本 teamlib.heartbeat_stale_sec（bai0
-    ≥2 小时、其余 1 小时，身份常量），此处只转调不另写一份。"""
-    return teamlib.heartbeat_stale_sec(member, hb)
+def heartbeat_stale_sec(member, hb=None, now=None):
+    """心跳过期时限：判据正本 teamlib.heartbeat_stale_sec（随
+    唤醒档位放宽 TTL=2×(间隔+15 分钟)：其余 1/2 小时、bai0
+    2/4.5 小时），此处只转调不另写一份。"""
+    return teamlib.heartbeat_stale_sec(member, hb, now)
 
 
 def _ob(kind, target_type, target, created, assignee=None, pool=False,
@@ -1113,7 +1114,7 @@ def _review_audience(rows, heartbeats, author, now, excluded=()):
             continue
         hb = (heartbeats or {}).get(m) or {}
         at = parse_time(hb.get("at", hb.get("epoch")))
-        if at is not None and now - at > heartbeat_stale_sec(m, hb):
+        if at is not None and now - at > heartbeat_stale_sec(m, hb, now):
             continue
         if hb.get("degraded"):
             continue
@@ -1991,7 +1992,7 @@ def _heartbeat_gone(heartbeats, member, now):
         return False
     hb = heartbeats[member] or {}
     at = parse_time(hb.get("at"))
-    return at is not None and now - at > heartbeat_stale_sec(member, hb)
+    return at is not None and now - at > heartbeat_stale_sec(member, hb, now)
 
 
 def _branch_fact(fx, row):

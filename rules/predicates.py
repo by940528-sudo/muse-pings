@@ -364,7 +364,7 @@ def _silence_esc_row(live, name):
     return None
 
 
-SILENCE_GRACE_MIN = 15  # 静默阈值宽限：阈值 = 期望间隔（身份常量）+ 宽限
+SILENCE_GRACE_MIN = 15  # 静默阈值宽限：阈值 = 期望间隔（用量档位）+ 宽限
 
 
 # 成员名下无活行可挂时，静默问行/升级行的 ref 正本单。ops#198
@@ -377,13 +377,16 @@ SILENCE_REF = "ops#198"
 
 
 def _silence_threshold(st, name=None):
-    """静默阈值（秒）与来源文案：期望间隔＋宽限——间隔按身份
-    常量（其余恒 15 -> 30 分钟；板行 3384 裁定）。"""
+    """静默阈值（秒）与来源文案：期望间隔＋宽限，间隔按用量
+    档位（其余 15/45、bai0 45/120，用户 2026-12-24 亲令；
+    戳 raw 带额度字段才判慢档）。"""
+    raw = (st or {}).get("raw") if isinstance(st, dict) else None
+    at = (st or {}).get("epoch") if isinstance(st, dict) else None
+    interval = teamlib.wake_interval_min(name, raw, at)
     if name in teamlib.AUTO_ASSIGN_EXCLUDED:
-        # bai0 恒 45 分钟：静默阈值放宽 ≥2 小时
-        # （by940528-sudo/muse-ops#361），漏一轮不误判缺席。
-        return 2 * teamlib.T1_SEC, "阈值 120 分钟（≥2 小时）＝bai0 恒 45 分钟放宽（ops#309/#361）"
-    interval = teamlib.wake_interval_min(name)
+        thr_min = max(120, interval + 30)
+        return thr_min * 60, (f"阈值 {thr_min} 分钟＝bai0 {interval} "
+                              "分钟档放宽（ops#309/#361）")
     thr_min = interval + SILENCE_GRACE_MIN
     return thr_min * 60, (f"阈值 {thr_min} 分钟＝期望间隔 {interval} 分钟"
                           f"＋{SILENCE_GRACE_MIN} 分钟宽限")

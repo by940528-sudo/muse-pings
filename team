@@ -63,7 +63,7 @@ STAMPS_BRANCH = "stamps"  # 戳所在孤儿分支（Q2，2026-12-11）
 # 显式优先。旧硬编码默认路径删除（指向过期克隆、help 都被拦）。
 CLONE = (flags.get("TEAM_CLONE") or flags.get("TEAM_EXEC_ORIGIN")
          or os.path.dirname(os.path.abspath(__file__)))
-LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 租约 1 小时：team next 周期恒 15 分钟（bai0 45）、戳过期 1 小时（bai0 2 小时），1 小时覆盖至少一轮提醒不误伤在办
+LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 基础租约 1 小时；实际租约 teamlib.lease_sec 随唤醒档位放宽（bai0 慢档 135 分钟），防下一轮唤醒前误回收
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
@@ -234,6 +234,15 @@ def stamp_epoch_meta(text):
 LAST_BAD_FILES = []  # 最近一次 read_state 跳过的坏板文件（next 呈现）
 ARCHIVED_IDS = set()  # archive 分支归档行 id（read_state 填）：不复用，blocked_by 指向视为已解
 STAMP_META = {}  # read_state 填：{代号: 戳内额度三数}，戳过期自适应判读（teamlib.stamp_ttl_sec）取数处
+
+
+def _lease_until(me, t):
+    """doing 租约到期：基础租约随唤醒档位放宽（teamlib.lease_sec，
+    额度取本人上一戳三数，缺失按快档）。"""
+    return t + teamlib.lease_sec(me, STAMP_META.get(me), t,
+                                 base_sec=LEASE)
+
+
 BOARD_WRITE_BRANCH = ["board"]  # 唯一写分支；read_state 填，读不到即抛错
 
 
@@ -1521,12 +1530,15 @@ def cmd_next(me):
     print("  戳三数来源：门铃脚本心跳本轮机械取数（team next 不写戳）")
     print("  " + teamlib.quota_numbers_line(
         me, BEGIN_INFO.get("report") or {}, t))
-    # 间隔按身份恒定（板行 3384 裁定）：其余 15 分钟、bai0 45 分钟，
-    # 安装/模板广播时一次设入 schedule，不再每轮机算自切；√t 只作
-    # 引擎路由/claim 额度门。存活戳由门铃脚本心跳写，与间隔解耦。
-    _interval = teamlib.wake_interval_min(me)
-    print(f"  预定任务间隔：恒 {_interval} 分钟一轮（按身份定版，"
-          f"不随用量切换）。存活戳由门铃脚本每轮写，不靠 LLM 轮落戳。")
+    # 间隔按用量档位切换（用户 2026-12-24 亲令）：其余
+    # 15↔45 分钟 u>√t 切慢档、bai0 45 分钟↔2 小时 u>t 切慢档；
+    # 本轮额度三数机算本档，与本机 schedule 不一致当轮改并读回。
+    _interval = teamlib.wake_interval_min(
+        me, BEGIN_INFO.get("report") or {}, t)
+    print(f"  预定任务间隔：本档 {_interval} 分钟一轮（按用量档位"
+          f"切换，与门铃 interval_min 同判据；与本机 schedule "
+          f"不一致时当轮改 schedule 并 cron.view 读回）。"
+          f"存活戳由门铃脚本每轮写，不靠 LLM 轮落戳。")
     prev_epoch = BEGIN_INFO.get("prev_epoch")
     if prev_epoch:
         old_rows = board_at(prev_epoch)
@@ -2435,7 +2447,7 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
                 me, tid, r, t, _confirm_ob, _contract_decider)
         r["owner"] = me
         r["state"] = "doing"
-        r["lease_until"] = t + LEASE
+        r["lease_until"] = _lease_until(me, t)
         r["gen"] += 1
         r["updated"] = t
         r["holder"] = my_holder(me)
@@ -2642,7 +2654,7 @@ def _derived_row(nid, me, t, norm, title, kind, src, meta,
     degraded/review 五形态共用）：doing 租约行、gen=1、holder
     本会话，origin 机械带入（teamlib.with_origin_meta）。"""
     row = {"id": nid, "owner": me, "state": "doing",
-           "blocked_by": [], "lease_until": t + LEASE, "gen": 1,
+           "blocked_by": [], "lease_until": _lease_until(me, t), "gen": 1,
            "ref": norm, "title": title, "updated": t, "kind": kind,
            "src": src, "due": due, "holder": my_holder(me),
            "meta": teamlib.fmt_meta(meta), "branch": "",
@@ -2797,7 +2809,7 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
             # 认领时刻，不以续办时刻冒充后认领（同头去重排序， muse-ops#636）。
             _stamp_obligation(r, claimed_fallback=r.get("updated"))
             r["state"] = "doing"
-            r["lease_until"] = t + LEASE
+            r["lease_until"] = _lease_until(me, t)
             r["updated"] = t
             r["holder"] = my_holder(me)
             return writes_of(rows, shas, {r["id"]}), (r, gate_msg)
@@ -2817,7 +2829,7 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
             _stamp_obligation(r)
             r["owner"] = me
             r["state"] = "doing"
-            r["lease_until"] = t + LEASE
+            r["lease_until"] = _lease_until(me, t)
             r["gen"] += 1
             r["updated"] = t
             r["holder"] = my_holder(me)
@@ -3426,7 +3438,7 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_
         if gap_category is not None:  # 归因登记单点 stuckloop.note_gap_row
             r["meta"] = teamlib.fmt_meta(stuckloop.note_gap_row(teamlib.parse_meta(r.get("meta") or ""), r, gap_category, gap_evidence, BusinessError, now=t))
         r["updated"] = t
-        if r["state"] == "doing": r["lease_until"] = t + LEASE
+        if r["state"] == "doing": r["lease_until"] = _lease_until(me, t)
         return writes_of(rows, shas, {tid}), r
 
     r, _, _ = transact_rows(fn, f"team note #{tid} by {me}")
@@ -3532,7 +3544,7 @@ def cmd_progress(me, tid, stage=None, done=None, total=None,
             meta.pop("progress_total", None)
         r["meta"] = teamlib.fmt_meta(meta)
         r["updated"] = t
-        r["lease_until"] = t + LEASE
+        r["lease_until"] = _lease_until(me, t)
         return writes_of(rows, shas, {tid}), r
 
     r, _, _ = transact_rows(fn, f"team progress #{tid} by {me}")

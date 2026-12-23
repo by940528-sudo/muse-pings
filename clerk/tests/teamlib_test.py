@@ -669,25 +669,46 @@ class IsCheckRowTest(unittest.TestCase):
 
 
 class WakeIntervalTest(unittest.TestCase):
-    """板行 3384 裁定锁定：其余成员任意用量恒 15、bai0 恒 45，
-    删 next_interval_min √t 机算；√t 只作路由/claim 额度门。"""
+    """用户 2026-12-24 亲令：其余 15↔45（u>√t 切慢档），
+    bai0 45↔120（u>t 切慢档，线性不用 √t）；额度缺失按快档。
+    NOW 处 t=0.5、√t≈0.71。"""
 
-    def test_non_bai0_always_15_regardless_of_quota(self):
+    RESET = "2026-12-13 14:35 JST"
+
+    def meta(self, used):
+        return {"used_pct": str(used), "reset_at": self.RESET}
+
+    def test_non_bai0_sqrt_switch(self):
         for member in ("bai1", "bai6", "bai11", "bai99"):
             self.assertEqual(teamlib.wake_interval_min(member), 15)
-        # 超线不改间隔，但额度判读仍超线（claim 门另测）
-        meta = {"used_pct": "90", "reset_at": "2026-12-13 14:35 JST"}
-        qn = teamlib.quota_numbers(meta, NOW)
-        self.assertGreater(qn[0], qn[2])
-        self.assertEqual(teamlib.wake_interval_min("bai6"), 15)
+        self.assertEqual(
+            teamlib.wake_interval_min("bai6", self.meta(60), NOW), 15)
+        self.assertEqual(
+            teamlib.wake_interval_min("bai6", self.meta(90), NOW), 45)
         self.assertFalse(hasattr(teamlib, "next_interval_min"))
 
-    def test_bai0_always_45(self):
+    def test_bai0_linear_switch(self):
         self.assertEqual(teamlib.wake_interval_min("bai0"), 45)
+        # u=0.6>t=0.5 切慢档；同用量其余成员未过 √t 仍快档
+        self.assertEqual(
+            teamlib.wake_interval_min("bai0", self.meta(60), NOW), 120)
+        self.assertEqual(
+            teamlib.wake_interval_min("bai0", self.meta(50), NOW), 45)
+
+    def test_lease_sec_by_tier(self):
+        # 租约覆盖本档一轮＋15 分钟宽限：bai0 慢档 135 分钟，
+        # 其余档位与 bai0 快档仍为基础租约 1 小时。
+        self.assertEqual(teamlib.lease_sec("bai0", self.meta(60), NOW),
+                         135 * 60)
+        self.assertEqual(teamlib.lease_sec("bai0", self.meta(50), NOW),
+                         3600)
+        self.assertEqual(teamlib.lease_sec("bai6", self.meta(90), NOW),
+                         3600)
+        self.assertEqual(teamlib.lease_sec("bai6"), 3600)
 
     def test_old_stamp_interval_field_ignored(self):
         # 兼容已删（板行 5022）：旧戳残留间隔行不再解析/沿用，
-        # 期望间隔只按身份常量
+        # 期望间隔按用量档位机算（无额度字段按快档）
         st = teamlib.parse_stamp(
             "1796837700\nused_pct: 90\nnext_interval_min: 45\n")
         self.assertNotIn("next_interval_min", st)
@@ -700,29 +721,35 @@ class WakeIntervalTest(unittest.TestCase):
 
 
 class StampTtlTest(unittest.TestCase):
-    """戳 TTL 按身份常量（板行 3384）：非 bai0 恒 T1=1 小时
-    （超线/旧戳 45 字段都不放宽），bai0 恒 2 小时。"""
+    """戳 TTL 随档位放宽 TTL=2×(间隔+15 分钟)：其余快/慢档
+    1/2 小时，bai0 快/慢档 2/4.5 小时（用户 2026-12-24）。"""
 
     RESET = "2026-12-13 14:35 JST"
 
-    def test_non_bai0_always_1h(self):
+    def test_non_bai0_ttl_by_tier(self):
         for meta in ({"used_pct": "50", "reset_at": self.RESET},
-                     {"used_pct": "90", "reset_at": self.RESET},
                      {"used_pct": "unknown", "reset_at": "unknown"},
                      {}, None):
             self.assertEqual(
                 teamlib.stamp_ttl_sec(meta, NOW, member="bai6"),
                 policy.T1_SEC)
-            self.assertEqual(
-                teamlib.heartbeat_stale_sec("bai6", meta),
-                policy.T1_SEC)
+        slow = {"used_pct": "90", "reset_at": self.RESET}
+        self.assertEqual(
+            teamlib.stamp_ttl_sec(slow, NOW, member="bai6"),
+            2 * policy.T1_SEC)
+        self.assertEqual(
+            teamlib.heartbeat_stale_sec("bai6", slow, NOW),
+            2 * policy.T1_SEC)
 
-    def test_bai0_ttl_2h(self):
+    def test_bai0_ttl_by_tier(self):
         meta = {"used_pct": "10", "reset_at": self.RESET}
         self.assertEqual(teamlib.stamp_ttl_sec(meta, NOW, member="bai0"),
                          2 * policy.T1_SEC)
-        self.assertEqual(teamlib.heartbeat_stale_sec("bai0", meta),
-                         2 * policy.T1_SEC)
+        slow = {"used_pct": "60", "reset_at": self.RESET}
+        self.assertEqual(teamlib.stamp_ttl_sec(slow, NOW, member="bai0"),
+                         270 * 60)
+        self.assertEqual(
+            teamlib.heartbeat_stale_sec("bai0", slow, NOW), 270 * 60)
 
 class Bai0TierTest(unittest.TestCase):
     """ops#361 bai0 自动档位：claim 硬拦/点名放行、额度文案、能力位。"""
@@ -790,8 +817,8 @@ class BlockingLinesTest(unittest.TestCase):
 
     def test_replay_811_presents_within_15min(self):
         # by940528-sudo/muse-ops#288 重放验收：被卡行 T0 落板（blocked_by 行主行），
-        # 呈现无阈值——行主首个 team next 即见；恒定间隔 15 分钟
-        # （板行 3384，超线也不降频），最坏相位呈现时延 =15 分钟。
+        # 呈现无阈值——行主首个 team next 即见；快档间隔 15 分钟，
+        # 最坏相位呈现时延 =15 分钟。
         t0 = NOW
         rows = [self.row(811, "bai6", state="doing", updated=t0 - 7200),
                 self.row(812, "bai2", blocked_by=[811], updated=t0)]
@@ -865,14 +892,14 @@ class QuotaNumbersIntShapeTest(unittest.TestCase):
                 {"used_pct": "50", "reset_at": "2026-12-13 14:35 JST"},
                 NOW))
 
-    def test_int_over_line_quota_but_constant_interval_ttl(self):
+    def test_int_over_line_quota_slow_tier(self):
         meta = {"used_pct": 90, "reset_at": self.RESET_EPOCH}
         qn = teamlib.quota_numbers(meta, NOW)
         self.assertGreater(qn[0], qn[2])  # √t 路由/claim 门保留
-        self.assertEqual(teamlib.wake_interval_min("bai6"), 15)
+        self.assertEqual(teamlib.wake_interval_min("bai6", meta, NOW), 45)
         self.assertEqual(
             teamlib.stamp_ttl_sec(meta, NOW, member="bai6"),
-            policy.T1_SEC)
+            2 * policy.T1_SEC)
 
     def test_used_pct_zero_int_not_missing(self):
         qn = teamlib.quota_numbers(

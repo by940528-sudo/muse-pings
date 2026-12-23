@@ -82,9 +82,10 @@ def reconcile_aging(rows, now, stamps=None):
 def reconcile_silence(rows, now, stamps):
     """静默检出（收敛稿 §5 第 3 步＋外部评审 P1-1/P1-2/P1-4，ops#198）。
 
-    阈值＝期望间隔＋15 分钟宽限（间隔按身份常量：其余恒 15
-    -> 30 分钟，bai0 恒 45
-    放宽 120 分钟；板行 3384 裁定）。戳龄超阈值
+    阈值＝期望间隔＋15 分钟宽限（间隔按用量档位：其余
+    15/45 分钟档阈值 30/60 分钟，bai0 45/120 分钟档放宽
+    120/150 分钟；判据正本 rules.predicates._silence_threshold，
+    用户 2026-12-24 亲令）。戳龄超阈值
     即落问行给当事人走 /ask 升级链（两轮无应答升级落池行，涉事成员除外），不以
     名下有未阻塞活行为前提：无未完行、全行合法等待同样落行，文案
     注明行况——断戳本身即须有人处置，不等用户发现。戳整体缺失 =
@@ -187,8 +188,10 @@ def _stamp_epoch(stamps, who):
 
 def _stamp_stale(stamps, who, t):
     epoch = _stamp_epoch(stamps, who)
+    st = (stamps or {}).get(who)
+    raw = st.get("raw") if isinstance(st, dict) else None
     return epoch is None or (t - epoch) > teamlib.stamp_ttl_sec(
-        None, t, member=who)
+        raw, t, member=who)
 
 
 def _pick_new_owner(rows, stamps, exclude, t):

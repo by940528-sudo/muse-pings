@@ -21,7 +21,7 @@ NOW = 1797288000
 
 
 def stamps(gaps_min, end=NOW):
-    """按间隔分钟列表构造戳序列（末戳=end；档位按身份常量）。"""
+    """按间隔分钟列表构造戳序列（末戳=end；无额度字段按快档）。"""
     epochs = [end]
     for g in reversed(gaps_min):
         epochs.append(epochs[-1] - int(g * 60))
@@ -102,13 +102,35 @@ class DetectTest(unittest.TestCase):
             {})
 
     def test_stamps_use_identity_interval(self):
-        # 间隔按身份常量：bai7 恒 15 检整跳，bai0 恒 45（90min=2 倍）
+        # 无额度字段按快档：bai7 15 检整跳，bai0 45（90min=2 倍）
         seq7 = stamps([45, 45, 45])
         self.assertEqual(len(wholeskip.detect(
             {"bai7": seq7}, NOW)["bai7"]), 3)
         seq0 = stamps([90, 90, 90])
         self.assertEqual(len(wholeskip.detect(
             {"bai0": seq0}, NOW)["bai0"]), 3)
+
+    def test_slow_tier_prev_stamp_not_whole_skip(self):
+        # 上一戳额度判慢档（t=0.5、used=90）：bai7 期望 45 分钟，
+        # 45 分钟间隔是正常一拍不误报整跳；90 分钟才是 2 倍整跳。
+        # bai0 同用量 u>t 慢档 120 分钟，120 分钟间隔正常。
+        def slow_stamps(gaps):
+            seq = stamps(gaps)
+            for st in seq:
+                st["used_pct"] = 90
+                st["reset_at"] = st["epoch"] + 7 * 86400 // 2
+            return seq
+        self.assertEqual(wholeskip.detect(
+            {"bai7": slow_stamps([45, 45, 45])}, NOW), {})
+        det = wholeskip.detect({"bai7": slow_stamps([90, 90, 90])}, NOW)
+        self.assertEqual(len(det["bai7"]), 3)
+        self.assertTrue(all(r["prev_interval_min"] == 45
+                            for r in det["bai7"]))
+        recs = wholeskip.stamp_records(slow_stamps([120, 120]),
+                                       member="bai0")
+        self.assertTrue(all(r["prev_interval_min"] == 120
+                            and not r["whole_skip"]
+                            and r["delay_sec"] == 0 for r in recs))
 
     def test_irregular_headline_not_detected(self):
         # 不规则头条（delay>5min）三次也不触发整跳落行
@@ -156,8 +178,8 @@ class ApplyRowsTest(unittest.TestCase):
             # 自动行自带点名推进义务段（ops#509，pings#174
             # 一审打回第 1 条：直写 board 不经 ActionApplier）
             self.assertIn("【点名推进义务】", r["title"])
-            self.assertIn("恒定间隔", r["title"])
-            self.assertIn("恒定", r["next"])
+            self.assertIn("本档间隔", r["title"])
+            self.assertIn("本档间隔", r["next"])
             meta = teamlib.parse_meta(r["meta"])
             epochs = [h["epoch"] for h in self.det[r["owner"]]]
             self.assertEqual(

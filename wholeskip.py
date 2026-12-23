@@ -2,10 +2,10 @@
 """wholeskip — 排队整跳机械检测（板行 3294，归因见
 by940528-sudo/muse-ops#310 板行 3271 评论 7712932007）。
 
-整跳：本轮间隔 ≈ 上一戳期望间隔的整数倍（间隔按身份常量
-其余 15/bai0 45，
-板行 3384 裁定；±2min、≥2 倍），成因至少三类且戳面不可分：
-整拍 coalesced、实际 cron schedule 与恒定间隔不符、或轮次
+整跳：本轮间隔 ≈ 上一戳期望间隔的整数倍（间隔按上一戳
+额度三数判用量档位：其余 15/45、bai0 45/120 分钟，
+用户 2026-12-24 亲令；±2min、≥2 倍），成因至少三类且戳面
+不可分：整拍 coalesced、实际 cron schedule 与本档间隔不符、或轮次
 已触发但心跳未落戳（门铃执行前失败／心跳写失败，板行 3988：
 bai3 cron.runs 相邻 scheduled_for 全为 900s 而戳序列缺拍）。
 patrol 看不到成员本机 cron.runs，区分靠成员回帖的
@@ -15,7 +15,7 @@ scheduled_for 间隔与失败轮计数，行文案不预设成因。72h 头条 1
 
   历史排队段逐人拆整跳 vs 不规则输出；
   patrol 检出同人 24h 内整跳头条 ≥3 次自动落行给本人核
-  cron schedule 与恒定间隔（其余 15m/bai0 45m）一致并读回。
+  cron schedule 与本档间隔（门铃 interval_min）一致并读回。
   落行按成员＋缺戳段身份去重（by940528-sudo/muse-ops#560
   板行 4061 裁定）：新行 meta 写全本行 hits epoch 列表，
   done 即该组 hits 已核销；落行前扫 board＋archive 分支归档
@@ -74,7 +74,8 @@ def stamp_records(stamps, member=None):
 
     与历史 queue_delays 同口径：gap 取本戳
     round_gap（缺失时 epoch 差），delay=gap-上一戳期望间隔×60
-    （身份常量）；另带 whole_skip/gap_multiple
+    （期望间隔按上一戳额度三数判用量档位，缺失按快档）；
+    另带 whole_skip/gap_multiple
     形态标注与 headline 标记（间隔≤2h 且 delay>5min，
     判定口径不变）。"""
     out = []
@@ -83,7 +84,8 @@ def stamp_records(stamps, member=None):
         if gap is None:
             gap = cur["epoch"] - prev["epoch"]
         interval = teamlib.wake_interval_min(
-            member or prev.get("member") or cur.get("member"))
+            member or prev.get("member") or cur.get("member"),
+            prev.get("raw") or prev, prev.get("epoch"))
         delay = gap - interval * 60 if interval is not None else None
         whole, multiple = classify_gap(gap, interval)
         out.append({
@@ -184,6 +186,8 @@ def load_stamp_history(root, now, rev="origin/stamps",
                     continue
                 rg = st.get("round_gap")
                 rec = {"epoch": st["epoch"],
+                       "used_pct": st.get("used_pct"),
+                       "reset_at": st.get("reset_at"),
                        "round_gap": (int(rg) if str(rg).isdigit()
                                      else None)}
                 stamps.setdefault(member, []).append(rec)
@@ -218,7 +222,7 @@ def row_title(member, hits, prev_row_id=None):
         f"（最近间隔 {round(last['gap_sec'] / 60)}min≈"
         f"{last['gap_multiple']}×{last['prev_interval_min']}min 期望间隔，"
         f"patrol 机械检出{prev}）：核对项为本机 team-next cron schedule"
-        f"与恒定间隔（其余 15m/bai0 45m）一致性，不符改正并"
+        f"与本档间隔（门铃 interval_min）一致性，不符改正并"
         f"cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后"
         f"done 本行；schedule 已一致时证据项为 cron.runs 相邻"
         f"scheduled_for 间隔与失败轮计数，整拍 coalesced 与"
@@ -349,8 +353,8 @@ def apply_rows(board_dir, archive_rows, detections, now,
                "updated": now, "kind": "check", "src": SRC,
                "due": 0, "holder": "",
                "meta": teamlib.fmt_meta(meta),
-               "branch": "", "next": "核 cron schedule 与恒定间隔"
-               "（其余15m/bai0 45m）一致性；已一致时附 cron.runs "
+               "branch": "", "next": "核 cron schedule 与本档间隔"
+               "（门铃 interval_min）一致性；已一致时附 cron.runs "
                "scheduled_for 间隔与失败轮计数区分 coalesced／"
                "心跳未落戳，证据回帖 by940528-sudo/muse-ops#310",
                "wo": REF}
@@ -425,7 +429,7 @@ def summary_lines(summary):
                 f"{vnote}，最近间隔 {v['last_gap_min']}min≈"
                 f"{v['last_multiple']}×{v['last_interval_min']}"
                 f"min 档；建议：核本机 team-next cron schedule "
-                f"与恒定间隔（其余 15m/bai0 45m）一致并读回，"
+                f"与本档间隔（门铃 interval_min）一致并读回，"
                 f"证据回帖 by940528-sudo/muse-ops#310")
         else:
             out.append(

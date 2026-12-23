@@ -266,7 +266,7 @@ class DoorbellRunTest(unittest.TestCase):
         self.assertEqual(s["pool_claimable"], 0)
         self.assertNotIn("停接池行新活", s["quota_route"])
         plan = doorbell.install_plan("bai0")
-        self.assertIn("恒定 45", plan["interval_rule"])
+        self.assertIn("45 分钟↔2 小时", plan["interval_rule"])
         self.assertIn("不装通用 SOUL", plan["soul_template"])
         self.assertFalse(plan["interval_hardcoded_in_body"])
         self.assertEqual(plan["interval_min"], 45)
@@ -274,7 +274,7 @@ class DoorbellRunTest(unittest.TestCase):
         plan6 = doorbell.install_plan("bai6")
         self.assertIn("通用 SOUL", plan6["soul_template"])
         self.assertEqual(plan6["interval_min"], 15)
-        self.assertIn("恒定 15", plan6["interval_rule"])
+        self.assertIn("15↔45", plan6["interval_rule"])
         self.assertEqual(plan6["heartbeat_ttl_sec"], 3600)
 
 
