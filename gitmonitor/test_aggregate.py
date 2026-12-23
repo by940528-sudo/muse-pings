@@ -76,7 +76,7 @@ class Aggregation(unittest.TestCase):
         ]
         windows, violations = build_windows(readings, stamps)
         self.assertEqual(violations, [])
-        by_reset = {w.reset_at: w for w in windows["clerk"]}
+        by_reset = {w.reset_at: w for w in windows["account"]}
         self.assertEqual(by_reset[RESET].unattributed, 590 - 237)
         self.assertEqual(by_reset[RESET + 935].unattributed,
                          1500 - 1233)
@@ -97,7 +97,7 @@ class Aggregation(unittest.TestCase):
         self.assertEqual([v.code for v in violations],
                          ["stamp_counter_ambiguous"])
         self.assertEqual(violations[0].severity, "warning")
-        for w in windows["clerk"]:
+        for w in windows["account"]:
             self.assertEqual(w.by_actor, {})
             self.assertEqual(w.unattributed, w.total)
         # Still-open overlap grades error, never silent.
@@ -126,7 +126,7 @@ class Aggregation(unittest.TestCase):
                          ["stamp_counter_ambiguous"])
         self.assertEqual(violations[0].severity, "warning")
         self.assertIn("count=35", violations[0].detail)
-        w = windows["members"][0]
+        w = windows["account"][0]
         self.assertEqual(w.by_actor, {})
         self.assertEqual(w.unattributed, w.total)
         # No round clock: stays error, never silently assigned.
@@ -134,9 +134,11 @@ class Aggregation(unittest.TestCase):
         self.assertTrue(all(v.severity == "error"
                             for v in violations))
 
-    def test_merged_over_total_gate(self):
-        # Each pool alone under its total, merged attribution
-        # over the shared counter: only the merged gate sees it.
+    def test_account_over_total_gate_grading(self):
+        # Each source alone under the sampled total, summed
+        # attribution over the one account total: the account
+        # gate sees it once. Open window grades error; the same
+        # window closed grades historical warning (ops#913).
         readings = [reading(-60, 100, "members"),
                     reading(-60, 100, "clerk")]
         stamps = [stamp(-100, count=60, pool="members",
@@ -145,42 +147,68 @@ class Aggregation(unittest.TestCase):
                         pool="clerk", reset_at=RESET)]
         windows, violations = build_windows(readings, stamps)
         self.assertEqual(violations, [])
-        merged = [v for v in gate(windows, now=RESET - 50)
-                  if v.pool == "merged"]
-        self.assertEqual(len(merged), 1)
-        self.assertEqual(merged[0].code, "attribution_over_total")
-        self.assertEqual(merged[0].severity, "error")
-        merged = [v for v in gate(windows, now=RESET + 1)
-                  if v.pool == "merged"]
-        self.assertEqual(merged[0].severity, "warning")
+        self.assertEqual(len(windows["account"]), 1)
+        over = [v for v in gate(windows, now=RESET - 50)
+                if v.code == "attribution_over_total"]
+        self.assertTrue(over)
+        self.assertTrue(all(v.pool == "account" for v in over))
+        self.assertTrue(all(v.severity == "error" for v in over))
+        over = [v for v in gate(windows, now=RESET + 1)
+                if v.code in ("attribution_over_total",
+                              "unattributed_negative")]
+        self.assertTrue(over)
+        self.assertTrue(all(v.severity == "warning" for v in over))
 
     def test_window_aggregation_single_derivation(self):
         windows, violations = build_windows(
             good_readings(), good_stamps())
         self.assertEqual(violations, [])
         self.assertEqual(gate(windows), [])
-        w = windows["members"][0]
+        w = windows["account"][0]
         self.assertEqual(w.total, 55)  # max used, attribution aside
         self.assertEqual(w.by_actor, {"bai1": 20, "bai2": 15})
         self.assertEqual(w.by_category,
                          {"repo_read": 20, "repo_write": 15})
         self.assertEqual(w.unattributed, 20)  # residual, not clamped
-        self.assertEqual(windows["clerk"], [])
+        self.assertEqual(set(windows), {"account"})
         # Reserved org (decide row 6915) is absent, not an empty pool.
         self.assertNotIn("org", windows)
 
-    def test_pools_never_mix(self):
-        # Same reset across pools is one counter: totals are the
-        # shared counter reading (100), attribution sums (35+35).
-        readings = [reading(-60, 100, "members"),
-                    reading(-60, 100, "clerk")]
+    def test_same_reset_sources_one_account_window(self):
+        # Same reset across sources is one counter (ops#913):
+        # ONE window, total recorded once (max sampled 100, not
+        # 100 per source and not 200), attribution sums across
+        # sources, one unattributed residual.
+        readings = [reading(-60, 90, "members"),
+                    reading(-30, 100, "clerk")]
         windows, violations = build_windows(
             readings,
             good_stamps("members") + good_stamps("clerk"))
         self.assertEqual(violations, [])
         self.assertEqual(gate(windows), [])
-        self.assertEqual(windows["members"][0].total, 100)
-        self.assertEqual(windows["clerk"][0].total, 100)
+        self.assertEqual(set(windows), {"account"})
+        self.assertEqual(len(windows["account"]), 1)
+        w = windows["account"][0]
+        self.assertEqual(w.total, 100)
+        self.assertEqual(sum(w.by_actor.values()), 70)
+        self.assertEqual(w.unattributed, 30)
+        payload = build_payload(windows, generated_at=RESET + 100)
+        totals = [x["total"] for pool in payload["pools"].values()
+                  for x in pool["windows"]]
+        self.assertEqual(totals, [100])  # once, never double
+
+    def test_cross_source_stamp_joins_sampled_window(self):
+        # A clerk-bound stamp whose reset window only members
+        # sampled (and vice versa) lands in the one account
+        # window instead of orphaning into unattributed.
+        readings = [reading(-60, 100, "members")]
+        stamps = [stamp(-100, actor="world", count=40,
+                        pool="clerk", reset_at=RESET)]
+        windows, violations = build_windows(readings, stamps)
+        self.assertEqual(violations, [])
+        w = windows["account"][0]
+        self.assertEqual(w.by_actor, {"world": 40})
+        self.assertEqual(w.unattributed, 60)
 
     def test_reserved_org_data_refused_no_double_total(self):
         # Same-bucket org readings/stamps (decide row 6915) must not
@@ -193,7 +221,7 @@ class Aggregation(unittest.TestCase):
         self.assertTrue(gate(windows, violations))
         self.assertNotIn("org", windows)
         payload = build_payload(windows, generated_at=RESET + 100)
-        self.assertEqual(set(payload["pools"]), {"members", "clerk"})
+        self.assertEqual(set(payload["pools"]), {"account"})
         totals = [w["total"] for pool in payload["pools"].values()
                   for w in pool["windows"]]
         self.assertEqual(totals, [55])  # counted once, never twice
@@ -239,7 +267,7 @@ class Aggregation(unittest.TestCase):
             good_readings(), good_stamps(),
             cutover_epoch=RESET + 1)
         self.assertEqual(violations, [])
-        self.assertEqual(windows["members"], [])
+        self.assertEqual(windows["account"], [])
 
 
 class Payload(unittest.TestCase):
@@ -254,7 +282,7 @@ class Payload(unittest.TestCase):
         payload = build_payload(windows, generated_at=RESET + 40000)
         self.assertEqual(payload["schema"], 1)
         self.assertEqual(payload["generated_at"], RESET + 40000)
-        members = payload["pools"]["members"]
+        members = payload["pools"]["account"]
         self.assertEqual(members["last_reading_at"],
                          RESET + 3600 * 9 - 60)
         self.assertEqual(len(members["windows"]), 10)
@@ -275,8 +303,7 @@ class Payload(unittest.TestCase):
                 last_point = entry["segments"][-1][-1]
                 self.assertEqual(last_point,
                                  [entry["reset_at"], entry["total"]])
-        self.assertEqual(payload["pools"]["clerk"]["windows"], [])
-        self.assertIsNone(payload["pools"]["clerk"]["last_reading_at"])
+        self.assertEqual(set(payload["pools"]), {"account"})
         self.assertNotIn("org", payload["pools"])
 
     def test_last_reading_survives_bad_window_drop(self):
@@ -286,14 +313,13 @@ class Payload(unittest.TestCase):
         windows, violations = build_windows(
             good_readings(), good_stamps())
         payload = build_payload(
-            {"members": [], "clerk": []},
+            {"account": []},
             generated_at=RESET + 60,
-            last_reading_by_pool={"members": RESET - 60,
-                                  "clerk": None},
+            last_reading_by_pool={"account": RESET - 60},
             collector_code={"head": "a" * 40,
                             "origin_main": "b" * 40})
         self.assertEqual(
-            payload["pools"]["members"]["last_reading_at"],
+            payload["pools"]["account"]["last_reading_at"],
             RESET - 60)
         self.assertEqual(payload["collector_code"]["head"],
                          "a" * 40)
@@ -309,7 +335,7 @@ class Payload(unittest.TestCase):
         self.assertEqual(gate(windows, violations), [])
         payload = build_payload(windows, generated_at=RESET + 8000)
         resets = [w["reset_at"]
-                  for w in payload["pools"]["members"]["windows"]]
+                  for w in payload["pools"]["account"]["windows"]]
         self.assertEqual(resets, [RESET, RESET + 7200])
 
 
@@ -327,10 +353,10 @@ class PublishGate(unittest.TestCase):
         result = publish(self.data_dir, self.out,
                          generated_at=RESET + 100)
         self.assertTrue(result.published)
-        self.assertEqual(result.windows, {"members": 1, "clerk": 0})
+        self.assertEqual(result.windows, {"account": 1})
         with open(self.out, encoding="utf-8") as f:
             payload = json.load(f)
-        entry = payload["pools"]["members"]["windows"][0]
+        entry = payload["pools"]["account"]["windows"][0]
         self.assertEqual(entry["total"], 55)
         self.assertEqual(entry["unattributed"], 20)
         # No temp file is left beside the live payload.
@@ -393,11 +419,13 @@ class PublishGate(unittest.TestCase):
         self.assertNotIn("org", result.windows)
         self.assertTrue(os.path.exists(self.out))
 
-    def test_attribution_over_total_publishes_with_error_marker(self):
+    def test_attribution_over_total_open_window_error_marker(self):
+        # Open window over total: error grade, panel still
+        # publishes with the marker (ops#872 user ruling).
         seed_store(self.data_dir, good_readings(),
                    good_stamps() + [stamp(-500, count=100)])
         result = publish(self.data_dir, self.out,
-                         generated_at=RESET + 100)
+                         generated_at=RESET - 50)
         self.assertTrue(result.published)
         codes = [v.code for v in result.violations]
         self.assertIn("attribution_over_total", codes)
@@ -425,14 +453,14 @@ class PublishGate(unittest.TestCase):
         result = publish(self.data_dir, self.out,
                          generated_at=RESET + 3700)
         self.assertTrue(result.published)
-        self.assertEqual(result.windows, {"members": 1, "clerk": 0})
+        self.assertEqual(result.windows, {"account": 1})
         self.assertEqual(
             result.dropped,
-            [{"pool": "members", "reset_at": RESET,
+            [{"pool": "account", "reset_at": RESET,
               "unattributed": -20}])
         with open(self.out, encoding="utf-8") as f:
             payload = json.load(f)
-        windows = payload["pools"]["members"]["windows"]
+        windows = payload["pools"]["account"]["windows"]
         self.assertEqual([w["reset_at"] for w in windows],
                          [RESET + 3600])
         # The gate still graded the broken window: the consumer
@@ -444,7 +472,7 @@ class PublishGate(unittest.TestCase):
         with open(archive, encoding="utf-8") as f:
             lines = [json.loads(l) for l in f if l.strip()]
         self.assertEqual(len(lines), 1)
-        self.assertEqual(lines[0]["pool"], "members")
+        self.assertEqual(lines[0]["pool"], "account")
         self.assertEqual(lines[0]["reset_at"], RESET)
         self.assertEqual(lines[0]["total"], 55)
         self.assertEqual(lines[0]["unattributed"], -20)
@@ -456,78 +484,59 @@ class PublishGate(unittest.TestCase):
         with open(archive, encoding="utf-8") as f:
             self.assertEqual(len([l for l in f if l.strip()]), 1)
 
-    def _clerk_gap(self, unattributed, reset_at=RESET):
-        # Clerk window overlapping members RESET window, total 55,
-        # attributed 55-unattributed (the known patrol/world gap).
-        return (good_readings("clerk", reset_at),
-                [stamp(-1000, actor="clerk", pool="clerk",
-                       reset_at=reset_at,
-                       count=55 - unattributed)])
+    def test_source_over_merged_under_publishes_clean(self):
+        # The ops#913 shape: members stamps (65) exceed the
+        # members-sampled total (55), but clerk sampled the same
+        # counter later at 100 and summed attribution (65+15)
+        # sits under the one account total. Old per-pool model
+        # dropped the members window and errored; account model
+        # publishes the complete window, three numbers, no
+        # attribution_over_total/unattributed_negative at all.
+        seed_store(
+            self.data_dir,
+            good_readings() + [reading(-30, 100, "clerk")],
+            good_stamps() + [stamp(-500, count=30),
+                             stamp(-400, actor="world", count=15,
+                                   pool="clerk")])
+        result = publish(self.data_dir, self.out,
+                         generated_at=RESET + 100)
+        self.assertTrue(result.published)
+        self.assertEqual(result.violations, [])
+        self.assertEqual(result.dropped, [])
+        with open(self.out, encoding="utf-8") as f:
+            payload = json.load(f)
+        self.assertEqual(set(payload["pools"]), {"account"})
+        entry = payload["pools"]["account"]["windows"][0]
+        self.assertEqual(entry["total"], 100)
+        self.assertEqual(sum(entry["by_actor"].values()), 80)
+        self.assertEqual(entry["unattributed"], 20)
 
-    def test_over_total_within_clerk_gap_drops_window_keeps_warning(self):
-        # Members over by 10 (35+30 vs total 55); clerk same-window
-        # unattributed 313-style gap of 40 covers it: warning grade,
-        # publishes, payload carries the error-state marker. The
-        # negative window itself is still deleted whole (user
-        # ruling 2026-12-22: bad values are deleted at any grade --
-        # a negative residual cannot be drawn); the warning marker
-        # and the drop record carry the fact.
-        readings, stamps = self._clerk_gap(40)
-        seed_store(self.data_dir, good_readings() + readings,
-                   good_stamps() + stamps
-                   + [stamp(-500, count=30)])
+    def test_merged_over_closed_window_warning_and_dropped(self):
+        # Summed attribution over the account total on a closed
+        # window: historical warning (not a round-failing error
+        # forever), bad window deleted whole, marker disclosed.
+        seed_store(
+            self.data_dir,
+            good_readings() + good_readings("clerk"),
+            good_stamps() + good_stamps("clerk")
+            + [stamp(-500, count=30)])
         result = publish(self.data_dir, self.out,
                          generated_at=RESET + 100)
         self.assertTrue(result.published)
         self.assertTrue(result.violations)
         self.assertTrue(all(v.severity == "warning"
                             for v in result.violations))
+        self.assertFalse(any(v.blocking for v in result.violations))
         with open(self.out, encoding="utf-8") as f:
             payload = json.load(f)
         self.assertEqual(
             {w["code"] for w in payload["warnings"]},
             {"attribution_over_total", "unattributed_negative"})
-        self.assertTrue(all(w["severity"] == "warning"
-                            for w in payload["warnings"]))
-        self.assertEqual(payload["pools"]["members"]["windows"], [])
+        self.assertEqual(payload["pools"]["account"]["windows"], [])
         self.assertEqual(
             result.dropped,
-            [{"pool": "members", "reset_at": RESET,
-              "unattributed": -10}])
-        clerk_windows = payload["pools"]["clerk"]["windows"]
-        self.assertEqual(len(clerk_windows), 1)
-        self.assertEqual(clerk_windows[0]["unattributed"], 40)
-
-    def test_over_total_above_clerk_gap_publishes_with_error_marker(self):
-        # Members over by 10, clerk gap only 9: zero tolerance --
-        # error grade, but the panel still publishes with the
-        # marker (ops#872 user ruling 2026-12-22).
-        readings, stamps = self._clerk_gap(9)
-        seed_store(self.data_dir, good_readings() + readings,
-                   good_stamps() + stamps
-                   + [stamp(-500, count=30)])
-        result = publish(self.data_dir, self.out,
-                         generated_at=RESET + 100)
-        self.assertTrue(result.published)
-        self.assertTrue(any(v.blocking for v in result.violations))
-        self.assertTrue(os.path.exists(self.out))
-        with open(self.out, encoding="utf-8") as f:
-            payload = json.load(f)
-        self.assertTrue(any(w["severity"] == "error"
-                            for w in payload["warnings"]))
-
-    def test_over_total_non_overlapping_clerk_gap_does_not_cover(self):
-        # Clerk gap window two hours later does not overlap the
-        # members over-total window: known gap is zero, error grade
-        # (publishes with the marker, fails the round).
-        readings, stamps = self._clerk_gap(40, reset_at=RESET + 7200)
-        seed_store(self.data_dir, good_readings() + readings,
-                   good_stamps() + stamps
-                   + [stamp(-500, count=30)])
-        result = publish(self.data_dir, self.out,
-                         generated_at=RESET + 100)
-        self.assertTrue(result.published)
-        self.assertTrue(any(v.blocking for v in result.violations))
+            [{"pool": "account", "reset_at": RESET,
+              "unattributed": -45}])
 
     def test_clean_publish_carries_empty_warnings(self):
         seed_store(self.data_dir, good_readings(), good_stamps())
@@ -550,7 +559,7 @@ class PublishGate(unittest.TestCase):
                          generated_at=RESET - 60)
         self.assertTrue(result.published)
         with open(self.out, encoding="utf-8") as f:
-            entry = json.load(f)["pools"]["members"]["windows"][0]
+            entry = json.load(f)["pools"]["account"]["windows"][0]
         self.assertEqual(entry["total"], 1827)
         self.assertEqual(entry["unattributed"], 1827)
         # ops#887: first sample 3480s after window start still joins

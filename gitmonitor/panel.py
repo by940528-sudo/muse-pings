@@ -8,21 +8,23 @@ curve, pie, counts, list -- is derived here from that one payload in
 one pass, and the page's script mirrors this same derivation, so no
 two places on the page can disagree (requirement 7).
 
-Merged view (ops#910, user spec v2): the members/clerk switch is
-gone. Windows from both pools with the same reset moment are the
-same counter (sample union never goes backwards), so they merge
-into one window -- samples unioned, total the maximum, never added.
-Merged windows split into lanes by reset offset (normally two
-lanes, one chart each, titled by the lane's latest reset minute).
-Cycles "8" means windows resetting within the last 8 hours, "1"
-means each lane's current unreset window. One pie covers every
-window in both charts; a merged window whose attribution exceeds
-its total (known double-count residue, ops#910) contributes a
-zero unattributed slice instead of a negative one, and the
-alignment check still flags it unless the payload warnings carry
-the gate marker. Metering stays per-pool in the payload; only the
-presentation merges. Org is reserved/disabled (decide row 6915):
-not in the payload, never in the view.
+Merged view (ops#910, user spec v2; single-account payload
+ops#913): the members/clerk switch is gone. The payload now
+publishes one account pool -- same-reset windows from both
+sources already merged at aggregation, total recorded once --
+and this view reads it directly. Legacy payloads that still
+carry members/clerk pools are merged here exactly as before
+(sample union, total the maximum, never added) so an old
+payload renders the same numbers. Merged windows split into
+lanes by reset offset (normally two lanes, one chart each,
+titled by the lane's latest reset minute). Cycles "8" means
+windows resetting within the last 8 hours, "1" means each
+lane's current unreset window. One pie covers every window in
+both charts; a window whose attribution exceeds its total
+contributes a zero unattributed slice instead of a negative
+one, and the alignment check still flags it unless the payload
+warnings carry the gate marker. Org is reserved/disabled
+(decide row 6915): not in the payload, never in the view.
 """
 from __future__ import annotations
 
@@ -31,7 +33,20 @@ import sys
 
 from .snapshot import block_depths, block_graph, check_block_graph
 
-PAGE_POOLS = ("members", "clerk")  # org reserved: no payload, no view
+PAGE_POOLS = ("account",)  # the one published pool (ops#913)
+LEGACY_PAGE_POOLS = ("members", "clerk")  # pre-913 payloads only
+
+
+def _page_pools(payload):
+    """Pool entries to render: account when present, else the
+    legacy members/clerk pair (merged by merge_windows). Never
+    both -- account already contains both sources, so reading
+    legacy beside it would double-count attribution."""
+    pools = payload.get("pools", {})
+    if pools.get("account") is not None:
+        return [pools["account"]]
+    return [pools[p] for p in LEGACY_PAGE_POOLS
+            if pools.get(p) is not None]
 CYCLES = (8, 1)
 DIMENSIONS = ("actor", "category")
 _DIM_FIELD = {"actor": "by_actor", "category": "by_category"}
@@ -136,8 +151,7 @@ def select_windows(payload, cycles):
     if cycles not in CYCLES:
         raise ValueError(f"cycles {cycles!r} not in {CYCLES}")
     now = payload.get("generated_at") or 0
-    pools = [payload["pools"][p] for p in PAGE_POOLS
-             if payload.get("pools", {}).get(p) is not None]
+    pools = _page_pools(payload)
     all_windows = assign_lanes(merge_windows(
         [w for p in pools for w in p["windows"]], now))
     start_from = now - 8 * 3600 if cycles == 8 else now
@@ -177,8 +191,7 @@ def view(payload, cycles, dimension):
                        "total": w["total"], "segments": w["segments"]}
                       for w in lane_windows],
         })
-    pools = [payload["pools"][p] for p in PAGE_POOLS
-             if payload.get("pools", {}).get(p) is not None]
+    pools = _page_pools(payload)
     snapshot = payload.get("snapshot") or {"items": [], "counts": {}}
     return {
         "cycles": cycles,
@@ -261,9 +274,9 @@ def check_alignment(payload):
     problems = []
     if payload.get("schema") != 1:
         problems.append(f"schema {payload.get('schema')!r} != 1")
-    for pool in PAGE_POOLS:
-        if pool not in payload.get("pools", {}):
-            problems.append(f"payload missing page pool {pool}")
+    if not _page_pools(payload):
+        problems.append("payload missing page pool account "
+                        "(or legacy members/clerk)")
     if problems:
         return problems
     now = payload.get("generated_at") or 0

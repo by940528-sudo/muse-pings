@@ -21,13 +21,25 @@ DEFAULT_WINDOW_TOLERANCE = 300
 # longer shapes any published series.
 DEFAULT_GAP_SECONDS = 750
 
-# Enabled pools only (decide row 6915, ops#810 comment 7918821499):
-# the org credential is the same bucket as members, so independent
-# org metering is disabled -- no org readings, windows or totals are
-# produced, not even as an empty/zero pool. "org" is reserved until
-# an independently proven bucket passes the enablement gate in
-# DESIGN.md section 1; data labelled org is refused by the gate.
-POOLS = ("members", "clerk")
+# One account, one counter (ops#913 comment 7976524523): GitHub
+# core rate limits are per account, not per token -- every PAT of
+# the account (member, clerk and org-channel alike) draws on the
+# same counter, proven by two different credentials returning
+# identical /rate_limit counters. "members"/"clerk" therefore
+# survive only as SOURCE labels (which credential sampled a
+# reading / bound a stamp: provenance for attribution), never as
+# separate metering pools: aggregation merges both sources into
+# one account window per reset, its total recorded once, never
+# once per source. "org" stays reserved (decide row 6915) until
+# an independently proven bucket -- a different account -- passes
+# the enablement gate in DESIGN.md section 1; data labelled org
+# is refused by the gate.
+POOLS = ("members", "clerk")  # source labels, not metering pools
+ACCOUNT_POOL = "account"  # the one published pool
+# Sources accepted inside an account window: the two live source
+# labels, plus "account" itself for readings rebuilt from a
+# published account payload (rebuild.py).
+SOURCE_POOLS = POOLS + (ACCOUNT_POOL,)
 RESERVED_POOLS = ("org",)
 
 # Category enum, fixed by decide row 6709 (DESIGN.md section 9). The
@@ -48,11 +60,16 @@ CATEGORIES = (
 
 @dataclass(frozen=True)
 class Reading:
-    """One authoritative /rate_limit reading for one pool."""
+    """One authoritative /rate_limit reading of the account counter.
+
+    pool is the source label of the credential that sampled it
+    (members/clerk, or account when rebuilt from the payload);
+    the window key is reset_at alone -- same reset, same counter,
+    whatever the source."""
 
     pool: str
     observed_at: int  # epoch seconds
-    reset_at: int  # epoch seconds; window key together with pool
+    reset_at: int  # epoch seconds; the window key
     limit: int
     remaining: int
     used: int
@@ -61,7 +78,7 @@ class Reading:
 
 @dataclass(frozen=True)
 class AttributionStamp:
-    """One API call, bound to a pool by the credential actually used."""
+    """One API call; pool is the source label of the credential used."""
 
     ts: int  # epoch seconds, request time
     pool: str
@@ -83,7 +100,11 @@ class AttributionStamp:
 
 @dataclass
 class Window:
-    """One reset window of one pool, with its readings and attribution."""
+    """One reset window of the account counter (pool="account").
+
+    Readings/stamps inside keep their source labels; total is the
+    shared counter's max sampled used, attribution sums every
+    source, unattributed is the single residual."""
 
     pool: str
     reset_at: int

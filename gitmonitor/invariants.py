@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from .model import (
     CATEGORIES,
     DEFAULT_WINDOW_TOLERANCE,
+    SOURCE_POOLS,
     WINDOW_SECONDS,
     Window,
 )
@@ -27,12 +28,13 @@ class Violation:
     reset_at: int | None
     detail: str
     # "error" fails the round for team/agent consumers; "warning"
-    # does not (ops#872 grading). Neither blocks the panel payload
-    # itself (user ruling 2026-12-22). Every code is error-severity
-    # except a graded attribution over-total (and its same-source
-    # unattributed_negative) within the known gap, and a
-    # stamp_outside_window whose window has closed for good
-    # (ops#908: permanent history must not fail every round).
+    # does not. Neither blocks the panel payload itself (user
+    # ruling 2026-12-22). Every code is error-severity except the
+    # historical gradings: stamp_outside_window /
+    # stamp_counter_ambiguous whose window has closed for good
+    # (ops#908) and, graded by the publish gate, attribution
+    # over-total on a closed account window (ops#913) --
+    # permanent history must not fail every round.
     severity: str = "error"
 
     @property
@@ -44,9 +46,8 @@ class Violation:
 def check_windows(
     windows: list[Window],
     window_tolerance: int = DEFAULT_WINDOW_TOLERANCE,
-    known_unattributed: dict[int, int] | None = None,
 ) -> list[Violation]:
-    """Run every invariant over one pool's windows (any order).
+    """Run every invariant over the account windows (any order).
 
     Main invariants (DESIGN.md section 7, items 1-4):
       window_length, used_not_monotonic, attribution_over_total,
@@ -60,16 +61,15 @@ def check_windows(
     about k*3600s (integer k >= 1) is conforming, k >= 2 meaning the
     intervening windows are simply absent.
 
-    known_unattributed maps reset_at -> the same-window known
-    attribution gap amount (ops#872 ruling 7937592436): an
-    attribution over-total no larger than that amount is fully
-    explained by the known gap and grades warning (does not block);
-    a larger overage stays zero-tolerance error. The amount is the
-    overlapping other pool's positive unattributed, computed by the
-    gate -- within one pool overage and unattributed are exact
-    negatives of each other, so the known gap can only be read from
-    the other pool's same-window residual. Absent entry means a
-    known gap of zero: zero tolerance, the pre-grading behaviour.
+    One account, one counter (ops#913): windows are account
+    windows; readings/stamps inside keep source labels
+    (members/clerk/account-rebuilt). Attribution is judged once,
+    summed across sources against the single total -- there is
+    no per-source total and no other pool's residual to grade
+    an overage against (the ops#872 known-gap grading retired
+    with the two-pool model). Historical grading of a closed
+    window's overage is the publish gate's job (it owns the
+    round clock); here over-total is always error-severity.
     """
     violations: list[Violation] = []
     if not windows:
@@ -104,22 +104,28 @@ def check_windows(
             break
 
     for w in ordered:
-        # Pool isolation: nothing from another pool inside this window.
+        # Source isolation: only registered source labels inside
+        # an account window, and a reading's own reset must be
+        # this window's reset (within the same-counter cluster
+        # tolerance). Members/clerk sources mixing in one window
+        # is the model, not a violation (ops#913).
         for r in w.readings:
-            if r.pool != w.pool or r.reset_at != w.reset_at:
+            if r.pool not in SOURCE_POOLS or \
+                    abs(r.reset_at - w.reset_at) > 5:
                 violations.append(Violation(
                     "pool_isolation", w.pool, w.reset_at,
                     f"reading pool={r.pool} reset_at={r.reset_at} "
                     f"inside window pool={w.pool} reset_at={w.reset_at}",
                 ))
-            if not (w.start <= r.observed_at < w.reset_at):
+            if not (r.reset_at - WINDOW_SECONDS <= r.observed_at
+                    < r.reset_at):
                 violations.append(Violation(
                     "sample_outside_window", w.pool, w.reset_at,
                     f"reading at {r.observed_at} outside "
-                    f"[{w.start}, {w.reset_at})",
+                    f"[{r.reset_at - WINDOW_SECONDS}, {r.reset_at})",
                 ))
         for s in w.stamps:
-            if s.pool != w.pool:
+            if s.pool not in SOURCE_POOLS:
                 violations.append(Violation(
                     "pool_isolation", w.pool, w.reset_at,
                     f"stamp pool={s.pool} inside window pool={w.pool}",
@@ -141,10 +147,18 @@ def check_windows(
                     f"stamp category {s.category!r} not in enum",
                 ))
 
-        # 2. Used is non-decreasing within the window; conflicting
-        # readings at the same instant are a violation too.
-        samples = sorted(w.readings, key=lambda r: r.observed_at)
+        # 2. Used is non-decreasing within the window per source;
+        # conflicting readings at the same instant are a violation
+        # too. Across sources the same counter is sampled at
+        # slightly different real instants than their timestamps
+        # claim (clerk reading time is job time), so a cross-source
+        # step backwards is sampling skew, presented running-max
+        # (panel v2 caliber), not a counter decrease.
+        samples = sorted(w.readings,
+                         key=lambda r: (r.pool, r.observed_at))
         for a, b in zip(samples, samples[1:]):
+            if a.pool != b.pool:
+                continue
             if b.used < a.used:
                 violations.append(Violation(
                     "used_not_monotonic", w.pool, w.reset_at,
@@ -205,42 +219,29 @@ def check_windows(
                     f"{name} {got} != recomputed from stamps {expected}",
                 ))
 
-        # 3. Attribution over the authoritative total, graded by the
-        # same-window known gap (ops#872): overage <= known gap is
-        # warning, overage > known gap is error (zero tolerance).
-        known_gap = (known_unattributed or {}).get(w.reset_at, 0)
-        if known_gap < 0:
-            known_gap = 0
-        over_severity = "error"
+        # 3. Attribution over the authoritative total: zero
+        # tolerance here; the gate downgrades a closed window's
+        # overage to historical warning (ops#913).
         if total is not None:
             for name, s in (("by_actor", actor_sum),
                             ("by_category", category_sum)):
                 if s > total:
-                    over = s - total
-                    severity = ("warning" if over <= known_gap
-                                else "error")
-                    if name == "by_actor":
-                        over_severity = severity
                     violations.append(Violation(
                         "attribution_over_total", w.pool, w.reset_at,
                         f"{name} sum {s} > total {total} "
-                        f"(over {over}, same-window known "
-                        f"unattributed {known_gap})",
-                        severity=severity,
+                        f"(over {s - total})",
                     ))
 
-        # 4. Unattributed is a single residual; negative is the same
-        # overage as item 3 seen from the residual side, so it grades
-        # with item 3 -- otherwise the warning grade could never
-        # publish. A negative residual with no actor overage is a
-        # tampered/inconsistent window and stays error (the mismatch
-        # check below also fires).
+        # 4. Unattributed is a single residual; negative is the
+        # same overage as item 3 seen from the residual side and
+        # is graded with it by the gate. A negative residual with
+        # no actor overage is a tampered/inconsistent window (the
+        # mismatch check below also fires).
         if w.unattributed is not None and total is not None:
             if w.unattributed < 0:
                 violations.append(Violation(
                     "unattributed_negative", w.pool, w.reset_at,
                     f"unattributed {w.unattributed} < 0",
-                    severity=over_severity,
                 ))
             if w.unattributed != total - actor_sum:
                 violations.append(Violation(
@@ -270,11 +271,22 @@ def curve_segments(
     its latest sample and is never extrapolated into the future.
     A window with no samples has no line at all.
     """
-    samples = sorted(window.readings, key=lambda r: r.observed_at)
-    if not samples:
+    if not window.readings:
         return []
+    # Sample union across sources, running maximum (panel v2
+    # caliber, ops#910/#913): one counter sampled by two
+    # credentials, same-instant samples keep the max, and the
+    # line never goes backwards on cross-source timestamp skew.
+    by_time: dict[int, int] = {}
+    for r in window.readings:
+        if window.start < r.observed_at < window.reset_at:
+            by_time[r.observed_at] = max(
+                r.used, by_time.get(r.observed_at, 0))
     points = [(window.start, 0)]
-    points.extend((r.observed_at, r.used) for r in samples)
+    top = 0
+    for t in sorted(by_time):
+        top = max(top, by_time[t])
+        points.append((t, top))
     if complete and points[-1][0] < window.reset_at:
         points.append((window.reset_at, points[-1][1]))
     return [points]

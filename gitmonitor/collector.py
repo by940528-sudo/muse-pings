@@ -42,25 +42,29 @@ from .model import (
 _READ_METHODS = ("GET", "HEAD")
 _WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 
-# Pool registry (DESIGN.md section 1): credential-bucket label -> pool.
-# Labels are the credential identities the transport already binds at
-# request time (gh.transport._auth_label); a new bucket must be
-# registered here before its calls enter any pool. Anything else
-# (e.g. actions-token) is unregistered and quarantined, not guessed.
-# Decide row 6915: tssl-org is the same bucket as members (same
-# account, readings identical), so its calls bind to members -- the
-# pool of the bucket actually consumed -- with actor/category
-# unchanged. Independent org metering is reserved/disabled.
+# Source registry (DESIGN.md section 1): credential label ->
+# source label. One account, one counter (ops#913): member,
+# clerk-pat and tssl-org credentials all draw on the same
+# counter, so the label is attribution provenance only, never a
+# metering pool; aggregation merges every source into the one
+# account window. Labels are the credential identities the
+# transport binds at request time (gh.transport._auth_label); a
+# new bucket must be registered here before its calls are
+# attributed. Anything else (e.g. actions-token) is
+# unregistered and quarantined, not guessed. Independent org
+# metering is reserved/disabled (decide row 6915).
 DEFAULT_POOL_BY_LABEL = {
     "member": "members",
     "clerk-pat": "clerk",
     "tssl-org": "members",
 }
 
-# One fixed credential per enabled pool for the authoritative
-# /rate_limit read (DESIGN.md sections 2 and 5), named by auth spec
-# only. No org entry: the collector never direct-reads an org
-# credential and never produces an org reading (decide row 6915).
+# Fixed credential per source for the authoritative /rate_limit
+# read (DESIGN.md sections 2 and 5), named by auth spec only.
+# Both sources sample the same account counter; two samplers are
+# freshness redundancy, not two totals (ops#913). No org entry:
+# the collector never direct-reads an org credential and never
+# produces an org reading (decide row 6915).
 FIXED_CREDENTIALS = {
     "members": "surrogate:custom.github",
     "clerk": "env:CLERK_GH_TOKEN",
@@ -431,9 +435,9 @@ class Collector:
                 if s.event_id}
         seen |= {q.get("event_id") for q in self.store.load_quarantine()
                  if not q.get("alarm_only")}
-        windows = {}
-        for r in self.store.load_readings():
-            windows.setdefault(r.pool, set()).add(r.reset_at)
+        # Known account windows: any source's reading establishes
+        # the window for every source's stamps (ops#913).
+        windows = {r.reset_at for r in self.store.load_readings()}
         for event in events:
             self._gather_one(event, windows, seen, result)
         self.store.save_inbox_offset(new_offset)
@@ -477,7 +481,7 @@ class Collector:
                 f"event {event_id}: category {category!r} not in enum")
             return
         if not any(reset - WINDOW_SECONDS <= ts < reset
-                   for reset in windows.get(pool, ())):
+                   for reset in windows):
             self._quarantine(event, "outside_known_window", result)
             return
         self.store.append_stamp(AttributionStamp(

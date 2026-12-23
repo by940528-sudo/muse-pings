@@ -6,8 +6,10 @@
      the error-state marker below. Every
      number below is derived from that one payload exactly as
      gitmonitor/panel.py derives it (merged view,
-     by940528-sudo/muse-ops#910): members/clerk windows at the same
-     reset moment merge (same counter, max not sum), split into
+     by940528-sudo/muse-ops#910; single-account payload
+     by940528-sudo/muse-ops#913): the account pool is read
+     directly, legacy members/clerk payloads merge same-reset
+     windows (same counter, max not sum), split into
      reset lanes, "8" = reset within the last 8 hours, "1" = each
      lane's current window; one pie over all selected windows plus
      the always-present unattributed slice (clamped at zero per
@@ -131,8 +133,12 @@ function view() {
   const cycles = Number(selected("cycles"));
   const dimension = selected("dimension");
   const now = payload.generated_at || 0;
-  const pools = ["members", "clerk"]
-    .map(p => payload.pools[p]).filter(p => p != null);
+  // Account pool when present (ops#913); legacy members/clerk
+  // only as fallback -- never both, account already merges both.
+  const pools = payload.pools.account != null
+    ? [payload.pools.account]
+    : ["members", "clerk"]
+        .map(p => payload.pools[p]).filter(p => p != null);
   const all = assignLanes(mergeWindows(
     pools.flatMap(p => p.windows), now));
   const from = cycles === 8 ? now - 8 * 3600 : now;

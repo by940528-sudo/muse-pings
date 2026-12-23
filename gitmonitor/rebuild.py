@@ -8,9 +8,9 @@ recovery path short of manual reconstruction.
 
 Rebuild sources, both already in the repo:
 - world branch metrics/gitmonitor.json (the published payload
-  mirror): per-pool windows with reset_at/total give back a
-  reading for every published window, so surviving stamps land
-  in their windows again.
+  mirror): account windows (legacy payloads: per-pool windows)
+  with reset_at/total give back a reading for every published
+  window, so surviving stamps land in their windows again.
 - stamps branch member stamps + metrics/rest-clerk.json: the
   ingest cursors (member_cum, clerk_segments) are re-derived
   from the latest values the writers themselves published.
@@ -29,7 +29,7 @@ import json
 import os
 
 from .collector import Store
-from .model import POOLS, WINDOW_SECONDS, Reading
+from .model import ACCOUNT_POOL, SOURCE_POOLS, WINDOW_SECONDS, Reading
 
 
 def detect_state_loss(data_dir):
@@ -59,11 +59,13 @@ def detect_state_loss(data_dir):
     if stamps and not readings:
         reasons.append("readings_missing_stamps_present")
     elif stamps:
-        windows = {(r.pool, r.reset_at) for r in readings}
+        # One account counter (ops#913): a stamp's window is any
+        # reading window covering its ts, whatever source sampled
+        # it or bound the stamp.
+        resets = {r.reset_at for r in readings}
         for s in stamps:
-            if not any(pool == s.pool
-                       and reset - WINDOW_SECONDS <= s.ts < reset
-                       for pool, reset in windows):
+            if not any(reset - WINDOW_SECONDS <= s.ts < reset
+                       for reset in resets):
                 reasons.append("stamp_outside_window")
                 break
     return reasons
@@ -82,9 +84,18 @@ def rebuild_readings_from_mirror(store, payload):
     if not isinstance(payload, dict):
         return 0
     existing = {(r.pool, r.reset_at) for r in store.load_readings()}
+    # Same reset already rebuilt from any source needs no second
+    # reading: one counter, one total (ops#913).
+    existing_resets = {reset for _pool, reset in existing}
     appended = 0
-    for pool, entry in (payload.get("pools") or {}).items():
-        if pool not in POOLS or not isinstance(entry, dict):
+    pools = payload.get("pools") or {}
+    # Account payload is authoritative; legacy members/clerk are
+    # read only when no account pool is present, never beside it
+    # (that would rebuild the same total twice).
+    items = [(ACCOUNT_POOL, pools[ACCOUNT_POOL])] \
+        if pools.get(ACCOUNT_POOL) is not None else pools.items()
+    for pool, entry in items:
+        if pool not in SOURCE_POOLS or not isinstance(entry, dict):
             continue
         last_reading_at = entry.get("last_reading_at")
         for window in entry.get("windows") or []:
@@ -92,7 +103,7 @@ def rebuild_readings_from_mirror(store, payload):
             total = window.get("total")
             if not isinstance(reset_at, int) \
                     or not isinstance(total, int) \
-                    or (pool, reset_at) in existing:
+                    or reset_at in existing_resets:
                 continue
             observed = reset_at - 1
             if isinstance(last_reading_at, int) and \
@@ -104,6 +115,7 @@ def rebuild_readings_from_mirror(store, payload):
                 limit=total, remaining=0, used=total,
                 run_id="rebuild:mirror"))
             existing.add((pool, reset_at))
+            existing_resets.add(reset_at)
             appended += 1
     return appended
 
@@ -116,13 +128,12 @@ def quarantine_orphan_stamps(store):
     preserved in quarantine.jsonl with the full stamp payload.
     """
     readings = store.load_readings()
-    windows = {(r.pool, r.reset_at) for r in readings}
+    resets = {r.reset_at for r in readings}
     stamps = store.load_stamps()
     keep, orphans = [], []
     for s in stamps:
-        if any(pool == s.pool
-               and reset - WINDOW_SECONDS <= s.ts < reset
-               for pool, reset in windows):
+        if any(reset - WINDOW_SECONDS <= s.ts < reset
+               for reset in resets):
             keep.append(s)
         else:
             orphans.append(s)

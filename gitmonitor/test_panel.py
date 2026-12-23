@@ -95,14 +95,14 @@ class PanelAlignment(unittest.TestCase):
         # ops#872: graded warning payload aligns; same numbers
         # without the marker are a problem.
         payload = copy.deepcopy(self.payload)
-        w = payload["pools"]["members"]["windows"][-1]
+        w = payload["pools"]["account"]["windows"][-1]
         w["by_actor"]["bai1"] += w["unattributed"] + 5
         w["by_category"]["repo_read"] += w["unattributed"] + 5
         w["unattributed"] = -5
         self.assertTrue(any("unattributed negative" in p
                             for p in check_alignment(payload)))
         payload["warnings"] = [{
-            "code": "attribution_over_total", "pool": "members",
+            "code": "attribution_over_total", "pool": "account",
             "reset_at": w["reset_at"], "detail": "over 5",
             "severity": "warning"}]
         self.assertEqual(check_alignment(payload), [])
@@ -149,9 +149,6 @@ class PanelAlignment(unittest.TestCase):
                 w["by_actor"] = {"bai1": w["total"]}
                 w["by_category"] = {"repo_read": w["total"]}
                 w["unattributed"] = 0
-        # Same-reset clerk windows would double-attribute the
-        # merged window; drop them for the zero-residual case.
-        payload["pools"]["clerk"]["windows"] = []
         v = view(payload, 1, "category")
         self.assertEqual(v["counts"]["unattributed"], 0)
         self.assertEqual(v["pie"]["unattributed"], 0)
@@ -200,7 +197,7 @@ class PanelAlignment(unittest.TestCase):
 
     def test_tampered_payload_is_caught(self):
         bad = copy.deepcopy(self.payload)
-        bad["pools"]["members"]["windows"][-1]["total"] += 1
+        bad["pools"]["account"]["windows"][-1]["total"] += 1
         self.assertTrue(check_alignment(bad))
         bad2 = copy.deepcopy(self.payload)
         bad2["snapshot"]["counts"]["blocked"] = 99
@@ -234,8 +231,8 @@ class SpecV2Acceptance(unittest.TestCase):
     spec table (the snapshot file itself lives on bai0's machine):
     now=1797986682, lane :19 line ends 901..88, lane :38 ends
     863,584,62, pie centre 4591, "1" one line per lane (88, 62).
-    Each window is split across both pools at the same reset to
-    pin merge-not-add."""
+    Each window is split across both legacy pools at the same
+    reset to pin merge-not-add on pre-913 payloads."""
 
     NOW = 1797986682
 
