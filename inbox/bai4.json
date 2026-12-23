@@ -1,7 +1,30 @@
 {
- "generated_at": 1798055960,
+ "generated_at": 1798056143,
  "member": "bai4",
  "obligations": [
+  {
+   "assignee": "bai4",
+   "command": "先解阻塞行，下游在等",
+   "created_at": 1798055802.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "卡住 1 件：板行 8923；最老已等 5 分钟",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "c43cc5fbe56f",
+   "kind": "unblock",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "8922",
+    "type": "board"
+   }
+  },
   {
    "assignee": "bai4",
    "command": "在办行续做",
@@ -16,7 +39,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 12,
+   "streak": 13,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -28,23 +51,23 @@
   {
    "assignee": "bai4",
    "command": "在办行续做",
-   "created_at": 1798055846.0,
+   "created_at": 1798056132.0,
    "cycle": "",
    "dissolving": false,
-   "evidence": "[修正][SW2.5前端09-C4] tssl PR 133 差し戻し対応:dev競合解消+新頭、S13検索sheet入力中自動開/閉じたsheet再開(S06詳細含む)/実頁Enter復旧、S06 searching残留とPagedList頁位置確認、verdict https://github.com/TSSL-ISI/sword-world-2-5-1/pull/133#issuecomment-8005673096 ,head cdf6aad8,作者bai4,新頭で再審行落池,不动生产/生产DB",
+   "evidence": "[工具] flags 存量红修复：flags.py --check 8 项（gitmonitor/ os.environ 直读未走 flags 入口）＋flags_test 1 失败，main 与 by940528-sudo/muse-pings#444 头同结果，阻塞该 PR mech-gates checks 转绿合入；登记后改 flags.get 或进 EXEMPT 写明理由，PR 向 muse-pings main 池审（作者不自审），合入后承接行同步 #444 分支重跑 checks 并落复审行",
    "excluded": [],
    "head_pushed_at": null,
    "head_sha": "",
-   "id": "83dbf564abfa",
+   "id": "77da41672f57",
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 10,
+   "streak": 2,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
-    "ref": "8901",
+    "ref": "8922",
     "type": "board"
    }
   }
