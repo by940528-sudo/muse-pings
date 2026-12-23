@@ -5,10 +5,14 @@
      grade ones (ops#872) ride in payload.warnings and render as
      the error-state marker below. Every
      number below is derived from that one payload exactly as
-     gitmonitor/panel.py derives it: cycles slice the window list,
-     the pie sums one dimension over the selected windows plus the
-     always-present unattributed slice, counts sum the same windows,
-     and the list/counts are the payload snapshot verbatim. -->
+     gitmonitor/panel.py derives it (merged view,
+     by940528-sudo/muse-ops#910): members/clerk windows at the same
+     reset moment merge (same counter, max not sum), split into
+     reset lanes, "8" = reset within the last 8 hours, "1" = each
+     lane's current window; one pie over all selected windows plus
+     the always-present unattributed slice (clamped at zero per
+     window); counts sum the same windows; list/counts are the
+     payload snapshot verbatim. -->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -31,10 +35,6 @@
 <body>
 <h1>Git 监控</h1>
 <div class="switches">
-  <fieldset id="pool"><legend>池子</legend>
-    <label><input type="radio" name="pool" value="members" checked>成员</label>
-    <label><input type="radio" name="pool" value="clerk">文员</label>
-  </fieldset>
   <fieldset id="cycles"><legend>周期</legend>
     <label><input type="radio" name="cycles" value="8" checked>8</label>
     <label><input type="radio" name="cycles" value="1">1</label>
@@ -46,8 +46,8 @@
 </div>
 <div id="warnings" role="alert"></div>
 <div class="counts" id="counts"></div>
-<h2>用量曲线（每段一个重置窗）</h2>
-<canvas id="curve" width="960" height="320"></canvas>
+<h2>用量曲线（按重置时刻分套，每线一个重置窗）</h2>
+<div id="curves"></div>
 <h2>归因饼图（未归因单列）</h2>
 <canvas id="pie" width="360" height="360"></canvas>
 <ul id="legend"></ul>
@@ -72,40 +72,126 @@ function selected(name) {
   return document.querySelector(`input[name="${name}"]:checked`).value;
 }
 // Same derivation as gitmonitor/panel.py view(): one payload, one pass.
+function addInto(a, b) {
+  const out = {...a};
+  for (const [k, v] of Object.entries(b)) out[k] = (out[k] || 0) + v;
+  return out;
+}
+function mergeWindows(list, now) {
+  const groups = [];
+  for (const w of [...list].sort((a, b) => a.reset_at - b.reset_at)) {
+    const g = groups[groups.length - 1];
+    if (g && w.reset_at - g[0].reset_at <= 5) g.push(w);
+    else groups.push([w]);
+  }
+  return groups.map(g => {
+    const {start, reset_at} = g[0];
+    const byTime = new Map();
+    for (const w of g) for (const seg of w.segments)
+      for (const [t, u] of seg) {
+        if (t <= start || t >= reset_at) continue;
+        byTime.set(t, Math.max(u, byTime.get(t) || 0));
+      }
+    let top = 0;
+    const points = [[start, 0]];
+    for (const [t, u] of [...byTime].sort((a, b) => a[0] - b[0])) {
+      top = Math.max(top, u);
+      points.push([t, top]);
+    }
+    if (reset_at <= now) points.push([reset_at, top]);
+    const total = Math.max(...g.map(w => w.total));
+    const by_actor = g.reduce((m, w) => addInto(m, w.by_actor), {});
+    const by_category = g.reduce(
+      (m, w) => addInto(m, w.by_category), {});
+    const attributed = Object.values(by_actor)
+      .reduce((sum, v) => sum + v, 0);
+    return {start, reset_at, total, by_actor, by_category,
+            segments: [points], unattributed: total - attributed};
+  });
+}
+function assignLanes(windows) {
+  const last = [];
+  const dist = (a, b) => {
+    const d = Math.abs(a - b) % 3600;
+    return Math.min(d, 3600 - d);
+  };
+  return windows.map(w => {
+    let lane = -1;
+    last.forEach((r, i) => {
+      if (w.start >= r - 60 && (lane < 0 ||
+          dist(r, w.reset_at) < dist(last[lane], w.reset_at)))
+        lane = i;
+    });
+    if (lane < 0) lane = last.length;
+    last[lane] = w.reset_at;
+    return {...w, lane};
+  });
+}
 function view() {
-  const pool = selected("pool"), cycles = Number(selected("cycles"));
+  const cycles = Number(selected("cycles"));
   const dimension = selected("dimension");
-  const all = payload.pools[pool].windows;
-  const windows = all.slice(-cycles);
+  const now = payload.generated_at || 0;
+  const pools = ["members", "clerk"]
+    .map(p => payload.pools[p]).filter(p => p != null);
+  const all = assignLanes(mergeWindows(
+    pools.flatMap(p => p.windows), now));
+  const from = cycles === 8 ? now - 8 * 3600 : now;
+  const windows = all.filter(w => w.reset_at > from);
   const pie = {};
   for (const w of windows)
     for (const [k, v] of Object.entries(w[DIM_FIELD[dimension]]))
       pie[k] = (pie[k] || 0) + v;
-  const unattributed = windows.reduce((s, w) => s + w.unattributed, 0);
+  const attributed = Object.values(pie).reduce((s, n) => s + n, 0);
+  const unattributed = windows.reduce(
+    (s, w) => s + Math.max(0, w.unattributed), 0);
   pie.unattributed = unattributed;  // always present, even when 0
   const total = windows.reduce((s, w) => s + w.total, 0);
-  return {pool, cycles, dimension, windows, pie,
+  const lanes = [...new Set(windows.map(w => w.lane))].map(lane => {
+    const ws = windows.filter(w => w.lane === lane);
+    return {lane, reset_at: ws[ws.length - 1].reset_at, windows: ws};
+  });
+  return {cycles, dimension, windows, lanes, pie,
           counts: {windows: windows.length, total,
-                   attributed: total - unattributed, unattributed}};
+                   attributed, unattributed}};
 }
-function drawCurve(v) {
-  const c = document.getElementById("curve"), x = c.getContext("2d");
-  x.clearRect(0, 0, c.width, c.height);
-  if (!v.windows.length) return;
-  const t0 = v.windows[0].start,
-        t1 = v.windows[v.windows.length - 1].reset_at;
-  const ymax = Math.max(1, ...v.windows.map(w => w.total));
-  const px = t => (t - t0) / (t1 - t0) * (c.width - 20) + 10;
-  const py = u => c.height - 10 - u / ymax * (c.height - 20);
-  v.windows.forEach((w, i) => {
-    x.strokeStyle = `hsl(${i * 47 % 360} 70% 45%)`;
-    for (const seg of w.segments) {  // one joined segment per window (ops#887)
+function drawCurve(canvas, laneWindows) {
+  // Overlay style: x = fraction of the reset hour (0..1),
+  // y = used / 5000, yellow lines older = fainter, dashed diagonal.
+  const x = canvas.getContext("2d");
+  x.clearRect(0, 0, canvas.width, canvas.height);
+  const px = f => f * (canvas.width - 20) + 10;
+  const py = u => canvas.height - 10 - u / 5000 * (canvas.height - 20);
+  x.strokeStyle = "#999";
+  x.setLineDash([4, 4]);
+  x.beginPath();
+  x.moveTo(px(0), py(0)); x.lineTo(px(1), py(5000)); x.stroke();
+  x.setLineDash([]);
+  laneWindows.forEach((w, i) => {
+    const age = laneWindows.length - 1 - i;
+    x.strokeStyle = `rgba(212, 160, 0, ${Math.max(0.15, 1 - age * 0.12)})`;
+    for (const seg of w.segments) {
       x.beginPath();
-      seg.forEach(([t, u], j) =>
-        j ? x.lineTo(px(t), py(u)) : x.moveTo(px(t), py(u)));
+      seg.forEach(([t, u], j) => {
+        const f = (t - w.start) / 3600;
+        j ? x.lineTo(px(f), py(u)) : x.moveTo(px(f), py(u));
+      });
       x.stroke();
     }
   });
+}
+function drawCurves(v) {
+  const host = document.getElementById("curves");
+  host.innerHTML = "";
+  for (const lane of v.lanes) {
+    const minute = String(
+      new Date(lane.reset_at * 1000).getMinutes()).padStart(2, "0");
+    const title = document.createElement("p");
+    title.textContent = `:${minute} 重置`;
+    const canvas = document.createElement("canvas");
+    canvas.width = 960; canvas.height = 320;
+    host.append(title, canvas);
+    drawCurve(canvas, lane.windows);
+  }
 }
 function drawPie(v) {
   const c = document.getElementById("pie"), x = c.getContext("2d");
@@ -140,7 +226,7 @@ function render() {
     [["窗数", v.counts.windows], ["总量", v.counts.total],
      ["已归因", v.counts.attributed], ["未归因", v.counts.unattributed]]
     .map(([k, n]) => `<div><b>${n}</b>${k}</div>`).join("");
-  drawCurve(v); drawPie(v);
+  drawCurves(v); drawPie(v);
   const snap = payload.snapshot || {items: [], counts: {}};
   document.getElementById("list-counts").innerHTML =
     [["开放单", snap.counts.open_issues], ["开放 PR", snap.counts.open_pulls],

@@ -3,7 +3,7 @@
 Run: python3 -m unittest gitmonitor.test_panel
 The fixture payload is produced by the real pipeline (aggregate
 build_windows/build_payload + snapshot build_snapshot), then every
-pool x cycles x dimension combination is checked for curve / pie /
+cycles x dimension combination of the merged view is checked for curve / pie /
 counts / list agreement (DESIGN.md section 6, requirement 7).
 Assertions pin behaviour, not page shape (EXP-0011); the one shape
 check only pins that panel.html carries the three switch groups and
@@ -19,7 +19,7 @@ from .panel import CYCLES, DIMENSIONS, PAGE_POOLS, check_alignment, view
 from .snapshot import build_snapshot
 
 RESET = 1_800_000_000
-GEN = RESET + 600
+GEN = RESET - 600  # before last reset: 1 view = current window
 
 
 def fixture_payload():
@@ -88,6 +88,8 @@ class PanelAlignment(unittest.TestCase):
                             for p in problems), problems)
 
     def test_negative_unattributed_needs_warning_marker(self):
+        # Merged view (ops#910): over-attribution clamps the pie
+        # slice at zero but still needs the gate marker.
         # ops#872: graded warning payload aligns; same numbers
         # without the marker are a problem.
         payload = copy.deepcopy(self.payload)
@@ -102,43 +104,61 @@ class PanelAlignment(unittest.TestCase):
             "reset_at": w["reset_at"], "detail": "over 5",
             "severity": "warning"}]
         self.assertEqual(check_alignment(payload), [])
-        self.assertEqual(view(payload, "members", 1, "actor")
+        self.assertEqual(view(payload, 1, "actor")
                          ["warnings"], payload["warnings"])
+        v = view(payload, 1, "actor")
+        self.assertEqual(v["pie"]["unattributed"], 0)
 
-    def test_eight_cycles_slices_and_one_is_last_window(self):
-        eight = view(self.payload, "members", 8, "actor")
-        one = view(self.payload, "members", 1, "actor")
-        self.assertEqual(eight["counts"]["windows"], 8)
-        self.assertEqual(one["windows"], eight["windows"][-1:])
+    def test_eight_is_last_8_hours_one_is_current_per_lane(self):
+        # ops#910: "8" = windows resetting within 8 hours (both
+        # pools merged; clerk windows share resets with members
+        # here, so they merge instead of adding lines), "1" =
+        # each lane's current unreset window.
+        eight = view(self.payload, 8, "actor")
+        one = view(self.payload, 1, "actor")
+        self.assertEqual(eight["counts"]["windows"], 9)
+        self.assertEqual(len(eight["lanes"]), 1)
+        self.assertEqual(one["counts"]["windows"], 1)
+        self.assertEqual(one["windows"][0]["reset_at"], RESET)
         self.assertEqual(one["counts"]["total"], 109)
         self.assertEqual(eight["counts"]["total"],
-                         sum(100 + i for i in range(2, 10)))
+                         sum(100 + i for i in range(1, 10)))
 
     def test_pie_both_dimensions_and_unattributed_slice(self):
         for dim in DIMENSIONS:
-            v = view(self.payload, "members", 8, dim)
+            v = view(self.payload, 8, dim)
             self.assertEqual(sum(v["pie"].values()),
                              v["counts"]["total"])
             self.assertEqual(v["pie"]["unattributed"],
                              v["counts"]["unattributed"])
             self.assertGreater(v["counts"]["unattributed"], 0)
-        actor = view(self.payload, "members", 8, "actor")
-        category = view(self.payload, "members", 8, "category")
-        self.assertEqual(actor["pie"]["bai1"], 240)
-        self.assertEqual(category["pie"]["repo_read"], 240)
+        actor = view(self.payload, 8, "actor")
+        category = view(self.payload, 8, "category")
+        self.assertEqual(actor["pie"]["bai1"], 270)
+        self.assertEqual(actor["pie"]["clerk"], 11)
+        self.assertEqual(category["pie"]["repo_read"], 281)
         self.assertEqual(actor["counts"]["attributed"],
                          category["counts"]["attributed"])
 
     def test_unattributed_slice_present_when_zero(self):
-        v = view(self.payload, "clerk", 1, "category")
+        payload = copy.deepcopy(self.payload)
+        for pool in payload["pools"].values():
+            for w in pool["windows"]:
+                w["by_actor"] = {"bai1": w["total"]}
+                w["by_category"] = {"repo_read": w["total"]}
+                w["unattributed"] = 0
+        # Same-reset clerk windows would double-attribute the
+        # merged window; drop them for the zero-residual case.
+        payload["pools"]["clerk"]["windows"] = []
+        v = view(payload, 1, "category")
         self.assertEqual(v["counts"]["unattributed"], 0)
         self.assertEqual(v["pie"]["unattributed"], 0)
 
     def test_curve_max_equals_window_total(self):
-        for pool in PAGE_POOLS:
-            for cycles in CYCLES:
-                v = view(self.payload, pool, cycles, "actor")
-                for line in v["curve"]:
+        for cycles in CYCLES:
+            v = view(self.payload, cycles, "actor")
+            for lane in v["lanes"]:
+                for line in lane["curve"]:
                     points = [p for seg in line["segments"]
                               for p in seg]
                     self.assertEqual(points[0], [line["start"], 0])
@@ -146,7 +166,7 @@ class PanelAlignment(unittest.TestCase):
                                      line["total"])
 
     def test_list_counts_match_list(self):
-        v = view(self.payload, "members", 8, "actor")
+        v = view(self.payload, 8, "actor")
         self.assertEqual(v["list_counts"]["open_issues"], 1)
         self.assertEqual(v["list_counts"]["board_rows"], 1)
         self.assertEqual(v["list_counts"]["blocked"], 1)
@@ -188,18 +208,98 @@ class PanelAlignment(unittest.TestCase):
         # Reserved/disabled (decide row 6915): org is neither in the
         # payload nor a page pool.
         self.assertNotIn("org", self.payload["pools"])
+        self.assertNotIn("org", PAGE_POOLS)
         with self.assertRaises(ValueError):
-            view(self.payload, "org", 8, "actor")
+            view(self.payload, 4, "actor")
 
     def test_page_carries_switches_and_reads_payload(self):
         path = os.path.join(os.path.dirname(__file__), "panel.html")
         with open(path, encoding="utf-8") as f:
             html = f.read()
-        for name in ("pool", "cycles", "dimension"):
+        for name in ("cycles", "dimension"):
             self.assertIn(f'name="{name}"', html)
+        self.assertNotIn('name="pool"', html)
         self.assertIn("payload.json", html)
         self.assertIn("unattributed", html)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SpecV2Acceptance(unittest.TestCase):
+    """ops#910 numeric acceptance, synthetic payload shaped to the
+    spec table (the snapshot file itself lives on bai0's machine):
+    now=1797986682, lane :19 line ends 901..88, lane :38 ends
+    863,584,62, pie centre 4591, "1" one line per lane (88, 62).
+    Each window is split across both pools at the same reset to
+    pin merge-not-add."""
+
+    NOW = 1797986682
+
+    def _payload(self):
+        import datetime
+        jst = datetime.timezone(datetime.timedelta(hours=9))
+        day = datetime.datetime.fromtimestamp(self.NOW, jst).date()
+
+        def at(hour, minute):
+            return int(datetime.datetime(
+                day.year, day.month, day.day, hour, minute,
+                tzinfo=jst).timestamp())
+
+        def split(reset, total):
+            start = reset - 3600
+            members = {
+                "start": start, "reset_at": reset, "total": total,
+                "unattributed": total - total // 2,
+                "by_actor": {"bai1": total // 2},
+                "by_category": {"repo_read": total // 2},
+                "segments": [[[start, 0], [start + 1800, total]]]}
+            clerk = {
+                "start": start, "reset_at": reset, "total": total - 10,
+                "unattributed": total - 20,
+                "by_actor": {"clerk": 10},
+                "by_category": {"repo_read": 10},
+                "segments": [[[start, 0], [start + 900, total // 2]]]}
+            return members, clerk
+
+        lane_a = [901, 703, 479, 357, 278, 276, 88]  # resets ..10:19
+        lane_b = [863, 584, 62]                      # resets ..10:38
+        pools = {"members": [], "clerk": []}
+        for i, total in enumerate(lane_a):
+            m, c = split(at(10, 19) - (len(lane_a) - 1 - i) * 3600,
+                          total)
+            pools["members"].append(m)
+            pools["clerk"].append(c)
+        for i, total in enumerate(lane_b):
+            m, c = split(at(10, 38) - (len(lane_b) - 1 - i) * 3600,
+                          total)
+            pools["members"].append(m)
+            pools["clerk"].append(c)
+        # One window resetting over 8 hours ago: excluded from "8".
+        m, c = split(at(10, 19) - 9 * 3600, 999)
+        pools["members"].append(m)
+        pools["clerk"].append(c)
+        return {
+            "schema": 1, "generated_at": self.NOW, "warnings": [],
+            "pools": {name: {"windows": ws, "last_reading_at": self.NOW}
+                      for name, ws in pools.items()},
+        }
+
+    def test_spec_table(self):
+        payload = self._payload()
+        eight = view(payload, 8, "actor")
+        lanes = {lane["reset_at"] % 3600 // 60:
+                 [w["total"] for w in lane["windows"]]
+                 for lane in eight["lanes"]}
+        # reset minute in JST = (epoch + 9h) minute-of-hour
+        lanes = {(lane["reset_at"] + 32400) % 3600 // 60:
+                 [w["total"] for w in lane["windows"]]
+                 for lane in eight["lanes"]}
+        self.assertEqual(lanes[19], [901, 703, 479, 357, 278, 276, 88])
+        self.assertEqual(lanes[38], [863, 584, 62])
+        self.assertEqual(eight["counts"]["total"], 4591)
+        one = view(payload, 1, "actor")
+        self.assertEqual(sorted(w["total"] for w in one["windows"]),
+                         [62, 88])
+        self.assertEqual(check_alignment(payload), [])
