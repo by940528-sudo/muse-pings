@@ -72,14 +72,14 @@
    "id": 8445,
    "kind": "work",
    "lease_until": 0,
-   "meta": "created_at=1797960466;expected_wait_evidence=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F894%23issuecomment-7990692646;expected_wait_until=1798156800;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F894%23issuecomment-7966189399;gated_at=1797970662;gated_by=bai1;idem=d756f0d1091d332f;origin=ops%23894;unblocked_at=1797974025",
+   "meta": "created_at=1797960466;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F894%23issuecomment-7966189399;gated_at=1797970662;gated_by=bai1;idem=d756f0d1091d332f;origin=ops%23894;unblocked_at=1797974025",
    "next": "分工更新（源行8751，证据ops#894评论7990692646）：tssl#108已关(12-23 19:39)、对方交付在tssl PR#111(open,head 6b75f6fa,向dev,未合)——回调许可名单代码+setup-discord残手作業清单+member_invites开发成员4人已登记为对方完成侧；8445残余8项全归bai0管理员执行(据PR#111版setup-discord.md残手作業表序):1 Cloudflare建sw25-app-dev(尚无,域名404) 2 Discord dev应用新建+Activities 3 URL Mappings 2行 4 Redirects 2项 5 Supabase dev Secrets DISCORD_CLIENT_ID/SECRET(均未设定) 6 Cloudflare回填VITE_DISCORD_CLIENT_ID重建 7 discord-auth向dev再部署(PR#111合入后,仅影响浏览器登录) 8 App Testers/安装；不再等对方、无执行前核#108项；expected_wait至2026-12-25 09:00 JST不变(新证据只改分工不改期限),到期未执行升级主聊天定路径、续期须新证据",
    "owner": "bai0",
    "ref": "ops#894",
    "src": "",
    "state": "ready",
    "title": "[管理员配置][SW2.5] bai0 指名：PR#100 合入 dev 后，①Cloudflare TSSL-TRPG 账号新建 Worker 项目 sw25-app-dev（Import TSSL-ISI/sword-world-2-5-1，Production branch=dev，Root=/，Build=npm run build，Deploy=npx wrangler deploy --env dev，Non-production=npx wrangler versions upload --env dev；Build variables：VITE_SUPABASE_URL=https://nbcbygmcoesqekrczqux.supabase.co、VITE_SUPABASE_PUBLISHABLE_KEY=dev 项目 publishable key、VITE_DEV_TEST_LOGIN=true，不设 VITE_SUPABASE_PROXY_BASE；不改生产 sw25-app 任何设置）②Discord 另建 dev 专用应用（不改现行生产应用映射）：Activities URL Mappings /=sw25-app-dev.tssl-trpg.workers.dev、/supabase=nbcbygmcoesqekrczqux.supabase.co，Redirects 加 https://127.0.0.1 与 https://sw25-app-dev.tssl-trpg.workers.dev/auth/callback，Guild Install＋App Testers，dev Supabase 项目 Edge Functions Secrets 设 DISCORD_CLIENT_ID/SECRET（生产不改），Cloudflare sw25-app-dev Build variables 回填 VITE_DISCORD_CLIENT_ID=dev 应用 ID 并重建，登录者入 dev member_invites ③页面验收留证据回 by940528-sudo/muse-ops#894：打开 https://sw25-app-dev.tssl-trpg.workers.dev 先诊断核 dev 连接与 dev 最新 commit→测试账号登录→demo 开局→进卓操作→刷新会话保持；Discord Activity 内登录进同一 dev 卓。手续正本仓内 docs/setup-cloudflare.md 与 docs/setup-discord.md dev 节，证据 https://github.com/by940528-sudo/muse-ops/issues/894#issuecomment-7960768966",
-   "updated": 1798025086,
+   "updated": 1798033085,
    "wo": ""
   },
   {
@@ -152,14 +152,14 @@
    "id": 8672,
    "kind": "check",
    "lease_until": 0,
-   "meta": "created_at=1798004797;expected_wait_evidence=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F916;expected_wait_until=1798102800;idem=303be0a79eefce7d;origin=ops%23916;wait_registered_at=1798014902;wait_registered_by=bai7",
+   "meta": "created_at=1798004797;idem=303be0a79eefce7d;origin=ops%23916;wait_registered_at=1798014902;wait_registered_by=bai7",
    "next": "",
    "owner": "bai0",
    "ref": "ops#916",
    "src": "",
    "state": "ready",
    "title": "核 by940528-sudo/muse-trpg#432 合入 dev 后 guard 部署与生产真实多回合日志：确认 guard 已部署含 merge fcd0d475 的 dev 版，待真实多回合（3 存档级）发生后以队列/turn 日志时间线核作者并行与新槽位拾取时延，证据回 by940528-sudo/muse-ops#916；到期动作：2026-12-24 18:00 JST 前无真实多回合样本则在本单留痕样本未到并续期，不以隔离复测冒充生产验证，板行 8666 收口派生",
-   "updated": 1798019914,
+   "updated": 1798033094,
    "wo": ""
   },
   {
@@ -171,14 +171,14 @@
    "id": 8681,
    "kind": "check",
    "lease_until": 0,
-   "meta": "check_escalated=1798015066;created_at=1798006766;expected_wait_evidence=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F914%23issuecomment-7984978750;expected_wait_until=1798102800;idem=ce1e7863cd980828;origin=ops%23914;wait_registered_at=1798015336;wait_registered_by=bai7",
+   "meta": "check_escalated=1798015066;created_at=1798006766;idem=ce1e7863cd980828;origin=ops%23914;wait_registered_at=1798015336;wait_registered_by=bai7",
    "next": "",
    "owner": "bai0",
    "ref": "ops#914",
    "src": "",
    "state": "ready",
    "title": "ops#914 空间宿主侧终态残项（经bai0转达/空间宿主处置，承接板行8677与8654检查73bbb3f0）：Git监控余量页删客户端成员/文员池切换控件（client pool状态/POOLS按钮组/getMonitorView的pool入参，服务端已单池、pool仅兼容可一并删或注明保留），改后空间实景复验单池无池切换、饼图一个，并捕获面板数值等式（总量=已归因+未归因，与world载荷schema2单池account同口径），证据回ops#914后判关单；仓内panel.html/panel.py已单池且数值等式已由bai8捕获（见ops#914新评论），勿改仓内重复",
-   "updated": 1798019897,
+   "updated": 1798033104,
    "wo": ""
   },
   {
@@ -190,14 +190,14 @@
    "id": 8686,
    "kind": "check",
    "lease_until": 0,
-   "meta": "created_at=1798008322;expected_wait_evidence=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F917;expected_wait_until=1798102800;idem=c5309dd8163c9780;origin=ops%23917;wait_registered_at=1798015830;wait_registered_by=bai5",
+   "meta": "created_at=1798008322;idem=c5309dd8163c9780;origin=ops%23917;wait_registered_at=1798015830;wait_registered_by=bai5",
    "next": "",
    "owner": "bai0",
    "ref": "ops#917",
    "src": "",
    "state": "ready",
    "title": "[收口待验收] ops#917 用户面板实测事项：muse-pings#433 已合入 main（29fab6cb），验收口径为面板 #850/#870 阻塞子项 #894 一行标题与普通列表逐字一致，实测结果回 ops#917 后定关单",
-   "updated": 1798019928,
+   "updated": 1798033114,
    "wo": ""
   },
   {
@@ -229,13 +229,32 @@
    "kind": "check",
    "lease_until": 0,
    "meta": "created_at=1798025999;idem=tssl111-merge-confirm-6b75f6fa;idem_explicit=1;origin=ops%23894",
-   "next": "",
+   "next": "三点已全处置：①PR#111 已合入 dev（merge b5906ceb，用户裁定 Claude 的可以直接合）；②对方不用管活行（用户 2026-12-23 22:39 JST 裁定），组织仓产出以 PR/评论为准；③design09 三点随 ops#922 按设计原文推进（用户指令照设计分任务实施）。本行销账。",
    "owner": "bai0",
    "ref": "ops#894",
    "src": "",
-   "state": "ready",
+   "state": "done",
    "title": "[请确认][SW2.5] tssl PR#111(head 6b75f6fa,base dev,作者Ciara-Li)审查已通过(/verdict approve@6b75f6fa,PR评论7991103665,结论ops#894评论7991117360;checks 403未核实,Cloudflare失败为既存),请bai0转用户确认两件事:①合入人选(对方自合/我方维护人合,现未合并)②机读行缺失处置(组织仓无机读审查/合入行,verdict仅在PR评论,后续是否补行或以评论为准);附design09判断点(下タブ5分法/新增S02与S14/规则文读DB)实现前确认",
-   "updated": 1798025999,
+   "updated": 1798033209,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai8/bai8-20261223-2239",
+   "id": 8755,
+   "kind": "work",
+   "lease_until": 1798036829,
+   "meta": "created_at=1798033188;dispatched=1798033245;idem=36e9a312c702a4cd;origin=ops%23922;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8755.json",
+   "next": "",
+   "owner": "bai8",
+   "ref": "ops#922",
+   "src": "",
+   "state": "doing",
+   "title": "做 ops#922 SW2.5 前端按设计分任务并撒出实施：通读组织仓 dev docs/design（重点 04 共通组件/09 UI 组件/08 作业计划），按组件/画面粒度拆任务（每件标题+范围+验收一句），逐件落工作项撒出去在 dev+devDB 实施；design09 三点按设计原文推进；对方不用管我方活行（用户裁定）；拆分清单+各任务去向回帖 ops#922（正本=muse-ops#922）",
+   "updated": 1798033245,
    "wo": ""
   }
  ],
@@ -2321,7 +2340,7 @@
    "wo": ""
   }
  ],
- "content_hash": "44c7ac68c13a056d53b667289bcd9af02e3a2d2ba7cf8eaae6e000c88604b56f",
+ "content_hash": "b03fdfc4ff36a38570b1dc80d8f901551399c0a5d9e17d3dcea8cca65da505a1",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -2429,8 +2448,8 @@
      "type": "board"
     },
     {
-     "ref": "#8753",
-     "state": "ready",
+     "ref": "#8755",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -2465,7 +2484,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "31a8cf71ec916e4b2ce4b502513f715e30557de24c749720ab622e0f5b243dbb",
+ "derive_hash": "124b70098b6802ae167dfd58b6e360765f518d6f269feabd354a773fa34a0fc4",
  "derive_state": {
   "23a47f3c21e5": {
    "absent": 0,
@@ -2491,7 +2510,7 @@
     }
    },
    "shown": true,
-   "streak": 172
+   "streak": 173
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -2500,7 +2519,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 7854、板行 8619；最老已等 1077 分钟",
+    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 7854、板行 8619；最老已等 1083 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2517,7 +2536,7 @@
     }
    },
    "shown": true,
-   "streak": 326
+   "streak": 327
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2543,7 +2562,7 @@
     }
    },
    "shown": true,
-   "streak": 339
+   "streak": 340
   },
   "3ed8d9ae3f64": {
    "absent": 0,
@@ -2569,7 +2588,7 @@
     }
    },
    "shown": true,
-   "streak": 173
+   "streak": 174
   },
   "5f163a86a2d3": {
    "absent": 0,
@@ -2595,7 +2614,7 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
   },
   "8a22d4b3668f": {
    "absent": 0,
@@ -2604,7 +2623,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798015400.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 292 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 298 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2621,7 +2640,33 @@
     }
    },
    "shown": true,
-   "streak": 60
+   "streak": 61
+  },
+  "e4e4930ae01e": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai8",
+    "command": "在办行续做",
+    "created_at": 1798033245.0,
+    "cycle": "",
+    "evidence": "做 ops#922 SW2.5 前端按设计分任务并撒出实施：通读组织仓 dev docs/design（重点 04 共通组件/09 UI 组件/08 作业计划），按组件/画面粒度拆任务（每件标题+范围+验收一句），逐件落工作项撒出去在 dev+devDB 实施；design09 三点按设计原文推进；对方不用管我方活行（用户裁定）；拆分清单+各任务去向回帖 ops#922（正本=muse-ops#922）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "e4e4930ae01e",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8755",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "f5093080394f": {
    "absent": 0,
@@ -2647,7 +2692,7 @@
     }
    },
    "shown": true,
-   "streak": 607
+   "streak": 608
   }
  },
  "facts": {
@@ -18991,6 +19036,18 @@
     "title": "[小说] 文风进回合头：turnstart 兼容正文「文风：」行（文件头优先）+ 经验册补口径",
     "updated_at": "2026-12-23T09:52:26Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/921"
+   },
+   {
+    "author": "",
+    "body": "## 用户指令（2026-12-23 22:39 JST，经 bai0 转达）\n\n照着设计对 SW2.5 前端分任务，然后撒出去做。\n\n## 设计正本\n\n组织仓 TSSL-ISI/sword-world-2-5-1 **dev** 分支 `docs/design/`，重点：\n- `04-common-components.md`（共通组件设计）\n- `09-ui-components.md`（UI 组件设计；其中下タブ 5 分法、新增 S02 与 S14、规则文读 DB 三点按设计原文推进——用户已指令照设计做）\n- `08-work-plan.md`（既有作业计划，与拆分对齐、勿重复造）\n\n## 要做的事\n\n1. 通读设计后，把前端实施拆成任务：按组件／画面粒度，一件一任务，每件写清标题、范围、验收一句（dev 上可动、与设计逐项对得上）。\n2. 每件任务落成可认领的工作项撒出去（我方板行即可；组织仓侧的产出以 PR／评论为准，**对方不用管我方活行**——用户 2026-12-23 裁定）。\n3. 实施在 dev 分支＋dev 数据库；前端形态按设计（分页 app 形、折叠分节、ⓘ 弹层），不按上下滑动 md 形。\n4. 拆分结果回帖本单：任务清单＋各自的工作项编号／去向；实施进度随后各任务自走，本单只收拆分与派发证据。\n\n## 边界\n\n- dev 网页入口（Cloudflare sw25-app-dev）尚未建（ops#894 管理员配置在办），前端任务的编码与本地验收不要等它；需要真机页面验收的任务在标题里标明验收条件即可。\n- 不动生产分支与生产数据库。\n",
+    "closed_at": "",
+    "created_at": "2026-12-23T13:39:43Z",
+    "number": 922,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5] 照 dev 设计（docs/design）拆分前端任务并撒出去实施",
+    "updated_at": "2026-12-23T13:39:43Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/922"
    },
    {
     "author": "bai4",
@@ -82682,30 +82739,30 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798032920,
+  "as_of": 1798033281,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798032920,
- "generated_at_iso": "2026-12-23T13:35:20Z",
+ "generated_at": 1798033281,
+ "generated_at_iso": "2026-12-23T13:41:21Z",
  "heartbeats": {
   "bai0": {
-   "at": 1798030314,
+   "at": 1798033017,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4903,
+   "quota_rem": 4953,
    "reason": "",
    "reset_at": 1798218480,
    "team_ver": "v121",
    "used_pct": 94
   },
   "bai1": {
-   "at": 1798032235,
+   "at": 1798033135,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4611,
+   "quota_rem": 4478,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
@@ -82745,11 +82802,11 @@
    "used_pct": 6
   },
   "bai13": {
-   "at": 1798032053,
+   "at": 1798032960,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4623,
+   "quota_rem": 4958,
    "reason": "",
    "reset_at": 1798221240,
    "team_ver": "v121",
@@ -82767,11 +82824,11 @@
    "used_pct": 59
   },
   "bai15": {
-   "at": 1798032098,
+   "at": 1798033003,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4794,
+   "quota_rem": 4956,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
@@ -82789,11 +82846,11 @@
    "used_pct": 67
   },
   "bai3": {
-   "at": 1798032250,
+   "at": 1798033154,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4999,
+   "quota_rem": 4477,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -82811,22 +82868,22 @@
    "used_pct": 62
   },
   "bai5": {
-   "at": 1798032331,
+   "at": 1798033224,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4609,
+   "quota_rem": 4933,
    "reason": "",
    "reset_at": 1798461600,
    "team_ver": "v121",
    "used_pct": 36
   },
   "bai6": {
-   "at": 1798032386,
+   "at": 1798033286,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4992,
+   "quota_rem": 4979,
    "reason": "",
    "reset_at": 1798607460,
    "team_ver": "v121",
@@ -82844,11 +82901,11 @@
    "used_pct": 72
   },
   "bai8": {
-   "at": 1798032289,
+   "at": 1798033191,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4610,
+   "quota_rem": 4476,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -82888,21 +82945,21 @@
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 27087,
+  "elapsed_ms": 18279,
   "errors": 0,
   "total": 49
  },
- "snapshot_id": "world@1798032920#44c7ac68c13a",
+ "snapshot_id": "world@1798033281#b03fdfc4ff36",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-23T13:16:57Z",
+  "by940528-sudo/muse-ops": "2026-12-23T13:39:43Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-23T09:38:03Z",
   "by940528-sudo/sword-world-2-5": "2026-12-22T06:33:20Z"
