@@ -237,6 +237,67 @@ def expected_wait(row):
     return int(until), ev
 
 
+# 跨 ref 预期等待承接（ops#925 板行 8887）：等待行挂在他单
+# ref 下（如行 8854 ref tssl#120 等数据侧投入、到期收口关
+# ops#927；行 8868 ref tssl#119 等组织侧确认、处置个人仓
+# 重复单 #101 关闭可否），被承接单名下无同 ref 实质行，
+# stale_entity 只按 ref 精确归属便报「无实质活板行超 1.5h」，
+# 真阻塞显形被误报成裸挂、巡查逐轮繁殖归因行。承接关系
+# 目前只写在行题与双件证据里，无机读字段，故判读认三种
+# 强信号（任一命中）：①题内显式仓引用与本单一致
+# （teamlib.title_ref_mentions 单点）；②双件证据链接本身
+# 指向本单（parse_ref 认 URL）；③裸号 #N 带关闭/处置语境
+# （「#101关闭可否」「处置#101」），且 N 与等待行自身 ref
+# 号不同（同号裸号多半指自身单，不冒认跨 ref 承接）。
+# 前置门取严防掩盖真静默：只认活的实质行（排除巡查机制行
+# 与文员机制检查行）、双件齐全（expected_wait 单点，缺一/
+# 坏值不认；到期未终结由 expected_wait_expired 落 decide
+# 承接，同 _row_blocked 口径不双报）、ref 与本单不同
+# （同 ref 行走既有实质行判定）。普通提及他单号（无处置
+# 语境的裸号、异仓同号显式引用）不认。
+_CROSS_WAIT_DISPOSITION = "关闭|关单|处置|收口|核销|关"
+
+
+def cross_ref_wait_rows(rows, ref):
+    """跨 ref 预期等待承接行清单（判据见上注，ops#925
+    板行 8887）：rows 中 ref 不同于本单、双件齐全、题内/
+    证据强信号指向本单的活实质行。stale_entity 据此抑制
+    「无实质行」误报；本单自有可行动行静默时调用方照报，
+    不以跨 ref 等待掩盖自有行停滞。"""
+    parsed = teamlib.parse_ref(ref or "")
+    if not parsed:
+        return []
+    short, num = parsed
+    bare_re = re.compile(
+        r"(?:" + _CROSS_WAIT_DISPOSITION + r")[^#\d，。；;]{0,6}"
+        r"(?<![A-Za-z0-9_-])#" + str(num) + r"(?!\d)"
+        r"|(?<![A-Za-z0-9_-])#" + str(num) + r"(?!\d)"
+        r"[^，。；;]{0,8}(?:" + _CROSS_WAIT_DISPOSITION + r")")
+    out = []
+    for r in rows or ():
+        if r.get("virtual") or teamlib.dependency_terminal(r):
+            continue
+        if teamlib.is_patrol_row(r) or is_clerk_check_row(r):
+            continue
+        own = teamlib.parse_ref(r.get("ref") or "")
+        if own == parsed:
+            continue
+        ew = expected_wait(r)
+        if not ew:
+            continue
+        title = r.get("title") or ""
+        if any(s == short and n == num
+               for s, n, _raw in teamlib.title_ref_mentions(title)):
+            out.append(r)
+            continue
+        if teamlib.parse_ref(ew[1]) == parsed:
+            out.append(r)
+            continue
+        if own and own[1] != num and bare_re.search(title):
+            out.append(r)
+    return out
+
+
 def expected_wait_active(row, now):
     """预期等待未到期（now < until）：活动检出/回收抑制
     （progress_stalled/owner_silent/dispatch_stale/

@@ -707,11 +707,15 @@ ATTRIBUTION_DUTY = (
 
 def is_attribution_row(row):
     """归因行判读单点：stale 两类 src 前缀（存量同回路承接），
-    或标题带 [行级久未动归因] 标记（人工归因行无 patrol src）。"""
+    或标题带 [行级久未动归因]/[巡扫归因] 标记（人工归因行
+    无 patrol src；巡扫归因行同为归因义务载体，ops#925
+    板行 8887，此前 gap_category 登记被行级门拒、归因无处
+    落机读类别）。"""
     row = row or {}
     return ((row.get("src") or "").startswith(
         (teamlib.STALE_ENTITY_SRC_PREFIX, teamlib.STALE_ROW_SRC_PREFIX))
-        or (row.get("title") or "").startswith("[行级久未动归因]"))
+        or (row.get("title") or "").startswith(
+            ("[行级久未动归因]", "[巡扫归因]")))
 
 
 def stale_signature(finding):
@@ -995,6 +999,7 @@ def note_gap_row(meta, row, category, evidence, error, now=0):
     if category and not is_attribution_row(row):
         raise error(
             f"#{row['id']} 不是久未更新归因行（src 非 "
-            "patrol-stale-entity:/patrol-stale-row:），"
+            "patrol-stale-entity:/patrol-stale-row: 且标题无 "
+            "[行级久未动归因]/[巡扫归因] 标记），"
             "--gap-category 只登记归因行")
     return note_gap(meta, category, evidence, error, now=now)

@@ -856,6 +856,14 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
             actionable = [r for r in live_sub if not _row_blocked(r)]
             if live_sub and not actionable:
                 continue  # 阻塞/预期等待中，非本检测对象
+            if not live_sub and boardactivity.cross_ref_wait_rows(
+                    snap["all_rows"], ref):
+                # 跨 ref 预期等待承接（ops#925 板行 8887）：
+                # 等待行挂他单 ref、双件齐全且题内/证据写明
+                # 到期处置本单，本单无同 ref 实质行不是裸挂，
+                # 不报无实质行久未更新；自有可行动行静默时
+                # live_sub 非空照报，不掩盖真停滞。
+                continue
             # 静默起算（ops#668＋ops#650，判据 boardactivity.
             # stale_baseline）：逐可行动行段取最早，刚解锁/刚
             # 活动不掩盖真静默；无可行动行以 updated 起算。
