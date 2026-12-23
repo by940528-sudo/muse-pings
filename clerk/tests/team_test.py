@@ -2610,6 +2610,63 @@ class GateTest(unittest.TestCase):
 
 
 
+class AddWaitTest(unittest.TestCase):
+    """板行 8662（ops#915 板行 8633 归因）：回指外部裁定行落行
+    时无机读等待表达、裸 ready 被 patrol 久未动误检。add 补
+    --wait-until/--wait-evidence 同动作登记，回指形态无表达拒绝。"""
+
+    def _add(self, title, owner="bai0", **kw):
+        orig = (team.begin, team.transact_rows)
+        rows = []
+        team.begin = lambda me, write_stamp=False: T
+        def fake_transact(fn, msg):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+        team.transact_rows = fake_transact
+        try:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = team.cmd_add("bai5", owner, title, "ops#915",
+                                  kw.pop("blocked_by", []), **kw)
+            return rc, rows, out.getvalue()
+        finally:
+            team.begin, team.transact_rows = orig
+
+    def test_add_wait_pair_stored_in_meta(self):
+        rc, rows, out = self._add(
+            "[回指bai0] 请bai0带回主聊天请用户定整批/分批",
+            wait_until=str(T + 86400),
+            wait_evidence="https://example/ops915")
+        self.assertEqual(rc, 0)
+        meta = team.teamlib.parse_meta(rows[0]["meta"])
+        self.assertEqual(meta["expected_wait_until"], str(T + 86400))
+        self.assertEqual(meta["expected_wait_evidence"],
+                         "https://example/ops915")
+        self.assertIn("expected-wait:", out)
+
+    def test_add_wait_single_piece_refused(self):
+        with self.assertRaises(team.BusinessError):
+            self._add("普通件", wait_until=str(T + 86400))
+
+    def test_referral_title_without_expression_refused(self):
+        with self.assertRaises(team.BusinessError) as cm:
+            self._add("[回指bai0] 请bai0带回主聊天请用户定三项")
+        self.assertIn("--wait-until", str(cm.exception))
+
+    def test_referral_title_with_blocked_by_allowed(self):
+        rc, rows, _ = self._add(
+            "[回指bai0] 请bai0带回主聊天请用户定三项",
+            blocked_by=[8636])
+        self.assertEqual(rc, 0)
+        self.assertEqual(rows[0]["blocked_by"], [8636])
+
+    def test_plain_title_unaffected(self):
+        rc, rows, _ = self._add("修工具：回指行等待表达", owner="pool")
+        self.assertEqual(rc, 0)
+        self.assertNotIn("expected_wait_until",
+                         team.teamlib.parse_meta(rows[0]["meta"]))
+
+
 class CorrectMetaTest(unittest.TestCase):
     """板行 2816 裁定 A：team correct-meta 存量引用型 meta 订正护栏。
 

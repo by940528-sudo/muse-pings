@@ -8,6 +8,8 @@ gate_unblocked 写 unblocked_at，两侧口径不许分家。原住 teamlib，
 因 teamlib 灰名单只许缩（mech-gates）移出成小模块；teamlib 的
 行解析/终结判据仍为单点，本模块只组合不复刻。
 """
+import re
+
 import teamlib
 
 
@@ -252,6 +254,58 @@ def expected_wait_expired(row, now):
         return None
     ew = expected_wait(row)
     return ew if ew and now >= ew[0] else None
+
+
+# 回指外部裁定标题形态（出处见 rules.registry）：标题自带
+# 「等用户裁定」义务却无行号可挂 blocked_by，落行时不机读
+# 表达预期等待，行以裸 ready 存在、patrol 按久未动误检并
+# 繁殖归因行。形态取窄：回指标记/带回主聊天请用户定，普通
+# 提及用户裁定的工具活不触发。判据与 expected_wait 同住
+# 本模块（预期等待单点），stuckloop 已达体量上限不进。
+_EXTERNAL_WAIT_TITLE_RE = re.compile(
+    r"\[回指\s*bai0[^\]]*\]|带回主聊天请用户定|请bai0带回主聊天")
+
+
+def add_title_wait_guard(title, blocked_by, wait_until):
+    """team add 回指形态门（出处见 rules.registry）：标题
+    声明等外部裁定却无机读依赖表达（blocked_by 或预期等待
+    双件）时返回拒绝文案，否则 None。与 stuckloop 的
+    note_next_wait_guard 同口径：散文等待巡查看不见。"""
+    if not title or not _EXTERNAL_WAIT_TITLE_RE.search(title):
+        return None
+    if blocked_by or wait_until:
+        return None
+    return ("标题呈回指外部裁定形态但无机读依赖表达：请三选一——"
+            "add 同给 --wait-until <epoch> --wait-evidence <裁定链接> "
+            "登记预期等待（等谁/到期动作写进标题或证据帖）、"
+            "--blocked-by 挂前置行、或改标题写清现在能独立办的动作；"
+            "裸 ready 回指行会被 patrol 按久未动误检（板行 8662）")
+
+
+def add_row_warnings(rows, row, title, blocked_by, kind,
+                     archived_ids, error):
+    """落行前终态校验与警告组合（出处见 rules.registry）：
+    标题门控一致性硬拒——校验 supersedes 换行后的
+    blocked_by/meta 终态，标题声明前置行号未挂 blocked_by、
+    触发型标题无机读门控当场拒明示缺行（判据单点
+    teamlib.title_gate_errors，gate/巡查同调）；硬依赖
+    （blocked_by 挂工作行而已有对应审查行/含硬依赖语义
+    时提示改挂审查行）与二审标记（kind=review 标题含第二审
+    语义但首标记未被识别时提示，防再造 derive 不认的二审行）
+    只警告不拦截落行（判据单点 teamlib.hard_dep_warnings/
+    second_review_mark_warning）。返回警告列表，硬拒抛
+    error 未落行。本模块只组合不复刻判据。"""
+    errs = teamlib.title_gate_errors(
+        rows, row["title"], row["blocked_by"], kind=kind,
+        meta=row["meta"], archived_ids=archived_ids)
+    if errs:
+        raise error("add refused: " + "；".join(errs) + "，未落行")
+    warns = teamlib.hard_dep_warnings(rows, title, blocked_by)
+    sr = teamlib.second_review_mark_warning(
+        kind, teamlib.clean_field(title))
+    if sr:
+        warns = warns + [sr]
+    return warns
 
 
 def offline_diff(old_rows, new_rows, me, archived_ids=()):
