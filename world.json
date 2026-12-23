@@ -92,14 +92,14 @@
    "id": 8378,
    "kind": "",
    "lease_until": 1797989484,
-   "meta": "created_at=1797956273;dispatched=1797985561;excluded=bai5;expected_wait_evidence=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F895%23issuecomment-7973483568;expected_wait_until=1797987000;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F895%23issuecomment-7967009927;gated_at=1797972263;gated_by=bai3;idem=9184852f8ea6e59f;origin=ops%23895;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8378.json;progress_at=1797985884;progress_done=2;progress_stage=%E5%8F%8C%E7%AA%97%E9%AA%8C%E6%94%B6%E6%9C%AA%E8%BE%BE%E6%A0%87%E7%AD%89B%E5%85%A8%E6%9B%B4%E6%96%B0%E7%AA%97;progress_total=3",
+   "meta": "created_at=1797956273;dispatched=1797986464;excluded=bai5;expected_wait_evidence=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F895%23issuecomment-7973483568;expected_wait_until=1797987000;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F895%23issuecomment-7967009927;gated_at=1797972263;gated_by=bai3;idem=9184852f8ea6e59f;origin=ops%23895;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8378.json;progress_at=1797985884;progress_done=2;progress_stage=%E5%8F%8C%E7%AA%97%E9%AA%8C%E6%94%B6%E6%9C%AA%E8%BE%BE%E6%A0%87%E7%AD%89B%E5%85%A8%E6%9B%B4%E6%96%B0%E7%AA%97;progress_total=3",
    "next": "09:50JST复读B全更新完整窗08:37:56-09:37:56三数,仍非<10%转未归因逐项对账/定位",
    "owner": "bai3",
    "ref": "ops#895",
    "src": "",
    "state": "doing",
    "title": "[验收] pings#418合入后完整窗三数读回:双计数器窗各自总量/归因/未归因回帖ops#895,未归因0<=占比<10%或逐项说清,clerk池无attribution_over_total/unattributed_negative error后核关单;合入前不认领(先核PR已合入main且clerk_reading_b已进doc、host已跑新代码)",
-   "updated": 1797985884,
+   "updated": 1797986464,
    "wo": ""
   },
   {
@@ -1876,7 +1876,7 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "fc4d6be31dbc4c6aadeb699ce9c8c3681a604aa99a68da034a825502ca95874a",
+ "content_hash": "ce1148a0886dd0093ad3560a47731c0e5a47d5d615bd0de4224a79b20461f481",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -1988,8 +1988,8 @@
   },
   "metrics": {
    "by_kind": {
-    "unblock": 3,
-    "work": 6
+    "unblock": 2,
+    "work": 5
    },
    "graph_edges": 5,
    "graph_unknown": 0,
@@ -1999,7 +1999,7 @@
     "bai3": 1,
     "bai8": 2
    },
-   "obligations": 9,
+   "obligations": 7,
    "pool": 0,
    "proposals": {},
    "suspended": 2
@@ -2020,7 +2020,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "ba4c6c0011cac5a3ee3993ef131bfb643461a238fdc6433e1504dd1f164919a5",
+ "derive_hash": "a3edf38cfec75d92d47f964ad2aa8cefe5062b301a8d104a7d2e1b1557293176",
  "derive_state": {
   "2f784372e5a8": {
    "absent": 0,
@@ -2029,7 +2029,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 8347、板行 7939；最老已等 296 分钟",
+    "evidence": "卡住 2 件：板行 8347、板行 7939；最老已等 303 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2046,7 +2046,7 @@
     }
    },
    "shown": true,
-   "streak": 114
+   "streak": 115
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2072,33 +2072,7 @@
     }
    },
    "shown": true,
-   "streak": 127
-  },
-  "6255180130a9": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai5",
-    "command": "先解阻塞行，下游在等",
-    "created_at": 1797981990.0,
-    "cycle": "",
-    "evidence": "卡住 1 件：板行 8378；最老已等 59 分钟",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "6255180130a9",
-    "kind": "unblock",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "8552",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 52
+   "streak": 128
   },
   "764980698e97": {
    "absent": 0,
@@ -2124,33 +2098,7 @@
     }
    },
    "shown": true,
-   "streak": 360
-  },
-  "c41ebfe8f1c7": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai5",
-    "command": "在办行续做",
-    "created_at": 1797983717.0,
-    "cycle": "",
-    "evidence": "[返工] ops#895双计数器生产入窗链核查:05:41JST world载荷A完整窗至05:18:22三数668/1427/-759 error在列,B完整窗至05:35未发布,clerk last_reading停03:13:32而main rest-clerk双读数05:41新鲜;host collector/ingest双计数器代码版本与B读数入窗路径定位,修后双窗三数发布且A窗无error为据,证据ops#895评论7965185417与8378复读",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "c41ebfe8f1c7",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "8552",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 40
+   "streak": 361
   },
   "de8db56a0ee2": {
    "absent": 0,
@@ -2176,14 +2124,14 @@
     }
    },
    "shown": true,
-   "streak": 171
+   "streak": 172
   },
   "e5b4fa17084e": {
    "absent": 0,
    "obligation": {
     "assignee": "bai3",
     "command": "在办行续做",
-    "created_at": 1797985884.0,
+    "created_at": 1797986464.0,
     "cycle": "",
     "evidence": "[验收] pings#418合入后完整窗三数读回:双计数器窗各自总量/归因/未归因回帖ops#895,未归因0<=占比<10%或逐项说清,clerk池无attribution_over_total/unattributed_negative error后核关单;合入前不认领(先核PR已合入main且clerk_reading_b已进doc、host已跑新代码)",
     "excluded": [],
@@ -2202,7 +2150,7 @@
     }
    },
    "shown": true,
-   "streak": 137
+   "streak": 138
   },
   "f5093080394f": {
    "absent": 0,
@@ -2228,7 +2176,7 @@
     }
    },
    "shown": true,
-   "streak": 395
+   "streak": 396
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2237,7 +2185,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 468 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 474 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2254,7 +2202,7 @@
     }
    },
    "shown": true,
-   "streak": 127
+   "streak": 128
   }
  },
  "facts": {
@@ -81027,12 +80975,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797986108,
+  "as_of": 1797986487,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797986108,
- "generated_at_iso": "2026-12-23T00:35:08Z",
+ "generated_at": 1797986487,
+ "generated_at_iso": "2026-12-23T00:41:27Z",
  "heartbeats": {
   "bai0": {
    "at": 1797984424,
@@ -81046,11 +80994,11 @@
    "used_pct": 87
   },
   "bai1": {
-   "at": 1797985437,
+   "at": 1797986342,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4987,
+   "quota_rem": 4938,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
@@ -81090,15 +81038,15 @@
    "used_pct": 3
   },
   "bai13": {
-   "at": 1797985259,
+   "at": 1797986162,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4992,
+   "quota_rem": 4941,
    "reason": "",
    "reset_at": 1798221240,
    "team_ver": "v121",
-   "used_pct": 65
+   "used_pct": 66
   },
   "bai14": {
    "at": 1797985687,
@@ -81112,11 +81060,11 @@
    "used_pct": 57
   },
   "bai15": {
-   "at": 1797985302,
+   "at": 1797986191,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4990,
+   "quota_rem": 4415,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
@@ -81134,11 +81082,11 @@
    "used_pct": 64
   },
   "bai3": {
-   "at": 1797985459,
+   "at": 1797986356,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4985,
+   "quota_rem": 4936,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -81156,22 +81104,22 @@
    "used_pct": 59
   },
   "bai5": {
-   "at": 1797985531,
+   "at": 1797986430,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4980,
+   "quota_rem": 4988,
    "reason": "",
    "reset_at": 1798461600,
    "team_ver": "v121",
    "used_pct": 29
   },
   "bai6": {
-   "at": 1797985593,
+   "at": 1797986492,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4971,
+   "quota_rem": 4966,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v121",
@@ -81189,11 +81137,11 @@
    "used_pct": 68
   },
   "bai8": {
-   "at": 1797985507,
+   "at": 1797986394,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4983,
+   "quota_rem": 4933,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -81233,14 +81181,14 @@
    "404": 6
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 19985,
+  "elapsed_ms": 18545,
   "errors": 0,
   "total": 49
  },
- "snapshot_id": "world@1797986108#fc4d6be31dbc",
+ "snapshot_id": "world@1797986487#ce1148a0886d",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
