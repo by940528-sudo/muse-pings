@@ -1,42 +1,32 @@
 {
  "schema": 1,
- "generated_at": 1798000162,
- "generated_jst": "2026-12-23 13:29",
+ "generated_at": 1798003425,
+ "generated_jst": "2026-12-23 14:23",
  "wake": true,
  "reasons": [
-  "卡住 2 项（closed_issue_open_rows×1、progress_stalled×1）"
+  "卡住 2 项（ready_unclaimed×1、stale_unblocked×1）"
  ],
- "hash": "79179049afbc7ac8",
+ "hash": "da1db1783ef79ad5",
  "count": 2,
  "findings": [
   {
-   "category": "progress_stalled",
-   "row_id": 8615,
-   "owner": "bai8",
-   "ref": "ops#911",
-   "waiting_on": "#8615（owner bai8）进度停滞：最后进度 1797997958（epoch）、阶段「第十五轮完成」、已完成 15，指针 /home/hatch/workspace/team-next/progress/8615.json",
-   "since": 1797997958,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/8615.json",
-   "progress_at": 1797997958,
-   "progress_stage": "第十五轮完成",
-   "progress_done": 15,
-   "progress_total": null
+   "category": "stale_unblocked",
+   "row_id": 8633,
+   "owner": "bai0",
+   "ref": "ops#915",
+   "waiting_on": "#8633（owner bai0）无未满足前置，静默起算=1797997115（max(updated=1797997115, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1797997115,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0
   },
   {
-   "category": "closed_issue_open_rows",
-   "row_id": 8378,
-   "row_ids": [
-    8378
-   ],
+   "category": "ready_unclaimed",
+   "row_id": 8660,
    "owner": "pool",
-   "ref": "ops#895",
-   "entity_title": "[Git监控] 文员池归因超总量：完整窗未归因为负（590/1470/-880），与 by940528-sudo/muse-ops#872 分单承接",
-   "closed_at": 1797989058,
-   "closed_at_unknown": false,
-   "waiting_on": "ops#895 已 closed 但名下仍有 1 行 open（#8378）「[Git监控] 文员池归因超总量：完整窗未归因为负（590/1470/-880）」",
-   "since": 1797989058,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
+   "ref": "ops#850",
+   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai2、bai3、bai4、bai5、bai6、bai7、bai8、bai9、bai10、bai11、bai12、bai13、bai14、bai15）",
+   "since": 1798003408,
+   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
   }
  ],
  "expected_waiting": [],
@@ -51,11 +41,11 @@
  },
  "error": null,
  "rest": {
-  "delta": 5,
-  "used_before": 68,
-  "used_after": 73,
-  "remaining_after": 4927,
-  "reset": 1798003295
+  "delta": 2,
+  "used_before": 16,
+  "used_after": 18,
+  "remaining_after": 4982,
+  "reset": 1798006919
  },
  "whole_skip": {
   "members": {},
