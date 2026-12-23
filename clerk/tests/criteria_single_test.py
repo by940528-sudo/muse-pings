@@ -40,6 +40,7 @@ SINGLE_POINTS = {
     "second_review_rows": "rules/mergeboard.py",  # 同 PR 复核行覆盖判读
     "maintainer_classification": "rules/mergeboard.py",  # 维护人型分类单点
     "merge_ready_routing": "rules/mergeboard.py",  # 终审合入义务路由
+    "pr_ready_verdict": "teamlib.py",        # PR 就绪判据（ready/merge 共用唯一判据）
     "presentation_allows": "teamlib.py",     # 定向呈现范围
     "confirm_review_block": "teamlib.py",    # 确认复核身份约束
     "claimable_pool": "teamlib.py",          # 池可认领判据（R6 归位）
@@ -132,6 +133,27 @@ class SinglePointDefinitionTest(unittest.TestCase):
                 f"{name} 应只在登记单点 {want} 定义，实得 "
                 f"{found[name]}（同种判据复制一份即漂移，"
                 "ops#611 R3）")
+
+
+class PrReadyVerdictRegistrationTest(unittest.TestCase):
+    """pr_ready_verdict 登记覆盖：清单在册＋判据行为冒烟。
+
+    注册表侧等值覆盖由 rule_registry_test 复算；此处钉住
+    清单条目本身不被静默删去，且登记单点确为可调用判据。
+    """
+
+    def test_registered_and_ready_behavior(self):
+        self.assertEqual(SINGLE_POINTS["pr_ready_verdict"],
+                         "teamlib.py")
+        facts = {"ref": "pings#1", "state": "open",
+                 "head_sha": "abc123", "base_ref": "main",
+                 "mergeable_state": "clean", "mergeable": True,
+                 "draft": False, "checks": [],
+                 "checks_error": "", "title": "t"}
+        chain = {"ok": True, "approvers": ["bai11"],
+                 "missing": []}
+        v = teamlib.pr_ready_verdict(facts, chain, now=1797584000)
+        self.assertEqual(v["kind"], "ready")
 
 
 class IdempotencyBehaviorTest(unittest.TestCase):
