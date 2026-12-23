@@ -2660,6 +2660,25 @@ class AddWaitTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(rows[0]["blocked_by"], [8636])
 
+    def test_space_host_title_without_expression_refused(self):
+        # 板行 8700：空间宿主处置型标题无表达裸 ready 进 bai0
+        # 队列、无到期提醒，add 形态门须同回指形态拦截。
+        with self.assertRaises(team.BusinessError) as cm:
+            self._add("ops#914 空间宿主侧残项（经bai0转达/空间宿主处置）")
+        self.assertIn("--wait-until", str(cm.exception))
+
+    def test_space_host_title_with_wait_allowed(self):
+        rc, rows, _ = self._add(
+            "空间宿主侧残项（空间宿主处置）",
+            wait_until=str(T + 86400),
+            wait_evidence="https://example/ops914")
+        self.assertEqual(rc, 0)
+
+    def test_plain_space_host_mention_unaffected(self):
+        rc, rows, _ = self._add("修工具：空间宿主等待表达形态门",
+                                owner="pool")
+        self.assertEqual(rc, 0)
+
     def test_plain_title_unaffected(self):
         rc, rows, _ = self._add("修工具：回指行等待表达", owner="pool")
         self.assertEqual(rc, 0)

@@ -456,6 +456,17 @@ class AttributionLoopTest(unittest.TestCase):
                                       now=T)
         self.assertEqual(meta["gap_category"], "missing_state")
 
+    def test_note_gap_row_title_marker_attribution(self):
+        # 板行 8700：人工落的归因行无 patrol src，标题标记
+        # 须认作归因行，否则 gap_category 登记被拒。
+        row = mkrow(id=8700, src="",
+                    title="[行级久未动归因] 板行8681")
+        meta = stuckloop.note_gap_row(
+            {}, row, "missing_dependency",
+            "https://e.com/x", ValueError, now=T)
+        self.assertEqual(meta["gap_category"],
+                         "missing_dependency")
+
     def test_note_next_wait_guard(self):
         # 等待声明散文 next 无机读依赖表达须拒并指路三选一；
         # 带 blocked_by/预期等待双件/普通可行动 next 放行。
