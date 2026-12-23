@@ -1,27 +1,6 @@
 {
- "generated_at": 1798037687,
- "generated_by": "bai8",
- "refs": {
-  "tssl#115": {
-   "author": "by940528-sudo",
-   "base_ref": "dev",
-   "body": "Agent: bai12\n审查者：pool\n代次：板行 8760 gen=2\n\n## 背景\n\n09「画面の基礎部品とスタイル」段階 A のうち、§4-3「情報を見せる」の一覧部品と §4-4「入力」の部品を作りました。画面側の置き換えはまだしていません（部品と見本だけです）。機能・計算・イベントは変えていません。本番のブランチとデータベースには触れていません。\n\n## 根拠\n\n- `docs/design/09-ui-components.md` §4（押せる部品の共通状態：通常／ホバーはマウスのときだけ／キーボードの選択枠／押している間／無効。無効の理由は近くに文字で出す）\n- 同 §4-3：`ListRow`（高さ 56px、左に絵・中に名前と補足・右に値か「›」、通常／選択中／無効）、`PagedList`（入る数だけ並べて送る、1 ページの件数は枠の高さから決める、読み込み中／空／失敗／検索結果なし）\n- 同 §4-4：`PaperButton` に `busy` と `size`、`IconButton`（押せる範囲 44px、`aria-label` 必須）、`Field`（名前・ⓘ・補助の文・エラーの文）、`TextInput`・`SelectField`（`Field` の中で使う）、`SearchBox`（入力が 0.25 秒止まってから探す、空／入力中／探している）\n- 同 §4-8 の `PagedListProps`（`items`・`rowHeight` 既定 56・`getKey`・`renderRow`）、§5-2（入力欄は 16px）、§5-3（押せる範囲 44px）、§7（選択枠は `--ink` の 2px）\n- 部品の登録：04 §3 に従い、04 §2-7 の表と 07 §3-8（`use-common-parts`）の表に 1 行ずつ足しました。\n\n## 変更内容\n\n- 新規：`shared/ui/ListRow.tsx`、`PagedList.tsx`、`SearchBox.tsx`、`Field.tsx`、`TextInput.tsx`、`SelectField.tsx`、`IconButton.tsx`、見た目の `list-input.css`、テスト `list-input.test.tsx`（23 件）\n- 拡張：`PaperButton` に `busy`（文字を残して幅を変えず、`disabled`＋`aria-busy`＋回る印で二重押しを防ぐ）、`size`（`sm`／`md`／`lg`、どの大きさでも高さ 44px 以上）、`disabledReason`\n- 無効の理由は全部品で `disabledReason` として受け取り、部品のすぐ近くに文字で出し、`aria-describedby` でつなぎます。\n- `PagedList` は枠（置いた場所）の高さを測って 1 ページの件数を決めます（`ResizeObserver`）。高さが決まっていない枠では `defaultPageSize`（既定 8 件）、固定したいときは `pageSize` で上書きできます。ページ送りは §4-1 `Pager` と同じ「前へ 2／7 次へ」の形で、1 ページだけのときは出しません。最初／最後では送るボタンが無効になり、理由は隣の「2／7」表示で分かります（`aria-describedby` でもつないでいます）。\n- `Field` は名前・必須・ⓘ の置き場所（`info`）・補助の文・エラーの文・無効の理由を出し、中の `TextInput`／`SelectField` へ `id`・`aria-describedby`・`aria-invalid`・無効を自動でつなぎます。`info` には `InfoTip` を渡す想定で、この PR では置き場所だけ用意しています（見本では ⓘ の文字を置いています）。\n- `SearchBox` は入力が 0.25 秒止まってから `onSearch` を呼びます。Enter ですぐ探し、× と Esc で消してすぐ探し直します。探している間は `searching` で「探しています…」を近くに出します。\n- 見本：`/dev/ui` に独立した節（`features/dev-gallery/sections/ListInputGallery.tsx`）を足し、全部品の全状態（通常／選択中／無効＋理由／送信中／大きさ／読み込み中／空／検索結果なし／失敗／エラー／探している）を並べました。`DevGalleryPage.tsx` の変更は import と 1 行だけです。\n- 見た目は `theme.css` の変数だけを使い、新しい `list-input.css` に置きました（並行する段階 A の PR とぶつからないため）。段階 A の変数（`--text-md` など）がまだ無い間も崩れないよう、09 §5 の値を予備として添えています。変数が入ったら予備は使われなくなります。\n\n## 確認結果\n\n- `npm run typecheck`：通ります。\n- `npm run lint`：通ります（途中で出た `react-hooks` の指摘 2 件は直しました）。\n- `npm run format`：通ります。\n- `npm test`：88 ファイル 678 件、全部通ります（新規 23 件を含む）。\n- `npm run build`：成功します。\n- 状態の確認はテストで固定しました：`busy` で二重に押せないこと、無効の理由が近くに出て `aria-describedby` でつながること（ボタン・行・入力・検索）、`PagedList` が枠の高さ（168px・行 56px）で 3 件になること、ページ送りの最初／最後・1 ページだけ・件数が減ったとき、読み込み中／空／検索結果なし／失敗の出し分け、`SearchBox` が 0.25 秒止まるまで探さず途中の入力で数え直すこと、`Field` の補助／エラー／無効が入力欄につながること。\n- 見本の全状態は `/dev/ui` で目で確認できます（開発用の画面です）。\n\n## 未決点・確認してほしいこと\n\n1. `PaperButton` の `size` の値（`sm` は文字 14px・余白小さめ、`lg` は高さ 52px・文字 18px）は設計に数値が無いため、09 §5 の変数の範囲で決めました。`sm` でも押せる範囲は 44px を守っています。違う大きさがよければ教えてください。\n2. `PagedList` のページ送りは、この PR では部品の中に置いています。`Pager` 部品（§4-1）ができたら置き換える想定です（見た目と文は同じにしています）。\n3. 07 §3-8 の表に「機能の画面での `<button>`・`<input>`・`<select>` の直書き」の行を足しましたが、リンター（`eslint.config.js` のパターン）への実装はこの PR ではしていません。いまの画面には直書きが残っているので、検出を入れるときは基線（減らす方向だけ）と合わせて別に進めるのがよいと思います。\n4. `IconButton` に `ghost`（枠なし）も用意しました。見出しの右など、地に馴染ませたい場所用です。不要なら外します。\n",
-   "closed_at": "",
-   "created_at": "2026-12-23T14:08:19Z",
-   "draft": false,
-   "fetched_at": 1798037687,
-   "head_branch": "muse/09A5-list-input-8760",
-   "head_sha": "8f9e93a61c330d6950f83bb0c21df6a8ad8f0310",
-   "is_pr": true,
-   "merged": false,
-   "merged_at": "",
-   "number": 115,
-   "repo": "TSSL-ISI/sword-world-2-5-1",
-   "state": "open",
-   "title": "[09-A5] 一覧と入力の部品：ListRow・PagedList・SearchBox・Field・TextInput・SelectField・PaperButton の busy/size・IconButton",
-   "updated_at": "2026-12-23T14:53:02Z",
-   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/115"
-  }
- },
+ "generated_at": 1798038365,
+ "generated_by": "bai13",
+ "refs": {},
  "version": 1
 }
