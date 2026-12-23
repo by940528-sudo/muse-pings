@@ -37,6 +37,7 @@ REGISTRY = [
     {'id': 'criterion:merge_board_gate', 'kind': 'criterion', 'params': {}, 'since': 'ops#798', 'note': 'team merge 板行/登记面派生门：待复核未终局拦截、维护人型须登记维护人合入，不认 big 自报', 'impl': 'rules/mergeboard.py:merge_board_gate'},
     {'id': 'criterion:maintainer_classification', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '维护人型分类单点（合入正门与 derive 派生面共用，板行 7580/by940528-sudo/sword-world-2-5#90 实证）：foundation 改动面或首标记维护人行即维护人型，未结维护人行与维护人集合一并给出', 'impl': 'rules/mergeboard.py:maintainer_classification'},
     {'id': 'criterion:merge_ready_routing', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '终审合入义务路由（板行 7580）：维护人型不向非维护人 approver 派合入义务，未结维护人行承接则抑制、无则改派维护人或进池待登记维护人', 'impl': 'rules/mergeboard.py:merge_ready_routing'},
+    {'id': 'criterion:pr_ready_verdict', 'kind': 'criterion', 'params': {}, 'since': 'ops#596', 'note': 'PR 就绪一句话判据（team ready 与 merge 现读共用唯一判据：checks 最新结论/mergeable/verdict 链/组织仓未核实披露）', 'impl': 'teamlib.py:pr_ready_verdict'},
     {'id': 'criterion:presentation_allows', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '定向呈现范围', 'impl': 'teamlib.py:presentation_allows'},
     {'id': 'criterion:confirm_review_block', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '确认复核身份约束', 'impl': 'teamlib.py:confirm_review_block'},
     {'id': 'criterion:claimable_pool', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '池可认领判据（R6 归位）', 'impl': 'teamlib.py:claimable_pool'},
