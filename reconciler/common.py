@@ -236,6 +236,15 @@ def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
                   "interval_start": cumulative["interval_start"],
                   "interval_end": snap["interval_end"],
                   "ledger_segments": cumulative["ledger_segments"],
+                  # 未归因定位面：本 job 账本全标签段
+                  # （含停发的 actions-token）与每计数器 used
+                  # 跨度。segments 发射口径不变（只发已登记桶）；
+                  # 这两项只作逐 job 对账证据：used 跨度减同
+                  # reset|标签段合计 = job 内同令牌未入账量，
+                  # 全标签段则判未入账是否只是标签过滤所致。
+                  "ledger_segments_all": dict(sorted(
+                      (snap.get("segments") or {}).items())),
+                  "ledger_used_range": snap.get("used_range") or {},
                   "ledger_quarantine":
                       cumulative["ledger_quarantine"],
                   "ledger_id": cumulative["ledger_id"]},

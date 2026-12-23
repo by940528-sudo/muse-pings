@@ -465,6 +465,17 @@ class RequestTimePoolBindingTest(unittest.TestCase):
         self.assertEqual(doc["gm"]["ledger_segments"], {
             f"{self.reset}|clerk-pat|issues_pulls_read": 1})
         self.assertNotIn("buckets", doc)
+        # 未归因定位面：全标签账本段与每计数器 used
+        # 跨度随 doc 发射（segments 发射口径不变）。本例
+        # actions 段 used=55、clerk 段 used=351，各跨度 1，
+        # 与段合计相等即 job 内无未入账增量；生产跨度大于
+        # 段合计的差额即同令牌未入账量。
+        self.assertEqual(doc["gm"]["ledger_segments_all"], {
+            f"{self.reset}|actions-token|issues_pulls_read": 1,
+            f"{self.reset}|clerk-pat|issues_pulls_read": 1})
+        self.assertEqual(doc["gm"]["ledger_used_range"], {
+            f"{self.reset}|actions-token": [55, 55],
+            f"{self.reset}|clerk-pat": [351, 351]})
 
 
 class SingleBucketDocTest(unittest.TestCase):

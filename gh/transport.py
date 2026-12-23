@@ -228,6 +228,7 @@ def _gm_fresh():
     # （first_at 秒级粒度同秒两轮会撞，不作判据）。
     return {"version": GM_LEDGER_VERSION, "gm": {}, "gm_reported": {},
             "gm_cum": 0, "gm_quarantine": 0, "gm_legs_present": {},
+            "gm_used": {},
             "first_at": None, "last_at": None,
             "ledger_id": uuid.uuid4().hex}
 
@@ -407,6 +408,20 @@ def record_response(method, url, headers, auth_label=None,
                        if actor else
                        f"{int(reset)}|{pool}|{value}")
                 d["gm"][key] = int(d["gm"].get(key) or 0) + 1
+                # 未归因定位：同账本内每（reset|凭据标签）
+                # 计数器记响应头 used 的 min/max。账本段合计与
+                # used 跨度（max-min+1）之差即同一 job 内同令牌
+                # 未入账调用量（外部调用者或未过滤标签），逐 job
+                # 可量化，不再靠整窗残差猜来源。只记事实不改计数。
+                used = _header_int(headers, "x-ratelimit-used")
+                if used is not None:
+                    ukey = f"{int(reset)}|{pool}"
+                    rng = (d.get("gm_used") or {}).get(ukey)
+                    if not (isinstance(rng, list) and len(rng) == 2):
+                        rng = [used, used]
+                    else:
+                        rng = [min(rng[0], used), max(rng[1], used)]
+                    d.setdefault("gm_used", {})[ukey] = rng
                 if pool in ("member", "tssl-org"):
                     d["gm_cum"] = int(d.get("gm_cum") or 0) + 1
             _save_count_file(d)
@@ -470,6 +485,9 @@ def gm_snapshot():
                     (d.get("gm_legs_present") or {}).items()))
                 if isinstance(d.get("gm_legs_present"), dict)
                 else {},
+                "used_range": {k: list(v) for k, v in sorted(
+                    (d.get("gm_used") or {}).items())
+                    if isinstance(v, list) and len(v) == 2},
                 "interval_start": d.get("first_at"),
                 "interval_end": d.get("last_at"),
                 "ledger_id": d.get("ledger_id")}

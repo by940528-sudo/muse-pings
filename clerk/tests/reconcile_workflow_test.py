@@ -79,9 +79,14 @@ class ReconcileWorkflowTest(unittest.TestCase):
         jobs = re.findall(r"^  (\w[\w-]*):\n    runs-on:", t, re.M)
         self.assertEqual(jobs, ["reconcile"])
         self.assertEqual(t.count("actions/checkout@"), 1)
-        # 对账入口一处 + 末尾 gm 统一发射一处（ops#872）
-        self.assertEqual(t.count("python3 -m reconciler"), 2)
-        self.assertEqual(t.count("reconciler.gm_flush"), 1)
+        # 对账入口一处 + job 起点 gm 探针（逐 job
+        # 对账起点读数，dry-run 只打日志）+ 末尾 gm 统一
+        # 发射一处（ops#872）
+        self.assertEqual(t.count("python3 -m reconciler"), 3)
+        self.assertEqual(t.count("reconciler.gm_flush"), 2)
+        self.assertIn("Probe gm counters at job start", t)
+        # 起点探针是诊断步：失败不许跳过文员腿。
+        self.assertEqual(t.count("continue-on-error: true"), 1)
         self.assertEqual(t.count("python3 worldrun.py publish"), 1)
         self.assertEqual(t.count("python3 patrol.py --emit-row"), 1)
         self.assertEqual(t.count("concurrency:"), 1)
