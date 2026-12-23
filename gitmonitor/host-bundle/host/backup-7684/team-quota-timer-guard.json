@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "team-quota-timer-guard",
+  "enabled": true,
+  "script_path": "~/hooks/scripts/team-quota-timer-guard.sh",
+  "prompt": "Git 监控新管道（gitmonitor）守护唤醒，二选一：①gitmonitor.timer 缺失且自动重装失败——请核查 ~/workspace/gitmonitor-host/install.sh 与 systemctl 状态，修复定时器；②timer 在位但正本产物 /var/lib/gitmonitor/payload.json 超过 15 分钟未更新、且守护已强制跑一轮仍未恢复——请查 journalctl -u gitmonitor.service 的失败原文（唤醒 detail 里附了最近一段）并修复根因，不要只重启了事。装机正本在家目录 ~/workspace/gitmonitor-host/（unit 源文件＋install.sh），/opt/muse-pings 只是部署克隆。修复后须验证 payload.json 恢复每 5 分钟更新（generated_at 推进、发布门 violations 为空），然后向用户简短报告。",
+  "poll_interval_secs": 600,
+  "script_timeout_secs": 600,
+  "delivery": {
+    "surface": "main"
+  },
+  "presentation_locale": "zh-CN",
+  "created_at_ms": 1796835233761,
+  "updated_at_ms": 1797881686899
+}

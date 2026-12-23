@@ -1,0 +1,110 @@
+{
+  "check": "git-jian-kong space re-point alignment (ops#810 panel.py check_alignment + live action comparison)",
+  "date_jst": "2026-12-22",
+  "payload_source_for_check": "space-root payload.json copy, generated_at 1797901246 (the exact bytes the live actions read)",
+  "panel_check_alignment": {
+    "aligned": true,
+    "problems": []
+  },
+  "combinations_action_vs_panel": [
+    {
+      "pool": "members",
+      "cycles": 8,
+      "dimension": "actor",
+      "windows": 6,
+      "total": 6867,
+      "attributed": 1355,
+      "unattributed": 5512,
+      "pie_slices": 17,
+      "match": true
+    },
+    {
+      "pool": "members",
+      "cycles": 8,
+      "dimension": "category",
+      "windows": 6,
+      "total": 6867,
+      "attributed": 1355,
+      "unattributed": 5512,
+      "pie_slices": 5,
+      "match": true
+    },
+    {
+      "pool": "members",
+      "cycles": 1,
+      "dimension": "actor",
+      "windows": 1,
+      "total": 554,
+      "attributed": 423,
+      "unattributed": 131,
+      "pie_slices": 16,
+      "match": true
+    },
+    {
+      "pool": "members",
+      "cycles": 1,
+      "dimension": "category",
+      "windows": 1,
+      "total": 554,
+      "attributed": 423,
+      "unattributed": 131,
+      "pie_slices": 5,
+      "match": true
+    },
+    {
+      "pool": "clerk",
+      "cycles": 8,
+      "dimension": "actor",
+      "windows": 6,
+      "total": 6614,
+      "attributed": 242,
+      "unattributed": 6372,
+      "pie_slices": 2,
+      "match": true
+    },
+    {
+      "pool": "clerk",
+      "cycles": 8,
+      "dimension": "category",
+      "windows": 6,
+      "total": 6614,
+      "attributed": 242,
+      "unattributed": 6372,
+      "pie_slices": 4,
+      "match": true
+    },
+    {
+      "pool": "clerk",
+      "cycles": 1,
+      "dimension": "actor",
+      "windows": 1,
+      "total": 503,
+      "attributed": 7,
+      "unattributed": 496,
+      "pie_slices": 2,
+      "match": true
+    },
+    {
+      "pool": "clerk",
+      "cycles": 1,
+      "dimension": "category",
+      "windows": 1,
+      "total": 503,
+      "attributed": 7,
+      "unattributed": 496,
+      "pie_slices": 4,
+      "match": true
+    }
+  ],
+  "snapshot": {
+    "open_issues": 20,
+    "open_pulls": 10,
+    "items": 30,
+    "stale_issues": 11,
+    "bai0_mentions": 1,
+    "blocked": 0,
+    "match": true
+  },
+  "curve_invariants_spot_checked": "every returned window's first segment point is [start, 0]; per-window segment max equals window total; multi-segment windows keep segments as separate arrays (gaps unjoined); 1-cycle window is the 8-cycle view's last window in both pools",
+  "open_item": "production privileged runtime cannot read the gitmonitor-host absolute path (live getSnapshot returned the space-root copy's generated_at 1797901246 while the host payload was already at 1797901553). A per-minute sync of payload.json into the space root is required; installing its systemd units and wiring them into gitmonitor-host/install.sh was NOT done in this run (execution-risk check on the host install kit content). Until the sync lands, the page serves the builder-placed copy of generated_at 1797901246 and will drift stale again."
+}

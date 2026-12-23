@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$HATCH_HOOK_RUNTIME"
+
+# Git 监控新管道 gitmonitor 的守护（2026-12-22 切换自旧 team-quota-sync 守护）：
+# 查两件事——①gitmonitor.timer 在位（VM 替换会冲掉 unit 与 enable 状态，
+# 缺失就跑家目录正本 install.sh 幂等恢复，成功静默、失败带 6 小时冷却唤醒）；
+# ②正本产物 /home/hatch/workspace/gitmonitor-host/data/payload.json 新鲜度（同步周期 5 分钟，
+# 上限 3 倍＝15 分钟；检出冻结先强制跑一轮自愈，仍冻结才带冷却唤醒，
+# 并附最近一段 journal 失败原文）。同步本身不唤醒任何 agent。
+INSTALL="$HOME/workspace/gitmonitor-host/install.sh"
+STATE="$HOME/hooks/state/team-quota-timer-guard.json"
+PAYLOAD="/home/hatch/workspace/gitmonitor-host/data/payload.json"
+STALE_LIMIT_MIN=15
+COOLDOWN_SEC=21600
+SUDO=""
+[[ $EUID -ne 0 ]] && SUDO="sudo -n"
+
+timer_present() {
+  systemctl is-enabled gitmonitor.timer >/dev/null 2>&1 \
+    && systemctl is-active gitmonitor.timer >/dev/null 2>&1
+}
+
+read_stamp() {
+  local key="$1" v=0
+  if [[ -f "$STATE" ]]; then
+    v=$(jq -r --arg k "$key" '.[$k] // 0' "$STATE" 2>/dev/null || echo 0)
+  fi
+  echo "$v"
+}
+
+write_stamp() {
+  local key="$1" val="$2"
+  mkdir -p "$(dirname "$STATE")"
+  if [[ -f "$STATE" ]]; then
+    jq --arg k "$key" --argjson t "$val" '. + {($k): $t}' "$STATE" >"$STATE.tmp" \
+      && mv "$STATE.tmp" "$STATE"
+  else
+    jq -n --arg k "$key" --argjson t "$val" '{($k): $t}' >"$STATE"
+  fi
+}
+
+payload_age_min() {
+  if [[ -f "$PAYLOAD" ]]; then
+    echo $(( ($(date +%s) - $(stat -c %Y "$PAYLOAD")) / 60 ))
+  else
+    echo -1
+  fi
+}
+
+if timer_present; then
+  AGE=$(payload_age_min)
+  if [[ $AGE -ge 0 && $AGE -le $STALE_LIMIT_MIN ]]; then
+    silent "gitmonitor timer present, payload fresh" '{}'
+    exit 0
+  fi
+  log "gitmonitor payload stale, forcing a run" "{\"age_min\": $AGE}"
+  if [[ "${HATCH_HOOK_DRY_RUN:-0}" == "1" ]]; then
+    silent "dry run: gitmonitor payload stale (age ${AGE} min), would force a run then wake if still stale" '{}'
+    exit 0
+  fi
+  $SUDO systemctl start gitmonitor.service >/dev/null 2>&1 || true
+  for _ in $(seq 1 24); do
+    systemctl is-active gitmonitor.service >/dev/null 2>&1 || break
+    sleep 5
+  done
+  AGE_AFTER=$(payload_age_min)
+  if [[ $AGE_AFTER -ge 0 && $AGE_AFTER -le $STALE_LIMIT_MIN ]]; then
+    log "gitmonitor payload recovered by forced run" "{\"was_age_min\": $AGE}"
+    silent "gitmonitor payload was stale, recovered by forced run" '{}'
+    exit 0
+  fi
+  NOW=$(date +%s)
+  LAST_STALE=$(read_stamp last_stale_wake_epoch)
+  if [[ $((NOW - LAST_STALE)) -lt $COOLDOWN_SEC ]]; then
+    silent "gitmonitor payload stale, wake in cooldown" '{}'
+    exit 0
+  fi
+  write_stamp last_stale_wake_epoch "$NOW"
+  ERR=$($SUDO journalctl -u gitmonitor.service -n 60 --no-pager 2>/dev/null | tail -3 | tr '\n' ' ' || true)
+  wake "gitmonitor payload stale after forced run" "{\"detail\": \"payload.json 已冻（age ${AGE_AFTER} 分钟，上限 ${STALE_LIMIT_MIN} 分钟，gitmonitor.timer 在位），强制跑一轮未恢复；最近 journal：${ERR}；请查 journalctl -u gitmonitor.service\"}"
+  exit 0
+fi
+
+log "gitmonitor timer missing, reinstalling" '{}'
+if [[ "${HATCH_HOOK_DRY_RUN:-0}" == "1" ]]; then
+  silent "dry run: gitmonitor timer missing, would reinstall" '{}'
+  exit 0
+fi
+
+if bash "$INSTALL" >/dev/null 2>&1 && timer_present; then
+  log "gitmonitor timer reinstalled" '{}'
+  silent "gitmonitor timer was missing, reinstalled silently" '{}'
+  exit 0
+fi
+
+NOW=$(date +%s)
+LAST=$(read_stamp last_fail_wake_epoch)
+if [[ $((NOW - LAST)) -lt $COOLDOWN_SEC ]]; then
+  silent "reinstall failed, wake in cooldown" '{}'
+  exit 0
+fi
+write_stamp last_fail_wake_epoch "$NOW"
+wake "gitmonitor timer reinstall failed" '{"detail": "gitmonitor.timer missing and ~/workspace/gitmonitor-host/install.sh failed; see systemctl status gitmonitor.timer"}'

@@ -1,0 +1,14 @@
+[Unit]
+Description=Git monitor publish-health guard (ops#864)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/hatch/workspace/muse-pings
+Environment=http_proxy=http://hatch-egress-proxy:3128
+Environment=https_proxy=http://hatch-egress-proxy:3128
+Environment=HTTP_PROXY=http://hatch-egress-proxy:3128
+Environment=HTTPS_PROXY=http://hatch-egress-proxy:3128
+Environment=HOME=/home/hatch
+SuccessExitStatus=2 3
+ExecStart=/usr/bin/python3 -m gitmonitor.guard --config /home/hatch/.config/gitmonitor/config.json

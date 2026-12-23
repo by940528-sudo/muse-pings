@@ -1,0 +1,17 @@
+[Unit]
+Description=Git monitor collection round (ops#810, ops#864)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/hatch/workspace/muse-pings
+Environment=http_proxy=http://hatch-egress-proxy:3128
+Environment=https_proxy=http://hatch-egress-proxy:3128
+Environment=HTTP_PROXY=http://hatch-egress-proxy:3128
+Environment=HTTPS_PROXY=http://hatch-egress-proxy:3128
+Environment=HOME=/home/hatch
+Environment=GIT_TERMINAL_PROMPT=0
+EnvironmentFile=-/home/hatch/.config/gitmonitor/github-token.env
+ExecStartPre=-/home/hatch/workspace/gitmonitor-host/sync-clone.sh
+ExecStart=/usr/bin/python3 -m gitmonitor.run --config /home/hatch/.config/gitmonitor/config.json

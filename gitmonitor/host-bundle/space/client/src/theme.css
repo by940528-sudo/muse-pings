@@ -1,0 +1,97 @@
+/* Web-font slot: uncomment the line below and put your font there. A web-font
+   @import must come before the Tailwind import — an @import placed after any
+   other rule is a build error, and it is reported against a line number in the
+   expanded Tailwind output, far past the end of this file, so the message
+   cannot point you at the mistake. */
+/* @import url('https://fonts.googleapis.com/css2?family=Your+Font:wght@400..700&display=swap'); */
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+/* 用量面板配色（全页统一，深色）：背景 #0b0e13、卡片 #141a22、
+   边框 #232b36、主文字 #e8ecf1、次文字 #8b98a9、蓝 #7aa2f7、
+   绿 #34d399、黄 #f5b83d、粉 #f472b6、红 #f87171。 */
+:root {
+  color-scheme: dark;
+  --bg: #0b0e13;
+  --surface: #141a22;
+  /* 控件选中态的抬升面：全页按钮选中一律用它＋最亮文字，不用蓝色填充。 */
+  --raised: #232b36;
+  --text: #e8ecf1;
+  --dim: #8b98a9;
+  --border: #232b36;
+  --accent: #7aa2f7;
+  --on-accent: #0b0e13;
+  --radius: 12px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+/* Widget level color override (kit-sanctioned: override the variable in
+   the Space's own stylesheet, never edit the kit). The kit's light-mode
+   warn amber (amber-600) measures only ~2.7:1 as pill text on the host's
+   light surface, so the widget's warn level uses a deeper amber in
+   light mode; dark mode keeps the kit's amber-400, which passes. */
+html[data-hatch-view="widget"][data-hatch-color-scheme="light"] {
+  --widget-warn: oklch(47.3% 0.137 46.201);
+  /* App 本体固定用深色面板配色，但小部件画在宿主表面上：浅色宿主时
+     文字令牌换回深色，否则近白文字落在浅色表面上读不清。 */
+  --text: #16222d;
+  --dim: #5d6f7e;
+  --space-muted: #5d6f7e;
+  --space-border: #ccd5dd;
+  --space-accent: #0d7a56;
+}
+
+/* Recharts 扇区被点选聚焦时，浏览器会按 SVG 组的包围盒画一圈矩形
+   outline（饼体外侧那只错位方框就是它）——图表元素一律不要聚焦描边。 */
+.recharts-wrapper,
+.recharts-wrapper :focus,
+.recharts-surface,
+.recharts-sector,
+.recharts-pie {
+  outline: none !important;
+}
+
+/* 共享顶部栏（右上角统一刷新按钮所在栏）：只在桌面端出现——用
+   (hover: hover) and (pointer: fine) 这组桌面信号判定，有鼠标
+   悬停且指针精细才显示；手机/触屏端整栏不显示、不占版面
+   （手机有下拉刷新，不需要这个按钮）。 */
+.app-topbar {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .app-topbar {
+    display: block;
+  }
+}
+
+/* Phone tap targets: at least 32px tall. */
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+}

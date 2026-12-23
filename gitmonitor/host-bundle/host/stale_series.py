@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Hourly stale-issue count for the Git monitor panel (user ruling
+2026-12-23: keep it simple, compute it from the panel's own list).
+
+Reads the collector's published payload.json and counts, from the
+list itself: open issues whose updated_at is more than 2 hours
+older than the payload's generated_at and that are not blocked.
+One JSON line per hour is stored in stale-series.jsonl next to the
+payload ({"hour", "ts", "payload_gen", "count", "ids"}); rerunning
+within the same hour replaces that hour's entry. The space aux
+build reads this series for the activity chart's stale_pool.
+
+This replaces the snapshot-internal stale metric (retired the same
+day): its board-row exclusion machinery let a single expected-wait
+row silence a whole issue and pinned the count at 0 for hours.
+"""
+import json
+import os
+import sys
+import time
+
+HOST_DATA = "/home/hatch/workspace/gitmonitor-host/data"
+PAYLOAD = os.path.join(HOST_DATA, "payload.json")
+SERIES = os.path.join(HOST_DATA, "stale-series.jsonl")
+STALE_SECONDS = 7200
+KEEP_SECONDS = 30 * 24 * 3600
+
+
+def compute(payload):
+    gen = int(payload.get("generated_at") or 0)
+    items = (payload.get("snapshot") or {}).get("items") or []
+    stale = [it for it in items
+             if it.get("kind") == "issue"
+             and not it.get("blocked")
+             and it.get("work_status") != "blocked"
+             and gen - int(it.get("updated_at") or gen) > STALE_SECONDS]
+    return gen, stale
+
+
+def main():
+    now = int(time.time())
+    hour = now - (now % 3600)
+    try:
+        with open(PAYLOAD) as f:
+            payload = json.load(f)
+    except Exception as e:
+        print(json.dumps({"error": f"payload unreadable: {e}"}))
+        return 1
+    gen, stale = compute(payload)
+    if not gen:
+        print(json.dumps({"error": "payload has no generated_at"}))
+        return 1
+    entry = {"hour": hour, "ts": now, "payload_gen": gen,
+             "count": len(stale),
+             "ids": [it.get("ref") or it.get("id") for it in stale]}
+    entries = {}
+    if os.path.exists(SERIES):
+        with open(SERIES) as f:
+            for ln in f:
+                try:
+                    e = json.loads(ln)
+                    entries[int(e["hour"])] = e
+                except Exception:
+                    pass
+    entries[hour] = entry
+    ordered = [entries[h] for h in sorted(entries)
+               if h >= hour - KEEP_SECONDS]
+    tmp = SERIES + ".tmp"
+    with open(tmp, "w") as f:
+        for e in ordered:
+            f.write(json.dumps(e, ensure_ascii=False) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, SERIES)
+    print(json.dumps(entry, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
