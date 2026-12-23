@@ -1,8 +1,29 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-23 19:26 JST（epoch 1798021581）
-- 结论：空，无卡住项
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：5（used 16→21，remaining 4979）
+- 生成：2026-12-23 23:52 JST（epoch 1798037536）
+- 结论：非空，已落池异常行请认领处置
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：9（used 506→515，remaining 4485）
+- 卡住 3 项（stale_entity×3）
+- GitHub 侧 1 处读不到（unknown 不当干净）
+
+## 卡住 3 项
+
+- [stale_entity] 板行 8686 （ops#917）ops#917（单）非阻塞静默超 1.5 小时（起算=1798021569，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[Git监控] 阻塞依赖处的单子标题与普通列表不一致（如 #894 铺全文），统」，静默可行动行 #8686（owner pool）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [stale_entity] 板行 8672 （ops#916）ops#916（单）非阻塞静默超 1.5 小时（起算=1798021571，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[代查·回指bai0] 游戏 dev 并行操作实测：间隔几秒发 2 档看作者是否」，静默可行动行 #8672（owner pool）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [stale_entity] 板行 8681 （ops#914）ops#914（单）非阻塞静默超 1.5 小时（起算=1798021576，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[计数模型改版] 组织仓数退出计数、clerk/成员并为单池、world 计数查」，静默可行动行 #8681（owner pool）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+
+## 久未更新归因计数
+
+- stale_entity:issue:actionable-silent ×3
+- 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
+
+## 读不到（不当干净）
+
+- 1 个 ref 的 GitHub 状态读不到
+- tssl#115：issues/115 HTTP 404: TSSL-ISI/sword-world-2-5-1#115 不在组织仓状态发布面（generated_at=1798037076）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
