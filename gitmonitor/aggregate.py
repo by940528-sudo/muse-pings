@@ -124,10 +124,37 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
                     best = (delta, w)
             target = best[1] if best else None
         else:
-            for (pool, reset_at), w in by_key.items():
-                if pool == s.pool and reset_at - WINDOW_SECONDS <= s.ts < reset_at:
-                    target = w
-                    break
+            # Legacy stamp without a segment reset: ts alone
+            # cannot tell which counter it hit when the two
+            # counter grids overlap (offset ~935s, so most of
+            # each hour is covered by two windows of the pool).
+            # Guessing the first containing window is how
+            # B-counter calls landed in the A window and merged
+            # attribution exceeded the shared counter total.
+            # Assign only when exactly one window contains ts;
+            # ambiguous stamps enter no window and surface as
+            # a violation instead of a fabricated attribution.
+            candidates = [w for (pool, reset_at), w
+                          in by_key.items()
+                          if pool == s.pool
+                          and reset_at - WINDOW_SECONDS <= s.ts
+                          < reset_at]
+            if len(candidates) > 1:
+                historical = now is not None and max(
+                    w.reset_at for w in candidates) \
+                    + DEFAULT_WINDOW_TOLERANCE <= now
+                violations.append(Violation(
+                    "stamp_counter_ambiguous", s.pool, None,
+                    f"stamp at {s.ts} (actor={s.actor} "
+                    f"category={s.category} count={s.count}) has "
+                    f"no segment reset and ts falls in "
+                    f"{len(candidates)} overlapping counter "
+                    f"windows; not assigned to any window"
+                    + (" (historical, windows closed)"
+                       if historical else ""),
+                    severity="warning" if historical else "error"))
+                continue
+            target = candidates[0] if candidates else None
         if target is None:
             # The last window that could contain this stamp ends
             # at its segment reset, or within one window after
@@ -180,8 +207,47 @@ def _known_unattributed(windows_by_pool, pool):
     return known
 
 
+MERGED_RESET_TOLERANCE = 5  # same counter, same reset moment
+
+
+def _merged_over_total(windows_by_pool, now):
+    """Same-reset windows across pools are one counter: their
+    attribution sums against the maximum total, never the sum of
+    totals. Per-pool checks cannot see this (each pool alone can
+    sit under its total while the merged attribution exceeds the
+    shared counter), so the publish gate checks the merged form
+    the panel presents. A closed window grades warning (permanent
+    history, disclosed in warnings); an open one grades error."""
+    groups = []
+    all_windows = [w for pool in POOLS
+                   for w in windows_by_pool.get(pool, [])]
+    for w in sorted(all_windows, key=lambda w: w.reset_at):
+        if groups and w.reset_at - groups[-1][0].reset_at \
+                <= MERGED_RESET_TOLERANCE:
+            groups[-1].append(w)
+        else:
+            groups.append([w])
+    violations = []
+    for group in groups:
+        if len({w.pool for w in group}) < 2:
+            continue
+        total = max(w.total or 0 for w in group)
+        attributed = sum(sum(w.by_actor.values()) for w in group)
+        if attributed > total:
+            reset_at = group[0].reset_at
+            historical = now is not None and reset_at <= now
+            violations.append(Violation(
+                "attribution_over_total", "merged", reset_at,
+                f"merged by_actor sum {attributed} > total "
+                f"{total} (over {attributed - total}, same "
+                f"counter across pools "
+                f"{sorted({w.pool for w in group})})",
+                severity="warning" if historical else "error"))
+    return violations
+
+
 def gate(windows_by_pool, extra_violations=(),
-         window_tolerance=DEFAULT_WINDOW_TOLERANCE):
+         window_tolerance=DEFAULT_WINDOW_TOLERANCE, now=None):
     """All invariant violations across pools.
 
     Every violation is graded: warning-severity entries (graded
@@ -199,6 +265,7 @@ def gate(windows_by_pool, extra_violations=(),
             window_tolerance=window_tolerance,
             known_unattributed=_known_unattributed(
                 windows_by_pool, pool)))
+    violations.extend(_merged_over_total(windows_by_pool, now))
     return violations
 
 
@@ -387,7 +454,8 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
         store.load_readings(), store.load_stamps(),
         cutover_epoch=cutover_epoch, now=generated_at)
     violations = gate(windows_by_pool, build_violations,
-                      window_tolerance=window_tolerance)
+                      window_tolerance=window_tolerance,
+                      now=generated_at)
     # Bad-window deletion (user ruling 2026-12-22, ops#872): the
     # gate has graded every window above; windows whose measurement
     # is broken (unattributed < 0) are now deleted from the publish

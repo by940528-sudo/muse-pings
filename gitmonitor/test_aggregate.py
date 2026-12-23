@@ -77,6 +77,58 @@ class Aggregation(unittest.TestCase):
                          1500 - 1233)
         self.assertEqual(gate(windows), [])
 
+    def test_legacy_stamp_in_counter_overlap_not_assigned(self):
+        # No segment reset + ts inside both counter windows:
+        # guessing a window fabricates attribution (the merged
+        # over-total residue). The stamp enters no window and
+        # surfaces as a violation; closed windows grade warning.
+        readings = [reading(-60, 590, "clerk", RESET),
+                    reading(-60, 1500, "clerk", RESET + 935)]
+        stamps = [AttributionStamp(
+            ts=RESET - 100, pool="clerk", actor="world",
+            category="issues_pulls_read", count=1233)]
+        windows, violations = build_windows(
+            readings, stamps, now=RESET + 7200)
+        self.assertEqual([v.code for v in violations],
+                         ["stamp_counter_ambiguous"])
+        self.assertEqual(violations[0].severity, "warning")
+        for w in windows["clerk"]:
+            self.assertEqual(w.by_actor, {})
+            self.assertEqual(w.unattributed, w.total)
+        # Still-open overlap grades error, never silent.
+        _, violations = build_windows(
+            readings, stamps, now=RESET - 50)
+        self.assertEqual(violations[0].severity, "error")
+
+    def test_legacy_stamp_single_window_still_assigned(self):
+        windows, violations = build_windows(
+            good_readings(), good_stamps())
+        self.assertEqual(violations, [])
+        self.assertEqual(windows["members"][0].by_actor,
+                         {"bai1": 20, "bai2": 15})
+
+    def test_merged_over_total_gate(self):
+        # Each pool alone under its total, merged attribution
+        # over the shared counter: only the merged gate sees it.
+        readings = [reading(-60, 100, "members"),
+                    reading(-60, 100, "clerk")]
+        stamps = [stamp(-100, count=60, pool="members",
+                        reset_at=RESET),
+                  stamp(-100, actor="world", count=60,
+                        pool="clerk", reset_at=RESET)]
+        for s in stamps:
+            object.__setattr__(s, "segment_reset", RESET)
+        windows, violations = build_windows(readings, stamps)
+        self.assertEqual(violations, [])
+        merged = [v for v in gate(windows, now=RESET - 50)
+                  if v.pool == "merged"]
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0].code, "attribution_over_total")
+        self.assertEqual(merged[0].severity, "error")
+        merged = [v for v in gate(windows, now=RESET + 1)
+                  if v.pool == "merged"]
+        self.assertEqual(merged[0].severity, "warning")
+
     def test_window_aggregation_single_derivation(self):
         windows, violations = build_windows(
             good_readings(), good_stamps())
@@ -93,13 +145,17 @@ class Aggregation(unittest.TestCase):
         self.assertNotIn("org", windows)
 
     def test_pools_never_mix(self):
+        # Same reset across pools is one counter: totals are the
+        # shared counter reading (100), attribution sums (35+35).
+        readings = [reading(-60, 100, "members"),
+                    reading(-60, 100, "clerk")]
         windows, violations = build_windows(
-            good_readings("members") + good_readings("clerk"),
+            readings,
             good_stamps("members") + good_stamps("clerk"))
         self.assertEqual(violations, [])
         self.assertEqual(gate(windows), [])
-        self.assertEqual(windows["members"][0].total, 55)
-        self.assertEqual(windows["clerk"][0].total, 55)
+        self.assertEqual(windows["members"][0].total, 100)
+        self.assertEqual(windows["clerk"][0].total, 100)
 
     def test_reserved_org_data_refused_no_double_total(self):
         # Same-bucket org readings/stamps (decide row 6915) must not
