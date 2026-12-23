@@ -87,9 +87,15 @@ def rebuild_readings_from_mirror(store, payload):
     appended = 0
     # Legacy two-pool mirrors normalize into the single pool; the
     # same reset in both legacy pools is one counter, so keep
-    # only the largest total per reset.
+    # only the largest total per reset. An "account" pool is
+    # authoritative (ops#913): when present, legacy pools beside
+    # it are not read at all -- account already contains both
+    # sources, and a stale legacy total must not outvote it.
+    pools = payload.get("pools") or {}
+    items = [("account", pools["account"])] \
+        if pools.get("account") is not None else pools.items()
     best: dict[int, tuple] = {}
-    for raw_pool, entry in (payload.get("pools") or {}).items():
+    for raw_pool, entry in items:
         pool = normalize_pool(raw_pool)
         if pool is None or not isinstance(entry, dict):
             continue

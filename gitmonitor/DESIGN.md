@@ -135,6 +135,12 @@ by940528-sudo/muse-ops#810 的十条终态要求设计，不参考、不沿用�
   的窗、1 档每套至多一窗且为 8 档子集、两维已归因恒等、快照
   计数=列表过滤），是对齐验收的机械判据；
   页面只渲染载荷 `warnings` 的错误态标记。
+- 读侧 legacy 回退（by940528-sudo/muse-ops#913）：面板与 rebuild
+  读到无 `account` 的旧 members/clerk 载荷时按同窗合并渲染/
+  重建（总量取最大不相加）；`account` 在场时只读 account、
+  永不与 legacy 并读（并读即双记），rebuild 中 account 为
+  权威、旧池大总量不得压过。发布侧只发 schema 2 单池，
+  对齐检查对发布载荷保持严格（恰 `{account}`）。
 
 ## 7. 不变量（要求 6）：程序侧测试与发布门
 

@@ -18,7 +18,13 @@ minute). Cycles "8" means windows resetting within the last 8
 hours, "1" means each lane's current unreset window. One pie
 covers every window in both charts; every published window
 satisfies by_actor + unattributed = total with unattributed
->= 0, and the alignment check enforces exactly that.
+>= 0, and the alignment check enforces exactly that. Legacy
+pre-single-pool payloads (members/clerk, ops#913 read side) are
+still rendered by merging the two legacy pools -- but only when
+no "account" pool is present: account already contains both
+sources, so reading legacy beside it would double-count. The
+alignment check stays strict for published payloads (schema 2,
+exactly {account}); the legacy path is view-only transition.
 """
 from __future__ import annotations
 
@@ -28,6 +34,19 @@ import sys
 from .snapshot import block_depths, block_graph, check_block_graph
 
 PAGE_POOLS = ("account",)  # single pool (ops#914); org never counted
+LEGACY_PAGE_POOLS = ("members", "clerk")  # pre-913 payloads only
+
+
+def _page_pools(payload):
+    """Pool entries to render: account when present, else the
+    legacy members/clerk pair (merged by merge_windows). Never
+    both -- account already contains both sources, so reading
+    legacy beside it would double-count attribution (ops#913)."""
+    pools = payload.get("pools", {})
+    if pools.get("account") is not None:
+        return [pools["account"]]
+    return [pools[p] for p in LEGACY_PAGE_POOLS
+            if pools.get(p) is not None]
 CYCLES = (8, 1)
 DIMENSIONS = ("actor", "category")
 _DIM_FIELD = {"actor": "by_actor", "category": "by_category"}
@@ -132,8 +151,7 @@ def select_windows(payload, cycles):
     if cycles not in CYCLES:
         raise ValueError(f"cycles {cycles!r} not in {CYCLES}")
     now = payload.get("generated_at") or 0
-    pools = [payload["pools"][p] for p in PAGE_POOLS
-             if payload.get("pools", {}).get(p) is not None]
+    pools = _page_pools(payload)
     all_windows = assign_lanes(merge_windows(
         [w for p in pools for w in p["windows"]], now))
     start_from = now - 8 * 3600 if cycles == 8 else now
@@ -159,7 +177,7 @@ def view(payload, cycles, dimension):
         for key, value in w[field].items():
             pie[key] = pie.get(key, 0) + value
     attributed = sum(pie.values())
-    unattributed = sum(w["unattributed"] for w in windows)
+    unattributed = sum(max(0, w["unattributed"]) for w in windows)
     pie[UNATTRIBUTED] = unattributed  # always present, even when 0
     total = sum(w["total"] for w in windows)
     lanes = []
@@ -173,8 +191,7 @@ def view(payload, cycles, dimension):
                        "total": w["total"], "segments": w["segments"]}
                       for w in lane_windows],
         })
-    pools = [payload["pools"][p] for p in PAGE_POOLS
-             if payload.get("pools", {}).get(p) is not None]
+    pools = _page_pools(payload)
     snapshot = payload.get("snapshot") or {"items": [], "counts": {}}
     return {
         "cycles": cycles,

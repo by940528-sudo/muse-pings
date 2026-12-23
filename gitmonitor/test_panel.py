@@ -107,6 +107,40 @@ class PanelAlignment(unittest.TestCase):
         self.assertTrue(any("unattributed" in p and "< 0" in p
                             for p in problems), problems)
 
+    def test_legacy_payload_merges_and_account_never_double_reads(self):
+        # ops#913 read side: a legacy members/clerk payload renders
+        # as one merged account window (total max, attribution
+        # summed); once "account" is present it is authoritative
+        # and legacy beside it is never read (no double count).
+        def win(total, actor, count):
+            return {"start": RESET - 3600, "reset_at": RESET,
+                    "total": total, "unattributed": total - count,
+                    "by_actor": {actor: count},
+                    "by_category": {"repo_read": count},
+                    "segments": [[[RESET - 3600, 0],
+                                  [RESET - 60, total]]]}
+        legacy = {"schema": 1, "generated_at": GEN, "warnings": [],
+                  "snapshot": {"items": [], "counts": {}},
+                  "pools": {
+                      "members": {"last_reading_at": GEN,
+                                  "windows": [win(627, "bai1", 311)]},
+                      "clerk": {"last_reading_at": GEN,
+                                "windows": [win(617, "world", 251)]}}}
+        v = view(legacy, 1, "actor")
+        self.assertEqual(v["counts"], {"windows": 1, "total": 627,
+                                       "attributed": 562,
+                                       "unattributed": 65})
+        both = copy.deepcopy(legacy)
+        both["schema"] = 2
+        both["pools"]["account"] = {
+            "last_reading_at": GEN,
+            "windows": [win(627, "bai1", 562)]}
+        both["pools"]["members"]["windows"][0]["by_actor"] = {
+            "bai1": 9999}
+        v = view(both, 1, "actor")
+        self.assertEqual(v["counts"]["attributed"], 562)
+        self.assertEqual(v["counts"]["unattributed"], 65)
+
     def test_eight_is_last_8_hours_one_is_current_per_lane(self):
         # ops#910: "8" = windows resetting within 8 hours (both
         # pools merged; clerk windows share resets with members

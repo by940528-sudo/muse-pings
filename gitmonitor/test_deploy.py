@@ -129,6 +129,20 @@ class Rebuild(unittest.TestCase):
             rebuild_readings_from_mirror(self.store, mirror), 0)
         self.assertEqual(len(self.store.load_readings()), 1)
 
+    def test_rebuild_account_pool_authoritative_over_legacy(self):
+        # ops#913: account present => legacy pools beside it are
+        # not read; a larger stale legacy total cannot outvote it.
+        mirror = {"generated_at": RESET, "pools": {
+            "account": {"last_reading_at": RESET - 60, "windows": [
+                {"reset_at": RESET, "total": 55}]},
+            "members": {"last_reading_at": RESET - 30, "windows": [
+                {"reset_at": RESET, "total": 9999}]}}}
+        self.assertEqual(
+            rebuild_readings_from_mirror(self.store, mirror), 1)
+        readings = self.store.load_readings()
+        self.assertEqual(len(readings), 1)
+        self.assertEqual(readings[0].used, 55)
+
     def test_orphan_stamp_quarantined_not_dropped(self):
         seed_window(self.store)
         self.store.append_stamp(AttributionStamp(

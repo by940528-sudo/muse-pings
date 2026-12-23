@@ -3,7 +3,8 @@
      single-pool model by by940528-sudo/muse-ops#914).
      Reads only the published payload (default ./payload.json, or
      ?data=<url>), schema 2 with one "account" pool and no pool
-     switch. Violations ride in payload.warnings and render as
+     switch; legacy members/clerk payloads render merged only
+     when no account pool is present, never beside it (ops#913). Violations ride in payload.warnings and render as
      the error-state marker below. Every number is derived from
      that one payload exactly as gitmonitor/panel.py derives it:
      windows split into reset lanes, "8" = reset within the last
@@ -129,8 +130,12 @@ function view() {
   const cycles = Number(selected("cycles"));
   const dimension = selected("dimension");
   const now = payload.generated_at || 0;
-  const pools = ["account"]
-    .map(p => payload.pools[p]).filter(p => p != null);
+  // Account pool when present; legacy members/clerk only as
+  // fallback -- never both, account already merges both.
+  const pools = payload.pools.account != null
+    ? [payload.pools.account]
+    : ["members", "clerk"]
+        .map(p => payload.pools[p]).filter(p => p != null);
   const all = assignLanes(mergeWindows(
     pools.flatMap(p => p.windows), now));
   const from = cycles === 8 ? now - 8 * 3600 : now;
@@ -141,7 +146,7 @@ function view() {
       pie[k] = (pie[k] || 0) + v;
   const attributed = Object.values(pie).reduce((s, n) => s + n, 0);
   const unattributed = windows.reduce(
-    (s, w) => s + w.unattributed, 0);
+    (s, w) => s + Math.max(0, w.unattributed), 0);
   pie.unattributed = unattributed;  // always present, even when 0
   const total = windows.reduce((s, w) => s + w.total, 0);
   const lanes = [...new Set(windows.map(w => w.lane))].map(lane => {
