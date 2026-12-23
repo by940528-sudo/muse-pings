@@ -2034,7 +2034,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    decider=decider, hold=hold, roster=roster,
                    batch=batch, personal_owner=personal_owner)
     stuckloop.note_expected_wait({}, wait_until, wait_evidence, BusinessError)
-    _wg = boardactivity.add_title_wait_guard(title, blocked_by, wait_until)
+    _wg = boardactivity.add_title_wait_guard(title, blocked_by, wait_until, owner=owner)
     if _wg:
         raise BusinessError("add refused: " + _wg + "，未落行")
     broadcast, batch, hold = _g["broadcast"], _g["batch"], _g["hold"]
