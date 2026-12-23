@@ -1,15 +1,29 @@
 {
  "schema": 1,
- "generated_at": 1798053031,
- "generated_jst": "2026-12-24 04:10",
+ "generated_at": 1798055879,
+ "generated_jst": "2026-12-24 04:57",
  "wake": true,
  "reasons": [
-  "卡住 1 项（stale_entity×1）",
+  "卡住 2 项（progress_stalled×1、stale_entity×1）",
   "GitHub 侧 1 处读不到（unknown 不当干净）"
  ],
- "hash": "1af69dca282fc9d1",
- "count": 1,
+ "hash": "9138472de7678d55",
+ "count": 2,
  "findings": [
+  {
+   "category": "progress_stalled",
+   "row_id": 8811,
+   "owner": "bai2",
+   "ref": "ops#925",
+   "waiting_on": "#8811（owner bai2）进度停滞：最后进度 1798053032（epoch）、阶段「04时段续扫完成」、已完成 5/6，指针 /home/hatch/workspace/goals/team-hooks-and-self-rescue-upkeep/hidden_files/patrol-8811-progress.md",
+   "since": 1798053032,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/goals/team-hooks-and-self-rescue-upkeep/hidden_files/patrol-8811-progress.md",
+   "progress_at": 1798053032,
+   "progress_stage": "04时段续扫完成",
+   "progress_done": 5,
+   "progress_total": 6
+  },
   {
    "category": "stale_entity",
    "row_id": null,
@@ -34,19 +48,19 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 28.2,
+  "elapsed_sec": 34.3,
   "gh_unknown_detail": {
-   "tssl#133": "issues/133 HTTP 404: TSSL-ISI/sword-world-2-5-1#133 不在组织仓状态发布面（generated_at=1798053029）"
+   "tssl#138": "issues/138 HTTP 404: TSSL-ISI/sword-world-2-5-1#138 不在组织仓状态发布面（generated_at=1798055601）"
   },
   "gh_unknown_refs": 1
  },
  "error": null,
  "rest": {
   "delta": 8,
-  "used_before": 548,
-  "used_after": 556,
-  "remaining_after": 4444,
-  "reset": 1798053896
+  "used_before": 591,
+  "used_after": 599,
+  "remaining_after": 4401,
+  "reset": 1798057503
  },
  "whole_skip": {
   "members": {},
