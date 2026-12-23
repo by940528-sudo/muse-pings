@@ -53,7 +53,7 @@ and collection wedged with no recovery path.)
 5. Install gitmonitor.service/.timer and
    gitmonitor-guard.service/.timer (user units; %h paths).
    Enable both timers; verify two consecutive 5-minute publishes,
-   payload pools exactly {members, clerk}, per-pool
+   payload schema 2 with pools exactly {account},
    last_reading_at freshness, panel alignment, and the world-branch
    mirror metrics/gitmonitor.json byte-identical to payload.json.
    Acceptance is a real timer-triggered round read back, not a

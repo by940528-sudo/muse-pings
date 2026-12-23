@@ -127,9 +127,9 @@ class CollectTest(unittest.TestCase):
         return record_call(self.store, **base)
 
     def test_enabled_pools_fixed_credentials_append_readings(self):
-        # Decide row 6915: org is reserved/disabled -- the tssl
-        # credential is never direct-read and no org reading is
-        # produced (ALL_OK would answer it if asked).
+        # Single pool (ops#914): only the member channel is
+        # direct-read; neither the clerk nor the tssl credential
+        # is called for counting (ALL_OK would answer if asked).
         seen_auth = []
 
         def fetch(auth):
@@ -138,15 +138,14 @@ class CollectTest(unittest.TestCase):
 
         result = self.collector.collect(fetch, run_id="run-1", now=NOW)
         self.assertTrue(result.ok, result.errors)
-        self.assertEqual(seen_auth, [
-            "surrogate:custom.github", "env:CLERK_GH_TOKEN"])
+        self.assertEqual(seen_auth, ["surrogate:custom.github"])
         readings = self.store.load_readings()
         self.assertEqual(
             [(r.pool, r.used, r.run_id) for r in readings],
-            [("members", 10, "run-1"), ("clerk", 20, "run-1")])
+            [("account", 10, "run-1")])
         # Append-only: a second round adds, never rewrites.
         self.collector.collect(ALL_OK, run_id="run-2", now=NOW + 300)
-        self.assertEqual(len(self.store.load_readings()), 4)
+        self.assertEqual(len(self.store.load_readings()), 2)
 
     def test_reserved_org_pool_produces_no_reading(self):
         seen_auth = []
@@ -179,7 +178,7 @@ class CollectTest(unittest.TestCase):
                     "reset": RESET + 935, "limit": 5000,
                     "at": NOW}
         result = self.collector.collect(
-            ALL_OK, now=NOW, pools=("members",),
+            ALL_OK, now=NOW, pools=("account",),
             counter_b_probe=probe)
         self.assertTrue(result.ok, result.errors)
         self.assertEqual(
@@ -187,17 +186,14 @@ class CollectTest(unittest.TestCase):
             [(RESET, 10), (RESET + 935, 77)])
         self.assertEqual(len(self.store.load_readings()), 2)
 
-    def test_failed_pool_writes_no_sample_others_collect(self):
+    def test_failed_pool_read_writes_no_sample(self):
         fetch = fetcher_by_auth({
-            "surrogate:custom.github": (200, rate_payload()),
-            "env:CLERK_GH_TOKEN": (401, {"message": "bad"}),
-            "surrogate:custom.github-tssl": (200, rate_payload()),
+            "surrogate:custom.github": (401, {"message": "bad"}),
         })
         result = self.collector.collect(fetch, now=NOW)
         self.assertFalse(result.ok)
-        self.assertEqual([r.pool for r in result.readings],
-                         ["members"])
-        self.assertEqual(len(self.store.load_readings()), 1)
+        self.assertEqual(result.readings, [])
+        self.assertEqual(self.store.load_readings(), [])
 
     def test_malformed_or_stale_reading_rejected(self):
         for payload in ({"resources": {"core": {"used": "x"}}},
@@ -206,7 +202,7 @@ class CollectTest(unittest.TestCase):
             fetch = fetcher_by_auth({
                 "surrogate:custom.github": (200, payload)})
             result = self.collector.collect(
-                fetch, now=NOW, pools=("members",))
+                fetch, now=NOW, pools=("account",))
             self.assertFalse(result.ok)
             self.assertEqual(result.readings, [])
         self.assertEqual(self.store.load_readings(), [])
@@ -220,14 +216,13 @@ class CollectTest(unittest.TestCase):
         result = self.collector.collect(ALL_OK, now=NOW)
         self.assertTrue(result.ok, result.errors)
         stamps = self.store.load_stamps()
-        # tssl-org is the same bucket as members (decide row 6915):
-        # both labels bind to members, actor/category unchanged, and
-        # the stamp is not quarantined.
+        # member and clerk-pat bind to the single account pool;
+        # tssl-org is excluded from counting (ops#914): no stamp,
+        # no quarantine, no error.
         self.assertEqual(
             [(s.pool, s.actor, s.category) for s in stamps],
-            [("members", "bai10", "issues_pulls_read"),
-             ("clerk", "clerk", "issues_pulls_write"),
-             ("members", "org", "repo_read")])
+            [("account", "bai10", "issues_pulls_read"),
+             ("account", "clerk", "issues_pulls_write")])
         self.assertEqual(self.store.load_quarantine(), [])
 
     def test_unregistered_bucket_quarantined_and_reported(self):
@@ -324,7 +319,7 @@ class RealShapeTest(unittest.TestCase):
             result = Collector(store).collect(
                 fetcher_by_auth(
                     {"surrogate:custom.github": (200, body)}),
-                now=NOW, pools=("members",))
+                now=NOW, pools=("account",))
             self.assertTrue(result.ok, result.errors)
             self.assertEqual(store.load_readings()[0].used, 10)
             self.assertTrue(os.path.exists(

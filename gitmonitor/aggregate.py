@@ -48,13 +48,24 @@ from .snapshot import build_snapshot, check_block_graph
 from .invariants import Violation, check_windows, curve_segments
 from .model import (
     DEFAULT_WINDOW_TOLERANCE,
+    EXCLUDED_CREDENTIAL_LABELS,
     POOLS,
     RESERVED_POOLS,
     WINDOW_SECONDS,
     Window,
+    normalize_pool,
 )
 
-SCHEMA_VERSION = 1
+# Schema 2: single "account" pool (ops#914). Schema 1 payloads
+# carried members/clerk pools merged only for display.
+SCHEMA_VERSION = 2
+# Same counter read through two channels can report reset_at a
+# second or two apart (members 1797996072 vs clerk 1797996071 in
+# the 2026-12-23 payload); readings whose resets sit within this
+# tolerance are one window of the single pool, never two windows
+# each carrying the full counter total. The two counter grids are
+# offset by ~935s, so 5s cannot fuse distinct counters.
+RESET_CLUSTER_TOLERANCE = 5
 
 
 def build_windows(readings, stamps, cutover_epoch=0, now=None):
@@ -77,45 +88,70 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
     """
     violations: list[Violation] = []
     ambiguous: dict = {}
-    by_key: dict[tuple[str, int], Window] = {}
+    # Single pool (ops#914): legacy members/clerk readings and
+    # stamps normalize into "account"; same-counter resets a few
+    # seconds apart cluster into one window (canonical reset is
+    # the cluster maximum). Org-labelled stamps are excluded from
+    # attribution wherever they were stored.
+    raw_readings = []
     for r in readings:
         if r.observed_at < cutover_epoch:
             continue
-        if r.pool not in POOLS:
-            # Includes reserved org (decide row 6915): a same-bucket
-            # org reading must never publish as a second total.
+        pool = normalize_pool(r.pool)
+        if pool is None:
             violations.append(Violation(
                 "unknown_pool", r.pool, r.reset_at,
                 f"reading for unregistered/reserved pool {r.pool!r}"
                 + (" (reserved, decide row 6915)"
                    if r.pool in RESERVED_POOLS else "")))
             continue
-        key = (r.pool, r.reset_at)
-        if key not in by_key:
-            by_key[key] = Window(pool=r.pool, reset_at=r.reset_at)
-        by_key[key].readings.append(r)
+        raw_readings.append((pool, r))
+    clusters: list[list] = []  # [canonical_reset, Window]
+    for pool, r in sorted(raw_readings, key=lambda x: x[1].reset_at):
+        if clusters and r.reset_at - clusters[-1][0] \
+                <= RESET_CLUSTER_TOLERANCE:
+            window = clusters[-1][1]
+            if r.reset_at > window.reset_at:
+                window.reset_at = r.reset_at
+                clusters[-1][0] = r.reset_at
+        else:
+            window = Window(pool=pool, reset_at=r.reset_at)
+            clusters.append([r.reset_at, window])
+        window.readings.append(r)
+    by_key: dict[tuple[str, int], Window] = {}
+    for _reset, window in clusters:
+        # Normalize stored readings to the window identity so the
+        # pool-isolation invariant reads one pool, one reset.
+        window.readings = [
+            type(r)(pool=window.pool, observed_at=r.observed_at,
+                    reset_at=window.reset_at, limit=r.limit,
+                    remaining=r.remaining, used=r.used,
+                    run_id=r.run_id)
+            for r in window.readings]
+        by_key[(window.pool, window.reset_at)] = window
     for s in stamps:
         if s.ts < cutover_epoch:
             continue
-        if s.pool not in POOLS:
+        if s.credential_label in EXCLUDED_CREDENTIAL_LABELS:
+            continue  # org channel: never in usage attribution
+        pool = normalize_pool(s.pool)
+        if pool is None:
             violations.append(Violation(
                 "unknown_pool", s.pool, None,
                 f"stamp for unregistered/reserved pool {s.pool!r}"))
             continue
-        # A stamp with a segment reset joins the window of the
-        # counter it actually hit: GitHub core is at
-        # least two counters with offset reset windows, and
-        # assigning by flush ts mixes the second counter's calls
-        # into the /rate_limit counter's window, where attribution
-        # then exceeds that counter's total. Segment resets can
-        # sit a second or two off the reading reset of the same
-        # counter window, hence the tolerance match.
+        if pool != s.pool:
+            s = type(s)(ts=s.ts, pool=pool, actor=s.actor,
+                        category=s.category, count=s.count,
+                        event_id=s.event_id,
+                        credential_label=s.credential_label,
+                        segment_reset=s.segment_reset)
         target = None
         seg_reset = int(getattr(s, "segment_reset", 0) or 0)
         if seg_reset:
             best = None
-            for (pool, reset_at), w in by_key.items():
-                if pool != s.pool:
+            for (wpool, reset_at), w in by_key.items():
+                if wpool != s.pool:
                     continue
                 delta = abs(reset_at - seg_reset)
                 if delta <= DEFAULT_WINDOW_TOLERANCE and (
@@ -123,33 +159,8 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
                     best = (delta, w)
             target = best[1] if best else None
         else:
-            # Legacy stamp without a segment reset: ts cannot
-            # identify the counter. The two counter grids are
-            # both hourly and offset, so together they cover
-            # every instant -- a ts always lies in one window
-            # of EACH grid, whether or not readings for the
-            # other grid were ever collected. The historical
-            # residue is exactly that shape: before the second
-            # counter was probed, only one grid has windows, so
-            # a "single candidate" test assigns second-counter
-            # calls to the first counter's window and merged
-            # attribution exceeds the shared total. A missing
-            # window is missing readings, not a missing
-            # counter. Assign nothing; disclose instead of
-            # fabricating attribution. Historical grading
-            # mirrors stamp_outside_window: once every window
-            # that could contain ts has closed, the stamp is
-            # permanent history (warning); while its window
-            # may still be live it stays error. now=None keeps
-            # it error.
             historical = now is not None and \
                 s.ts + WINDOW_SECONDS + DEFAULT_WINDOW_TOLERANCE <= now
-            # One aggregated violation per (pool, severity):
-            # the legacy residue is every pre-segment stamp in
-            # the store, and one warning per stamp object would
-            # flood the payload marker the panel renders. The
-            # aggregate keeps the full count, stamp-object
-            # count and ts span, so nothing is hidden.
             slot = ambiguous.setdefault(
                 (s.pool, "warning" if historical else "error"),
                 {"objects": 0, "count": 0, "first": s.ts,
@@ -160,11 +171,6 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
             slot["last"] = max(slot["last"], s.ts)
             continue
         if target is None:
-            # The last window that could contain this stamp ends
-            # at its segment reset, or within one window after
-            # its ts. Once that end (plus tolerance) is past, no
-            # live-sampled reading can create the window: the
-            # orphan is historical and permanent (ops#908).
             window_end = seg_reset or s.ts + WINDOW_SECONDS
             historical = now is not None and \
                 window_end + DEFAULT_WINDOW_TOLERANCE <= now
@@ -198,89 +204,28 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
     return windows_by_pool, violations
 
 
-def _known_unattributed(windows_by_pool, pool):
-    """reset_at -> same-window known gap for one pool (ops#872).
-
-    The known attribution gap (patrol/world spending on the clerk
-    token before it entered the ledger) surfaces as the other
-    pool's positive unattributed residual. For each window of
-    `pool`, sum the positive unattributed of other-pool windows
-    whose [start, reset_at) interval overlaps it. No overlapping
-    other-pool window means a known gap of zero.
-    """
-    known = {}
-    others = [w for other in POOLS if other != pool
-              for w in windows_by_pool.get(other, [])]
-    for w in windows_by_pool.get(pool, []):
-        amount = 0
-        for o in others:
-            if o.unattributed is None or o.unattributed <= 0:
-                continue
-            if o.start < w.reset_at and w.start < o.reset_at:
-                amount += o.unattributed
-        known[w.reset_at] = amount
-    return known
-
-
-MERGED_RESET_TOLERANCE = 5  # same counter, same reset moment
-
-
-def _merged_over_total(windows_by_pool, now):
-    """Same-reset windows across pools are one counter: their
-    attribution sums against the maximum total, never the sum of
-    totals. Per-pool checks cannot see this (each pool alone can
-    sit under its total while the merged attribution exceeds the
-    shared counter), so the publish gate checks the merged form
-    the panel presents. A closed window grades warning (permanent
-    history, disclosed in warnings); an open one grades error."""
-    groups = []
-    all_windows = [w for pool in POOLS
-                   for w in windows_by_pool.get(pool, [])]
-    for w in sorted(all_windows, key=lambda w: w.reset_at):
-        if groups and w.reset_at - groups[-1][0].reset_at \
-                <= MERGED_RESET_TOLERANCE:
-            groups[-1].append(w)
-        else:
-            groups.append([w])
-    violations = []
-    for group in groups:
-        if len({w.pool for w in group}) < 2:
-            continue
-        total = max(w.total or 0 for w in group)
-        attributed = sum(sum(w.by_actor.values()) for w in group)
-        if attributed > total:
-            reset_at = group[0].reset_at
-            historical = now is not None and reset_at <= now
-            violations.append(Violation(
-                "attribution_over_total", "merged", reset_at,
-                f"merged by_actor sum {attributed} > total "
-                f"{total} (over {attributed - total}, same "
-                f"counter across pools "
-                f"{sorted({w.pool for w in group})})",
-                severity="warning" if historical else "error"))
-    return violations
-
-
 def gate(windows_by_pool, extra_violations=(),
          window_tolerance=DEFAULT_WINDOW_TOLERANCE, now=None):
-    """All invariant violations across pools.
+    """All invariant violations of the single pool.
 
-    Every violation is graded: warning-severity entries (graded
-    attribution over-total within the known gap, ops#872) and
+    Every violation is graded: warning-severity entries and
     error-severity entries alike are carried into the payload as
     the panel error-state marker. Severity decides the round's
     outcome for team/agent consumers (the run exit code), never
     whether the panel payload publishes (ops#872 user ruling
-    2026-12-22: the gate guards consumers, not the owner's view).
+    2026-12-22). Attribution over total grades by window closure
+    (ops#914 single pool): an open window over its total is a
+    live counting defect (error); a closed window is permanent
+    history, disclosed as warning and dropped from the payload
+    by the bad-window rule, so it cannot fail every round
+    forever. The former cross-pool known-gap grading (ops#872)
+    has no second pool to read a gap from and is retired.
     """
     violations = list(extra_violations)
     for pool in POOLS:
         violations.extend(check_windows(
             windows_by_pool.get(pool, []),
-            window_tolerance=window_tolerance,
-            known_unattributed=_known_unattributed(
-                windows_by_pool, pool)))
-    violations.extend(_merged_over_total(windows_by_pool, now))
+            window_tolerance=window_tolerance, now=now))
     return violations
 
 

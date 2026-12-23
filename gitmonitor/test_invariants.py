@@ -100,32 +100,27 @@ class MainInvariants(unittest.TestCase):
         return w.aggregate()
 
     def test_over_total_default_zero_tolerance_error(self):
-        # No known-gap amount supplied: pre-grading behaviour.
+        # No round clock supplied: zero tolerance.
         vs = check_windows([self._over_window(30)])  # over 10
         self.assertTrue(vs)
         self.assertTrue(all(v.severity == "error" for v in vs))
         self.assertTrue(all(v.blocking for v in vs))
 
-    def test_over_total_at_known_gap_boundary_is_warning(self):
-        # over 10 == known gap 10: ruling <= grades warning, and
-        # unattributed_negative grades with it (same source).
-        vs = check_windows([self._over_window(30)],
-                           known_unattributed={RESET: 10})
+    def test_over_total_closed_window_is_warning(self):
+        # Single pool (ops#914): a closed over-total window is
+        # permanent history -- warning, dropped from the payload
+        # by the bad-window rule; unattributed_negative grades
+        # with it (same source).
+        vs = check_windows([self._over_window(30)], now=RESET)
         self.assertEqual({v.code for v in vs},
                          {"attribution_over_total",
                           "unattributed_negative"})
         self.assertTrue(all(v.severity == "warning" for v in vs))
         self.assertFalse(any(v.blocking for v in vs))
 
-    def test_over_total_one_above_known_gap_is_error(self):
-        vs = check_windows([self._over_window(31)],  # over 11
-                           known_unattributed={RESET: 10})
+    def test_over_total_open_window_is_error(self):
+        vs = check_windows([self._over_window(30)], now=RESET - 1)
         self.assertTrue(vs)
-        self.assertTrue(all(v.severity == "error" for v in vs))
-
-    def test_over_total_known_gap_other_window_does_not_apply(self):
-        vs = check_windows([self._over_window(30)],
-                           known_unattributed={RESET + 3600: 999})
         self.assertTrue(all(v.severity == "error" for v in vs))
 
     def test_unattributed_exactly_zero_passes(self):

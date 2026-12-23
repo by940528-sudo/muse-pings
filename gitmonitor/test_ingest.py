@@ -27,9 +27,13 @@ class IngestTest(unittest.TestCase):
         r = ingest_member_stamp(
             self.store, self.state, actor="bai11",
             epoch=RESET - 100, gm_cum=4, gm_segments=segs)
-        self.assertEqual(r["stamps"], 4)
+        # tssl-org segment excluded from counting (ops#914):
+        # 3 member stamps, 1 excluded, no error, no quarantine.
+        self.assertEqual(r["stamps"], 3)
+        self.assertEqual(r["excluded"], 1)
+        self.assertEqual(r["errors"], [])
         stamps = self.store.load_stamps()
-        self.assertEqual({s.pool for s in stamps}, {"members"})
+        self.assertEqual({s.pool for s in stamps}, {"account"})
         r2 = ingest_member_stamp(
             self.store, self.state, actor="bai11",
             epoch=RESET - 50, gm_cum=4, gm_segments=segs)
@@ -203,7 +207,7 @@ class IngestTest(unittest.TestCase):
         by_actor = {}
         for st in self.store.load_stamps():
             by_actor[st.actor] = by_actor.get(st.actor, 0) + st.count
-            self.assertEqual(st.pool, "clerk")
+            self.assertEqual(st.pool, "account")
         self.assertEqual(by_actor,
                          {"clerk": 2, "patrol": 3, "world": 4})
         r2, _ = ingest_clerk_doc(self.store, self.state, doc)

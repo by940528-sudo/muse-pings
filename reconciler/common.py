@@ -74,7 +74,8 @@ def _gm_legs(value):
 def _gm_registered(counts):
     """发射边界过滤（未登记桶停发裁定）：文员文档只发已登记桶
     segments。登记表正本是监控侧 DEFAULT_POOL_BY_LABEL
-    （member/clerk-pat/tssl-org）；actions-token 等未登记桶
+    （member/clerk-pat 同归单池 account；tssl-org 已退出计数、
+    不在登记表，ops#914）；actions-token 等未登记桶
     无权威 readings、建不了池，停发其 segments，免采集侧
     逐轮隔离噪音。本地账本的标签绑定与计数不在此动（审计
     切分保留），监控侧未登记隔离逻辑亦保留不动——本过滤
