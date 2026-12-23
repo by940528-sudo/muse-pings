@@ -357,5 +357,104 @@ class CallerHomeIgnored(unittest.TestCase):
         self.assertNotIn("/root", proc.stdout)
 
 
+class SyncCloneFailLoud(unittest.TestCase):
+    """ops#928 supplement (comment 8008274172): sync-clone.sh must
+    never swallow a sync failure as exit 0 with no log line. Every
+    unsyncable state exits non-zero with the reason on stderr
+    (journal-visible under systemd); only synced/ahead/just
+    fast-forwarded exits 0."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = self.tmp.name
+        self.origin = os.path.join(root, "origin.git")
+        self.seed = os.path.join(root, "seed")
+        self.clone = os.path.join(root, "clone")
+        self.git("init", "--bare", "-b", "main", self.origin)
+        self.git("clone", "--quiet", self.origin, self.seed)
+        self.git("-C", self.seed, "config", "user.email", "t@t")
+        self.git("-C", self.seed, "config", "user.name", "t")
+        self.commit(self.seed, "a.txt", "one\n", "one")
+        self.git("-C", self.seed, "push", "--quiet", "origin", "main")
+        self.git("clone", "--quiet", self.origin, self.clone)
+        self.git("-C", self.clone, "config", "user.email", "t@t")
+        self.git("-C", self.clone, "config", "user.name", "t")
+        repo_root = os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__)))
+        self.script = os.path.join(
+            repo_root, "gitmonitor", "deploy", "sync-clone.sh")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, *args):
+        proc = subprocess.run(["git", *args], capture_output=True,
+                              text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return proc.stdout.strip()
+
+    def commit(self, repo, name, text, msg):
+        with open(os.path.join(repo, name), "w", encoding="utf-8") as f:
+            f.write(text)
+        self.git("-C", repo, "add", name)
+        self.git("-C", repo, "commit", "--quiet", "-m", msg)
+
+    def advance_origin(self):
+        self.commit(self.seed, "b.txt", "two\n", "two")
+        self.git("-C", self.seed, "push", "--quiet", "origin", "main")
+
+    def run_sync(self, clone=None):
+        env = {"PATH": os.environ["PATH"],
+               "GITMONITOR_CLONE": clone or self.clone,
+               "HOME": self.tmp.name}
+        return subprocess.run(["bash", self.script], env=env,
+                              capture_output=True, text=True)
+
+    def test_up_to_date_exits_zero(self):
+        proc = self.run_sync()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_behind_clean_fast_forwards(self):
+        self.advance_origin()
+        proc = self.run_sync()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(
+            self.git("-C", self.clone, "rev-parse", "HEAD"),
+            self.git("-C", self.seed, "rev-parse", "HEAD"))
+
+    def test_bad_remote_fails_loud(self):
+        # The ops#928 acceptance case: break the remote URL, the
+        # script must exit non-zero with git's reason on stderr.
+        self.git("-C", self.clone, "remote", "set-url", "origin",
+                 os.path.join(self.tmp.name, "no-such-repo.git"))
+        proc = self.run_sync()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("sync-clone:", proc.stderr)
+        self.assertIn("fetch", proc.stderr)
+
+    def test_dirty_behind_fails_loud(self):
+        self.advance_origin()
+        with open(os.path.join(self.clone, "a.txt"), "a",
+                  encoding="utf-8") as f:
+            f.write("dirty\n")
+        proc = self.run_sync()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("dirty", proc.stderr)
+        self.assertIn("a.txt", proc.stderr)
+
+    def test_diverged_fails_loud(self):
+        self.advance_origin()
+        self.commit(self.clone, "c.txt", "local\n", "local")
+        proc = self.run_sync()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("diverged", proc.stderr)
+
+    def test_missing_clone_fails_loud(self):
+        proc = self.run_sync(
+            clone=os.path.join(self.tmp.name, "missing"))
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("sync-clone:", proc.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
