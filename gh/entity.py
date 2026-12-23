@@ -300,6 +300,7 @@ def pr_review_facts_detail(api, ref, board_rows=None):
             "mergeable": d.get("mergeable"),
             "draft": bool(d.get("draft")),
             "base_ref": (d.get("base") or {}).get("ref") or "",
+            "base_sha": (d.get("base") or {}).get("sha") or "",
             "head_branch": (d.get("head") or {}).get("ref") or "",
             "head_repo": (((d.get("head") or {}).get("repo")
                            or {}).get("full_name") or ""),
@@ -349,13 +350,64 @@ def pr_review_facts(api, ref, board_rows=None):
     return pr_review_facts_detail(api, ref, board_rows=board_rows)[0]
 
 
+def _fetch_check_runs(api, repo, sha):
+    """单 sha 的 check-runs 全分页 -> (条目列表, "") 或
+    (None, 原因)。条目形状与 gh.sync _fetch_checks 同构
+    （name/status/conclusion/head_sha/id/at/source/url）。"""
+    runs, page = [], 1
+    while True:
+        try:
+            status, data = api(
+                "GET", repo,
+                f"commits/{sha}/check-runs?per_page=100&page={page}")
+        except Exception as e:
+            return None, f"{type(e).__name__}: {e}"
+        if status != 200 or not isinstance(data, dict):
+            return None, f"HTTP {status}"
+        batch = data.get("check_runs") or []
+        runs += batch
+        total = data.get("total_count")
+        if len(batch) < 100 or (isinstance(total, int)
+                                and len(runs) >= total):
+            break
+        page += 1
+        if page > 10:
+            return None, "check-runs 分页超限"
+    return [{
+        "name": c.get("name") or "", "status": c.get("status") or "",
+        "conclusion": c.get("conclusion") or "", "head_sha": sha,
+        "id": c.get("id") if isinstance(c.get("id"), int) else 0,
+        "at": c.get("completed_at") or c.get("started_at") or "",
+        "source": "check-runs", "url": c.get("html_url") or "",
+    } for c in runs if isinstance(c, dict)], ""
+
+
+def _has_latest_red(checks):
+    """头 checks 最新结论有红否（仅作 base 现读触发，差分判据
+    本体在判据层唯一实现，此处不另判存量/新增）。"""
+    latest = {}
+    for c in checks or []:
+        name = c.get("name") or ""
+        key = (c.get("id") or 0, str(c.get("at") or ""))
+        if name not in latest or key >= latest[name][0]:
+            latest[name] = (key, c)
+    return any(str(c.get("status") or "") == "completed"
+               and str(c.get("conclusion") or "") not in
+               ("success", "neutral", "skipped")
+               for _k, c in latest.values())
+
+
 def pr_readiness_facts_detail(api, ref, board_rows=None):
     """PR 就绪判据事实（by940528-sudo/muse-ops#596）：评审事实
     （pr_review_facts）＋当前头 check-runs。checks 读不到记
     checks=None＋checks_error 原因（403 无 Checks 权限等），
     判据层据此明示未核实不假绿；不因 checks 失败整份作废，
-    冲突/verdict 卡点照常呈现。checks 条目形状与 gh.sync _fetch_checks 同构（name/status/conclusion/head_sha/id/
-    at/source/url），同名多跑判先后归判据层。"""
+    冲突/verdict 卡点照常呈现。头最新有红时才现读 base 分支头
+    （branches 尖端 sha，pulls 的 base.sha 非分支尖端不作准）
+    的 check-runs 进 base_checks/base_sha，省配额；base 读不到
+    记 base_checks=None＋base_checks_error，判据层 fail-closed。
+    无头红时 base_checks=None、base_checks_error 为空（未现读）。
+    同名多跑判先后与差分归判据层。"""
     facts, err = pr_review_facts_detail(
         api, ref, board_rows=board_rows)
     if not facts or facts.get("not_pr"):
@@ -378,39 +430,29 @@ def pr_readiness_facts_detail(api, ref, board_rows=None):
             facts["mergeable"] = d.get("mergeable")
             facts["draft"] = bool(d.get("draft"))
     repo, sha = facts["repo"], facts["head_sha"]
-    runs, page = [], 1
-    while True:
-        try:
-            status, data = api(
-                "GET", repo,
-                f"commits/{sha}/check-runs?per_page=100&page={page}")
-        except Exception as e:
-            facts["checks"] = None
-            facts["checks_error"] = f"{type(e).__name__}: {e}"
-            return facts, ""
-        if status != 200 or not isinstance(data, dict):
-            facts["checks"] = None
-            facts["checks_error"] = f"HTTP {status}"
-            return facts, ""
-        batch = data.get("check_runs") or []
-        runs += batch
-        total = data.get("total_count")
-        if len(batch) < 100 or (isinstance(total, int)
-                                and len(runs) >= total):
-            break
-        page += 1
-        if page > 10:
-            facts["checks"] = None
-            facts["checks_error"] = "check-runs 分页超限"
-            return facts, ""
-    facts["checks"] = [{
-        "name": c.get("name") or "", "status": c.get("status") or "",
-        "conclusion": c.get("conclusion") or "", "head_sha": sha,
-        "id": c.get("id") if isinstance(c.get("id"), int) else 0,
-        "at": c.get("completed_at") or c.get("started_at") or "",
-        "source": "check-runs", "url": c.get("html_url") or "",
-    } for c in runs if isinstance(c, dict)]
-    facts["checks_error"] = ""
+    facts["base_checks"], facts["base_checks_error"] = None, ""
+    facts["checks"], facts["checks_error"] = \
+        _fetch_check_runs(api, repo, sha)
+    if facts["checks"] is None or not _has_latest_red(facts["checks"]):
+        return facts, ""
+    base_ref = facts.get("base_ref") or ""
+    if not base_ref:
+        facts["base_checks_error"] = "pulls 响应缺 base.ref"
+        return facts, ""
+    try:
+        status, bd = api("GET", repo,
+                         "branches/" + quote(base_ref, safe=""))
+    except Exception as e:
+        facts["base_checks_error"] = f"{type(e).__name__}: {e}"
+        return facts, ""
+    tip = (((bd.get("commit") or {}).get("sha") or "")
+           if status == 200 and isinstance(bd, dict) else "")
+    if not tip:
+        facts["base_checks_error"] = f"branches/{base_ref} HTTP {status}"
+        return facts, ""
+    facts["base_sha"] = tip
+    facts["base_checks"], facts["base_checks_error"] = \
+        _fetch_check_runs(api, repo, tip)
     return facts, ""
 
 

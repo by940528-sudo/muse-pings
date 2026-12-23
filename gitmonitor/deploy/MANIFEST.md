@@ -14,15 +14,28 @@
 - `deploy/space_aux_build.py`：空间辅助数据构建（space-sync 本体）。
 - `deploy/stale_series.py`：久未更新序列（stale 本体）。
 - `deploy/sync-clone.sh`：采集轮前克隆自愈（gitmonitor.service 的
-  ExecStartPre）。
+  ExecStartPre 直指脚本本体，仓内 mode 100755，install.sh 装机时
+  再 chmod +x 兜底，防可执行位丢失被 unit 的 `-` 前缀静默吞掉）。
+- `deploy/install-one-click.sh`：一键封装（install.sh＋数据/空间
+  就位检查＋守护钩子注册），仓内布局与打包布局（脚本在包根）
+  两种都认。
 - `deploy/config.example.json` / `deploy/install.py`：配置骨架与校验，
   形状与现行配置一致（repos 含 sword-world-2-5、无 org_repos）。
 - `space/`：空间 git-jian-kong 源码（client/server/drizzle/构建配置）。
 
-路径口径：脚本从 `~/.config/gitmonitor/config.json`（或
-`GITMONITOR_CONFIG`）读 data_dir/clone，空间目录
-`GITMONITOR_SPACE_DIR` 可覆写；单元模板占位由 install.sh 按目标机
-渲染，无写死本机路径。生产数据（读数、payload）是状态不入仓。
+路径口径：部署 home 由克隆位置推导（克隆在
+`<home>/workspace/<name>` 时取祖父目录，更深 checkout 取首个
+`/workspace/` 前缀），不用调用方 `HOME`——sudo 重装时
+`HOME=/root` 照取会渲染出 /root 下的空部署（by940528-sudo/muse-ops#928）；
+`GITMONITOR_HOME` 可显式覆写，推导不出且调用方 `HOME=/root` 而
+克隆不在 /root 下时 install.sh / install-one-click.sh 拒绝渲染
+（exit 2）。config 默认在推导 home 的
+`.config/gitmonitor/config.json`（或 `GITMONITOR_CONFIG`），
+`~/` 按推导 home 展开，读 data_dir/clone；空间目录
+`GITMONITOR_SPACE_DIR` 可覆写；四个 service 模板统一钉
+`Environment=HOME=` 与 `Environment=GITMONITOR_CONFIG=`；
+单元模板占位由 install.sh 按目标机渲染，无写死本机路径。
+生产数据（读数、payload）是状态不入仓。
 
 ## 装法
 

@@ -2026,19 +2026,17 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
             idem="", broadcast=False,
             supersedes_cross_ref_reason="",
             excluded=(), decider="", hold="", roster=(), batch="", evidence_anchor=False,
-            personal_owner="", wait_until=None, wait_evidence=None):
-    _g = guard_add(me, owner, title, ref, kind=kind,
-                   due_text=due_text, default=default,
-                   parties=parties, no_default=no_default,
-                   broadcast=broadcast, excluded=excluded,
-                   decider=decider, hold=hold, roster=roster,
-                   batch=batch, personal_owner=personal_owner)
+            personal_owner="", wait_until=None, wait_evidence=None, covers_ref=None):
+    _g = guard_add(me, owner, title, ref, kind=kind, due_text=due_text,
+                   default=default, parties=parties, no_default=no_default,
+                   broadcast=broadcast, excluded=excluded, decider=decider,
+                   hold=hold, roster=roster, batch=batch, personal_owner=personal_owner)
     stuckloop.note_expected_wait({}, wait_until, wait_evidence, BusinessError)
+    _covers = boardactivity.note_covers_refs({}, covers_ref, BusinessError)
     _wg = boardactivity.add_title_wait_guard(title, blocked_by, wait_until, owner=owner)
     if _wg:
         raise BusinessError("add refused: " + _wg + "，未落行")
-    broadcast, batch, hold = _g["broadcast"], _g["batch"], _g["hold"]
-    personal_owner = _g["personal_owner"]
+    broadcast, batch, hold, personal_owner = _g["broadcast"], _g["batch"], _g["hold"], _g["personal_owner"]
     decider, no_default, _add_warn = _g["decider"], _g["no_default"], _g["warn"]
     t = begin(me)
     due = parse_due(due_text, t) if due_text else 0
@@ -2087,6 +2085,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    **({"ref_anchor": "evidence"} if evidence_anchor else {}),
                    **({"personal_owner": personal_owner} if personal_owner else {}),
                    **({"expected_wait_until": str(wait_until), "expected_wait_evidence": wait_evidence} if wait_until else {}),
+                   **({"covers_refs": _covers["covers_refs"]} if _covers.get("covers_refs") else {}),
                }),
                "branch": "", "next": "", "wo": ""}
         # origin 机械带入（ops#591）：design 优先、否则 ref
@@ -2104,6 +2103,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
     (row, near, olds, rewired, warns), _, _ = transact_rows(
         fn, f"team add by {me}")
     print(f"added #{row['id']} owner={owner} title={title}")
+    if _covers.get("covers_refs"): print(f"covers-refs: {_covers['covers_refs']}（预期等待跨 ref 覆盖，stale_entity 认此机读覆盖）")
     if wait_until:
         print(f"expected-wait: until={wait_until} evidence={wait_evidence}（预期等待机读呈现，patrol 不按裸 ready 久未动误检、到期派生 decide）")
     if _add_warn:
@@ -3380,7 +3380,7 @@ def cmd_retype(me, tid, kind):
     return 0
 
 
-def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_until=None, wait_evidence=None, gap_category=None, gap_evidence=None):
+def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_until=None, wait_evidence=None, gap_category=None, gap_evidence=None, covers_ref=None):
     """给本人行写交接现状三列（ops#261 Phase 0）：branch 在办分支／
     next 下一步一句话／wo 工单 ref。交接三列只许本人未 done 行
     （只有行主写得准）；例外仅带预期等待双件时许给他人 ready
@@ -3389,20 +3389,20 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_
     沿 commit 写路，gen 不动；更新 updated，doing 行同动作续租，
     ready 行无租约可续、只更新 updated。"""
     stuckloop.note_expected_wait({}, wait_until, wait_evidence, BusinessError)
-    stuckloop.note_gap({}, gap_category, gap_evidence, BusinessError)
-    if all(v is None for v in (branch, next_step, wo, progress, wait_until, gap_category)):
-        raise BusinessError('note 至少给一列：--branch/--next/--wo/--progress/--wait-until+--wait-evidence/--gap-category+--gap-evidence')
+    stuckloop.note_gap({}, gap_category, gap_evidence, BusinessError); boardactivity.note_covers_refs({}, covers_ref, BusinessError)
+    if all(v is None for v in (branch, next_step, wo, progress, wait_until, gap_category, covers_ref)):
+        raise BusinessError('note 至少给一列：--branch/--next/--wo/--progress/--wait-until+--wait-evidence/--gap-category+--gap-evidence/--covers-ref')
     if wo and teamlib.parse_ref(wo) is None:
         raise BusinessError(f"wo 非法：{wo!r}（须为工单 ref，如 ops#261）")
-    t = begin(me)
-    wait_only = bool(wait_until) and all(v is None for v in (branch, next_step, wo, progress, gap_category))
+    t = begin(me); wait_only = bool(wait_until) and all(v is None for v in (branch, next_step, wo, progress, gap_category, covers_ref))
+    covers_only = bool(covers_ref) and all(v is None for v in (branch, next_step, wo, progress, wait_until, gap_category))
 
     def fn(rows, stamps, shas):
         stamps[me] = t
         r = _row_or_raise(rows, tid)
-        other_wait = boardactivity.other_wait_registration(r, me, wait_only)
-        if r["owner"] != me and not other_wait:
-            raise BusinessError(f"#{tid} 是 {r['owner']} 的行：note 只许写本人行（例外：他人 ready 行尚无预期等待双件时，仅带 --wait-until+--wait-evidence 可纯新增补登记）")
+        other_wait = boardactivity.other_wait_registration(r, me, wait_only); other_covers = boardactivity.other_covers_registration(r, me, covers_only)
+        if r["owner"] != me and not other_wait and not other_covers:
+            raise BusinessError(f"#{tid} 是 {r['owner']} 的行：note 只许写本人行（例外：他人 ready 行尚无预期等待双件时仅带 --wait-until+--wait-evidence、尚无 covers_refs 时仅带 --covers-ref，可纯新增补登记）")
         if r["state"] == "done":
             raise BusinessError(f"#{tid} 已 done，不写交接现状")
         conflict = holder_conflict(r, me)
@@ -3414,15 +3414,16 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_
             # 进度指针改/清（ops#594）：空串清指针与摘要，
             # 停滞判读随之停（存量行退出约定走此路）。
             _m = teamlib.parse_meta(r.get("meta") or "")
-            if progress:
-                _m["progress"] = progress
-            else:
-                teamlib.clear_progress_meta(_m)
+            if progress: _m["progress"] = progress
+            else: teamlib.clear_progress_meta(_m)
             r["meta"] = teamlib.fmt_meta(_m)
         if wait_until is not None:
             _mw = stuckloop.note_expected_wait(teamlib.parse_meta(r.get("meta") or ""), wait_until, wait_evidence, BusinessError)
             if other_wait: _mw.update(wait_registered_by=me, wait_registered_at=str(t))
             r["meta"] = teamlib.fmt_meta(_mw)
+        if covers_ref is not None:
+            _mc = boardactivity.note_covers_refs(teamlib.parse_meta(r.get("meta") or ""), covers_ref, BusinessError)
+            _mc.update(covers_registered_by=me, covers_registered_at=str(t)) if other_covers else None; r["meta"] = teamlib.fmt_meta(_mc)
         if gap_category is not None:  # 归因登记单点 stuckloop.note_gap_row
             r["meta"] = teamlib.fmt_meta(stuckloop.note_gap_row(teamlib.parse_meta(r.get("meta") or ""), r, gap_category, gap_evidence, BusinessError, now=t))
         r["updated"] = t
@@ -4820,10 +4821,8 @@ def _run_add(ctx):
     excluded = []
     roster = []
     batch = ""; evidence_anchor = False
-    decider = ""
-    hold = ""
-    personal = False
-    personal_owner = ""; wait_until = wait_evidence = None
+    decider = hold = ""; personal = False
+    personal_owner = ""; wait_until = wait_evidence = None; covers_ref = None
     rest = args[1:]
     i = 0
     while i < len(rest):
@@ -4880,6 +4879,7 @@ def _run_add(ctx):
                       if x.strip()]; i += 2
         elif rest[i] == "--wait-until": wait_until = rest[i + 1]; i += 2
         elif rest[i] == "--wait-evidence": wait_evidence = rest[i + 1]; i += 2
+        elif rest[i] == "--covers-ref": covers_ref = rest[i + 1]; i += 2
         elif rest[i] == "--blocked-by":
             blocked = [(int(x) if x.strip().isdigit() else x.strip())
                        for x in rest[i + 1].split(",") if x.strip()]
@@ -4899,7 +4899,7 @@ def _run_add(ctx):
                    excluded=excluded, hold=hold, roster=roster,
                    batch=batch, evidence_anchor=evidence_anchor,
                    personal_owner=(personal_owner or (owner if personal else "")),
-                   wait_until=wait_until, wait_evidence=wait_evidence)
+                   wait_until=wait_until, wait_evidence=wait_evidence, covers_ref=covers_ref)
 
 
 def _run_claim(ctx):
@@ -5024,11 +5024,11 @@ def _run_note(ctx):
         rest, {"--branch": None, "--next": None, "--wo": None,
                "--progress": None, "--wait-until": None,
                "--wait-evidence": None, "--gap-category": None,
-               "--gap-evidence": None})
+               "--gap-evidence": None, "--covers-ref": None})
     if vals is None:
         print('usage: team note <行号> [--branch X] [--next "一句话"] [--wo ops#261] [--progress <路径>] [--gap-category <类别> --gap-evidence <url>] --as <代号>', file=sys.stderr)
         return 2
-    return cmd_note(me, tid, branch=vals["--branch"], next_step=vals["--next"], wo=vals["--wo"], progress=vals["--progress"], wait_until=vals["--wait-until"], wait_evidence=vals["--wait-evidence"], gap_category=vals["--gap-category"], gap_evidence=vals["--gap-evidence"])
+    return cmd_note(me, tid, branch=vals["--branch"], next_step=vals["--next"], wo=vals["--wo"], progress=vals["--progress"], wait_until=vals["--wait-until"], wait_evidence=vals["--wait-evidence"], gap_category=vals["--gap-category"], gap_evidence=vals["--gap-evidence"], covers_ref=vals["--covers-ref"])
 
 
 def _run_gate(ctx):
@@ -5177,9 +5177,9 @@ COMMANDS = cli.Registry([
         example="team handoff 4245 --action '推新头'",
         value_flags=('--action', '--tried', '--file', '--out'), bool_flags=('--json',),
         mutator=_run_handoff, positional='row'),
-    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--personal|--personal-owner baiN] [--hold <原因，须含恢复责任人代号 baiN>] [--wait-until <epoch> --wait-evidence <url>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
+    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--personal|--personal-owner baiN] [--hold <原因，须含恢复责任人代号 baiN>] [--wait-until <epoch> --wait-evidence <url>] [--covers-ref <ref>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
         example="team add '[工具] 标题' --owner pool --ref ops#591",
-        value_flags=('--owner', '--ref', '--supersedes', '--supersedes-cross-ref-reason', '--design', '--kind', '--due', '--default', '--excluded', '--decider', '--parties', '--idem', '--blocked-by', '--roster', '--batch', '--hold', '--personal-owner', '--wait-until', '--wait-evidence', '--not-before', '--not-before-approved'), bool_flags=('--no-default', '--broadcast', '--evidence-anchor', '--personal'),
+        value_flags=('--owner', '--ref', '--supersedes', '--supersedes-cross-ref-reason', '--design', '--kind', '--due', '--default', '--excluded', '--decider', '--parties', '--idem', '--blocked-by', '--roster', '--batch', '--hold', '--personal-owner', '--wait-until', '--wait-evidence', '--covers-ref', '--not-before', '--not-before-approved'), bool_flags=('--no-default', '--broadcast', '--evidence-anchor', '--personal'),
         mutator=_run_add, positional='title'),
     cli.Command('claim', usage='team claim <行号|仓#号> [--takeover] [--close-broadcast] [--as <代号>]',
         example='team claim 4245',
@@ -5193,9 +5193,9 @@ COMMANDS = cli.Registry([
         example='team merge pings#123 --dry-run',
         value_flags=('--exempt', '--basis', '--sync-file'), bool_flags=('--dry-run',),
         mutator=_run_merge, positional='ref'),
-    cli.Command('note', usage='team note <行号> [--branch X] [--next "一句话"] [--wo ops#N] [--progress <path>] [--wait-until <epoch> --wait-evidence <url>] [--gap-category <类别> --gap-evidence <url>]',
+    cli.Command('note', usage='team note <行号> [--branch X] [--next "一句话"] [--wo ops#N] [--progress <path>] [--wait-until <epoch> --wait-evidence <url>] [--gap-category <类别> --gap-evidence <url>] [--covers-ref <ref>]',
         example="team note 4245 --branch work/bai5/x --next '跑夹具'",
-        value_flags=('--branch', '--next', '--wo', '--progress', '--wait-until', '--wait-evidence', '--gap-category', '--gap-evidence'), bool_flags=(), mutator=_run_note, positional='row'),
+        value_flags=('--branch', '--next', '--wo', '--progress', '--wait-until', '--wait-evidence', '--gap-category', '--gap-evidence', '--covers-ref'), bool_flags=(), mutator=_run_note, positional='row'),
     cli.Command('gate', usage='team gate <行号> [--blocked-by 1,2] [--unblocked-by 1,2] --reason <出处> [--as <代号>]',
         example='team gate 4245 --blocked-by 4244 --reason <出处链接>',
         value_flags=('--blocked-by', '--unblocked-by', '--reason', '--not-before', '--not-before-approved'), bool_flags=(),

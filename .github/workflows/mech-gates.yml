@@ -8,6 +8,10 @@
 # 上下文守卫）。workflow 改动必跑后两项。
 # board/** 提交与代码改动时跑；灰名单另与 base 基线比对，
 # 抬高基线/新增条目红。口径与范围见 gates/mech_gates.py 头。
+# 分项拆 job：mech-gates（本体，job 名不变，存量红差分判读的
+# 同名比对不断档）/rule-registry/flags/workflow-contexts，
+# 各分项独立红绿，缩小差分粒度、防同 job 新红被存量红掩盖；
+# 触发路径与拆分前一致，各分项在同一触发下全跑。
 name: mech-gates
 
 on:
@@ -37,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: board schema lint + 体量门 + 注释出处门 + workflow 上下文守卫
+      - name: board schema lint + 体量门 + 注释出处门
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -52,9 +56,33 @@ jobs:
           fi
           python3 gates/mech_gates.py $args
           python3 clerk/tests/mech_gates_test.py
+  rule-registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 规则注册表覆盖断言
+        run: |
           python3 clerk/tests/rule_registry_test.py
+  flags:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: flags 登记检查
+        run: |
           python3 flags.py --check
           python3 clerk/tests/flags_test.py
+  workflow-contexts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: workflow 上下文守卫 + reconcile workflow 结构断言
+        run: |
           python3 gates/workflow_contexts.py
           python3 clerk/tests/workflow_contexts_test.py
           python3 clerk/tests/reconcile_workflow_test.py
