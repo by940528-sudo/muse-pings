@@ -236,7 +236,7 @@ def emit_gm(repo_root, ev_type, mode, now, full_scan=True):
                   "interval_start": cumulative["interval_start"],
                   "interval_end": snap["interval_end"],
                   "ledger_segments": cumulative["ledger_segments"],
-                  # ops#895 未归因定位面：本 job 账本全标签段
+                  # 未归因定位面：本 job 账本全标签段
                   # （含停发的 actions-token）与每计数器 used
                   # 跨度。segments 发射口径不变（只发已登记桶）；
                   # 这两项只作逐 job 对账证据：used 跨度减同

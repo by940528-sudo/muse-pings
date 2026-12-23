@@ -408,7 +408,7 @@ def record_response(method, url, headers, auth_label=None,
                        if actor else
                        f"{int(reset)}|{pool}|{value}")
                 d["gm"][key] = int(d["gm"].get(key) or 0) + 1
-                # ops#895 未归因定位：同账本内每（reset|凭据标签）
+                # 未归因定位：同账本内每（reset|凭据标签）
                 # 计数器记响应头 used 的 min/max。账本段合计与
                 # used 跨度（max-min+1）之差即同一 job 内同令牌
                 # 未入账调用量（外部调用者或未过滤标签），逐 job

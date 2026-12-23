@@ -465,7 +465,7 @@ class RequestTimePoolBindingTest(unittest.TestCase):
         self.assertEqual(doc["gm"]["ledger_segments"], {
             f"{self.reset}|clerk-pat|issues_pulls_read": 1})
         self.assertNotIn("buckets", doc)
-        # ops#895 未归因定位面：全标签账本段与每计数器 used
+        # 未归因定位面：全标签账本段与每计数器 used
         # 跨度随 doc 发射（segments 发射口径不变）。本例
         # actions 段 used=55、clerk 段 used=351，各跨度 1，
         # 与段合计相等即 job 内无未入账增量；生产跨度大于
