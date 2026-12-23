@@ -88,10 +88,9 @@ _MEMBER = re.compile(r"^bai\d+$")
 # ---------------------------------------------------------------- 纯判读
 
 def install_plan(member):
-    """统一安装按身份选件（ops#361）：同一工具包，间隔按用量
-    档位切换（其余 15↔45 按 √t、bai0 45↔120 按 t，用户
-    2026-12-24 亲令），安装先设快档、每轮门铃机算改 schedule；
-    bai0 不装通用 SOUL（通用版为非 bai0 成员版）、不认领池任务。"""
+    """统一安装按身份选件：同一工具包，间隔按用量档位切换（其余
+    15↔45 按 √t、bai0 45↔120 按 t，用户 2026-12-24 亲令），安装先设快档、
+    每轮门铃机算改 schedule；bai0 不装通用 SOUL、不认领池任务。"""
     bai0 = member in teamlib.AUTO_ASSIGN_EXCLUDED
     return {
         "member": member,
@@ -600,8 +599,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         "heartbeat": heartbeat, "capability": cap, "template": template_state(state_dir, member, now),
         "quota": report,
         "quota_route": teamlib.quota_route_text(member, report, now),
-        "interval_min": teamlib.wake_interval_min(member, report, now),
-        "mine": len(mine), "pool_claimable": len(pool_ok),
+        "interval_min": teamlib.wake_interval_min(member, report, now), "mine": len(mine), "pool_claimable": len(pool_ok),
         "empty_round": empty, "inbox_digest": digest,
         "added": added, "gone": gone, "world_refresh": refresh,
         "obligations": [{"id": o.get("id"), "kind": o.get("kind"),
