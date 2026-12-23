@@ -2781,6 +2781,31 @@ class AddWaitTest(unittest.TestCase):
                                 owner="pool")
         self.assertEqual(rc, 0)
 
+    def test_unbracketed_referral_title_without_expression_refused(self):
+        # 板行 8737（板行 8697 归因）：回指义务无括号起头、
+        # 标题自述已实施待池审却未挂审查行，裸 ready 进
+        # bai0 队列，解锁无从派生、静默钟自落行起算。
+        with self.assertRaises(team.BusinessError) as cm:
+            self._add("回指某单附录已实施待池审，实样与结论链接在此")
+        self.assertIn("--blocked-by", str(cm.exception))
+
+    def test_unbracketed_referral_title_with_blocked_by_allowed(self):
+        rc, rows, _ = self._add(
+            "回指某单附录已实施待池审，实样与结论链接在此",
+            blocked_by=[8695, 8696])
+        self.assertEqual(rc, 0)
+        self.assertEqual(rows[0]["blocked_by"], [8695, 8696])
+
+    def test_bai0_pending_review_title_without_expression_refused(self):
+        with self.assertRaises(team.BusinessError):
+            self._add("某单收口：实施待合入后带链接给用户")
+
+    def test_pool_pending_review_mention_unaffected(self):
+        # 实施行标题述及待池审是流水线自述，不是等待声明。
+        rc, rows, _ = self._add("做某功能，实施进 dev 待池审",
+                                owner="pool")
+        self.assertEqual(rc, 0)
+
 class CorrectMetaTest(unittest.TestCase):
     """板行 2816 裁定 A：team correct-meta 存量引用型 meta 订正护栏。
 

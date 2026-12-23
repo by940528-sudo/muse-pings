@@ -262,29 +262,43 @@ def expected_wait_expired(row, now):
 # 久未动误检并繁殖归因行。形态取窄：回指标记/带回主聊天
 # 请用户定/经bai0转达/空间宿主处置，或「待…发生后」一类
 # 未来条件、或「到期动作：」散文声明；普通提及等待或空间
-# 宿主的工具活不触发。判据与 expected_wait 同住本模块
-# （预期等待单点），stuckloop 已达体量上限不进。
+# 宿主的工具活不触发。回指义务按职能认不按括号认：标题以
+# 「回指」起头（板行 8697 无括号形态）同为转达义务，其可
+# 行动性取决于被回指事项的前置（审查/合入/裁定），无机读
+# 依赖则解锁事件无从派生给行主、静默钟自落行起算。bai0
+# 名下行标题自述「待池审/待合入/合入后收口」同理：bai0 行
+# 是转达/裁定面不是实施面，自述待审查即声明前置未完，须挂
+# blocked_by 或登记预期等待（实施行标题述及待池审不受此限）。
+# 判据与 expected_wait 同住本模块（预期等待单点），
+# stuckloop 已达体量上限不进。
 _EXTERNAL_WAIT_TITLE_RE = re.compile(
-    r"\[回指\s*bai0[^\]]*\]|带回主聊天请用户定|请bai0带回主聊天"
+    r"^\s*\[?\s*回指|\[回指\s*bai0[^\]]*\]"
+    r"|带回主聊天请用户定|请bai0带回主聊天"
     r"|经bai0转达|空间宿主处置"
     r"|待[^，。；]{0,24}(?:发生后|出现后|到达后|齐备后|就绪后)"
     r"|到期动作\s*[：:]"
     r"|(?:待|等)用户[^，。；]{0,16}(?:验收|实测|确认)"
     r"|用户[^，。；]{0,8}实测(?:事项|验收|后)")
+_BAI0_PENDING_REVIEW_RE = re.compile(
+    r"待池审|待合入|合入后(?:收口|回指|关单)")
 
 
-def add_title_wait_guard(title, blocked_by, wait_until):
+def add_title_wait_guard(title, blocked_by, wait_until, owner=""):
     """team add 外部等待形态门（出处见 rules.registry）：
     标题声明等外部裁定/事件/处置却无机读依赖表达
     （blocked_by 或预期等待双件）时返回拒绝文案，否则
     None。与 stuckloop 的 note_next_wait_guard 同口径：
     散文等待巡查看不见。"""
-    if not title or not _EXTERNAL_WAIT_TITLE_RE.search(title):
+    if not title:
+        return None
+    if not _EXTERNAL_WAIT_TITLE_RE.search(title) and not (
+            owner == "bai0"
+            and _BAI0_PENDING_REVIEW_RE.search(title)):
         return None
     if blocked_by or wait_until:
         return None
-    return ("标题呈外部等待形态（回指裁定/经bai0转达/空间宿主处置/"
-            "待事件发生/到期动作散文）"
+    return ("标题呈外部等待形态（回指/经bai0转达/空间宿主处置/"
+            "待事件发生/bai0名下待池审待合入/到期动作散文）"
             "但无机读依赖表达：请三选一——"
             "add 同给 --wait-until <epoch> --wait-evidence <证据链接> "
             "登记预期等待（等谁/等什么/到期动作写进标题或证据帖）、"
