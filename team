@@ -2033,14 +2033,10 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    broadcast=broadcast, excluded=excluded,
                    decider=decider, hold=hold, roster=roster,
                    batch=batch, personal_owner=personal_owner)
-    # 落行同动作外部等待表达（板行 8662）：wait 双件校验复用
-    # note 单点；回指外部裁定标题无机读表达当场拒绝，不落裸行。
-    stuckloop.note_expected_wait({}, wait_until, wait_evidence,
-                                 BusinessError)
-    _wait_guard = stuckloop.add_title_wait_guard(
-        title, blocked_by, wait_until)
-    if _wait_guard:
-        raise BusinessError("add refused: " + _wait_guard + "，未落行")
+    stuckloop.note_expected_wait({}, wait_until, wait_evidence, BusinessError)
+    _wg = boardactivity.add_title_wait_guard(title, blocked_by, wait_until)
+    if _wg:
+        raise BusinessError("add refused: " + _wg + "，未落行")
     broadcast, batch, hold = _g["broadcast"], _g["batch"], _g["hold"]
     personal_owner = _g["personal_owner"]
     decider, no_default, _add_warn = _g["decider"], _g["no_default"], _g["warn"]
@@ -2090,38 +2086,17 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    "created_at": str(t),  # 落行时刻（ops#667 证据锚判据）
                    **({"ref_anchor": "evidence"} if evidence_anchor else {}),
                    **({"personal_owner": personal_owner} if personal_owner else {}),
+                   **({"expected_wait_until": str(wait_until), "expected_wait_evidence": wait_evidence} if wait_until else {}),
                }),
                "branch": "", "next": "", "wo": ""}
-        if wait_until:
-            row["meta"] = teamlib.fmt_meta(stuckloop.note_expected_wait(
-                teamlib.parse_meta(row["meta"]), wait_until,
-                wait_evidence, BusinessError))
         # origin 机械带入（ops#591）：design 优先、否则 ref
         # （广播行 origin 即 ref 单），单点 teamlib.with_origin_meta。
         teamlib.with_origin_meta(row, t)
         olds, rewired = apply_supersedes(
             rows, row, list(supersedes), me, t,
             cross_ref_reason=supersedes_cross_ref_reason)
-        # 标题门控一致性校验（by940528-sudo/muse-ops#379 方案 C
-        # 板行 3834）：落行前校验终态（含 --supersedes 换行后
-        # blocked_by/meta），标题声明前置行号未挂 blocked_by、
-        # 触发型标题无机读门控硬拒明示缺行；判据单点
-        # teamlib.title_gate_errors，gate/巡查同调。
-        _tg_errs = teamlib.title_gate_errors(
-            rows, row["title"], row["blocked_by"], kind=kind,
-            meta=row["meta"], archived_ids=ARCHIVED_IDS)
-        if _tg_errs:
-            raise BusinessError(
-                "add refused: " + "；".join(_tg_errs) + "，未落行")
-        # 硬依赖门控校验（ops#415 裁定）：blocked_by 挂工作行而已有
-        # 对应审查行/含硬依赖语义时当场提示改挂审查行，不拦截落行
-        warns = teamlib.hard_dep_warnings(rows, title, blocked_by)
-        # 二审标记守卫（板行 3117）：kind=review 行标题含第二审语义
-        # 但首标记未被识别时当场提示，防再造 derive 不认的二审行
-        _sr_warn = teamlib.second_review_mark_warning(
-            kind, teamlib.clean_field(title))
-        if _sr_warn:
-            warns = warns + [_sr_warn]
+        warns = boardactivity.add_row_warnings(
+            rows, row, title, blocked_by, kind, ARCHIVED_IDS, BusinessError)
         rows.append(row)
         writes = [(row, None)] + writes_of(rows, shas, {o["id"] for o in olds} | {r["id"] for r, _hit in rewired})
         return writes, (row, near, olds, rewired, warns)
@@ -2130,9 +2105,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         fn, f"team add by {me}")
     print(f"added #{row['id']} owner={owner} title={title}")
     if wait_until:
-        print(f"expected-wait: until={wait_until} "
-              f"evidence={wait_evidence}（预期等待机读呈现，"
-              "patrol 不按裸 ready 久未动误检、到期派生 decide）")
+        print(f"expected-wait: until={wait_until} evidence={wait_evidence}（预期等待机读呈现，patrol 不按裸 ready 久未动误检、到期派生 decide）")
     if _add_warn:
         print(_add_warn)
     for w in warns:
@@ -4852,8 +4825,7 @@ def _run_add(ctx):
     decider = ""
     hold = ""
     personal = False
-    personal_owner = ""
-    wait_until = wait_evidence = None
+    personal_owner = ""; wait_until = wait_evidence = None
     rest = args[1:]
     i = 0
     while i < len(rest):
@@ -4908,10 +4880,8 @@ def _run_add(ctx):
         elif rest[i] == "--roster":
             roster = [x.strip() for x in rest[i + 1].split(",")
                       if x.strip()]; i += 2
-        elif rest[i] == "--wait-until":
-            wait_until = rest[i + 1]; i += 2
-        elif rest[i] == "--wait-evidence":
-            wait_evidence = rest[i + 1]; i += 2
+        elif rest[i] == "--wait-until": wait_until = rest[i + 1]; i += 2
+        elif rest[i] == "--wait-evidence": wait_evidence = rest[i + 1]; i += 2
         elif rest[i] == "--blocked-by":
             blocked = [(int(x) if x.strip().isdigit() else x.strip())
                        for x in rest[i + 1].split(",") if x.strip()]
@@ -4930,10 +4900,8 @@ def _run_add(ctx):
                        supersedes_cross_ref_reason),
                    excluded=excluded, hold=hold, roster=roster,
                    batch=batch, evidence_anchor=evidence_anchor,
-                   personal_owner=(personal_owner
-                                   or (owner if personal else "")),
-                   wait_until=wait_until,
-                   wait_evidence=wait_evidence)
+                   personal_owner=(personal_owner or (owner if personal else "")),
+                   wait_until=wait_until, wait_evidence=wait_evidence)
 
 
 def _run_claim(ctx):
