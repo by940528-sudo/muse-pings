@@ -76,6 +76,7 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
     callers with no round clock) keeps every orphan error.
     """
     violations: list[Violation] = []
+    ambiguous: dict = {}
     by_key: dict[tuple[str, int], Window] = {}
     for r in readings:
         if r.observed_at < cutover_epoch:
@@ -108,8 +109,7 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
         # into the /rate_limit counter's window, where attribution
         # then exceeds that counter's total. Segment resets can
         # sit a second or two off the reading reset of the same
-        # counter window, hence the tolerance match. Legacy stamps
-        # without a segment reset join by ts as before.
+        # counter window, hence the tolerance match.
         target = None
         seg_reset = int(getattr(s, "segment_reset", 0) or 0)
         if seg_reset:
@@ -123,37 +123,42 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
                     best = (delta, w)
             target = best[1] if best else None
         else:
-            # Legacy stamp without a segment reset: ts alone
-            # cannot tell which counter it hit when the two
-            # counter grids overlap (offset ~935s, so most of
-            # each hour is covered by two windows of the pool).
-            # Guessing the first containing window is how
-            # B-counter calls landed in the A window and merged
-            # attribution exceeded the shared counter total.
-            # Assign only when exactly one window contains ts;
-            # ambiguous stamps enter no window and surface as
-            # a violation instead of a fabricated attribution.
-            candidates = [w for (pool, reset_at), w
-                          in by_key.items()
-                          if pool == s.pool
-                          and reset_at - WINDOW_SECONDS <= s.ts
-                          < reset_at]
-            if len(candidates) > 1:
-                historical = now is not None and max(
-                    w.reset_at for w in candidates) \
-                    + DEFAULT_WINDOW_TOLERANCE <= now
-                violations.append(Violation(
-                    "stamp_counter_ambiguous", s.pool, None,
-                    f"stamp at {s.ts} (actor={s.actor} "
-                    f"category={s.category} count={s.count}) has "
-                    f"no segment reset and ts falls in "
-                    f"{len(candidates)} overlapping counter "
-                    f"windows; not assigned to any window"
-                    + (" (historical, windows closed)"
-                       if historical else ""),
-                    severity="warning" if historical else "error"))
-                continue
-            target = candidates[0] if candidates else None
+            # Legacy stamp without a segment reset: ts cannot
+            # identify the counter. The two counter grids are
+            # both hourly and offset, so together they cover
+            # every instant -- a ts always lies in one window
+            # of EACH grid, whether or not readings for the
+            # other grid were ever collected. The historical
+            # residue is exactly that shape: before the second
+            # counter was probed, only one grid has windows, so
+            # a "single candidate" test assigns second-counter
+            # calls to the first counter's window and merged
+            # attribution exceeds the shared total. A missing
+            # window is missing readings, not a missing
+            # counter. Assign nothing; disclose instead of
+            # fabricating attribution. Historical grading
+            # mirrors stamp_outside_window: once every window
+            # that could contain ts has closed, the stamp is
+            # permanent history (warning); while its window
+            # may still be live it stays error. now=None keeps
+            # it error.
+            historical = now is not None and \
+                s.ts + WINDOW_SECONDS + DEFAULT_WINDOW_TOLERANCE <= now
+            # One aggregated violation per (pool, severity):
+            # the legacy residue is every pre-segment stamp in
+            # the store, and one warning per stamp object would
+            # flood the payload marker the panel renders. The
+            # aggregate keeps the full count, stamp-object
+            # count and ts span, so nothing is hidden.
+            slot = ambiguous.setdefault(
+                (s.pool, "warning" if historical else "error"),
+                {"objects": 0, "count": 0, "first": s.ts,
+                 "last": s.ts})
+            slot["objects"] += 1
+            slot["count"] += s.count
+            slot["first"] = min(slot["first"], s.ts)
+            slot["last"] = max(slot["last"], s.ts)
+            continue
         if target is None:
             # The last window that could contain this stamp ends
             # at its segment reset, or within one window after
@@ -173,6 +178,17 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
                 severity="warning" if historical else "error"))
             continue
         target.stamps.append(s)
+    for (pool, severity), slot in sorted(ambiguous.items()):
+        violations.append(Violation(
+            "stamp_counter_ambiguous", pool, None,
+            f"{slot['objects']} stamp(s) at "
+            f"{slot['first']}..{slot['last']} "
+            f"(count={slot['count']}) have no segment reset; "
+            f"ts alone cannot identify which counter they "
+            f"hit; not assigned to any window"
+            + (" (historical, windows closed)"
+               if severity == "warning" else ""),
+            severity=severity))
     windows_by_pool: dict[str, list[Window]] = {p: [] for p in POOLS}
     for w in by_key.values():
         w.aggregate()
