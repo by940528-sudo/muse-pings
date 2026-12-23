@@ -256,30 +256,48 @@ def expected_wait_expired(row, now):
     return ew if ew and now >= ew[0] else None
 
 
-# 回指外部裁定标题形态（出处见 rules.registry）：标题自带
-# 「等用户裁定」义务却无行号可挂 blocked_by，落行时不机读
+# 外部等待标题形态（出处见 rules.registry）：标题自带等外部
+# 裁定/事件/样本义务却无行号可挂 blocked_by，落行时不机读
 # 表达预期等待，行以裸 ready 存在、patrol 按久未动误检并
-# 繁殖归因行。形态取窄：回指标记/带回主聊天请用户定，普通
-# 提及用户裁定的工具活不触发。判据与 expected_wait 同住
+# 繁殖归因行。形态取窄：回指标记/带回主聊天请用户定，
+# 或「待…发生后」一类未来条件、或「到期动作：」散文声明；
+# 普通提及等待的工具活不触发。判据与 expected_wait 同住
 # 本模块（预期等待单点），stuckloop 已达体量上限不进。
 _EXTERNAL_WAIT_TITLE_RE = re.compile(
-    r"\[回指\s*bai0[^\]]*\]|带回主聊天请用户定|请bai0带回主聊天")
+    r"\[回指\s*bai0[^\]]*\]|带回主聊天请用户定|请bai0带回主聊天"
+    r"|待[^，。；]{0,24}(?:发生后|出现后|到达后|齐备后|就绪后)"
+    r"|到期动作\s*[：:]")
 
 
 def add_title_wait_guard(title, blocked_by, wait_until):
-    """team add 回指形态门（出处见 rules.registry）：标题
-    声明等外部裁定却无机读依赖表达（blocked_by 或预期等待
-    双件）时返回拒绝文案，否则 None。与 stuckloop 的
-    note_next_wait_guard 同口径：散文等待巡查看不见。"""
+    """team add 外部等待形态门（出处见 rules.registry）：
+    标题声明等外部裁定/事件却无机读依赖表达（blocked_by
+    或预期等待双件）时返回拒绝文案，否则 None。与
+    stuckloop 的 note_next_wait_guard 同口径：散文等待
+    巡查看不见。"""
     if not title or not _EXTERNAL_WAIT_TITLE_RE.search(title):
         return None
     if blocked_by or wait_until:
         return None
-    return ("标题呈回指外部裁定形态但无机读依赖表达：请三选一——"
-            "add 同给 --wait-until <epoch> --wait-evidence <裁定链接> "
-            "登记预期等待（等谁/到期动作写进标题或证据帖）、"
+    return ("标题呈外部等待形态（回指裁定/待事件发生/到期动作散文）"
+            "但无机读依赖表达：请三选一——"
+            "add 同给 --wait-until <epoch> --wait-evidence <证据链接> "
+            "登记预期等待（等谁/等什么/到期动作写进标题或证据帖）、"
             "--blocked-by 挂前置行、或改标题写清现在能独立办的动作；"
-            "裸 ready 回指行会被 patrol 按久未动误检（板行 8662）")
+            "裸 ready 等待行会被 patrol 按久未动误检并繁殖归因行")
+
+
+def other_wait_registration(row, me, wait_only):
+    """他人行预期等待补登记判据（出处见 rules.registry）：
+    仅带 wait 双件、行 ready、尚无双件、且非本人行时许
+    纯新增登记；已有双件的改/清与交接三列仍只许行主。"""
+    if not wait_only or (row or {}).get("owner") == me:
+        return False
+    if row.get("state") != "ready":
+        return False
+    meta = teamlib.parse_meta(row.get("meta") or "")
+    return not meta.get("expected_wait_until") and \
+        not meta.get("expected_wait_evidence")
 
 
 def add_row_warnings(rows, row, title, blocked_by, kind,

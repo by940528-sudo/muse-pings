@@ -81,6 +81,7 @@ SINGLE_POINTS = {
     "gate_resume_at": "boardactivity.py",  # 门控等待活动钟恢复时刻
     "offline_diff": "boardactivity.py",  # 离线差集五类判读
     "expected_wait": "boardactivity.py",  # 预期等待双件判据
+    "other_wait_registration": "boardactivity.py",  # 他人行等待补登记判据
     "personal_owner": "teamlib.py",  # 个人机绑定行判据
     "chain_active": "reconciler/hygiene.py",  # 自派链推进判据
     "board_findings": "teamgraph.py",

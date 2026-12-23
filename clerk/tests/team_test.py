@@ -1089,6 +1089,58 @@ class NoteTest(unittest.TestCase):
         with self.assertRaises(team.BusinessError):
             team.cmd_note("bai6", 5, wo="随便写写")  # wo 须为工单 ref
 
+    def test_note_wait_only_on_other_ready_row(self):
+        # 存量裸等待行：发现者 wait-only 纯新增补登记＋留痕
+        row = mkrow(id=5, owner="bai0", state="ready")
+        rc, out = self.run_cmd(
+            lambda: team.cmd_note(
+                "bai7", 5, wait_until=str(T + 86400),
+                wait_evidence="https://example/ops916"),
+            [row])
+        self.assertEqual(rc, 0)
+        meta = team.teamlib.parse_meta(row["meta"])
+        self.assertEqual(meta["expected_wait_until"], str(T + 86400))
+        self.assertEqual(meta["expected_wait_evidence"],
+                         "https://example/ops916")
+        self.assertEqual(meta["wait_registered_by"], "bai7")
+        self.assertEqual(meta["wait_registered_at"], str(T))
+        self.assertEqual(row["owner"], "bai0")  # 不夺行
+        self.assertEqual(row["state"], "ready")
+
+    def test_note_wait_only_other_row_refused_cases(self):
+        # 已有双件：他人改登记拒（改/清只许行主）
+        have = mkrow(id=5, owner="bai0", state="ready",
+                     meta=team.teamlib.fmt_meta(
+                         {"expected_wait_until": str(T + 3600),
+                          "expected_wait_evidence":
+                              "https://example/old"}))
+        with self.assertRaises(team.BusinessError):
+            self.run_cmd(
+                lambda: team.cmd_note(
+                    "bai7", 5, wait_until=str(T + 86400),
+                    wait_evidence="https://example/new"), [have])
+        # doing 行：他人登记拒
+        doing = mkrow(id=5, owner="bai0", state="doing")
+        with self.assertRaises(team.BusinessError):
+            self.run_cmd(
+                lambda: team.cmd_note(
+                    "bai7", 5, wait_until=str(T + 86400),
+                    wait_evidence="https://example/ops916"), [doing])
+        # wait 带交接列：仍拒（交接三列只许本人）
+        ready = mkrow(id=5, owner="bai0", state="ready")
+        with self.assertRaises(team.BusinessError):
+            self.run_cmd(
+                lambda: team.cmd_note(
+                    "bai7", 5, branch="work/bai7/x",
+                    wait_until=str(T + 86400),
+                    wait_evidence="https://example/ops916"), [ready])
+        # 他人清双件（空串）：拒
+        with self.assertRaises(team.BusinessError):
+            self.run_cmd(
+                lambda: team.cmd_note(
+                    "bai7", 5, wait_until="", wait_evidence=""),
+                [have])
+
     def test_fmt_row_shows_note_columns(self):
         row = mkrow(id=5, owner="bai6", state="doing",
                     branch="work/bai6/x", next="等复审", wo="ops#261")
@@ -2665,6 +2717,31 @@ class AddWaitTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertNotIn("expected_wait_until",
                          team.teamlib.parse_meta(rows[0]["meta"]))
+
+    def test_external_event_title_without_expression_refused(self):
+        # 待外部样本发生＋到期动作散文：同回指形态一样硬拒
+        with self.assertRaises(team.BusinessError) as cm:
+            self._add("核生产日志：待真实多回合发生后以时间线核并行；"
+                      "到期动作：明日18:00前无样本则留痕续期",
+                      owner="bai0")
+        self.assertIn("--wait-until", str(cm.exception))
+
+    def test_external_event_title_with_wait_allowed(self):
+        rc, rows, out = self._add(
+            "核生产日志：待真实多回合发生后以时间线核并行；"
+            "到期动作：明日18:00前无样本则留痕续期",
+            owner="bai0", wait_until=str(T + 86400),
+            wait_evidence="https://example/ops916")
+        self.assertEqual(rc, 0)
+        meta = team.teamlib.parse_meta(rows[0]["meta"])
+        self.assertEqual(meta["expected_wait_until"], str(T + 86400))
+
+    def test_external_event_title_with_blocked_by_allowed(self):
+        rc, rows, _ = self._add(
+            "待上游样本齐备后复核日志", owner="bai0",
+            blocked_by=[8671])
+        self.assertEqual(rc, 0)
+        self.assertEqual(rows[0]["blocked_by"], [8671])
 
 
 class CorrectMetaTest(unittest.TestCase):
