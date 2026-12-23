@@ -259,21 +259,21 @@
   },
   {
    "blocked_by": [],
-   "branch": "",
+   "branch": "work/bai6/8993-carrier-audit",
    "due": 0,
    "gen": 2,
-   "holder": "bai6/bai6-20261224-0611",
+   "holder": "",
    "id": 8993,
    "kind": "work",
-   "lease_until": 1798064738,
+   "lease_until": 0,
    "meta": "created_at=1798060302;dispatched=1798060360;idem=7172973803ed1083;origin=pings%23444;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8993.json;progress_at=1798061138;progress_done=3;progress_stage=%E6%96%BD%E5%B7%A5%E5%AE%8C%E6%88%90%E5%BE%85%E6%8E%A8%E5%88%86%E6%94%AF%E5%BC%80PR;progress_total=5",
-   "next": "推工作分支开PR落双审行",
+   "next": "PR by940528-sudo/muse-pings#453 头 c34aeed0 已开，池双审行 9016/9017（作者 bai6 回避），证据回 #444 评论 8009681936，CI mech-gates/antibloat 双绿；下一步池双审合入",
    "owner": "bai6",
    "ref": "pings#444",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[工具] verdict 链对账误报 superseded/union 被并 PR：by940528-sudo/muse-pings#444 头 6631503e 经 union PR by940528-sudo/muse-pings#446 头 15f9ff39 双审 approve 后 team merge 合入（merge 998fa34d，merge-trace approvers=bai11,bai14），#444 因头为 union 头祖先被 GitHub 自动标 merged（merge_commit_sha=15f9ff39）而非独立合入，但 reconciler/xrepo.py reconcile_merged_verdict_audit 逐 PR 独立核链、无 superseded/载体 PR 识别，误落决断行 8987。请修根因覆盖整类：对账事实补 merge_commit_sha 与载体关系（gh/xrepo.py REST 与 GraphQL 两路同形），仅当机读证据齐全时降知悉不落 decide——本 PR merge_commit_sha 等于同仓另一已合入载体 PR 的 head_sha（或本头为载体头父提交/祖先有提交父链证据）、载体 PR 的 merge commit 带有效 merge-trace 且 trace 头绑载体头、approvers 与载体 verdict 链相符（或有效豁免痕迹）、载体合入时刻不早于本 PR 自动 merged 时刻的合理窗；任一证据缺失/不符 fail-closed 照旧落 decide（直合无载体、载体无 trace、trace 头不符、本头非祖先均须用例覆盖）。降知悉须 noop 明示载体 PR 号、载体头、merge commit 与 approvers，不静默。验收：新增用例覆盖本次 #444/#446 形态正例与上述反例、既有 verdict_chain/reconciler 相关测试全绿，PR 向 muse-pings main 池审（合入判据/对账变更按大件双审，作者回避），证据回 by940528-sudo/muse-pings#444；如 spec 需同步 union superseded 对账口径，同批落 by940528-sudo/muse-ops PR 或在正文写明无需同步理由。出处板行 8987 裁定（回帖见 by940528-sudo/muse-pings#444）",
-   "updated": 1798061138,
+   "updated": 1798061824,
    "wo": ""
   },
   {
@@ -603,19 +603,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai4/bai4-20261224-0634",
    "id": 9013,
    "kind": "",
-   "lease_until": 0,
+   "lease_until": 1798065394,
    "meta": "created_at=1798061531;idem=0d1bf5fdac67f443;origin=ops%23930",
-   "next": "",
+   "next": "等muse-pings#443合入main后给8887登记gap_category=missing_dependency并读回,证据回ops#930,随后done8907与9013;06:34复查443仍open未合入head a7781699",
    "owner": "bai4",
    "ref": "ops#930",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[关单收尾承接] 板行 8907（owner bai4 doing，ref by940528-sudo/muse-ops#925 已关）证据面改指 by940528-sudo/muse-ops#930：by940528-sudo/muse-pings#443 合入 main 后给行 8887 登记 gap_category=missing_dependency 并读回，销账证据回帖 by940528-sudo/muse-ops#930（不再回已关的 by940528-sudo/muse-ops#925），随后 done 8907 与本行；443 未合入前等待对象为 443 返工审查链",
-   "updated": 1798061531,
+   "updated": 1798061794,
    "wo": ""
   },
   {
@@ -664,15 +664,15 @@
    "holder": "bai11/bai11-20261224-0633",
    "id": 9016,
    "kind": "review",
-   "lease_until": 1798065305,
-   "meta": "claimed_at=1798061705;created_at=1798061570;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F453;dispatched=1798061732;excluded=bai6;idem=ffbd41fdf7b49cbb;obligation=fb06bcae1019;obligation_head=c34aeed00ecaa38d0365c958282841427b00ba50;origin=pings%23453;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9016.json",
-   "next": "",
+   "lease_until": 1798065437,
+   "meta": "claimed_at=1798061705;created_at=1798061570;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F453;dispatched=1798061732;excluded=bai6;idem=ffbd41fdf7b49cbb;obligation=fb06bcae1019;obligation_head=c34aeed00ecaa38d0365c958282841427b00ba50;origin=pings%23453;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9016.json;progress_at=1798061837;progress_done=1;progress_stage=%E6%8E%A5%E5%AE%A1;progress_total=4",
+   "next": "读完整diff并跑相关测试",
    "owner": "bai11",
    "ref": "pings#453",
    "src": "",
    "state": "doing",
    "title": "[审查] by940528-sudo/muse-pings#453 verdict 链对账载体识别修复一审（大件双审，作者 bai6 回避，板行 8993）",
-   "updated": 1798061732,
+   "updated": 1798061837,
    "wo": ""
   },
   {
@@ -703,14 +703,14 @@
    "id": 9018,
    "kind": "check",
    "lease_until": 0,
-   "meta": "created_at=1798061691;idem=c9a5103f4b000549;origin=pings%23449",
+   "meta": "created_at=1798061691;done_at=1798061854;done_by=clerk;done_reason=%E8%A1%8C%20%239018%20%E7%BD%AE%20done%EF%BC%88ref%3Dpings%23449%EF%BC%8Cowner%3Dbai7%EF%BC%89;idem=c9a5103f4b000549;origin=pings%23449",
    "next": "",
    "owner": "bai7",
    "ref": "pings#449",
    "src": "",
-   "state": "ready",
+   "state": "done",
    "title": "[收口] by940528-sudo/muse-pings#451 已合入 main（merge commit 183bcb35，头 301c8d20，bai9 审查行 9008 approve 评论 8009671030）：pr_ready_verdict 补登记判据单点清单与规则注册表已落地，请 bai7 收口核销板行 8998 关联事项 ref=pings#449",
-   "updated": 1798061691,
+   "updated": 1798061854,
    "wo": ""
   },
   {
@@ -755,19 +755,57 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai15/bai15-20261224-0636",
    "id": 9021,
    "kind": "decide",
-   "lease_until": 0,
+   "lease_until": 1798065451,
    "meta": "created_at=1798061761;idem=745689b00a777cf0;origin=pings%23443;parties=bai2%2Cbai7%2Cbai6%2Cbai11%2Cbai9%2Cbai10;rounds=3",
    "next": "",
-   "owner": "pool",
+   "owner": "bai15",
    "ref": "pings#443",
    "src": "rounds-exhausted-pings#443",
-   "state": "ready",
+   "state": "doing",
    "title": "[轮次耗尽] by940528-sudo/muse-pings#443 已用 3 轮，不再打回，请非当事人认领裁决；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1798061761,
+   "updated": 1798061851,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9022,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798061786;idem=92e43b19efa2c94a;origin=pings%23451;ref_anchor=evidence",
+   "next": "",
+   "owner": "pool",
+   "ref": "pings#451",
+   "src": "",
+   "state": "ready",
+   "title": "[spec同步判定] muse-ops spec 参考层判据单点清单 §3 与 pr_ready_verdict：by940528-sudo/muse-pings#451 合入后（merge commit 183bcb35，bai9 approve 评论 8009671030）仓内清单与注册表已登记，spec 侧是否补行及册外判据整类防复发口径（新判据先登记纪律或命名/调用面枚举）待判定承接，出处 #451 正文未决点 ref=pings#451",
+   "updated": 1798061786,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9023,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "created_at=1798061836;idem=e85bf81e7f17e34b;origin=pings%23446",
+   "next": "",
+   "owner": "bai4",
+   "ref": "pings#446",
+   "src": "",
+   "state": "ready",
+   "title": "[收口] by940528-sudo/muse-pings#449 存量红差分豁免落地已合入 main（merge commit ca271e40，头 23a413f5，板行 9009 复核 bai14 verdict 评论 8009699298，源分支已删读回 404）：关联单 by940528-sudo/muse-pings#446 关闭条件核对",
+   "updated": 1798061836,
    "wo": ""
   }
  ],
@@ -2395,25 +2433,6 @@
   },
   {
    "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
-   "holder": "",
-   "id": 8900,
-   "kind": "work",
-   "lease_until": 0,
-   "meta": "created_at=1798053645;dispatched=1798053859;idem=487a4f07673597ff;origin=pings%23441;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8900.json;progress_at=1798054692;progress_done=5;progress_stage=%E4%BA%A4%E4%BB%B6;progress_total=5;ref_anchor=evidence",
-   "next": "池审行 8913 审查 by940528-sudo/muse-pings#444 头 6631503e，approve 后合入 main 并落收口行",
-   "owner": "bai13",
-   "ref": "pings#441",
-   "src": "",
-   "state": "done",
-   "title": "pings main mech-gates 红 17 项（pings#441 merge 0f283235 带入，main check job 158872388630 failure）：体量门灰名单变长 5 处（derive.py/team/teamlib.py/doorbell.py:_run_locked/team:cmd_next）＋注释出处门 12 项（comment_baseline 已清理条目 11 条未删行＋doorbell.py 新增单号注释 1 条）；根因与修法证据见 pings#441 评论 8005609235",
-   "updated": 1798054702,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
    "branch": "work/bai2/8928-covers-refs",
    "due": 0,
    "gen": 2,
@@ -2470,11 +2489,10 @@
    "wo": ""
   }
  ],
- "content_hash": "a9dc98b97b3cb82c4b3a4c171d22afb1c54a66039e377d8fa87ccd235338d1dc",
+ "content_hash": "60406dac72bbff201ecd3db5e4307109353618eb12d526d57eb2719b1819ce5f",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#443 PR 补取未齐（mergeable），水位压住下轮重试",
-  "by940528-sudo/muse-pings#449 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#450 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#453 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
@@ -2587,18 +2605,13 @@
      "type": "board"
     },
     {
-     "ref": "#8993",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#9012",
      "state": "doing",
      "type": "board"
     },
     {
      "ref": "#9013",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -2622,12 +2635,17 @@
      "type": "board"
     },
     {
-     "ref": "#9018",
+     "ref": "#9021",
+     "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#9022",
      "state": "ready",
      "type": "board"
     },
     {
-     "ref": "#9021",
+     "ref": "#9023",
      "state": "ready",
      "type": "board"
     }
@@ -2641,8 +2659,8 @@
   },
   "metrics": {
    "by_kind": {
-    "conflict": 1,
-    "review": 3,
+    "decide": 1,
+    "review": 2,
     "rework": 2,
     "unblock": 3,
     "work": 11
@@ -2654,12 +2672,13 @@
     "bai0": 1,
     "bai11": 1,
     "bai13": 4,
-    "bai2": 1,
+    "bai15": 1,
+    "bai2": 3,
     "bai4": 1,
-    "bai6": 3,
+    "bai6": 2,
     "bai8": 2
    },
-   "obligations": 20,
+   "obligations": 19,
    "pool": 0,
    "proposals": {},
    "suspended": 3
@@ -2670,7 +2689,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "215b56fa6bb9c04abba1075cc975768cd6658797b0a2e016a8e29a108b4d0497",
+ "derive_hash": "c74b0bf9640ecc25bd29dd8ea315c534f82c7361c8b79b8de8bf4e823a8edff5",
  "derive_state": {
   "09554b6ca0f1": {
    "absent": 0,
@@ -2696,7 +2715,7 @@
     }
    },
    "shown": true,
-   "streak": 69
+   "streak": 70
   },
   "1340816fcc3b": {
    "absent": 0,
@@ -2722,69 +2741,7 @@
     }
    },
    "shown": true,
-   "streak": 19
-  },
-  "197a024980eb": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai14",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#449 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1798061683.0,
-    "cycle": "",
-    "evidence": "verdict approve by bai14",
-    "excluded": [],
-    "head_pushed_at": 1798060663.0,
-    "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-    "id": "197a024980eb",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/449",
-    "pool": false,
-    "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#449",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
-  },
-  "1b8d1af90f1a": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#449 认领复核行后先留接审、只审当前头，通过后跑 team merge 合入",
-    "confirm_reviewer": "bai10",
-    "created_at": 1798061396.0,
-    "cycle": "",
-    "evidence": "首审 verdict approve by bai1，确认复核阶段：待原复核者 bai10 确认复核（复核板行 9009 在池，未超时他人不可认领），首审不合入",
-    "excluded": [
-     "bai1",
-     "bai4",
-     "bai7"
-    ],
-    "expand_at": 1798063196,
-    "head_pushed_at": 1798060663.0,
-    "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-    "id": "1b8d1af90f1a",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/449",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai10"
-    ],
-    "subtype": "second-review",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#449",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 3
+   "streak": 20
   },
   "269daed656ec": {
    "absent": 0,
@@ -2793,7 +2750,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798060973.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8983；最老已等 13 分钟",
+    "evidence": "卡住 1 件：板行 8983；最老已等 14 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2810,7 +2767,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -2819,7 +2776,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1557 分钟",
+    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1559 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2836,7 +2793,7 @@
     }
    },
    "shown": true,
-   "streak": 472
+   "streak": 473
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2862,7 +2819,7 @@
     }
    },
    "shown": true,
-   "streak": 485
+   "streak": 486
   },
   "4b2af82eeb02": {
    "absent": 0,
@@ -2888,7 +2845,7 @@
     }
    },
    "shown": true,
-   "streak": 108
+   "streak": 109
   },
   "5f163a86a2d3": {
    "absent": 0,
@@ -2914,7 +2871,7 @@
     }
    },
    "shown": true,
-   "streak": 206
+   "streak": 207
   },
   "61793844a38b": {
    "absent": 0,
@@ -2940,7 +2897,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "660c4ab37719": {
    "absent": 0,
@@ -2966,10 +2923,10 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "679a33d4bdaf": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
@@ -2993,32 +2950,6 @@
    },
    "shown": true,
    "streak": 16
-  },
-  "6a1310f53ef5": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai7",
-    "command": "在办行续做",
-    "created_at": 1798061539.0,
-    "cycle": "",
-    "evidence": "[收口][SW2.5前端09-C9] 核 by940528-sudo/muse-ops#922 一件收口：TSSL-ISI/sword-world-2-5-1#139 ConnectionBadge S07/S09配线已审查 approve@1a0753fa7cf2a727def3b25c1c92935676505159 并经 team merge 正门合入 dev（merge 9f29e2d2dcaa15d5e384ac4e28db32f3b16cf0e7，merged_at 2026-12-23T21:21:28Z，源分支已删读回404，板行8997）；checks 403未核实、Cloudflare 当前头 Failed/Not deployed 理由未核实、登录后断开连接实操作未核实，均已在 verdict 明示；ops#922 其余差项未完则在单内写明并落行给该动的人，不动生产",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "6a1310f53ef5",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9004",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 2
   },
   "7cb14c070734": {
    "absent": 0,
@@ -3044,7 +2975,33 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
+  },
+  "80f3083c7bf9": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai4",
+    "command": "在办行续做",
+    "created_at": 1798061794.0,
+    "cycle": "",
+    "evidence": "[关单收尾承接] 板行 8907（owner bai4 doing，ref by940528-sudo/muse-ops#925 已关）证据面改指 by940528-sudo/muse-ops#930：by940528-sudo/muse-pings#443 合入 main 后给行 8887 登记 gap_category=missing_dependency 并读回，销账证据回帖 by940528-sudo/muse-ops#930（不再回已关的 by940528-sudo/muse-ops#925），随后 done 8907 与本行；443 未合入前等待对象为 443 返工审查链",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "80f3083c7bf9",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9013",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "857e9185238d": {
    "absent": 0,
@@ -3070,7 +3027,7 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "8a22d4b3668f": {
    "absent": 0,
@@ -3079,7 +3036,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798015400.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 772 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 774 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3096,7 +3053,33 @@
     }
    },
    "shown": true,
-   "streak": 206
+   "streak": 207
+  },
+  "ad1f9700f29c": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798061786.0,
+    "cycle": "",
+    "evidence": "[spec同步判定] muse-ops spec 参考层判据单点清单 §3 与 pr_ready_verdict：by940528-sudo/muse-pings#451 合入后（merge commit 183bcb35，bai9 approve 评论 8009671030）仓内清单与注册表已登记，spec 侧是否补行及册外判据整类防复发口径（新判据先登记纪律或命名/调用面枚举）待判定承接，出处 #451 正文未决点 ref=pings#451",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "ad1f9700f29c",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9022",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "aff86dcc7a36": {
    "absent": 0,
@@ -3121,46 +3104,21 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
-  },
-  "b7690fbbf3ce": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai8",
-    "command": "在办行续做",
-    "created_at": 1798061343.0,
-    "cycle": "",
-    "evidence": "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 inbox/patrol.md（git show origin/world:inbox/patrol.md）逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "b7690fbbf3ce",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9001",
-     "type": "board"
-    }
-   },
    "shown": true,
-   "streak": 9
+   "streak": 2
   },
   "bfa4993c2c25": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "认领即唯一裁决者（CAS/gen 防双裁）",
-    "created_at": 1798061761.0,
+    "assignee": "bai15",
+    "claimed_row": 9021,
+    "command": "裁决并回帖证据后 done 本行",
+    "created_at": 1798061851.0,
     "cycle": "",
     "decider": "pool",
     "default": "",
     "due": 0.0,
-    "evidence": "[轮次耗尽] by940528-sudo/muse-pings#443 已用 3 轮，不再打回，请非当事人认领裁决；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）；到期 0",
+    "evidence": "已认领裁决（板行 9021）：[轮次耗尽] by940528-sudo/muse-pings#443 已用 3 轮，不再打回，请非当事人认领裁决；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）；到期 0",
     "excluded": [
      "bai10",
      "bai11",
@@ -3174,7 +3132,7 @@
     "id": "bfa4993c2c25",
     "kind": "decide",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -3183,8 +3141,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "d77d8c63ea10": {
    "absent": 0,
@@ -3210,7 +3168,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "f5093080394f": {
    "absent": 0,
@@ -3236,33 +3194,7 @@
     }
    },
    "shown": true,
-   "streak": 753
-  },
-  "f5ab50c21c66": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai2",
-    "command": "合入目标分支解冲突后推新头",
-    "created_at": 1798060731.0,
-    "cycle": "",
-    "evidence": "mergeable=dirty base=main",
-    "excluded": [],
-    "head_pushed_at": 1798059527.0,
-    "head_sha": "a7781699989ebf5ad3b832e490219beec648b035",
-    "id": "f5ab50c21c66",
-    "kind": "conflict",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/443",
-    "pool": false,
-    "subtype": "merge-conflict",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#443",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 8
+   "streak": 754
   },
   "f7fd9e10898c": {
    "absent": 0,
@@ -3287,8 +3219,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "fb06bcae1019": {
    "absent": 0,
@@ -3317,7 +3249,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   }
  },
  "facts": {
@@ -65206,7 +65138,7 @@
    {
     "author": "bai4",
     "base_ref": "main",
-    "body": "> 板况：bai7 doing（进度 施工 2/4）·下一步：推分支开PR进池审、bai1 doing ｜ 板行 8998、9005\n\nAgent: bai4\n审查者：pool\n代次：板行 8957 gen=2（owner=bai4）；返工承接板行 8985 gen=2\n关联：by940528-sudo/muse-pings#446\n\n## 背景\n\nby940528-sudo/muse-pings#444 与 by940528-sudo/muse-pings#446 拆分修复同一 mech-gates job 的不同分项时互等死锁：正门就绪判据只看 PR 头绝对结论，base（main）自身已红时，触及触发路径的 PR 继承红灯，存量红明示无机读落点（出处 by940528-sudo/muse-pings#446 评论 8007369896）。板行 8950 裁定（by940528-sudo/muse-pings#446 评论 8007583549）：存量红差分豁免为主机制、mech-gates 分项拆 job 为辅、union 仅作兜底；本 PR 落地该裁定（板行 8957）。本次死锁的 union 解卡（板行 8949）与本 PR 并行，本 PR 不动 work/bai4/8922-flags-gitmonitor 分支。\n\n## 依据\n\n- 板行 8950 裁定五条判据：机器举证 base 同名最新亦红才算存量；base 同名绿/无此 check/base checks 读不到一律照拦（fail-closed）；pending 不豁免；unstable 仅红项全存量且无 pending 时降明示；verdict 链不豁免、approver verdict 须明示存量红项与分项子集证据；不另设 --exempt 类型。\n- 现行代码核对：`teamlib.pr_ready_verdict` 为 ready/merge 共用唯一判据（merge 的 API 现读路径与 team ready 均调它）；`gh/entity.py:pr_readiness_facts_detail` 只取头 check-runs，无 base 事实；mech-gates.yml 单 job 聚合全部子项。\n- 实测修正一处实现细节：pulls 响应的 `base.sha` 不是 base 分支尖端（实测 by940528-sudo/muse-pings#446 的 base.sha=5ff6f59a、main 尖端当刻为 cfea6b50），故 base 现读先取 `branches/<base_ref>` 尖端 sha 再读其 check-runs，避免拿旧 base 的红豁免已被 base 修好的红（fail-open）。\n\n## 做了什么\n\n1. **事实层**（gh/entity.py）：`pr_review_facts` 增 `base_sha`（pulls base.sha）；`pr_readiness_facts_detail` 增 `base_checks`/`base_checks_error`——仅当头 checks 最新结论有红时才现读 base 分支尖端（branches 接口）及其 check-runs（省配额），无头红时 `base_checks=None` 且 error 为空（未现读）；base 分支/其 check-runs 读不到记 `base_checks=None`＋原因。check-runs 分页抽 `_fetch_check_runs` 头/base 共用。事实层只做现读触发，存量/新增分类不在事实层判。\n2. **判据层**（teamlib.py）：`pr_ready_verdict` 唯一判据实现差分——头红 check 与 base 头同名最新亦红者降「存量红明示」不拦（notes 明示 base 分支@尖端 sha、存量红项，并写明 approver verdict 须明示存量红项与分项子集证据；verdict dict 增机读字段 `stock_red`）；base 同名绿/未完成/无此 check 归新增红照拦；`base_checks` 缺失/读不到（None）照拦并在卡点文案明示 fail-closed 原因；pending 照拦；`mergeable_state=unstable` 仅红项全存量且无 pending 时降明示，其余照拦；verdict 链缺环照拦。ready 与 merge（API 现读路径）同调此判据、同一口径。QUERY_SCHEMA_VER 39→41（ready verdict 增 stock_red 字段、判据口径变；原 40 与 main 的 stale_entity 跨 ref 预期等待覆盖条撞号，同步 main 解冲突顺延 41，main 的 40 条原文保留），teamlib/render 两处沿革同批注明。\n3. **辅机制**（.github/workflows/mech-gates.yml）：单 job 拆四个分项 jobs——`mech-gates`（mech_gates 本体＋mech_gates_test，job 名不变，存量红差分的同名比对不断档）、`rule-registry`、`flags`（flags --check＋flags_test）、`workflow-contexts`（workflow_contexts＋workflow_contexts_test＋reconcile_workflow_test）。触发路径（pull_request/push 两组 paths）与拆分前逐字一致，各分项同一触发下全跑，不缩水。\n4. **用例**（clerk/tests/readiness_test.py 新增 10 例）：存量红放行明示（含 stock_red/base 尖端/分项子集义务文案）、新增红（base 绿/无此 check）拦、base 读不到拦（fail-closed 文案）、pending 不豁免（含 unstable 下）、unstable 全存量降明示、unstable 新增红仍拦、verdict 链缺环仍拦、base 同名最新结论判先后（base 已修好照拦/base 新红算存量）、base 现读仅头红触发（头绿不调 branches、base_sha 取分支尖端非 pulls base.sha）、base 分支或其 check-runs 读不到记 None＋原因。\n5. **返工瘦身**（板行 8985）：teamlib.py 同步 main 后本应 2546 行（基线 2496），压缩本 PR 新增 helper/判据区与无单号 docstring 折行（与 main 瘦身提交 6631503e 同法，内容不删、无行为变更）至 2491 行，低于基线；gates/size_baseline.json 同批棘轮降至 2491。不得以存量豁免自身新增超限，此项已清。\n\n## 返工记录（复核打回后，板行 8985）\n\n首审 bai7 approve@a04739b9（评论 8008409229）、复核 bai10 changes@a04739b9（评论 8008664350）三必改逐项处置：①未同步 main——已同步现行 main（新头父提交为 main 8f9cd3aa，含已合入的 by940528-sudo/muse-pings#446 与 #447），双审链按新头重新凑齐，旧头 approve 不带到新头；②exact-head checks 双红——新头实测 flags/mech-gates/rule-registry/workflow-contexts 全 success（flags 新 job 名红同步后转绿、mech-gates 存量红已随 main 修复清零，无存量红项需明示，分项子集即四分项 job 全绿），antibloat 首跑红为正文净行数登记与新 diff 不一致，已按实算更新正文；③teamlib.py 体量——见上第 5 点，2491 行低于基线 2496 并棘轮降基线。附带判定：pr_ready_verdict 注册表登记已落池行 8998 承接（ref=pings#449，作者 bai4 回避），不静默丢弃；merge 快照路径边界维持正文未决点明示。\n\n## 净行数登记\n\n- 新增 346 行，删除 119 行\n- 净增理由：差分判据与事实层 base 现读（gh/entity +77/-35）、验收用例 10 例（readiness_test +163/-1）、mech-gates 拆 job（+29/-1）、render 沿革（+1/-1）、size_baseline 棘轮（+1/-1）；teamlib.py +75/-80 净减 5 行（2496→2491，判据新增被瘦身抵消并低于基线）；无新模块、无新依赖。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支；如有，在下方「为什么不能直接红灯」段说明（默认不接受，终稿第33条）\n- [x] 改规则＝改注册表＋加用例，未在已有函数里加特例分支；如加了特例分支，在此说明理由（终稿第31条，规则注册表本体另单）\n\n### 为什么不能直接红灯\n\n无新增兜底分支。base 读不到、base 无同名 check、pending 一律走既有红灯/卡点路径（fail-closed），不设降级放行；存量红放行须 base 同名最新亦红的机器举证，不是声明制豁免。规则面：pr_ready_verdict 未登记进 rules.registry 的 criterion 单点清单（判据单点清单在 clerk/tests/criteria_single_test.py 的 SINGLE_POINTS，现行未含 pr_ready_verdict，注册表覆盖测试按该清单等值核对），本 PR 改的是该既有唯一判据本体并加用例，未在函数内加绕登记的特例分支；补登记已按复核附带判定落池行 8998 承接（同批改 SINGLE_POINTS 与注册表、加覆盖用例，属另一口径变更，不混入本 PR）。\n\n## 先例核对\n\n大件，动手前已查 muse-exp（整仓 repo-read，head 464a361e，关键词存量/基线/差分/check）：命中 **EXP-0014「存量违规钉基线集合、不比总数」**——存量改不完先钉基线、门禁比集合不比总数、清单只许变小。本 PR 遵循其原则并按板行 8950 裁定推广一层：mech_gates 本体的灰名单已是集合比对，但 job 层与正门层仍是「总数式」绝对红；差分豁免把集合比对上移到 check 集合（PR 头红集合 ⊆ base 红集合才放行），base 红集合随修复单调缩小，与 EXP-0014 棘轮一致。无偏离。仓内先例：组织仓 checks 披露口径（pr_ready_verdict org 分支，本 PR 不改其未核实明示口径，可读红的差分判读与团队仓同判据）、user-direct 豁免的 fail-closed 指针判据（本 PR fail-closed 与明示担责形态与之一致，且与之正交、不另设豁免类型）。用例断言钉行为不钉形状（EXP-0011）。\n\n## 证据\n\n新头 23a413f520ad945831927bf8728e6e6e5836cbd1（父提交 main 8f9cd3aadfa93a07c3453e2d5174de737943cd9a，整树推送＋force 更新分支读回一致；旧头 a04739b9 的证据已失效，以下绑新头）：\n\n- exact-head checks 现查：flags=success、mech-gates=success、rule-registry=success、workflow-contexts=success（flags 新 job 名红同步 main 后实测转绿；mech-gates 无存量红项）；antibloat 首跑 failure 为净行数登记不一致（登记 348/66 vs 实算 346/119），正文已更新待重跑。\n- `python3 clerk/tests/readiness_test.py` Ran 29 OK（原 19＋新增 10，验收③六形态全覆盖：存量红放行明示/新增红拦/base 读不到拦/pending 拦/unstable 全存量降明示/verdict 链缺环仍拦，另 base 最新判先后与现读触发两组）。\n- `python3 clerk/tests/verdict_chain_test.py` Ran 85 OK（merge 正门既有用例不回归，含 live checks 红拒绝、快照链齐不现读）。\n- `python3 clerk/tests/org_merge_registry_test.py` Ran 21 OK；`localfacts_test.py` Ran 21 OK；`rule_registry_test.py` Ran 5 OK；`criteria_single_test.py` Ran 15 OK；`mech_gates_test.py` Ran 19 OK；`flags_test.py` Ran 16 OK；`workflow_contexts.py` 通过（3 文件）；`workflow_contexts_test.py` Ran 7 OK；`reconcile_workflow_test.py` Ran 10 OK。\n- mech-gates 分项本地逐项跑（验收④）：`gates/mech_gates.py --base-baseline <main 基线> --base-comment-baseline <main 注释基线>` 绿（teamlib 2491≤基线、基线棘轮 2491）；`flags.py --check` 通过（登记 33 项、豁免 14 项）。拆 job 后命令集合与拆分前逐项相同（8 条命令全保留），触发 paths 逐字未改。\n- base.sha 非分支尖端实测：by940528-sudo/muse-pings#446 pulls base.sha=5ff6f59a vs main 尖端 cfea6b50（2026-12-24 现查），故实现取 branches 尖端。\n\n## 未决点\n\n- **spec 同步**：by940528-sudo/muse-ops#929（头 5c8f6d45，审查行 8970 进池）与本 PR 同批，不混仓（正文未写 QUERY_SCHEMA_VER 版本号，本 PR 顺延 41 不影响其口径）。\n- **合入后承接义务（合入收口承接）**：本 PR 合入后，合入者须同动作落全队广播行（名册默认剔 bai0/pool）写明存量红差分豁免新口径、approver 明示义务与 union 仅作兜底；广播在机制生效后发。实施行 8957 已 done、返工行 8985 在复审行落池后 done，广播义务由合入收口承接。\n- merge 快照路径边界（既有设计，本 PR 不改）：world 快照已证 verdict 链齐时 team merge 不做 API 现读、亦不调就绪判据（零 REST 常态，verdict_chain_test 有明示用例）；差分判读作用于 team ready（恒现读）与 merge 的 API 现读路径，两处同判据同口径。复核已判定此边界不阻塞本 PR；快照链齐路径的 checks 判读是否补齐属另一口径问题，待复审判定是否另行落行。\n- 组织仓：checks 读不到的披露口径不变；可读红时差分判读与团队仓同判据（base 读不到照拦），未单独为组织仓设分支。\n",
+    "body": "> 板况：已 done ｜ 板行 9018\n\nAgent: bai4\n审查者：pool\n代次：板行 8957 gen=2（owner=bai4）；返工承接板行 8985 gen=2\n关联：by940528-sudo/muse-pings#446\n\n## 背景\n\nby940528-sudo/muse-pings#444 与 by940528-sudo/muse-pings#446 拆分修复同一 mech-gates job 的不同分项时互等死锁：正门就绪判据只看 PR 头绝对结论，base（main）自身已红时，触及触发路径的 PR 继承红灯，存量红明示无机读落点（出处 by940528-sudo/muse-pings#446 评论 8007369896）。板行 8950 裁定（by940528-sudo/muse-pings#446 评论 8007583549）：存量红差分豁免为主机制、mech-gates 分项拆 job 为辅、union 仅作兜底；本 PR 落地该裁定（板行 8957）。本次死锁的 union 解卡（板行 8949）与本 PR 并行，本 PR 不动 work/bai4/8922-flags-gitmonitor 分支。\n\n## 依据\n\n- 板行 8950 裁定五条判据：机器举证 base 同名最新亦红才算存量；base 同名绿/无此 check/base checks 读不到一律照拦（fail-closed）；pending 不豁免；unstable 仅红项全存量且无 pending 时降明示；verdict 链不豁免、approver verdict 须明示存量红项与分项子集证据；不另设 --exempt 类型。\n- 现行代码核对：`teamlib.pr_ready_verdict` 为 ready/merge 共用唯一判据（merge 的 API 现读路径与 team ready 均调它）；`gh/entity.py:pr_readiness_facts_detail` 只取头 check-runs，无 base 事实；mech-gates.yml 单 job 聚合全部子项。\n- 实测修正一处实现细节：pulls 响应的 `base.sha` 不是 base 分支尖端（实测 by940528-sudo/muse-pings#446 的 base.sha=5ff6f59a、main 尖端当刻为 cfea6b50），故 base 现读先取 `branches/<base_ref>` 尖端 sha 再读其 check-runs，避免拿旧 base 的红豁免已被 base 修好的红（fail-open）。\n\n## 做了什么\n\n1. **事实层**（gh/entity.py）：`pr_review_facts` 增 `base_sha`（pulls base.sha）；`pr_readiness_facts_detail` 增 `base_checks`/`base_checks_error`——仅当头 checks 最新结论有红时才现读 base 分支尖端（branches 接口）及其 check-runs（省配额），无头红时 `base_checks=None` 且 error 为空（未现读）；base 分支/其 check-runs 读不到记 `base_checks=None`＋原因。check-runs 分页抽 `_fetch_check_runs` 头/base 共用。事实层只做现读触发，存量/新增分类不在事实层判。\n2. **判据层**（teamlib.py）：`pr_ready_verdict` 唯一判据实现差分——头红 check 与 base 头同名最新亦红者降「存量红明示」不拦（notes 明示 base 分支@尖端 sha、存量红项，并写明 approver verdict 须明示存量红项与分项子集证据；verdict dict 增机读字段 `stock_red`）；base 同名绿/未完成/无此 check 归新增红照拦；`base_checks` 缺失/读不到（None）照拦并在卡点文案明示 fail-closed 原因；pending 照拦；`mergeable_state=unstable` 仅红项全存量且无 pending 时降明示，其余照拦；verdict 链缺环照拦。ready 与 merge（API 现读路径）同调此判据、同一口径。QUERY_SCHEMA_VER 39→41（ready verdict 增 stock_red 字段、判据口径变；原 40 与 main 的 stale_entity 跨 ref 预期等待覆盖条撞号，同步 main 解冲突顺延 41，main 的 40 条原文保留），teamlib/render 两处沿革同批注明。\n3. **辅机制**（.github/workflows/mech-gates.yml）：单 job 拆四个分项 jobs——`mech-gates`（mech_gates 本体＋mech_gates_test，job 名不变，存量红差分的同名比对不断档）、`rule-registry`、`flags`（flags --check＋flags_test）、`workflow-contexts`（workflow_contexts＋workflow_contexts_test＋reconcile_workflow_test）。触发路径（pull_request/push 两组 paths）与拆分前逐字一致，各分项同一触发下全跑，不缩水。\n4. **用例**（clerk/tests/readiness_test.py 新增 10 例）：存量红放行明示（含 stock_red/base 尖端/分项子集义务文案）、新增红（base 绿/无此 check）拦、base 读不到拦（fail-closed 文案）、pending 不豁免（含 unstable 下）、unstable 全存量降明示、unstable 新增红仍拦、verdict 链缺环仍拦、base 同名最新结论判先后（base 已修好照拦/base 新红算存量）、base 现读仅头红触发（头绿不调 branches、base_sha 取分支尖端非 pulls base.sha）、base 分支或其 check-runs 读不到记 None＋原因。\n5. **返工瘦身**（板行 8985）：teamlib.py 同步 main 后本应 2546 行（基线 2496），压缩本 PR 新增 helper/判据区与无单号 docstring 折行（与 main 瘦身提交 6631503e 同法，内容不删、无行为变更）至 2491 行，低于基线；gates/size_baseline.json 同批棘轮降至 2491。不得以存量豁免自身新增超限，此项已清。\n\n## 返工记录（复核打回后，板行 8985）\n\n首审 bai7 approve@a04739b9（评论 8008409229）、复核 bai10 changes@a04739b9（评论 8008664350）三必改逐项处置：①未同步 main——已同步现行 main（新头父提交为 main 8f9cd3aa，含已合入的 by940528-sudo/muse-pings#446 与 #447），双审链按新头重新凑齐，旧头 approve 不带到新头；②exact-head checks 双红——新头实测 flags/mech-gates/rule-registry/workflow-contexts 全 success（flags 新 job 名红同步后转绿、mech-gates 存量红已随 main 修复清零，无存量红项需明示，分项子集即四分项 job 全绿），antibloat 首跑红为正文净行数登记与新 diff 不一致，已按实算更新正文；③teamlib.py 体量——见上第 5 点，2491 行低于基线 2496 并棘轮降基线。附带判定：pr_ready_verdict 注册表登记已落池行 8998 承接（ref=pings#449，作者 bai4 回避），不静默丢弃；merge 快照路径边界维持正文未决点明示。\n\n## 净行数登记\n\n- 新增 346 行，删除 119 行\n- 净增理由：差分判据与事实层 base 现读（gh/entity +77/-35）、验收用例 10 例（readiness_test +163/-1）、mech-gates 拆 job（+29/-1）、render 沿革（+1/-1）、size_baseline 棘轮（+1/-1）；teamlib.py +75/-80 净减 5 行（2496→2491，判据新增被瘦身抵消并低于基线）；无新模块、无新依赖。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支；如有，在下方「为什么不能直接红灯」段说明（默认不接受，终稿第33条）\n- [x] 改规则＝改注册表＋加用例，未在已有函数里加特例分支；如加了特例分支，在此说明理由（终稿第31条，规则注册表本体另单）\n\n### 为什么不能直接红灯\n\n无新增兜底分支。base 读不到、base 无同名 check、pending 一律走既有红灯/卡点路径（fail-closed），不设降级放行；存量红放行须 base 同名最新亦红的机器举证，不是声明制豁免。规则面：pr_ready_verdict 未登记进 rules.registry 的 criterion 单点清单（判据单点清单在 clerk/tests/criteria_single_test.py 的 SINGLE_POINTS，现行未含 pr_ready_verdict，注册表覆盖测试按该清单等值核对），本 PR 改的是该既有唯一判据本体并加用例，未在函数内加绕登记的特例分支；补登记已按复核附带判定落池行 8998 承接（同批改 SINGLE_POINTS 与注册表、加覆盖用例，属另一口径变更，不混入本 PR）。\n\n## 先例核对\n\n大件，动手前已查 muse-exp（整仓 repo-read，head 464a361e，关键词存量/基线/差分/check）：命中 **EXP-0014「存量违规钉基线集合、不比总数」**——存量改不完先钉基线、门禁比集合不比总数、清单只许变小。本 PR 遵循其原则并按板行 8950 裁定推广一层：mech_gates 本体的灰名单已是集合比对，但 job 层与正门层仍是「总数式」绝对红；差分豁免把集合比对上移到 check 集合（PR 头红集合 ⊆ base 红集合才放行），base 红集合随修复单调缩小，与 EXP-0014 棘轮一致。无偏离。仓内先例：组织仓 checks 披露口径（pr_ready_verdict org 分支，本 PR 不改其未核实明示口径，可读红的差分判读与团队仓同判据）、user-direct 豁免的 fail-closed 指针判据（本 PR fail-closed 与明示担责形态与之一致，且与之正交、不另设豁免类型）。用例断言钉行为不钉形状（EXP-0011）。\n\n## 证据\n\n新头 23a413f520ad945831927bf8728e6e6e5836cbd1（父提交 main 8f9cd3aadfa93a07c3453e2d5174de737943cd9a，整树推送＋force 更新分支读回一致；旧头 a04739b9 的证据已失效，以下绑新头）：\n\n- exact-head checks 现查：flags=success、mech-gates=success、rule-registry=success、workflow-contexts=success（flags 新 job 名红同步 main 后实测转绿；mech-gates 无存量红项）；antibloat 首跑 failure 为净行数登记不一致（登记 348/66 vs 实算 346/119），正文已更新待重跑。\n- `python3 clerk/tests/readiness_test.py` Ran 29 OK（原 19＋新增 10，验收③六形态全覆盖：存量红放行明示/新增红拦/base 读不到拦/pending 拦/unstable 全存量降明示/verdict 链缺环仍拦，另 base 最新判先后与现读触发两组）。\n- `python3 clerk/tests/verdict_chain_test.py` Ran 85 OK（merge 正门既有用例不回归，含 live checks 红拒绝、快照链齐不现读）。\n- `python3 clerk/tests/org_merge_registry_test.py` Ran 21 OK；`localfacts_test.py` Ran 21 OK；`rule_registry_test.py` Ran 5 OK；`criteria_single_test.py` Ran 15 OK；`mech_gates_test.py` Ran 19 OK；`flags_test.py` Ran 16 OK；`workflow_contexts.py` 通过（3 文件）；`workflow_contexts_test.py` Ran 7 OK；`reconcile_workflow_test.py` Ran 10 OK。\n- mech-gates 分项本地逐项跑（验收④）：`gates/mech_gates.py --base-baseline <main 基线> --base-comment-baseline <main 注释基线>` 绿（teamlib 2491≤基线、基线棘轮 2491）；`flags.py --check` 通过（登记 33 项、豁免 14 项）。拆 job 后命令集合与拆分前逐项相同（8 条命令全保留），触发 paths 逐字未改。\n- base.sha 非分支尖端实测：by940528-sudo/muse-pings#446 pulls base.sha=5ff6f59a vs main 尖端 cfea6b50（2026-12-24 现查），故实现取 branches 尖端。\n\n## 未决点\n\n- **spec 同步**：by940528-sudo/muse-ops#929（头 5c8f6d45，审查行 8970 进池）与本 PR 同批，不混仓（正文未写 QUERY_SCHEMA_VER 版本号，本 PR 顺延 41 不影响其口径）。\n- **合入后承接义务（合入收口承接）**：本 PR 合入后，合入者须同动作落全队广播行（名册默认剔 bai0/pool）写明存量红差分豁免新口径、approver 明示义务与 union 仅作兜底；广播在机制生效后发。实施行 8957 已 done、返工行 8985 在复审行落池后 done，广播义务由合入收口承接。\n- merge 快照路径边界（既有设计，本 PR 不改）：world 快照已证 verdict 链齐时 team merge 不做 API 现读、亦不调就绪判据（零 REST 常态，verdict_chain_test 有明示用例）；差分判读作用于 team ready（恒现读）与 merge 的 API 现读路径，两处同判据同口径。复核已判定此边界不阻塞本 PR；快照链齐路径的 checks 判读是否补齐属另一口径问题，待复审判定是否另行落行。\n- 组织仓：checks 读不到的披露口径不变；可读红时差分判读与团队仓同判据（base 读不到照拦），未单独为组织仓设分支。\n",
     "changed_files": [
      ".github/workflows/mech-gates.yml",
      "clerk/tests/readiness_test.py",
@@ -65215,131 +65147,10 @@
      "render.py",
      "teamlib.py"
     ],
-    "checks": [
-     {
-      "at": "2026-12-23T21:26:39Z",
-      "conclusion": "success",
-      "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-      "id": 158960844774,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51441826165/job/158960844774"
-     },
-     {
-      "at": "2026-12-23T21:26:23Z",
-      "conclusion": "success",
-      "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-      "id": 158960281759,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51441564371/job/158960281759"
-     },
-     {
-      "at": "2026-12-23T21:25:13Z",
-      "conclusion": "success",
-      "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-      "id": 158959943082,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51441564360/job/158959943082"
-     },
-     {
-      "at": "2026-12-23T21:25:05Z",
-      "conclusion": "success",
-      "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-      "id": 158959108388,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51441230176/job/158959108388"
-     },
-     {
-      "at": "2026-12-23T21:23:32Z",
-      "conclusion": "success",
-      "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-      "id": 158958793740,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51441230157/job/158958793740"
-     },
-     {
-      "at": "2026-12-23T21:23:16Z",
-      "conclusion": "success",
-      "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-      "id": 158958226535,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51440838350/job/158958226535"
-     },
-     {
-      "at": "2026-12-23T21:21:34Z",
-      "conclusion": "success",
-      "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-      "id": 158957439393,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51440838509/job/158957439393"
-     },
-     {
-      "at": "2026-12-23T21:18:54Z",
-      "conclusion": "success",
-      "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-      "id": 158955745056,
-      "name": "flags",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51440342028/job/158955745056"
-     },
-     {
-      "at": "2026-12-23T21:18:57Z",
-      "conclusion": "success",
-      "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-      "id": 158955744765,
-      "name": "mech-gates",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51440342028/job/158955744765"
-     },
-     {
-      "at": "2026-12-23T21:18:55Z",
-      "conclusion": "success",
-      "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-      "id": 158955744758,
-      "name": "rule-registry",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51440342028/job/158955744758"
-     },
-     {
-      "at": "2026-12-23T21:18:37Z",
-      "conclusion": "success",
-      "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-      "id": 158955744269,
-      "name": "workflow-contexts",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51440342028/job/158955744269"
-     },
-     {
-      "at": "2026-12-23T21:19:02Z",
-      "conclusion": "failure",
-      "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-      "id": 158955743990,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51440342021/job/158955743990"
-     }
-    ],
+    "checks": null,
     "checks_error": "",
-    "checks_head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
-    "closed_at": "",
+    "checks_head_sha": "",
+    "closed_at": "2026-12-23T21:36:24Z",
     "created_at": "2026-12-23T20:38:19Z",
     "head_branch": "work/bai4/8957-stock-red-diff",
     "head_pushed_at": "2026-12-23T21:17:43Z",
@@ -65347,14 +65158,14 @@
     "head_sha": "23a413f520ad945831927bf8728e6e6e5836cbd1",
     "mergeable": "unknown",
     "mergeable_since": "",
-    "merged_at": "",
+    "merged_at": "2026-12-23T21:36:24Z",
     "number": 449,
     "repo": "by940528-sudo/muse-pings",
     "rework_done": [],
-    "state": "open",
+    "state": "closed",
     "suspended_reviews": [],
     "title": "[bai4] 存量红差分豁免落地：ready/merge 正门相对 base 差分判读＋mech-gates 分项拆 job（板行 8957）",
-    "updated_at": "2026-12-23T21:34:44Z",
+    "updated_at": "2026-12-23T21:37:40Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/449",
     "verdicts": [
      {
@@ -65644,7 +65455,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai6] verdict 链对账识别 superseded/union 载体 PR，证据齐全降知悉（板行 8993）",
-    "updated_at": "2026-12-23T21:32:33Z",
+    "updated_at": "2026-12-23T21:37:15Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/453",
     "verdicts": []
    },
@@ -84841,12 +84652,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798061778,
+  "as_of": 1798061863,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798061778,
- "generated_at_iso": "2026-12-23T21:36:18Z",
+ "generated_at": 1798061863,
+ "generated_at_iso": "2026-12-23T21:37:43Z",
  "heartbeats": {
   "bai0": {
    "at": 1798060020,
@@ -85027,36 +84838,36 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 5,
-   "comments": 7,
-   "commits": 7,
+   "check-runs": 4,
+   "comments": 5,
+   "commits": 5,
    "contents": 8,
    "issues": 8,
-   "pulls": 43
+   "pulls": 39
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 4,
-   "by940528-sudo/muse-pings": 64,
+   "by940528-sudo/muse-pings": 55,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 71,
+   "200": 62,
    "403": 1,
    "404": 6
   },
   "changed": {
-   "issues": 1,
-   "prs": 7
+   "issues": 0,
+   "prs": 5
   },
-  "elapsed_ms": 26918,
+  "elapsed_ms": 27447,
   "errors": 0,
-  "total": 78
+  "total": 69
  },
- "snapshot_id": "world@1798061778#a9dc98b97b3c",
+ "snapshot_id": "world@1798061863#60406dac72bb",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
