@@ -1200,11 +1200,22 @@ class BlockedPoolWorkTest(unittest.TestCase):
                   "updated": OLD, "lease_until": NOW - 3600}]
         r = run(board=board)
         self.assertTrue(self._work(r, 30)["suspended"])
+        # 门控等待期间活动钟暂停：租约虽过期也不判 stale-lease
+        # 不回收，仍是在办 work 义务挂起呈现、不进池；解锁满
+        # 宽限后才转 stale-lease 进池供认领。
+        gated = self._work(r, 32)
+        self.assertEqual(gated["kind"], "work")
+        self.assertTrue(gated["suspended"])
+        self.assertNotIn(gated["id"],
+                         [o["id"] for o in r["pool"]])
+        board[1] = {"id": 31, "owner": "bai2", "state": "done",
+                    "title": "前置", "updated": OLD}
+        r = run(board=board)
         stale = self._work(r, 32)
         self.assertEqual(stale["kind"], "stale-lease")
-        self.assertTrue(stale["suspended"])
-        self.assertNotIn(stale["id"],
-                         [o["id"] for o in r["pool"]])
+        self.assertFalse(stale["suspended"])
+        self.assertIn(stale["id"],
+                      [o["id"] for o in r["pool"]])
 
     def test_only_blocked_pool_rows_empty_round(self):
         import doorbell
