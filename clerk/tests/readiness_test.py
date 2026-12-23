@@ -2,7 +2,10 @@
 """配额与 PR 就绪一句话判据单测（by940528-sudo/muse-ops#596
 板行 4250，方案 §3-H）：行为断言（EXP-0011）——core 耗尽/二级
 限流/正常/未核实四态、冲突/红灯/等审/checks 未核实、checks
-读不到不假绿、周用量与 core 余量分行标注、transport 只捕获
+读不到不假绿、存量红差分（base 同名亦红放行明示/新增红/
+base 读不到/pending 照拦、unstable 全存量降明示、verdict 链
+缺环仍拦、base 现读仅头红触发）、周用量与 core 余量分行
+标注、transport 只捕获
 信号事实、gh.entity 现查形状、teamquery 文本与 dict 同源。
 用法：python3 clerk/tests/readiness_test.py [-v]"""
 import os
@@ -147,6 +150,99 @@ class PrReadyVerdictTest(unittest.TestCase):
         self.assertIn("lint=failure", v["summary"])
         self.assertNotIn("ci=cancelled", v["summary"])
 
+    def _chk(self, name, conclusion, cid=1, status="completed"):
+        return {"name": name, "status": status,
+                "conclusion": conclusion, "id": cid,
+                "at": "2026-01-02"}
+
+    def test_stock_red_ready_and_disclosed(self):
+        facts = {**BASE, "base_sha": "base123456",
+                 "checks": [self._chk("mech-gates", "failure")],
+                 "base_checks": [self._chk("mech-gates", "failure")]}
+        v = teamlib.pr_ready_verdict(facts, CHAIN_OK, now=NOW)
+        self.assertEqual(v["kind"], "ready", v)
+        self.assertEqual(v["stock_red"], ["mech-gates=failure"])
+        self.assertIn("存量红明示", v["summary"])
+        self.assertIn("base main@base1234", v["summary"])
+        self.assertIn("分项子集证据", v["summary"])
+
+    def test_new_red_base_green_or_absent_blocked(self):
+        for base_checks in ([self._chk("mech-gates", "success")], []):
+            facts = {**BASE,
+                     "checks": [self._chk("mech-gates", "failure")],
+                     "base_checks": base_checks}
+            v = teamlib.pr_ready_verdict(facts, CHAIN_OK, now=NOW)
+            self.assertEqual(v["kind"], "blocked", v)
+            self.assertEqual(v["stock_red"], [])
+            self.assertIn("checks 红灯：mech-gates=failure",
+                          v["summary"])
+
+    def test_base_unreadable_blocked_fail_closed(self):
+        facts = {**BASE,
+                 "checks": [self._chk("mech-gates", "failure")],
+                 "base_checks": None,
+                 "base_checks_error": "HTTP 403"}
+        v = teamlib.pr_ready_verdict(facts, CHAIN_OK, now=NOW)
+        self.assertEqual(v["kind"], "blocked", v)
+        self.assertIn("base checks 未现读/读不到：HTTP 403",
+                      v["summary"])
+        self.assertIn("fail-closed", v["summary"])
+
+    def test_pending_not_exempted(self):
+        facts = {**BASE, "mergeable_state": "unstable",
+                 "checks": [self._chk("mech-gates", "failure"),
+                            self._chk("flags", "", cid=2,
+                                      status="in_progress")],
+                 "base_checks": [self._chk("mech-gates", "failure"),
+                                 self._chk("flags", "failure")]}
+        v = teamlib.pr_ready_verdict(facts, CHAIN_OK, now=NOW)
+        self.assertEqual(v["kind"], "blocked", v)
+        self.assertIn("checks 未完成：flags", v["summary"])
+        self.assertEqual(v["stock_red"], ["mech-gates=failure"])
+
+    def test_unstable_all_stock_downgraded(self):
+        facts = {**BASE, "mergeable_state": "unstable",
+                 "checks": [self._chk("mech-gates", "failure")],
+                 "base_checks": [self._chk("mech-gates", "failure")]}
+        v = teamlib.pr_ready_verdict(facts, CHAIN_OK, now=NOW)
+        self.assertEqual(v["kind"], "ready", v)
+        self.assertIn("红项全为存量红且无未完成，降明示",
+                      v["summary"])
+
+    def test_unstable_new_red_still_blocked(self):
+        facts = {**BASE, "mergeable_state": "unstable",
+                 "checks": [self._chk("mech-gates", "failure")],
+                 "base_checks": [self._chk("mech-gates", "success")]}
+        v = teamlib.pr_ready_verdict(facts, CHAIN_OK, now=NOW)
+        self.assertEqual(v["kind"], "blocked", v)
+        self.assertIn("mergeable_state=unstable", v["summary"])
+
+    def test_stock_red_chain_missing_still_blocked(self):
+        facts = {**BASE,
+                 "checks": [self._chk("mech-gates", "failure")],
+                 "base_checks": [self._chk("mech-gates", "failure")]}
+        chain = {"ok": False, "approvers": [],
+                 "missing": ["缺第1审 approve"]}
+        v = teamlib.pr_ready_verdict(facts, chain, now=NOW)
+        self.assertEqual(v["kind"], "blocked", v)
+        self.assertIn("verdict 链：缺第1审", v["summary"])
+        self.assertEqual(v["stock_red"], ["mech-gates=failure"])
+
+    def test_base_latest_wins(self):
+        head = [self._chk("mech-gates", "failure")]
+        base_fixed = [self._chk("mech-gates", "failure", cid=1),
+                      self._chk("mech-gates", "success", cid=2)]
+        v = teamlib.pr_ready_verdict(
+            {**BASE, "checks": head, "base_checks": base_fixed},
+            CHAIN_OK, now=NOW)
+        self.assertEqual(v["kind"], "blocked", v)
+        base_broke = [self._chk("mech-gates", "success", cid=1),
+                      self._chk("mech-gates", "failure", cid=2)]
+        v = teamlib.pr_ready_verdict(
+            {**BASE, "checks": head, "base_checks": base_broke},
+            CHAIN_OK, now=NOW)
+        self.assertEqual(v["kind"], "ready", v)
+
     def test_waiting_review(self):
         chain = {"ok": False, "approvers": [],
                  "missing": ["缺第1审 approve"]}
@@ -211,6 +307,72 @@ class FactsAndPresentationTest(unittest.TestCase):
         self.assertEqual(facts["mergeable_state"], "clean")
         self.assertIsNone(facts["checks"])
         self.assertEqual(facts["checks_error"], "HTTP 403")
+
+    def _readiness_api(self, head_conclusion, calls,
+                       branch_status=200, base_status=200):
+        def api(method, repo, path):
+            key = path.split("?")[0]
+            calls.append(key)
+            if key == "pulls/229":
+                return 200, {
+                    "state": "open", "title": "[bai5] t",
+                    "body": "Agent: bai5\n审查者：pool\n",
+                    "mergeable_state": "unstable",
+                    "mergeable": True, "draft": False,
+                    "head": {"sha": "abc123", "ref": "work/x"},
+                    "base": {"ref": "main", "sha": "stale999"},
+                    "html_url": "https://example.invalid/pr/229"}
+            if key == "issues/229/comments":
+                return 200, []
+            if key == "commits/abc123":
+                return 200, {"commit": {
+                    "message": "[bai5] x",
+                    "committer": {"date": "2026-12-18T00:00:00Z"}}}
+            if key == "pulls/229/files":
+                return 200, [{"filename": "teamlib.py"}]
+            if key == "commits/abc123/check-runs":
+                return 200, {"total_count": 1, "check_runs": [{
+                    "name": "mech-gates", "status": "completed",
+                    "conclusion": head_conclusion, "id": 1,
+                    "completed_at": "2026-12-18T00:00:00Z"}]}
+            if key == "branches/main":
+                if branch_status != 200:
+                    return branch_status, {"message": "no"}
+                return 200, {"commit": {"sha": "tip456"}}
+            if key == "commits/tip456/check-runs":
+                if base_status != 200:
+                    return base_status, {"message": "no"}
+                return 200, {"total_count": 1, "check_runs": [{
+                    "name": "mech-gates", "status": "completed",
+                    "conclusion": "failure", "id": 2,
+                    "completed_at": "2026-12-18T00:00:00Z"}]}
+            return 404, {"message": "not found"}
+        return api
+
+    def test_base_checks_fetched_only_when_head_red(self):
+        calls = []
+        facts = gh.pr_readiness_facts(
+            self._readiness_api("failure", calls), "pings#229")
+        self.assertEqual(facts["base_sha"], "tip456")
+        self.assertEqual([c["name"] for c in facts["base_checks"]],
+                         ["mech-gates"])
+        self.assertEqual(facts["base_checks_error"], "")
+        self.assertIn("branches/main", calls)
+        calls = []
+        facts = gh.pr_readiness_facts(
+            self._readiness_api("success", calls), "pings#229")
+        self.assertIsNone(facts["base_checks"])
+        self.assertEqual(facts["base_checks_error"], "")
+        self.assertNotIn("branches/main", calls)
+
+    def test_base_unreadable_keeps_none_with_error(self):
+        for kw in ({"branch_status": 403}, {"base_status": 403}):
+            calls = []
+            facts = gh.pr_readiness_facts(
+                self._readiness_api("failure", calls, **kw),
+                "pings#229")
+            self.assertIsNone(facts["base_checks"], kw)
+            self.assertIn("403", facts["base_checks_error"], kw)
 
     def test_transport_signal_capture_only(self):
         transport._reset_counts_for_test()
