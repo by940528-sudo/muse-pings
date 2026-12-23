@@ -1,6 +1,6 @@
 {
- "generated_at": 1798047895,
- "generated_by": "bai7",
+ "generated_at": 1798048530,
+ "generated_by": "bai5",
  "refs": {
   "tssl#120": {
    "author": "Ravath",
@@ -9,7 +9,7 @@
    "closed_at": "",
    "created_at": "2026-12-23T16:44:55Z",
    "draft": false,
-   "fetched_at": 1798047895,
+   "fetched_at": 1798048530,
    "head_branch": "",
    "head_sha": "",
    "is_pr": false,
@@ -26,10 +26,10 @@
    "author": "by940528-sudo",
    "base_ref": "main",
    "body": "## 結論\n\n#119 の不足分のうち、原典に詳細データがある分を補うスクリプトと報告を追加しました。\n開発用 DB では適用済みです。本番 DB には触っていません。\n\n## 内容\n\n- `tools/entries-backfill/backfill_entries_119.py`\n  - 装飾品 61 件の詳細参照頁・効果・知名度・形状・製作時期\n  - 防具 39 件・矢弾 18 件の正式表記（〈名前〉、`official_name` と `props.正式表記`）\n  - 種族 12 件（DX 基本種族）の実頁\n  - 既存値は上書きせず、再実行しても結果が変わりません（冪等）。\n  - 接続先とキーは環境変数で渡します。資格情報は含まれていません。\n  - 行の特定は id ではなく `collection_key + title`（アイテムは種別も）です。\n- `tools/entries-backfill/README.md`\n  - 開発用 DB の適用前後の件数、補完できなかったものと理由、本番への適用手順。\n\n## 開発用 DB の実測\n\n- 装飾品の詳細項目不足：107 件 → 46 件（残りは原典に詳細が無い総覧のみの装飾品）\n- 防具の正式表記不足：39 件 → 0 件\n- 矢弾の正式表記不足：18 件 → 0 件\n- 種族の実頁不足：24 件 → 12 件（残りは DX/ML に説明が無い拡張種族）\n- 合計 130 行を更新し、再実行時の更新対象は 0 件であることを読み戻して確認しました。\n\n一般装備品 96 件・冒険道具 27 件などの不足は、原典の詳細データに項目自体が\nありません（詳細に載っている分は入力済みです）。詳細は README に書きました。\n\n## 確認をお願いしたいこと\n\n- 本番への適用はどなたが担当するか。適用後、#119 で確認をお願いします。\n- 個人リポジトリ側の重複単（by940528-sudo/sword-world-2-5#101）を閉じてよいか。\n- 総覧のみのアイテムの効果欄をどう扱うか（総覧の備考を写すかどうか）。\n",
-   "closed_at": "",
+   "closed_at": "2026-12-23T17:53:47Z",
    "created_at": "2026-12-23T17:35:21Z",
    "draft": false,
-   "fetched_at": 1798047895,
+   "fetched_at": 1798048530,
    "head_branch": "bai15/entries-backfill-119",
    "head_sha": "533d5adc741956e62b8be06603a1987f63cc9ff1",
    "is_pr": true,
@@ -37,9 +37,9 @@
    "merged_at": "",
    "number": 121,
    "repo": "TSSL-ISI/sword-world-2-5-1",
-   "state": "open",
+   "state": "closed",
    "title": "entries不足分補完スクリプトと報告（#119）",
-   "updated_at": "2026-12-23T17:44:45Z",
+   "updated_at": "2026-12-23T17:53:48Z",
    "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/121"
   }
  },
