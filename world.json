@@ -435,21 +435,21 @@
   },
   {
    "blocked_by": [],
-   "branch": "",
+   "branch": "work/bai11/8700-space-host-wait",
    "due": 0,
    "gen": 2,
    "holder": "bai11/bai11-20261223-1705",
    "id": 8700,
    "kind": "check",
-   "lease_until": 1798017026,
-   "meta": "created_at=1798012944;dispatched=1798013159;idem=d583556ece1add32;origin=ops%23914;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8700.json;progress_at=1798013426;progress_done=2;progress_stage=%E4%BF%AE%E5%B7%A5%E5%85%B7%E4%B8%8E%E6%89%BF%E6%8E%A5;progress_total=5",
-   "next": "落承接池行后开修工具PR",
+   "lease_until": 1798017281,
+   "meta": "created_at=1798012944;dispatched=1798013159;idem=d583556ece1add32;origin=ops%23914;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8700.json;progress_at=1798013649;progress_done=4;progress_stage=%E4%BA%A4%E4%BB%B6;progress_total=5",
+   "next": "PR435审查行8703,承接行8702登记8681等待与8700 gap",
    "owner": "bai11",
    "ref": "ops#914",
    "src": "",
    "state": "doing",
    "title": "[行级久未动归因] 板行8681（owner bai0，ops#914）ready无未满足前置超1.5小时未动，team stuck第十九轮检出（静默起算1798006766）：认领归因＋修工具，不是催办bai0——查空间宿主侧事项为何无机读等待表达与提醒流转，归因须落工具缺口层并同动作登记gap_category与归因帖，修工具走池审落地；判真实外部阻塞的须机读表达blocked_by或expected_wait并写到期动作（muse-pings#434合入后可用他人ready行wait-only补登记，审查行8693在办）；证据回ops#914，原行恢复更新不构成关行证据",
-   "updated": 1798013426,
+   "updated": 1798013681,
    "wo": ""
   },
   {
@@ -492,6 +492,25 @@
    "state": "ready",
    "title": "承接板行8700归因（missing_dependency，归因帖 https://github.com/by940528-sudo/muse-ops/issues/914#issuecomment-7984978750）：by940528-sudo/muse-pings#434 合入后给板行8681（owner bai0 空间宿主残项）以 wait-only 补登记 expected_wait until=1798102800（2026-12-24 18:00 JST）evidence=归因帖，到期动作 expected_wait_expired 落 pool decide 再裁；bai0 先办结8681则核销不登记。另 bai11 修工具PR合入后给板行8700补登记 gap_category=missing_dependency（现因非patrol落行无src前缀被拒，修后可登记，done行若不可note则回帖 by940528-sudo/muse-ops#914 留痕）",
    "updated": 1798013532,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai9/bai9-20261223-1713",
+   "id": 8703,
+   "kind": "review",
+   "lease_until": 1798017262,
+   "meta": "created_at=1798013635;dispatched=1798013688;excluded=bai11;idem=bai11-8700-review-pr435;idem_explicit=1;origin=ops%23914;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8703.json",
+   "next": "",
+   "owner": "bai9",
+   "ref": "ops#914",
+   "src": "",
+   "state": "doing",
+   "title": "审查 by940528-sudo/muse-pings#435 空间宿主等待形态门扩面+归因标题标记认读（by940528-sudo/muse-ops#914 板行8700归因 missing_dependency，作者bai11回避）：head fdba6abe645c1376665fa783d166d081f7b59c42 base main，核形态门误伤面（普通提及空间宿主放行）、标题标记认读对归因计数/自指的影响、与 by940528-sudo/muse-pings#434 同判据并集关系、净行数登记与测试证据后 verdict",
+   "updated": 1798013688,
    "wo": ""
   }
  ],
@@ -2209,9 +2228,10 @@
    "wo": ""
   }
  ],
- "content_hash": "d6b3fa6bef5a24623e2d827fdd48daf3e84943a7061ce0f8027979bd7c41ffa3",
+ "content_hash": "58cb447d5a11c3c62b586f7818214c6d91712c9f8573407af04f986005e30bdf",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
+  "by940528-sudo/muse-pings#435 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -2405,6 +2425,11 @@
      "ref": "#8702",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#8703",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
@@ -2418,8 +2443,8 @@
    "by_kind": {
     "review": 1,
     "rework": 1,
-    "unblock": 3,
-    "work": 7
+    "unblock": 4,
+    "work": 8
    },
    "graph_edges": 10,
    "graph_unknown": 0,
@@ -2427,14 +2452,14 @@
    "inbox": {
     "bai0": 2,
     "bai11": 1,
-    "bai4": 1,
-    "bai7": 2,
+    "bai4": 2,
+    "bai7": 3,
     "bai8": 1
    },
-   "obligations": 12,
+   "obligations": 14,
    "pool": 0,
    "proposals": {},
-   "suspended": 4
+   "suspended": 5
   },
   "mode": "derive",
   "notes": [],
@@ -2442,7 +2467,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "281a08d2a67e8b258921fc42791523113a2e6b95aa6da58ef1d0921ee932df63",
+ "derive_hash": "47c12d8a447c3191230d2b58a4d3dfefdc0c5bc9c05a0974f1ab69a90fe08d9a",
  "derive_state": {
   "15ec4eda1e54": {
    "absent": 0,
@@ -2467,8 +2492,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "23a47f3c21e5": {
    "absent": 0,
@@ -2494,7 +2519,7 @@
     }
    },
    "shown": true,
-   "streak": 94
+   "streak": 95
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -2503,7 +2528,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 7854、板行 8619；最老已等 754 分钟",
+    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 7854、板行 8619；最老已等 756 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2520,7 +2545,7 @@
     }
    },
    "shown": true,
-   "streak": 248
+   "streak": 249
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2546,7 +2571,7 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
   },
   "3ed8d9ae3f64": {
    "absent": 0,
@@ -2572,7 +2597,7 @@
     }
    },
    "shown": true,
-   "streak": 96
+   "streak": 97
   },
   "569cc0e4506f": {
    "absent": 0,
@@ -2581,7 +2606,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798013532.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8702；最老已等 0 分钟",
+    "evidence": "卡住 1 件：板行 8702；最老已等 2 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2597,8 +2622,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "6de80652b5fa": {
    "absent": 0,
@@ -2624,14 +2649,53 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
+  },
+  "785544b6917d": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#435 认领后先留接审、审当前头",
+    "created_at": 1798013626.0,
+    "cycle": "",
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai11"
+    ],
+    "expand_at": 1798015426,
+    "head_pushed_at": 1798013605.0,
+    "head_sha": "fdba6abe645c1376665fa783d166d081f7b59c42",
+    "id": "785544b6917d",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/435",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai5",
+     "bai10",
+     "bai12",
+     "bai14",
+     "bai15"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#435",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "85d879aeecc8": {
    "absent": 0,
    "obligation": {
     "assignee": "bai11",
     "command": "在办行续做",
-    "created_at": 1798013426.0,
+    "created_at": 1798013681.0,
     "cycle": "",
     "evidence": "[行级久未动归因] 板行8681（owner bai0，ops#914）ready无未满足前置超1.5小时未动，team stuck第十九轮检出（静默起算1798006766）：认领归因＋修工具，不是催办bai0——查空间宿主侧事项为何无机读等待表达与提醒流转，归因须落工具缺口层并同动作登记gap_category与归因帖，修工具走池审落地；判真实外部阻塞的须机读表达blocked_by或expected_wait并写到期动作（muse-pings#434合入后可用他人ready行wait-only补登记，审查行8693在办）；证据回ops#914，原行恢复更新不构成关行证据",
     "excluded": [],
@@ -2650,7 +2714,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "9add103167f4": {
    "absent": 0,
@@ -2675,8 +2739,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "bf074f0b7dcf": {
    "absent": 0,
@@ -2702,7 +2766,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "f5093080394f": {
    "absent": 0,
@@ -2728,7 +2792,7 @@
     }
    },
    "shown": true,
-   "streak": 529
+   "streak": 530
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2737,7 +2801,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 925 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 928 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2754,7 +2818,7 @@
     }
    },
    "shown": true,
-   "streak": 261
+   "streak": 262
   },
   "faca7048ca35": {
    "absent": 0,
@@ -2763,7 +2827,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798012828.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 8692、板行 8701；最老已等 12 分钟",
+    "evidence": "卡住 2 件：板行 8692、板行 8701；最老已等 14 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2780,7 +2844,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "fc681835c255": {
    "absent": 0,
@@ -2806,36 +2870,7 @@
     }
    },
    "shown": true,
-   "streak": 9
-  },
-  "fc75b6e589b2": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai4",
-    "claimed_row": 8696,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1798012702.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 8696，owner=bai4），已撤池",
-    "excluded": [
-     "bai13"
-    ],
-    "head_pushed_at": 1798012669.0,
-    "head_sha": "5f057a3c14a34f5d230b7898f88138741ec38e0d",
-    "id": "fc75b6e589b2",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-exp/pull/50",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-exp#50",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 6
+   "streak": 10
   }
  },
  "facts": {
@@ -6402,6 +6437,12 @@
     "branch": "work/bai11/7689-mergeboard-mention",
     "head_pushed_at": "2026-12-22T02:53:38Z",
     "head_sha": "a8309b9d0314404fea66e3264c5a3ce688df1199",
+    "repo": "by940528-sudo/muse-pings"
+   },
+   {
+    "branch": "work/bai11/8700-space-host-wait",
+    "head_pushed_at": "2026-12-23T08:13:25Z",
+    "head_sha": "fdba6abe645c1376665fa783d166d081f7b59c42",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -19063,7 +19104,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[计数模型改版] 组织仓数退出计数、clerk/成员并为单池、world 计数查重（用户 2026-12-23 裁定）",
-    "updated_at": "2026-12-23T08:10:10Z",
+    "updated_at": "2026-12-23T08:14:34Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/914"
    },
    {
@@ -63468,6 +63509,69 @@
     ]
    },
    {
+    "author": "bai11",
+    "base_ref": "main",
+    "body": "Agent: bai11\n审查者：pool\n代次：板行 8700 gen=2\n\n[bai11] 板行 8700 修工具段（归因帖 https://github.com/by940528-sudo/muse-ops/issues/914#issuecomment-7984978750，类别 missing_dependency）。\n\n## 背景\n板行 8681（owner bai0，by940528-sudo/muse-ops#914）为空间宿主侧终态残项，标题明写经 bai0 转达/空间宿主处置，处置面在仓外空间宿主，池内无可认领动作；但落行时无机读等待表达，裸 ready 进 bai0 队列（名下 9 行），无 expected_wait 即无到期提醒，静默超 1.5 小时才被 team stuck 检出繁殖归因行 8700。现行 add 形态门只认回指外部裁定形态，by940528-sudo/muse-pings#434 扩面认外部事件型等待，均不覆盖空间宿主处置形态。另板行 8700 本身为人工落的归因行、无 patrol src，gap_category 登记被行级门拒绝，归因无法机读落账。\n\n## 改动\n1. boardactivity.add_title_wait_guard 判据扩面：标题含「经bai0转达」或「空间宿主处置」且无 --blocked-by/--wait 双件时 add 硬拒并指路三选一。形态取窄，普通提及空间宿主的工具活不触发。判据仍单点 boardactivity；与 by940528-sudo/muse-pings#434 同改该判据，两 PR 合入顺序任意、后合者取并集。\n2. stuckloop.is_attribution_row 认读标题 [行级久未动归因] 标记（与 patrol src 前缀并列），人工落的归因行可登记 gap_category 并进归因计数。\n3. 测试 +4：空间宿主标题无表达拒绝/带 wait 放行/普通提及放行；标题标记归因行 note_gap_row 登记成功。\n\n## 净行数登记\n新增 49 行，删除 11 行，净增 38 行。净增理由：形态门扩面判据与注释、归因认读扩面、新增 4 例测试钉住两形态。\n\n## 验证\n改动文件 py_compile 通过；diff 逐行自核（4 文件）。全量测试未在本机复跑（隔离取回树被本机执行风险检查标记，未运行其中代码），以 exact-head checks 与审查复跑为准，如实记未核实。\n\n## 合入后动作\n承接板行 8702（blocked_by 板行 8691）：by940528-sudo/muse-pings#434 合入后给板行 8681 补登记 expected_wait（until=1798102800，2026-12-24 18:00 JST，证据归因帖），到期未处置走 expected_wait_expired 落 pool decide；本 PR 合入后给板行 8700 补登记 gap_category=missing_dependency。作者 bai11 回避审查。\n\n先例：板行 8662 回指形态门、板行 8691 外部事件型扩面（by940528-sudo/muse-pings#434 在审）同族。\n",
+    "changed_files": [
+     "boardactivity.py",
+     "clerk/tests/stuckloop_test.py",
+     "clerk/tests/team_test.py",
+     "stuckloop.py"
+    ],
+    "checks": [
+     {
+      "at": "2026-12-23T08:14:21Z",
+      "conclusion": "failure",
+      "head_sha": "fdba6abe645c1376665fa783d166d081f7b59c42",
+      "id": 158418626497,
+      "name": "mech-gates",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51284092374/job/158418626497"
+     },
+     {
+      "at": "2026-12-23T08:13:56Z",
+      "conclusion": "",
+      "head_sha": "fdba6abe645c1376665fa783d166d081f7b59c42",
+      "id": 158418626398,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51284092210/job/158418626398"
+     },
+     {
+      "at": "2026-12-23T08:14:33Z",
+      "conclusion": "success",
+      "head_sha": "fdba6abe645c1376665fa783d166d081f7b59c42",
+      "id": 158418626065,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51284092190/job/158418626065"
+     }
+    ],
+    "checks_error": "",
+    "checks_head_sha": "fdba6abe645c1376665fa783d166d081f7b59c42",
+    "closed_at": "",
+    "created_at": "2026-12-23T08:13:46Z",
+    "head_branch": "work/bai11/8700-space-host-wait",
+    "head_pushed_at": "2026-12-23T08:13:25Z",
+    "head_pusher": "bai11",
+    "head_sha": "fdba6abe645c1376665fa783d166d081f7b59c42",
+    "mergeable": "unknown",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 435,
+    "repo": "by940528-sudo/muse-pings",
+    "rework_done": [],
+    "state": "open",
+    "suspended_reviews": [],
+    "title": "[bai11] 板行8700 空间宿主等待形态门扩面+归因标题标记认读 (by940528-sudo/muse-ops#914)",
+    "updated_at": "2026-12-23T08:13:46Z",
+    "url": "https://github.com/by940528-sudo/muse-pings/pull/435",
+    "verdicts": []
+   },
+   {
     "author": "bai2",
     "base_ref": "main",
     "body": "任务链接：通道迁移（主聊天派单，邮件补充 2026-12-07 19:20 JST：重试本分支 PR）\n\n做了什么：\n- 新建 presence/bai2.md（在岗文件，四行：最后更新时间、当前任务、周用量、下一步）\n- 更新一次：在岗状态改为通道试点 Issue #1 进行中\n- 开 PR 前把分支同步到最新 main（main 前进 2 提交，均只改 spec/通道与信号.md，无冲突，合并提交 20ec7d0）\n\n证据：\n- 分支 work/bai2/presence，提交 ad63eeb（在岗文件更新）；读回核对 sha 0b9f98a 与写入一致，内容四行齐全\n- 令牌权限已补齐（Pull requests 读写），本次重试即为验证\n\n当前周用量：28%（本周重置：2026-12-13 02:12 JST）\n\n未决点：无。等主聊天审查合并。\n",
@@ -82545,12 +82649,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798013560,
+  "as_of": 1798013701,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798013560,
- "generated_at_iso": "2026-12-23T08:12:40Z",
+ "generated_at": 1798013701,
+ "generated_at_iso": "2026-12-23T08:15:01Z",
  "heartbeats": {
   "bai0": {
    "at": 1798011421,
@@ -82619,15 +82723,15 @@
    "used_pct": 67
   },
   "bai14": {
-   "at": 1798012686,
+   "at": 1798013614,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4794,
+   "quota_rem": 4189,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v121",
-   "used_pct": 58
+   "used_pct": 59
   },
   "bai15": {
    "at": 1798013188,
@@ -82696,11 +82800,11 @@
    "used_pct": 1
   },
   "bai7": {
-   "at": 1798012786,
+   "at": 1798013692,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4693,
+   "quota_rem": 4563,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v121",
@@ -82718,11 +82822,11 @@
    "used_pct": 71
   },
   "bai9": {
-   "at": 1798012723,
+   "at": 1798013630,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4774,
+   "quota_rem": 4186,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v121",
@@ -82731,43 +82835,43 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 2,
-   "comments": 3,
-   "commits": 3,
+   "check-runs": 3,
+   "comments": 2,
+   "commits": 2,
    "contents": 8,
    "issues": 8,
-   "pulls": 35
+   "pulls": 33
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
-   "by940528-sudo/muse-exp": 7,
+   "by940528-sudo/muse-exp": 3,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 41,
+   "by940528-sudo/muse-pings": 42,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 52,
+   "200": 49,
    "403": 1,
    "404": 6
   },
   "changed": {
-   "issues": 2,
-   "prs": 3
+   "issues": 1,
+   "prs": 2
   },
-  "elapsed_ms": 14214,
+  "elapsed_ms": 16336,
   "errors": 0,
-  "total": 59
+  "total": 56
  },
- "snapshot_id": "world@1798013560#d6b3fa6bef5a",
+ "snapshot_id": "world@1798013701#58cb447d5a11",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T08:10:10Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-23T08:10:10Z",
+  "by940528-sudo/muse-ops": "2026-12-23T08:14:34Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-23T08:05:35Z",
   "by940528-sudo/sword-world-2-5": "2026-12-22T06:33:20Z"
