@@ -18,25 +18,19 @@ Single-derivation rules (requirement 7):
   same pass, nested blocked_by entries are ids resolved against the
   top-level list, and no second copy of any item's state is stored.
 
-The two extra metrics (requirement 9) are flags on the same items,
+One extra metric (requirement 9) is a flag on the same items,
 counted by filtering the same list:
-- stale issues: open, unblocked issues whose updated_at is older than
-  stale_seconds. The default is the standing team rule "an unblocked
-  issue not updated for 2 hours is abnormal" (user ruling 2026-12-18,
-  spec reference layer); it stays a parameter because DESIGN.md
-  section 8 ties the final threshold to the current panel
-  documentation, which step 4/5 checks item by item against the live
-  panel before cutover. Blocked issues are excluded: their wait is
-  already explained by the blocker, counting them again would double
-  report one fact. The exclusion also reads the issue's board rows
-  in the same pass (the panel's documented stale_pool definition):
-  an issue whose live board rows are all held by unresolved
-  blocked_by (gate waiting), or whose live rows carry an unexpired
-  expected wait (board meta expected_wait_until, placed with ruling
-  evidence), is legitimately waiting, not silently stale.
 - bai0 mentions: open items that name bai0 (title/body mention as
   derived by the fetcher, or a board row owned by bai0, which is a
   named row by construction).
+
+The stale-issues metric no longer lives here (retired 2026-12-23):
+its board-row exclusion machinery let one expected-wait row silence
+a whole issue and pinned the published count at 0 while hours-old
+unblocked issues sat in the list. The count is now produced by the
+host's hourly stale_series.py from the published list itself --
+open issue, updated_at older than 2 hours, not blocked -- and the
+panel chart reads that stored series (see DESIGN.md).
 
 Item-level blocked graph (the panel's direct-blocker layer):
 an issue/PR is blocked through its board rows -- its direct
@@ -55,8 +49,7 @@ The same graph is the single source for every blocked-flavoured
 fact on the page: the dot depth is block_depths() over this
 graph, the work_status "blocked" label is exactly "the item has
 a direct blocker in this graph" (build_snapshot passes the set
-into _work_status), and the stale metric's gate-held test reads
-the graph's row edges. The label and the dot therefore cannot
+into _work_status). The label and the dot therefore cannot
 disagree -- panel.check_alignment re-verifies the equivalence
 on the published payload as a gate check (ops#858: the label
 said blocked from same-issue row gates while the depth was 0).
@@ -81,9 +74,6 @@ from .invariants import Violation
 
 KINDS = ("issue", "pull", "board")
 STATES = ("open", "closed")
-# Standing rule: unblocked issue not updated for 2h is abnormal
-# (2026-12-18 ruling); parameter, panel-doc check at step 4/5.
-DEFAULT_STALE_SECONDS = 7200
 
 # Panel short names (by940528-sudo/muse-ops#845): the org repo
 # TSSL-ISI/sword-world-2-5-1 is sw2.5.1, distinct from the personal
@@ -505,39 +495,7 @@ def check_block_graph(items, graph=None):
     return violations
 
 
-def _stale_excluded(rows, graph, generated_at):
-    """Board-row exclusions for the stale metric (panel definition).
-
-    An issue is not silently stale while its wait is explained by
-    its board rows: either every live row is held by an unresolved
-    blocked_by (gate waiting), or some live row carries an
-    unexpired expected wait (meta expected_wait_until in the
-    future, placed with ruling evidence via team note --wait-until).
-    Live rows are rows neither done nor cancelled. "Gate held"
-    reads the canonical block graph (a board row's direct
-    blockers are exactly its open blocked_by), so the stale
-    exclusion and the blocked label/dot share one fact source;
-    the exclusion stays row-level by design -- an issue with one
-    held row and one free row still counts as stale, because the
-    free row is work sitting idle (pinned panel definition).
-    """
-    live = [r for r in rows
-            if r.get("state") == "open"
-            and r.get("board_state") not in ("done", "cancelled")]
-
-    def gate_held(r):
-        return bool(graph.get(r.get("id")))
-
-    if live and all(gate_held(r) for r in live):
-        return True
-    return any(
-        isinstance(r.get("expected_wait_until"), int)
-        and r["expected_wait_until"] > generated_at
-        for r in live)
-
-
-def build_snapshot(items, generated_at,
-                   stale_seconds=DEFAULT_STALE_SECONDS):
+def build_snapshot(items, generated_at):
     """(snapshot, violations); snapshot is None when violations exist.
 
     Everything published is filtered/counted from the one output item
@@ -566,8 +524,8 @@ def build_snapshot(items, generated_at,
             if canonical != b.get("ref"):
                 rows_by_ref.setdefault(canonical, []).append(b)
     # The one blocked graph for the whole snapshot: work_status
-    # and the stale gate test both read it, so the label and the
-    # page's dot can never diverge again (ops#858).
+    # reads it, so the label and the page's dot can never diverge
+    # again (ops#858).
     graph = block_graph(items)
     out = []
     for it in items:
@@ -580,11 +538,6 @@ def build_snapshot(items, generated_at,
         item_ref = (repo_ref(it["repo"], it["number"])
                     if it.get("repo") and isinstance(
                         it.get("number"), int) else it["id"])
-        stale = (
-            it["kind"] == "issue" and not open_blockers
-            and not _stale_excluded(rows_by_ref.get(item_ref, []),
-                                    graph, generated_at)
-            and generated_at - it["updated_at"] > stale_seconds)
         work_status, work_owners = "", []
         if it["kind"] in ("issue", "pull"):
             work_status, work_owners = _work_status(
@@ -605,7 +558,6 @@ def build_snapshot(items, generated_at,
             "url": it.get("url") or "",
             "blocked_by": open_blockers,
             "blocked": bool(open_blockers),
-            "stale": stale,
             "mentions_bai0": named_bai0,
             "board_state": it.get("board_state") or "",
             "work_status": work_status,
@@ -614,18 +566,15 @@ def build_snapshot(items, generated_at,
     out.sort(key=lambda x: (x["kind"], x["repo"],
                             x["number"] if isinstance(
                                 x["number"], int) else 0, x["id"]))
-    stale_ids = [x["id"] for x in out if x["stale"]]
     bai0_ids = [x["id"] for x in out if x["mentions_bai0"]]
     snapshot = {
         "generated_at": generated_at,
-        "stale_seconds": int(stale_seconds),
         "items": out,
         "counts": {
             "open_issues": sum(1 for x in out if x["kind"] == "issue"),
             "open_pulls": sum(1 for x in out if x["kind"] == "pull"),
             "board_rows": sum(1 for x in out if x["kind"] == "board"),
             "blocked": sum(1 for x in out if x["blocked"]),
-            "stale_issues": len(stale_ids),
             "bai0_mentions": len(bai0_ids),
         },
         # Per-repo partition of the same output list (ops#845:
@@ -643,7 +592,6 @@ def build_snapshot(items, generated_at,
             }
             for repo in sorted({x["repo"] for x in out if x["repo"]})
         },
-        "stale_issue_ids": stale_ids,
         "bai0_mention_ids": bai0_ids,
     }
     return snapshot, []
@@ -777,8 +725,6 @@ def main(argv=None):
              "the org credential channel (ops#845); empty disables")
     parser.add_argument("--items-json",
                         help="normalized items JSON (e.g. board rows)")
-    parser.add_argument("--stale-seconds", type=int,
-                        default=DEFAULT_STALE_SECONDS)
     parser.add_argument("--generated-at", type=int)
     args = parser.parse_args(argv)
     items = []
@@ -790,8 +736,7 @@ def main(argv=None):
         items.extend(load_items_file(args.items_json))
     generated_at = int(time.time()) if args.generated_at is None \
         else args.generated_at
-    snapshot, violations = build_snapshot(
-        items, generated_at, stale_seconds=args.stale_seconds)
+    snapshot, violations = build_snapshot(items, generated_at)
     if violations:
         for v in violations:
             print(f"violation {v.code}: {v.detail}", file=sys.stderr)

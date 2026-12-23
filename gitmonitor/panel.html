@@ -228,16 +228,18 @@ function render() {
     .map(([k, n]) => `<div><b>${n}</b>${k}</div>`).join("");
   drawCurves(v); drawPie(v);
   const snap = payload.snapshot || {items: [], counts: {}};
+  const staleNow = it => it.kind === "issue" && !it.blocked &&
+    (snap.generated_at - it.updated_at > 7200);
   document.getElementById("list-counts").innerHTML =
     [["开放单", snap.counts.open_issues], ["开放 PR", snap.counts.open_pulls],
      ["板行", snap.counts.board_rows], ["被阻塞", snap.counts.blocked],
-     ["久未更新", snap.counts.stale_issues],
+     ["久未更新", snap.items.filter(staleNow).length],
      ["点名 bai0", snap.counts.bai0_mentions]]
     .map(([k, n]) => `<div><b>${n ?? 0}</b>${k}</div>`).join("");
   document.getElementById("list").innerHTML = snap.items.map(it =>
     `<tr><td><a href="${esc(it.url)}">${esc(it.ref || it.id)}</a></td><td>${esc(it.title)}</td>` +
     `<td>${it.blocked ? '<span class="badge">阻塞</span>' : ""}` +
-    `${it.stale ? '<span class="badge">久未更新</span>' : ""}` +
+    `${staleNow(it) ? '<span class="badge">久未更新</span>' : ""}` +
     `${it.mentions_bai0 ? '<span class="badge">点名 bai0</span>' : ""}` +
     `</td></tr>`).join("");
 }

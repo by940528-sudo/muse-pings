@@ -74,14 +74,15 @@ def _collector_code(clone):
     looks fresh; stamping both shas makes that state
     mechanically visible to the guard and to acceptance
     read-backs. Comparing the shas alone false-alarms forever:
-    the clerk commits data documents to main every 1-5 minutes
-    and the host clone has no auto-pull, so HEAD lags
-    origin/main in steady state even when the executing code is
-    current (ops#908; manual ff-only pulls recurred twice in a
-    day). Auto-pulling instead would mutate the shared host
-    clone under a running round, deploy unreviewed-by-host code
-    the moment it merges, and still race the next clerk commit.
-    So staleness is judged on the code-path diff HEAD..origin/
+    the clerk commits data documents to main every 1-5 minutes,
+    so HEAD lags origin/main in steady state even when the
+    executing code is current (ops#908). Since 2026-12-23 the
+    service's ExecStartPre (gitmonitor-host/sync-clone.sh)
+    fast-forwards a tracked-clean clone to origin/main before
+    each round, so a code_stale report now means the clone is
+    dirty or diverged -- states a machine must not auto-resolve,
+    left for the guard to escalate. Staleness is judged on the
+    code-path diff HEAD..origin/
     main, plus tracked working-tree edits (the working tree is
     what executes; a dirty code file is code origin/main does
     not have). code_stale is None when the diff cannot be

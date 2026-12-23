@@ -3,7 +3,7 @@
 Run: python3 -m unittest gitmonitor.test_snapshot
 Covers single derivation (counts/badges/nested ids all read the one
 output list), closed blockers never block, unknown blockers refuse,
-and the stale-issue / bai0-mention metrics as filters of that list.
+and the bai0-mention metric as a filter of that list.
 """
 import json
 import os
@@ -65,7 +65,7 @@ class Derivation(unittest.TestCase):
         self.assertTrue(row["blocked"])
         self.assertEqual(snap["counts"], {
             "open_issues": 1, "open_pulls": 1, "board_rows": 2,
-            "blocked": 1, "stale_issues": 0, "bai0_mentions": 0})
+            "blocked": 1, "bai0_mentions": 0})
         for x in snap["items"]:
             self.assertEqual(x["blocked"], bool(x["blocked_by"]))
             for bid in x["blocked_by"]:
@@ -99,83 +99,12 @@ class Derivation(unittest.TestCase):
 
 
 class Metrics(unittest.TestCase):
-    def test_stale_open_unblocked_issue_over_threshold(self):
-        items = [
-            item("r#1", number=1, updated_ago=3 * HOUR),
-            item("r#2", number=2, updated_ago=2 * HOUR),
-            item("r#3", number=3, updated_ago=9 * HOUR,
-                 blocked_by=["r#1"]),
-            item("r#4", kind="pull", number=4, updated_ago=9 * HOUR),
-            item("r#5", number=5, state="closed", updated_ago=9 * HOUR),
-        ]
-        snap, violations = build_snapshot(items, NOW)
-        self.assertEqual(violations, [])
-        self.assertEqual(snap["stale_issue_ids"], ["r#1"])
-        self.assertEqual(snap["counts"]["stale_issues"], 1)
-        self.assertEqual(
-            snap["stale_issue_ids"],
-            [x["id"] for x in snap["items"] if x["stale"]])
-
-    def test_stale_threshold_is_a_parameter(self):
-        items = [item("r#1", updated_ago=90 * 60)]
-        snap, _ = build_snapshot(items, NOW, stale_seconds=HOUR)
-        self.assertEqual(snap["stale_issue_ids"], ["r#1"])
-        snap, _ = build_snapshot(items, NOW)
-        self.assertEqual(snap["stale_issue_ids"], [])
-
     def _board(self, row_id, ref="ops#1", blocked_by=None,
                board_state="ready", state="open", **kw):
         return item(f"board:{row_id}", kind="board", repo="",
                     number=None, ref=ref, state=state,
                     blocked_by=blocked_by or [],
                     board_state=board_state, **kw)
-
-    def test_stale_excludes_gate_blocked_issue(self):
-        # The issue's only live board row is held by an unresolved
-        # blocked_by: legitimately waiting, not silently stale
-        # (the F-series chain shape).
-        items = [
-            item("r#1", number=1, updated_ago=3 * HOUR),
-            self._board(1, blocked_by=["board:2"]),
-            self._board(2, ref="ops#2"),
-        ]
-        snap, violations = build_snapshot(items, NOW)
-        self.assertEqual(violations, [])
-        self.assertEqual(snap["stale_issue_ids"], [])
-        self.assertEqual(snap["counts"]["stale_issues"], 0)
-
-    def test_stale_counts_issue_with_one_free_row(self):
-        # One gate-held row plus one free live row: not all rows
-        # are held, so the issue still counts as stale.
-        items = [
-            item("r#1", number=1, updated_ago=3 * HOUR),
-            self._board(1, blocked_by=["board:2"]),
-            self._board(2, ref="ops#2"),
-            self._board(3),
-        ]
-        snap, _ = build_snapshot(items, NOW)
-        self.assertEqual(snap["stale_issue_ids"], ["r#1"])
-
-    def test_stale_gate_lifts_when_blocker_row_done(self):
-        items = [
-            item("r#1", number=1, updated_ago=3 * HOUR),
-            self._board(1, blocked_by=["board:2"]),
-            self._board(2, ref="ops#2", board_state="done",
-                        state="closed"),
-        ]
-        snap, _ = build_snapshot(items, NOW)
-        self.assertEqual(snap["stale_issue_ids"], ["r#1"])
-
-    def test_stale_excludes_expected_wait_until_expiry(self):
-        items = [
-            item("r#1", number=1, updated_ago=3 * HOUR),
-            self._board(1, expected_wait_until=NOW + HOUR),
-        ]
-        snap, _ = build_snapshot(items, NOW)
-        self.assertEqual(snap["stale_issue_ids"], [])
-        items[1]["expected_wait_until"] = NOW - HOUR
-        snap, _ = build_snapshot(items, NOW)
-        self.assertEqual(snap["stale_issue_ids"], ["r#1"])
 
     def test_bai0_mentions_from_flag_and_board_owner(self):
         items = [

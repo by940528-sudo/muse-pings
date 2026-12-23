@@ -212,7 +212,6 @@ def _check_snapshot(payload, problems):
         "open_pulls": sum(1 for x in items if x["kind"] == "pull"),
         "board_rows": sum(1 for x in items if x["kind"] == "board"),
         "blocked": sum(1 for x in items if x["blocked"]),
-        "stale_issues": sum(1 for x in items if x["stale"]),
         "bai0_mentions": sum(1 for x in items if x["mentions_bai0"]),
     }
     for key, value in expected.items():
@@ -220,8 +219,6 @@ def _check_snapshot(payload, problems):
             problems.append(
                 f"snapshot count {key}={snap['counts'].get(key)} "
                 f"!= list filter {value}")
-    if snap["stale_issue_ids"] != [x["id"] for x in items if x["stale"]]:
-        problems.append("stale_issue_ids != stale-flagged list items")
     if snap["bai0_mention_ids"] != [x["id"] for x in items
                                      if x["mentions_bai0"]]:
         problems.append("bai0_mention_ids != flagged list items")
