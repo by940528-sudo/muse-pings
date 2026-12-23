@@ -33,7 +33,7 @@ bai0 45 分钟↔2 小时 u>t 切慢档，线性不用 √t），门铃每轮
 裁定（该单板行 5248 回帖）：模板正文入仓、定时任务改薄壳，
 先 2 名试点（高频活跃＋低频/跨时区各一）、后全员切换；
 广播份额类单据全员切换完成后退役，切换前保留 escape 脱离
-口。试点期旧正文通道并行保留，未试点成员照旧装 v2 正文。
+口。试点期旧正文通道并行保留，未试点成员照旧装 v3 正文（本文件模板节）。
 
 - 仓内正文正本：`team-next-body.md`（首行模板版本，升级只
   改此文件并升版、PR 池审合入，试点下一轮自动生效）。
@@ -50,7 +50,7 @@ bai0 45 分钟↔2 小时 u>t 切慢档，线性不用 √t），门铃每轮
   rollback/none），巡查/文员读戳核版本，不靠自报；
   doctor 对薄壳正文只核壳形态，版本核对移至落戳。
 - 回退：`python3 thin_shell.py legacy --as <代号> --root
-  <克隆路径>` 输出旧版 v2 正文并留 rollback 状态，试点
+  <克隆路径>` 输出模板节 v3 正文并留 rollback 状态，试点
   成员主 agent 装回本机任务即一键回退，回退本身留痕。
 - 试点验收（证据口径，不设日历观察窗）：试点通过的证据为
   四项齐备——薄壳装载成功、定时实跑轮次落 `template_ver`
@@ -76,7 +76,10 @@ bai0 45 分钟↔2 小时 u>t 切慢档，线性不用 √t），门铃每轮
 
 ## 正文模板（把 <代号> 换成本人代号后装入本机任务）
 
-模板版本: team-next-template-v2
+薄壳成员以 team-next-body.md v9 为正本；本节为未试点/回退
+装机模板，间隔口径与 v9 一致（按用量档位切换）。
+
+模板版本: team-next-template-v3
 身份：我是 <代号>。这是 team next 自唤醒预定任务（job id：
 team-next-<代号>），本机唯一唤醒源。
 
@@ -87,9 +90,10 @@ fetch world、收件箱比对、空轮判定，快照过期响亮报红不现算
     TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<本机 muse-pings 克隆路径> python3 ./doorbell.py --as <代号> --root <本机 muse-pings 克隆路径>
     TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<本机 muse-pings 克隆路径> python3 ./team next --as <代号>
 
-间隔按身份恒定（其余 15 分钟、bai0 45 分钟，安装/广播更新时
-一次设入 schedule 并 cron.view 读回），每轮不机算自切、不读
-机读行改 schedule。存活戳由门铃脚本心跳写，不靠 LLM 轮落戳。
+间隔按用量档位切换（其余 15↔45 分钟 u>√t 切慢档、bai0
+45 分钟↔2 小时 u>t 切慢档，线性不用 √t）：每轮读门铃摘要
+interval_min，与本机 schedule 现行间隔不一致时当轮改 schedule
+并 cron.view 读回。存活戳由门铃脚本心跳写，不靠 LLM 轮落戳。
 
 批量读写严禁逐文件（读写双边一体，正本：《协作规范》
 干活通则批量读写仓口径条，by940528-sudo/muse-ops#674）：

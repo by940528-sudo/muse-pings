@@ -189,11 +189,11 @@ MAX_EXPIRY_DAYS = 14
 
 # 兼容登记：name -> (可删阈值 schema_ver, 删除面说明)。
 # 活跃戳＝戳龄 ≤ COMPAT_ACTIVE_WITHIN_SEC（成员心跳过期
-# 上限：bai0 恒 45 分钟一轮放宽 2 小时，其余 1 小时；
-# 取上限 2 小时，过期戳不挡删除——其主人回来写新戳即
-# 按新格式，旧字段不再产生）。
+# 上限随唤醒档位放宽：其余 1/2 小时、bai0 2/4.5 小时；
+# 取全队上限 4.5 小时，过期戳不挡删除——其主人回来写
+# 新戳即按新格式，旧字段不再产生）。
 STAMP_SCHEMA_VER = 1  # 新戳格式版本；升版同批登记新兼容项
-COMPAT_ACTIVE_WITHIN_SEC = 2 * 3600
+COMPAT_ACTIVE_WITHIN_SEC = 270 * 60  # 4.5 小时
 # stamp-next-interval-min 兼容项已删（活跃戳最低 schema_ver
 # 达阈值 1 后按逼删口径删除旧戳解析/沿用/透传，板行 5022）；
 # 新兼容项随 schema 升版同批登记。

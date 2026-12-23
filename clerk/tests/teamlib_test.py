@@ -695,9 +695,20 @@ class WakeIntervalTest(unittest.TestCase):
         self.assertEqual(
             teamlib.wake_interval_min("bai0", self.meta(50), NOW), 45)
 
+    def test_lease_sec_by_tier(self):
+        # 租约覆盖本档一轮＋15 分钟宽限：bai0 慢档 135 分钟，
+        # 其余档位与 bai0 快档仍为基础租约 1 小时。
+        self.assertEqual(teamlib.lease_sec("bai0", self.meta(60), NOW),
+                         135 * 60)
+        self.assertEqual(teamlib.lease_sec("bai0", self.meta(50), NOW),
+                         3600)
+        self.assertEqual(teamlib.lease_sec("bai6", self.meta(90), NOW),
+                         3600)
+        self.assertEqual(teamlib.lease_sec("bai6"), 3600)
+
     def test_old_stamp_interval_field_ignored(self):
         # 兼容已删（板行 5022）：旧戳残留间隔行不再解析/沿用，
-        # 期望间隔只按身份常量
+        # 期望间隔按用量档位机算（无额度字段按快档）
         st = teamlib.parse_stamp(
             "1796837700\nused_pct: 90\nnext_interval_min: 45\n")
         self.assertNotIn("next_interval_min", st)
@@ -806,8 +817,8 @@ class BlockingLinesTest(unittest.TestCase):
 
     def test_replay_811_presents_within_15min(self):
         # by940528-sudo/muse-ops#288 重放验收：被卡行 T0 落板（blocked_by 行主行），
-        # 呈现无阈值——行主首个 team next 即见；恒定间隔 15 分钟
-        # （板行 3384，超线也不降频），最坏相位呈现时延 =15 分钟。
+        # 呈现无阈值——行主首个 team next 即见；快档间隔 15 分钟，
+        # 最坏相位呈现时延 =15 分钟。
         t0 = NOW
         rows = [self.row(811, "bai6", state="doing", updated=t0 - 7200),
                 self.row(812, "bai2", blocked_by=[811], updated=t0)]

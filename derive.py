@@ -996,8 +996,9 @@ POOL_EXCLUDED = frozenset({"bai0"})  # bai0 不认领池任务（ops#361，与 t
 
 
 def heartbeat_stale_sec(member, hb=None, now=None):
-    """心跳过期时限：判据正本 teamlib.heartbeat_stale_sec（bai0
-    ≥2 小时、其余 1 小时，身份常量），此处只转调不另写一份。"""
+    """心跳过期时限：判据正本 teamlib.heartbeat_stale_sec（随
+    唤醒档位放宽 TTL=2×(间隔+15 分钟)：其余 1/2 小时、bai0
+    2/4.5 小时），此处只转调不另写一份。"""
     return teamlib.heartbeat_stale_sec(member, hb, now)
 
 

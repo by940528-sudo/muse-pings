@@ -364,7 +364,7 @@ def _silence_esc_row(live, name):
     return None
 
 
-SILENCE_GRACE_MIN = 15  # 静默阈值宽限：阈值 = 期望间隔（身份常量）+ 宽限
+SILENCE_GRACE_MIN = 15  # 静默阈值宽限：阈值 = 期望间隔（用量档位）+ 宽限
 
 
 # 成员名下无活行可挂时，静默问行/升级行的 ref 正本单。ops#198

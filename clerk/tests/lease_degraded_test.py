@@ -213,7 +213,8 @@ class ClerkLeaseDegradedTest(unittest.TestCase):
         stamps["bai0"]["epoch"] = NOW - 121 * 60
         acts = clerk_mod.reconcile_silence([], NOW, stamps)
         self.assertEqual([a["kind"] for a in acts], ["silence-ask"])
-        self.assertIn("≥2 小时", acts[0]["text"])
+        self.assertIn("阈值 120 分钟＝bai0 45 分钟档放宽",
+                      acts[0]["text"])
 
     def test_degraded_escalation_pool_excluded_drill(self):
         # degraded 全量上线演练：问行满两轮无应答 -> 升级行进池、

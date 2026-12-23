@@ -24,7 +24,7 @@ template_src 版本戳——版本核对的消费者是巡查/文员读戳，
 非新鲜远端正文只进不退、不把新版缓存降级）；写缓存/状态
 失败降级为 alert 记因、仍输出已装载正文，legacy 同理。
 
-回退：`legacy` 子命令输出旧版（team-next-task.md 内 v2 模板
+回退：`legacy` 子命令输出旧版（team-next-task.md 内 v3 模板
 段）正文并写 template_src=rollback 状态留痕；试点成员主
 agent 把它装回本机任务即一键回退，旧正文通道试点期并行保留。
 演练：`load --drill-fallback` 强制仓内读取失败，走缓存兜底
@@ -236,7 +236,7 @@ def render(text, member, root):
 
 
 def legacy_body(root):
-    """旧版正文：team-next-task.md 内 v2 模板段（回退通道）。"""
+    """旧版正文：team-next-task.md 内 v3 模板段（回退通道）。"""
     with open(os.path.join(root, LEGACY_FILE), encoding="utf-8") as f:
         text = f.read()
     idx = text.find("模板版本:")

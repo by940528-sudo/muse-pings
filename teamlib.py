@@ -2097,6 +2097,13 @@ def wake_interval_min(member, meta=None, now=None):
     return slow if over else fast
 
 
+def lease_sec(member, meta=None, now=None, base_sec=3600):
+    """doing 租约秒数：不短于基础租约，且覆盖本档一轮间隔
+    ＋15 分钟宽限——bai0 慢档 120 分钟时租约 135 分钟，
+    防 stale-lease 在下一轮唤醒前误回收；其余档位与 bai0
+    快档仍为基础租约。meta 缺失按快档。"""
+    return max(base_sec,
+               (wake_interval_min(member, meta, now) + 15) * 60)
 
 
 def claim_pool_block(member, row_owner, row=None):
