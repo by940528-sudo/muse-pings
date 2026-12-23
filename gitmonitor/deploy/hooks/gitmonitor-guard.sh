@@ -1,18 +1,88 @@
 #!/usr/bin/env bash
-# Git 监控守护：无 systemd 定时器时钩子自查快照过期并唤醒刷新。
-set -euo pipefail
+# Git 监控守护（自愈版，覆盖 VM 轮换坏法）：每 60 秒自查；
+# 快照过期/缺失、克隆缺失/过旧、钩子定义丢失、数据目录丢失
+# 都自己修，拉取失败才唤醒。刷新源为 muse-pings world 分支
+# metrics/gitmonitor.json，写入空间直读路径
+# gitmonitor-host/data/payload.json，空间下一次读取即新数据。
+set -uo pipefail
 source "$HATCH_HOOK_RUNTIME"
-PKG="$HOME/workspace/team-next/gitmonitor-package"
-WAKE="$PKG/data/guard-wake.json"
-if [ -f "$WAKE" ] && jq -e '.wakes | length > 0' "$WAKE" >/dev/null 2>&1; then
-  wake "gitmonitor guard wake" "$(jq -c '{wakes: .wakes}' "$WAKE")"
+CLONE="${GITMONITOR_CLONE:-$HOME/workspace/team-next/muse-pings}"
+HOST_DATA="${GITMONITOR_HOST_DATA:-$HOME/workspace/gitmonitor-host/data}"
+PAYLOAD="$HOST_DATA/payload.json"
+PKG_PAYLOAD="${GITMONITOR_PKG_PAYLOAD:-$HOME/workspace/team-next/gitmonitor-package/payload.json}"
+DEF="${GITMONITOR_DEF:-$HOME/hooks/definitions/gitmonitor-guard.json}"
+MAX_AGE="${GITMONITOR_MAX_AGE:-900}"
+REPO_URL="${GITMONITOR_REPO_URL:-https://github.com/by940528-sudo/muse-pings.git}"
+
+# 钩子定义丢失/被禁用（VM 轮换）：自己重写
+if [ ! -f "$DEF" ] || ! grep -q '"enabled": true' "$DEF" 2>/dev/null; then
+  mkdir -p "$(dirname "$DEF")"
+  cat > "$DEF" <<'JSON'
+{
+  "version": 1,
+  "id": "gitmonitor-guard",
+  "enabled": true,
+  "script_path": "~/hooks/scripts/gitmonitor-guard.sh",
+  "prompt": "Git 监控守护唤醒：自愈拉取失败，按 faults 核查克隆与 world 分支，修好后确认快照新鲜；无新 wake 不打扰用户。若守护脚本本身丢失，从 muse-pings 克隆 gitmonitor/deploy/hooks/ 重装并 chmod +x。",
+  "poll_interval_secs": 60,
+  "script_timeout_secs": 600,
+  "delivery": { "surface": "main" },
+  "presentation_locale": "zh-CN"
+}
+JSON
+fi
+chmod +x "$0" 2>/dev/null || true
+STATE="${GITMONITOR_STATE:-$HOME/hooks/state/gitmonitor-guard.json}"
+mkdir -p "$(dirname "$STATE")"
+exec 9>"$STATE.lock"
+if ! flock -n 9; then silent "guard_locked" "{}"; exit 0; fi
+mkdir -p "$HOST_DATA" "$(dirname "$PKG_PAYLOAD")"
+
+gen_of() { jq -r '.generated_at // 0' "$1" 2>/dev/null || echo 0; }
+NOW=$(date +%s)
+GEN=0; [ -f "$PAYLOAD" ] && GEN=$(gen_of "$PAYLOAD")
+case "$GEN" in ''|*[!0-9]*) GEN=0;; esac
+AGE=$(( NOW - GEN ))
+if [ "$GEN" -gt 0 ]; then AGE_MIN=$((AGE/60)); LOCAL_FAULT=payload_stale
+else AGE_MIN=null; LOCAL_FAULT=payload_missing; fi
+if [ "$GEN" -gt 0 ] && [ "$AGE" -le "$MAX_AGE" ]; then
+  # host 新鲜也核封装包：缺失/过期/与 host 不一致就补同步
+  PKG_GEN=0; [ -f "$PKG_PAYLOAD" ] && PKG_GEN=$(gen_of "$PKG_PAYLOAD")
+  if [ "$PKG_GEN" != "$GEN" ]; then cp "$PAYLOAD" "$PKG_PAYLOAD" 2>/dev/null || true; fi
+  silent "snapshot fresh" "{\"age_min\":$AGE_MIN}"
   exit 0
 fi
-GEN=$(jq -r '.generated_at // 0' "$PKG/payload.json" 2>/dev/null || echo 0)
-NOW=$(date +%s)
-AGE=$(( NOW - GEN ))
-if [ "$AGE" -gt 900 ]; then
-  wake "gitmonitor snapshot stale" "{\"faults\":[\"payload_stale\"],\"age_min\":$((AGE/60)),\"reason\":\"快照过期，重新生成 payload 与数据并发布空间 git-jian-kong，同步封装包\"}"
-else
-  silent "snapshot fresh" "{\"age_min\":$((AGE/60))}"
+
+# 克隆缺失（VM 轮换）：重新克隆；过旧且干净：ff-only 拉取
+if [ ! -d "$CLONE/.git" ]; then
+  mkdir -p "$(dirname "$CLONE")"
+  git clone -q --depth 1 "$REPO_URL" "$CLONE" 2>/dev/null || true
+elif git -C "$CLONE" diff --quiet 2>/dev/null; then
+  git -C "$CLONE" pull --ff-only -q origin main 2>/dev/null || true
 fi
+FAIL_FAULT=self_heal_failed; SRC_AGE_MIN=null
+if git -C "$CLONE" fetch -q origin world:refs/remotes/origin/world 2>/dev/null \
+   && git -C "$CLONE" show origin/world:metrics/gitmonitor.json > "$PAYLOAD.tmp" 2>/dev/null \
+   && jq -e '.generated_at' "$PAYLOAD.tmp" >/dev/null 2>&1; then
+  SRCGEN=$(gen_of "$PAYLOAD.tmp")
+  case "$SRCGEN" in ''|*[!0-9]*) SRCGEN=0;; esac
+  # 源快照本身过期（采集/发布冻结）不得覆盖、不得报自愈成功：
+  # 走失败唤醒路径，faults 区分 source_stale（留 120 秒时钟偏差）
+  if [ "$SRCGEN" -gt 0 ] && [ $(( NOW - SRCGEN )) -le $(( MAX_AGE + 120 )) ]; then
+    mv "$PAYLOAD.tmp" "$PAYLOAD"
+    cp "$PAYLOAD" "$PKG_PAYLOAD" 2>/dev/null || true
+    rm -f "$STATE"
+    silent "snapshot self-healed" "{\"age_min\":$(( (NOW-SRCGEN)/60 )),\"generated_at\":$SRCGEN}"
+    exit 0
+  fi
+  FAIL_FAULT=source_stale
+  [ "$SRCGEN" -gt 0 ] && SRC_AGE_MIN=$(( (NOW-SRCGEN)/60 ))
+fi
+rm -f "$PAYLOAD.tmp"
+# 失败唤醒带 6 小时冷却（仿 v3-service-guard），成功清状态
+LAST=$(jq -r '.last_wake // 0' "$STATE" 2>/dev/null || echo 0)
+if [ $(( NOW - LAST )) -lt 21600 ]; then
+  silent "self_heal_failed_cooldown" "{\"faults\":[\"$LOCAL_FAULT\",\"$FAIL_FAULT\"],\"age_min\":$AGE_MIN,\"source_age_min\":$SRC_AGE_MIN}"; exit 0
+fi
+printf '{"last_wake":%s}\n' "$NOW" > "$STATE"
+wake "gitmonitor self-heal failed" "{\"faults\":[\"$LOCAL_FAULT\",\"$FAIL_FAULT\"],\"age_min\":$AGE_MIN,\"source_age_min\":$SRC_AGE_MIN,\"reason\":\"守护自愈失败（源过期或拉取失败），人工核查采集发布与 world 分支\"}"

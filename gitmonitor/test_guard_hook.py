@@ -1,0 +1,109 @@
+"""守护钩子 shell 回归（by940528-sudo/muse-pings#442 返工）。
+
+Run: python3 -m unittest gitmonitor.test_guard_hook
+隔离：GITMONITOR_* 覆盖全部路径，假 git 只应答 fetch/show/diff，
+假 runtime 把 silent/wake 打到 stdout。钉住：源快照过期不报
+self-healed 且进唤醒/冷却；源新鲜 silent 且 host 与封装包同步；
+host 新鲜而封装包缺失时补同步；payload 缺失报 payload_missing。
+"""
+import json
+import os
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+GUARD = Path(__file__).parent / "deploy" / "hooks" / "gitmonitor-guard.sh"
+
+
+class GuardHook(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.host = root / "host"
+        self.pkg = root / "pkg" / "payload.json"
+        self.state = root / "state.json"
+        self.src = root / "src.json"
+        (root / "clone" / ".git").mkdir(parents=True)
+        bindir = root / "bin"
+        bindir.mkdir()
+        fake_git = bindir / "git"
+        fake_git.write_text(
+            "#!/usr/bin/env bash\n"
+            'case "$*" in *diff*) exit 1;; *fetch*) exit 0;;'
+            ' *show*) cat "$FAKE_SRC";; *) exit 0;; esac\n')
+        fake_git.chmod(0o755)
+        runtime = root / "runtime.sh"
+        runtime.write_text(
+            'silent() { echo "SILENT $1 $2"; }\n'
+            'wake() { echo "WAKE $1 $2"; }\n')
+        self.env = {
+            **os.environ,
+            "PATH": f"{bindir}:{os.environ['PATH']}",
+            "HATCH_HOOK_RUNTIME": str(runtime),
+            "FAKE_SRC": str(self.src),
+            "GITMONITOR_CLONE": str(root / "clone"),
+            "GITMONITOR_HOST_DATA": str(self.host),
+            "GITMONITOR_PKG_PAYLOAD": str(self.pkg),
+            "GITMONITOR_DEF": str(root / "def.json"),
+            "GITMONITOR_STATE": str(self.state),
+        }
+        self.now = int(time.time())
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, path, gen):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"generated_at": gen}))
+
+    def run_guard(self):
+        out = subprocess.run(
+            ["bash", str(GUARD)], env=self.env,
+            capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout
+
+    def test_stale_source_wakes_not_self_healed(self):
+        self.write(self.host / "payload.json", self.now - 7200)
+        self.write(self.src, self.now - 7200)
+        out = self.run_guard()
+        self.assertIn("WAKE", out)
+        self.assertIn("source_stale", out)
+        self.assertNotIn("self-healed", out)
+        self.assertTrue(self.state.exists())
+        # 冷却期内再跑只 silent，不重复 wake、不清状态
+        out = self.run_guard()
+        self.assertIn("self_heal_failed_cooldown", out)
+        self.assertNotIn("WAKE", out)
+        self.assertTrue(self.state.exists())
+
+    def test_fresh_source_heals_both_copies(self):
+        self.state.write_text('{"last_wake": 1}')
+        self.write(self.src, self.now - 60)
+        out = self.run_guard()
+        self.assertIn("SILENT snapshot self-healed", out)
+        for path in (self.host / "payload.json", self.pkg):
+            self.assertEqual(
+                json.loads(path.read_text())["generated_at"],
+                self.now - 60)
+        self.assertFalse(self.state.exists())
+
+    def test_missing_payload_reports_missing_not_epoch_age(self):
+        self.write(self.src, self.now - 7200)
+        out = self.run_guard()
+        self.assertIn("payload_missing", out)
+        self.assertIn('"age_min":null', out)
+
+    def test_fresh_host_resyncs_missing_pkg(self):
+        self.write(self.host / "payload.json", self.now - 60)
+        out = self.run_guard()
+        self.assertIn("SILENT snapshot fresh", out)
+        self.assertEqual(
+            json.loads(self.pkg.read_text())["generated_at"],
+            self.now - 60)
+
+
+if __name__ == "__main__":
+    unittest.main()

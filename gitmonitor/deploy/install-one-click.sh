@@ -32,6 +32,8 @@ if [ -z "$DRY" ] && [ -z "$PREFIX" ]; then
   mkdir -p "$HOME/hooks/scripts" "$HOME/hooks/definitions"
   cp "$ROOT/hooks/gitmonitor-guard.sh" "$HOME/hooks/scripts/gitmonitor-guard.sh"
   cp "$ROOT/hooks/gitmonitor-guard.json" "$HOME/hooks/definitions/gitmonitor-guard.json"
+  chmod +x "$HOME/hooks/scripts/gitmonitor-guard.sh"
+  mkdir -p "$HOME/workspace/gitmonitor-host/data"
   echo "guard hook installed: gitmonitor-guard (60s 自查)"
 else
   echo "guard hook: hooks/gitmonitor-guard.sh + .json（dry-run/prefix 跳过注册）"
