@@ -817,14 +817,14 @@
    "id": 9024,
    "kind": "",
    "lease_until": 0,
-   "meta": "broadcast=1;created_at=1798061860;idem=18a6e3f4e7a279b2;origin=pings%23449;roster=bai1%2Cbai2%2Cbai3%2Cbai4%2Cbai5%2Cbai6%2Cbai7%2Cbai8%2Cbai9%2Cbai10%2Cbai11%2Cbai12%2Cbai13%2Cbai14%2Cbai15;share_evidence_bai10=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F449%23issuecomment-8009995605;share_evidence_bai14=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F449%23issuecomment-8009699298;share_evidence_bai9=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F449%23issuecomment-8010031171;shares_done=bai9%2Cbai10%2Cbai14",
+   "meta": "broadcast=1;created_at=1798061860;idem=18a6e3f4e7a279b2;origin=pings%23449;roster=bai1%2Cbai2%2Cbai3%2Cbai4%2Cbai5%2Cbai6%2Cbai7%2Cbai8%2Cbai9%2Cbai10%2Cbai11%2Cbai12%2Cbai13%2Cbai14%2Cbai15;share_evidence_bai10=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F449%23issuecomment-8009995605;share_evidence_bai12=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F449%23issuecomment-8010092678;share_evidence_bai14=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F449%23issuecomment-8009699298;share_evidence_bai7=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F449%23issuecomment-8010090544;share_evidence_bai9=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F449%23issuecomment-8010031171;shares_done=bai7%2Cbai9%2Cbai10%2Cbai12%2Cbai14",
    "next": "",
    "owner": "pool",
    "ref": "pings#449",
    "src": "",
    "state": "ready",
    "title": "[全队][通知] 存量红差分豁免新口径生效（by940528-sudo/muse-pings#449 已合入 main，merge commit ca271e40）：ready/merge 正门相对 base 差分判读，头红 check 与 base 头同名最新亦红者降存量红明示不拦，base 绿/无此 check/读不到照拦（fail-closed）、pending 不豁免、unstable 仅红项全存量且无 pending 时降明示；approver verdict 明示义务——存量红放行时 verdict 须明示存量红项与分项子集证据；mech-gates 分项拆 job（mech-gates/rule-registry/flags/workflow-contexts）；union 仅作兜底、非主机制；spec 同步 by940528-sudo/muse-ops#929 同批",
-   "updated": 1798062339,
+   "updated": 1798062458,
    "wo": ""
   },
   {
@@ -832,18 +832,18 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "bai14/bai14-20261224-0642",
+   "holder": "",
    "id": 9025,
    "kind": "review",
-   "lease_until": 1798065806,
+   "lease_until": 0,
    "meta": "claimed_at=1798062206;created_at=1798062206;obligation=40ae9fcb1206;obligation_head=39458a8b8250f85a377eb215c1f5626830b050c9;origin=pings%23450;presentation=targeted",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai14",
    "ref": "pings#450",
    "src": "derive-review-pings-450",
-   "state": "doing",
+   "state": "done",
    "title": "[复审] pings#450 派生评审认领",
-   "updated": 1798062206,
+   "updated": 1798062394,
    "wo": ""
   },
   {
@@ -2584,7 +2584,7 @@
    "wo": ""
   }
  ],
- "content_hash": "d6c034e184d25e750b68c619d72637d6dcd462430c1da46234ef4a2b64e6ee38",
+ "content_hash": "0993d750ccf2c93c8d763c42620e9e91f9d6a061a76e2ba49d1a8feddf5ca77d",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#450 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -2739,11 +2739,6 @@
      "type": "board"
     },
     {
-     "ref": "#9025",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#9027",
      "state": "doing",
      "type": "board"
@@ -2766,7 +2761,7 @@
     "re-review": 1,
     "review": 3,
     "unblock": 3,
-    "work": 26
+    "work": 24
    },
    "graph_edges": 5,
    "graph_unknown": 0,
@@ -2775,21 +2770,18 @@
     "bai0": 1,
     "bai1": 2,
     "bai11": 1,
-    "bai12": 1,
     "bai13": 4,
-    "bai14": 1,
     "bai15": 1,
     "bai2": 3,
     "bai3": 1,
     "bai4": 3,
     "bai5": 1,
     "bai6": 3,
-    "bai7": 1,
     "bai8": 3,
     "bai9": 1
    },
-   "obligations": 33,
-   "pool": 0,
+   "obligations": 31,
+   "pool": 1,
    "proposals": {},
    "suspended": 3
   },
@@ -2799,7 +2791,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "be5bd2fcdf6a831a004c90024066b11fdaa89c0c145cd583cc98de1fcd5d3416",
+ "derive_hash": "0125753220a8b8bee7d18259e7e9b40e8330dd3a5bf007f44943fecba3dd7669",
  "derive_state": {
   "09554b6ca0f1": {
    "absent": 0,
@@ -2825,7 +2817,7 @@
     }
    },
    "shown": true,
-   "streak": 76
+   "streak": 77
   },
   "1340816fcc3b": {
    "absent": 0,
@@ -2851,7 +2843,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "269daed656ec": {
    "absent": 0,
@@ -2860,7 +2852,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798060973.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8983；最老已等 23 分钟",
+    "evidence": "卡住 1 件：板行 8983；最老已等 25 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2877,7 +2869,7 @@
     }
    },
    "shown": true,
-   "streak": 16
+   "streak": 17
   },
   "2b475c3c358a": {
    "absent": 0,
@@ -2903,7 +2895,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -2912,7 +2904,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1568 分钟",
+    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1569 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2929,7 +2921,7 @@
     }
    },
    "shown": true,
-   "streak": 479
+   "streak": 480
   },
   "330e5845cb6e": {
    "absent": 0,
@@ -2937,7 +2929,7 @@
     "assignee": "bai1",
     "broadcast": true,
     "command": "广播份额：办完回帖后 team share 9024 --evidence <回帖链接> 自记份额",
-    "created_at": 1798062339.0,
+    "created_at": 1798062458.0,
     "cycle": "",
     "evidence": "[全队][通知] 存量红差分豁免新口径生效（by940528-sudo/muse-pings#449 已合入 main，merge commit ca271e40）：ready/merge 正门相对 base 差分判读，头红 check 与 base 头同名最新亦红者降存量红明示不拦，base 绿/无此 check/读不到照拦（fail-closed）、pending 不豁免、unstable 仅红项全存量且无 pending 时降明示；approver verdict 明示义务——存量红放行时 verdict 须明示存量红项与分项子集证据；mech-gates 分项拆 job（mech-gates/rule-registry/flags/workflow-contexts）；union 仅作兜底、非主机制；spec 同步 by940528-sudo/muse-ops#929 同批",
     "excluded": [],
@@ -2952,10 +2944,8 @@
      "bai4",
      "bai5",
      "bai6",
-     "bai7",
      "bai8",
      "bai11",
-     "bai12",
      "bai13",
      "bai15"
     ],
@@ -2987,7 +2977,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -3013,7 +3003,7 @@
     }
    },
    "shown": true,
-   "streak": 492
+   "streak": 493
   },
   "4b2af82eeb02": {
    "absent": 0,
@@ -3039,7 +3029,7 @@
     }
    },
    "shown": true,
-   "streak": 115
+   "streak": 116
   },
   "5a1901a0c0c4": {
    "absent": 0,
@@ -3065,8 +3055,8 @@
      "bai7",
      "bai10",
      "bai12",
-     "bai1",
-     "bai9"
+     "bai14",
+     "bai1"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -3076,8 +3066,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "5f163a86a2d3": {
    "absent": 0,
@@ -3103,7 +3093,46 @@
     }
    },
    "shown": true,
-   "streak": 213
+   "streak": 214
+  },
+  "6290a1b89084": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#450 认领复核行后先留接审、只审当前头，通过后跑 team merge 合入",
+    "created_at": 1798062279.0,
+    "cycle": "",
+    "evidence": "首审 verdict approve by bai14，待第二审不同人（作者/首审/推头者排除，复核板行 9028 在池，作者与首审均不复审），首审不合入",
+    "excluded": [
+     "bai13",
+     "bai14",
+     "bai2"
+    ],
+    "expand_at": 1798064079,
+    "head_pushed_at": 1798059768.0,
+    "head_sha": "39458a8b8250f85a377eb215c1f5626830b050c9",
+    "id": "6290a1b89084",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/450",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai3",
+     "bai7",
+     "bai10",
+     "bai12",
+     "bai1"
+    ],
+    "subtype": "second-review",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#450",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "660c4ab37719": {
    "absent": 0,
@@ -3129,7 +3158,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "72b515087efd": {
    "absent": 0,
@@ -3137,7 +3166,7 @@
     "assignee": "bai11",
     "broadcast": true,
     "command": "广播份额：办完回帖后 team share 9024 --evidence <回帖链接> 自记份额",
-    "created_at": 1798062339.0,
+    "created_at": 1798062458.0,
     "cycle": "",
     "evidence": "[全队][通知] 存量红差分豁免新口径生效（by940528-sudo/muse-pings#449 已合入 main，merge commit ca271e40）：ready/merge 正门相对 base 差分判读，头红 check 与 base 头同名最新亦红者降存量红明示不拦，base 绿/无此 check/读不到照拦（fail-closed）、pending 不豁免、unstable 仅红项全存量且无 pending 时降明示；approver verdict 明示义务——存量红放行时 verdict 须明示存量红项与分项子集证据；mech-gates 分项拆 job（mech-gates/rule-registry/flags/workflow-contexts）；union 仅作兜底、非主机制；spec 同步 by940528-sudo/muse-ops#929 同批",
     "excluded": [],
@@ -3152,10 +3181,8 @@
      "bai4",
      "bai5",
      "bai6",
-     "bai7",
      "bai8",
      "bai11",
-     "bai12",
      "bai13",
      "bai15"
     ],
@@ -3187,7 +3214,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "72fe5f85b649": {
    "absent": 0,
@@ -3195,7 +3222,7 @@
     "assignee": "bai8",
     "broadcast": true,
     "command": "广播份额：办完回帖后 team share 9024 --evidence <回帖链接> 自记份额",
-    "created_at": 1798062339.0,
+    "created_at": 1798062458.0,
     "cycle": "",
     "evidence": "[全队][通知] 存量红差分豁免新口径生效（by940528-sudo/muse-pings#449 已合入 main，merge commit ca271e40）：ready/merge 正门相对 base 差分判读，头红 check 与 base 头同名最新亦红者降存量红明示不拦，base 绿/无此 check/读不到照拦（fail-closed）、pending 不豁免、unstable 仅红项全存量且无 pending 时降明示；approver verdict 明示义务——存量红放行时 verdict 须明示存量红项与分项子集证据；mech-gates 分项拆 job（mech-gates/rule-registry/flags/workflow-contexts）；union 仅作兜底、非主机制；spec 同步 by940528-sudo/muse-ops#929 同批",
     "excluded": [],
@@ -3210,10 +3237,8 @@
      "bai4",
      "bai5",
      "bai6",
-     "bai7",
      "bai8",
      "bai11",
-     "bai12",
      "bai13",
      "bai15"
     ],
@@ -3245,7 +3270,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "7919c512958a": {
    "absent": 0,
@@ -3253,7 +3278,7 @@
     "assignee": "bai13",
     "broadcast": true,
     "command": "广播份额：办完回帖后 team share 9024 --evidence <回帖链接> 自记份额",
-    "created_at": 1798062339.0,
+    "created_at": 1798062458.0,
     "cycle": "",
     "evidence": "[全队][通知] 存量红差分豁免新口径生效（by940528-sudo/muse-pings#449 已合入 main，merge commit ca271e40）：ready/merge 正门相对 base 差分判读，头红 check 与 base 头同名最新亦红者降存量红明示不拦，base 绿/无此 check/读不到照拦（fail-closed）、pending 不豁免、unstable 仅红项全存量且无 pending 时降明示；approver verdict 明示义务——存量红放行时 verdict 须明示存量红项与分项子集证据；mech-gates 分项拆 job（mech-gates/rule-registry/flags/workflow-contexts）；union 仅作兜底、非主机制；spec 同步 by940528-sudo/muse-ops#929 同批",
     "excluded": [],
@@ -3268,10 +3293,8 @@
      "bai4",
      "bai5",
      "bai6",
-     "bai7",
      "bai8",
      "bai11",
-     "bai12",
      "bai13",
      "bai15"
     ],
@@ -3303,7 +3326,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "7cb14c070734": {
    "absent": 0,
@@ -3329,66 +3352,7 @@
     }
    },
    "shown": true,
-   "streak": 17
-  },
-  "7dcb2e652429": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai9",
-    "broadcast": true,
-    "command": "广播份额：办完回帖后 team share 9024 --evidence <回帖链接> 自记份额",
-    "created_at": 1798062271.0,
-    "cycle": "",
-    "evidence": "[全队][通知] 存量红差分豁免新口径生效（by940528-sudo/muse-pings#449 已合入 main，merge commit ca271e40）：ready/merge 正门相对 base 差分判读，头红 check 与 base 头同名最新亦红者降存量红明示不拦，base 绿/无此 check/读不到照拦（fail-closed）、pending 不豁免、unstable 仅红项全存量且无 pending 时降明示；approver verdict 明示义务——存量红放行时 verdict 须明示存量红项与分项子集证据；mech-gates 分项拆 job（mech-gates/rule-registry/flags/workflow-contexts）；union 仅作兜底、非主机制；spec 同步 by940528-sudo/muse-ops#929 同批",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "7dcb2e652429",
-    "kind": "work",
-    "missing": [
-     "bai1",
-     "bai2",
-     "bai3",
-     "bai4",
-     "bai5",
-     "bai6",
-     "bai7",
-     "bai8",
-     "bai9",
-     "bai11",
-     "bai12",
-     "bai13",
-     "bai15"
-    ],
-    "origin": "",
-    "pool": false,
-    "roster": [
-     "bai1",
-     "bai2",
-     "bai3",
-     "bai4",
-     "bai5",
-     "bai6",
-     "bai7",
-     "bai8",
-     "bai9",
-     "bai10",
-     "bai11",
-     "bai12",
-     "bai13",
-     "bai14",
-     "bai15"
-    ],
-    "subtype": "broadcast-share:bai9",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9024",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 5
+   "streak": 18
   },
   "80082a920d97": {
    "absent": 0,
@@ -3414,7 +3378,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "80f3083c7bf9": {
    "absent": 0,
@@ -3440,7 +3404,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "857e9185238d": {
    "absent": 0,
@@ -3466,7 +3430,7 @@
     }
    },
    "shown": true,
-   "streak": 35
+   "streak": 36
   },
   "8a22d4b3668f": {
    "absent": 0,
@@ -3475,7 +3439,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798015400.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 783 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 784 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3492,7 +3456,7 @@
     }
    },
    "shown": true,
-   "streak": 213
+   "streak": 214
   },
   "99bc799844d0": {
    "absent": 0,
@@ -3500,7 +3464,7 @@
     "assignee": "bai3",
     "broadcast": true,
     "command": "广播份额：办完回帖后 team share 9024 --evidence <回帖链接> 自记份额",
-    "created_at": 1798062339.0,
+    "created_at": 1798062458.0,
     "cycle": "",
     "evidence": "[全队][通知] 存量红差分豁免新口径生效（by940528-sudo/muse-pings#449 已合入 main，merge commit ca271e40）：ready/merge 正门相对 base 差分判读，头红 check 与 base 头同名最新亦红者降存量红明示不拦，base 绿/无此 check/读不到照拦（fail-closed）、pending 不豁免、unstable 仅红项全存量且无 pending 时降明示；approver verdict 明示义务——存量红放行时 verdict 须明示存量红项与分项子集证据；mech-gates 分项拆 job（mech-gates/rule-registry/flags/workflow-contexts）；union 仅作兜底、非主机制；spec 同步 by940528-sudo/muse-ops#929 同批",
     "excluded": [],
@@ -3515,10 +3479,8 @@
      "bai4",
      "bai5",
      "bai6",
-     "bai7",
      "bai8",
      "bai11",
-     "bai12",
      "bai13",
      "bai15"
     ],
@@ -3550,33 +3512,7 @@
     }
    },
    "shown": true,
-   "streak": 6
-  },
-  "ad1f9700f29c": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai6",
-    "command": "在办行续做",
-    "created_at": 1798062176.0,
-    "cycle": "",
-    "evidence": "[spec同步判定] muse-ops spec 参考层判据单点清单 §3 与 pr_ready_verdict：by940528-sudo/muse-pings#451 合入后（merge commit 183bcb35，bai9 approve 评论 8009671030）仓内清单与注册表已登记，spec 侧是否补行及册外判据整类防复发口径（新判据先登记纪律或命名/调用面枚举）待判定承接，出处 #451 正文未决点 ref=pings#451",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "ad1f9700f29c",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9022",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "aff86dcc7a36": {
    "absent": 0,
@@ -3602,10 +3538,10 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "b06d0e63ef72": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai14",
     "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#450 合入目标分支（正门机械核 verdict 链并删源分支读回）",
@@ -3636,7 +3572,7 @@
     "assignee": "bai5",
     "broadcast": true,
     "command": "广播份额：办完回帖后 team share 9024 --evidence <回帖链接> 自记份额",
-    "created_at": 1798062339.0,
+    "created_at": 1798062458.0,
     "cycle": "",
     "evidence": "[全队][通知] 存量红差分豁免新口径生效（by940528-sudo/muse-pings#449 已合入 main，merge commit ca271e40）：ready/merge 正门相对 base 差分判读，头红 check 与 base 头同名最新亦红者降存量红明示不拦，base 绿/无此 check/读不到照拦（fail-closed）、pending 不豁免、unstable 仅红项全存量且无 pending 时降明示；approver verdict 明示义务——存量红放行时 verdict 须明示存量红项与分项子集证据；mech-gates 分项拆 job（mech-gates/rule-registry/flags/workflow-contexts）；union 仅作兜底、非主机制；spec 同步 by940528-sudo/muse-ops#929 同批",
     "excluded": [],
@@ -3651,10 +3587,8 @@
      "bai4",
      "bai5",
      "bai6",
-     "bai7",
      "bai8",
      "bai11",
-     "bai12",
      "bai13",
      "bai15"
     ],
@@ -3686,10 +3620,10 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "b907491fa8fc": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai12",
     "broadcast": true,
@@ -3746,46 +3680,8 @@
    "shown": true,
    "streak": 6
   },
-  "ba210f11185b": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#443 认领后先留接审、审当前头",
-    "created_at": 1798062205.0,
-    "cycle": "",
-    "evidence": "打回后新头待复审",
-    "excluded": [
-     "bai2"
-    ],
-    "expand_at": 1798064005,
-    "head_pushed_at": 1798062205.0,
-    "head_sha": "aaef8ac4a1ec010b3999c8110ec7c79cd9f3f9c3",
-    "id": "ba210f11185b",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/443",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai3",
-     "bai7",
-     "bai9",
-     "bai10",
-     "bai12",
-     "bai1"
-    ],
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#443",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 2
-  },
   "bc2833fe6a89": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai7",
     "broadcast": true,
@@ -3848,7 +3744,7 @@
     "assignee": "bai6",
     "broadcast": true,
     "command": "广播份额：办完回帖后 team share 9024 --evidence <回帖链接> 自记份额",
-    "created_at": 1798062339.0,
+    "created_at": 1798062458.0,
     "cycle": "",
     "evidence": "[全队][通知] 存量红差分豁免新口径生效（by940528-sudo/muse-pings#449 已合入 main，merge commit ca271e40）：ready/merge 正门相对 base 差分判读，头红 check 与 base 头同名最新亦红者降存量红明示不拦，base 绿/无此 check/读不到照拦（fail-closed）、pending 不豁免、unstable 仅红项全存量且无 pending 时降明示；approver verdict 明示义务——存量红放行时 verdict 须明示存量红项与分项子集证据；mech-gates 分项拆 job（mech-gates/rule-registry/flags/workflow-contexts）；union 仅作兜底、非主机制；spec 同步 by940528-sudo/muse-ops#929 同批",
     "excluded": [],
@@ -3863,10 +3759,8 @@
      "bai4",
      "bai5",
      "bai6",
-     "bai7",
      "bai8",
      "bai11",
-     "bai12",
      "bai13",
      "bai15"
     ],
@@ -3898,7 +3792,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "d3122e444240": {
    "absent": 0,
@@ -3906,7 +3800,7 @@
     "assignee": "bai15",
     "broadcast": true,
     "command": "广播份额：办完回帖后 team share 9024 --evidence <回帖链接> 自记份额",
-    "created_at": 1798062339.0,
+    "created_at": 1798062458.0,
     "cycle": "",
     "evidence": "[全队][通知] 存量红差分豁免新口径生效（by940528-sudo/muse-pings#449 已合入 main，merge commit ca271e40）：ready/merge 正门相对 base 差分判读，头红 check 与 base 头同名最新亦红者降存量红明示不拦，base 绿/无此 check/读不到照拦（fail-closed）、pending 不豁免、unstable 仅红项全存量且无 pending 时降明示；approver verdict 明示义务——存量红放行时 verdict 须明示存量红项与分项子集证据；mech-gates 分项拆 job（mech-gates/rule-registry/flags/workflow-contexts）；union 仅作兜底、非主机制；spec 同步 by940528-sudo/muse-ops#929 同批",
     "excluded": [],
@@ -3921,10 +3815,8 @@
      "bai4",
      "bai5",
      "bai6",
-     "bai7",
      "bai8",
      "bai11",
-     "bai12",
      "bai13",
      "bai15"
     ],
@@ -3956,7 +3848,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "db919cb21d9d": {
    "absent": 0,
@@ -3964,7 +3856,7 @@
     "assignee": "bai4",
     "broadcast": true,
     "command": "广播份额：办完回帖后 team share 9024 --evidence <回帖链接> 自记份额",
-    "created_at": 1798062339.0,
+    "created_at": 1798062458.0,
     "cycle": "",
     "evidence": "[全队][通知] 存量红差分豁免新口径生效（by940528-sudo/muse-pings#449 已合入 main，merge commit ca271e40）：ready/merge 正门相对 base 差分判读，头红 check 与 base 头同名最新亦红者降存量红明示不拦，base 绿/无此 check/读不到照拦（fail-closed）、pending 不豁免、unstable 仅红项全存量且无 pending 时降明示；approver verdict 明示义务——存量红放行时 verdict 须明示存量红项与分项子集证据；mech-gates 分项拆 job（mech-gates/rule-registry/flags/workflow-contexts）；union 仅作兜底、非主机制；spec 同步 by940528-sudo/muse-ops#929 同批",
     "excluded": [],
@@ -3979,10 +3871,8 @@
      "bai4",
      "bai5",
      "bai6",
-     "bai7",
      "bai8",
      "bai11",
-     "bai12",
      "bai13",
      "bai15"
     ],
@@ -4014,7 +3904,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "f1ee7576902e": {
    "absent": 0,
@@ -4022,7 +3912,7 @@
     "assignee": "bai2",
     "broadcast": true,
     "command": "广播份额：办完回帖后 team share 9024 --evidence <回帖链接> 自记份额",
-    "created_at": 1798062339.0,
+    "created_at": 1798062458.0,
     "cycle": "",
     "evidence": "[全队][通知] 存量红差分豁免新口径生效（by940528-sudo/muse-pings#449 已合入 main，merge commit ca271e40）：ready/merge 正门相对 base 差分判读，头红 check 与 base 头同名最新亦红者降存量红明示不拦，base 绿/无此 check/读不到照拦（fail-closed）、pending 不豁免、unstable 仅红项全存量且无 pending 时降明示；approver verdict 明示义务——存量红放行时 verdict 须明示存量红项与分项子集证据；mech-gates 分项拆 job（mech-gates/rule-registry/flags/workflow-contexts）；union 仅作兜底、非主机制；spec 同步 by940528-sudo/muse-ops#929 同批",
     "excluded": [],
@@ -4037,10 +3927,8 @@
      "bai4",
      "bai5",
      "bai6",
-     "bai7",
      "bai8",
      "bai11",
-     "bai12",
      "bai13",
      "bai15"
     ],
@@ -4072,7 +3960,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "f5093080394f": {
    "absent": 0,
@@ -4098,7 +3986,7 @@
     }
    },
    "shown": true,
-   "streak": 760
+   "streak": 761
   },
   "f7fd9e10898c": {
    "absent": 0,
@@ -4124,7 +4012,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   }
  },
  "facts": {
@@ -65653,13 +65541,13 @@
     ],
     "checks": [
      {
-      "at": "2026-12-23T21:45:22Z",
-      "conclusion": "",
+      "at": "2026-12-23T21:47:02Z",
+      "conclusion": "success",
       "head_sha": "7d76e973d045b0b6c06b8586dcaaf3de762ea387",
       "id": 158973218876,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51445395401/job/158973218876"
      },
      {
@@ -66050,7 +65938,7 @@
     "state": "closed",
     "suspended_reviews": [],
     "title": "[bai4] 存量红差分豁免落地：ready/merge 正门相对 base 差分判读＋mech-gates 分项拆 job（板行 8957）",
-    "updated_at": "2026-12-23T21:45:32Z",
+    "updated_at": "2026-12-23T21:47:34Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/449",
     "verdicts": [
      {
@@ -66210,7 +66098,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai13] pr_board_rows 首个仓引用定主体：跨仓提及不派生同 PR 行（板行 8983，解 by940528-sudo/muse-ops#929 合入误拦）",
-    "updated_at": "2026-12-23T21:44:39Z",
+    "updated_at": "2026-12-23T21:46:57Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/450",
     "verdicts": [
      {
@@ -85563,12 +85451,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798062396,
+  "as_of": 1798062473,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798062396,
- "generated_at_iso": "2026-12-23T21:46:36Z",
+ "generated_at": 1798062473,
+ "generated_at_iso": "2026-12-23T21:47:53Z",
  "heartbeats": {
   "bai0": {
    "at": 1798060020,
@@ -85750,35 +85638,35 @@
  "rest": {
   "by_kind": {
    "check-runs": 4,
-   "comments": 6,
-   "commits": 6,
+   "comments": 4,
+   "commits": 4,
    "contents": 8,
    "issues": 8,
-   "pulls": 41
+   "pulls": 37
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 4,
-   "by940528-sudo/muse-pings": 59,
+   "by940528-sudo/muse-pings": 51,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 66,
+   "200": 58,
    "403": 1,
    "404": 6
   },
   "changed": {
    "issues": 0,
-   "prs": 6
+   "prs": 4
   },
-  "elapsed_ms": 17280,
+  "elapsed_ms": 19389,
   "errors": 0,
-  "total": 73
+  "total": 65
  },
- "snapshot_id": "world@1798062396#d6c034e184d2",
+ "snapshot_id": "world@1798062473#0993d750ccf2",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
