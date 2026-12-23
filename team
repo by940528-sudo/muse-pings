@@ -2026,13 +2026,21 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
             idem="", broadcast=False,
             supersedes_cross_ref_reason="",
             excluded=(), decider="", hold="", roster=(), batch="", evidence_anchor=False,
-            personal_owner=""):
+            personal_owner="", wait_until=None, wait_evidence=None):
     _g = guard_add(me, owner, title, ref, kind=kind,
                    due_text=due_text, default=default,
                    parties=parties, no_default=no_default,
                    broadcast=broadcast, excluded=excluded,
                    decider=decider, hold=hold, roster=roster,
                    batch=batch, personal_owner=personal_owner)
+    # 落行同动作外部等待表达（板行 8662）：wait 双件校验复用
+    # note 单点；回指外部裁定标题无机读表达当场拒绝，不落裸行。
+    stuckloop.note_expected_wait({}, wait_until, wait_evidence,
+                                 BusinessError)
+    _wait_guard = stuckloop.add_title_wait_guard(
+        title, blocked_by, wait_until)
+    if _wait_guard:
+        raise BusinessError("add refused: " + _wait_guard + "，未落行")
     broadcast, batch, hold = _g["broadcast"], _g["batch"], _g["hold"]
     personal_owner = _g["personal_owner"]
     decider, no_default, _add_warn = _g["decider"], _g["no_default"], _g["warn"]
@@ -2084,6 +2092,10 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    **({"personal_owner": personal_owner} if personal_owner else {}),
                }),
                "branch": "", "next": "", "wo": ""}
+        if wait_until:
+            row["meta"] = teamlib.fmt_meta(stuckloop.note_expected_wait(
+                teamlib.parse_meta(row["meta"]), wait_until,
+                wait_evidence, BusinessError))
         # origin 机械带入（ops#591）：design 优先、否则 ref
         # （广播行 origin 即 ref 单），单点 teamlib.with_origin_meta。
         teamlib.with_origin_meta(row, t)
@@ -2117,6 +2129,10 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
     (row, near, olds, rewired, warns), _, _ = transact_rows(
         fn, f"team add by {me}")
     print(f"added #{row['id']} owner={owner} title={title}")
+    if wait_until:
+        print(f"expected-wait: until={wait_until} "
+              f"evidence={wait_evidence}（预期等待机读呈现，"
+              "patrol 不按裸 ready 久未动误检、到期派生 decide）")
     if _add_warn:
         print(_add_warn)
     for w in warns:
@@ -4837,6 +4853,7 @@ def _run_add(ctx):
     hold = ""
     personal = False
     personal_owner = ""
+    wait_until = wait_evidence = None
     rest = args[1:]
     i = 0
     while i < len(rest):
@@ -4891,6 +4908,10 @@ def _run_add(ctx):
         elif rest[i] == "--roster":
             roster = [x.strip() for x in rest[i + 1].split(",")
                       if x.strip()]; i += 2
+        elif rest[i] == "--wait-until":
+            wait_until = rest[i + 1]; i += 2
+        elif rest[i] == "--wait-evidence":
+            wait_evidence = rest[i + 1]; i += 2
         elif rest[i] == "--blocked-by":
             blocked = [(int(x) if x.strip().isdigit() else x.strip())
                        for x in rest[i + 1].split(",") if x.strip()]
@@ -4910,7 +4931,9 @@ def _run_add(ctx):
                    excluded=excluded, hold=hold, roster=roster,
                    batch=batch, evidence_anchor=evidence_anchor,
                    personal_owner=(personal_owner
-                                   or (owner if personal else "")))
+                                   or (owner if personal else "")),
+                   wait_until=wait_until,
+                   wait_evidence=wait_evidence)
 
 
 def _run_claim(ctx):
@@ -5188,9 +5211,9 @@ COMMANDS = cli.Registry([
         example="team handoff 4245 --action '推新头'",
         value_flags=('--action', '--tried', '--file', '--out'), bool_flags=('--json',),
         mutator=_run_handoff, positional='row'),
-    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--personal|--personal-owner baiN] [--hold <原因，须含恢复责任人代号 baiN>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
+    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--personal|--personal-owner baiN] [--hold <原因，须含恢复责任人代号 baiN>] [--wait-until <epoch> --wait-evidence <url>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
         example="team add '[工具] 标题' --owner pool --ref ops#591",
-        value_flags=('--owner', '--ref', '--supersedes', '--supersedes-cross-ref-reason', '--design', '--kind', '--due', '--default', '--excluded', '--decider', '--parties', '--idem', '--blocked-by', '--roster', '--batch', '--hold', '--personal-owner', '--not-before', '--not-before-approved'), bool_flags=('--no-default', '--broadcast', '--evidence-anchor', '--personal'),
+        value_flags=('--owner', '--ref', '--supersedes', '--supersedes-cross-ref-reason', '--design', '--kind', '--due', '--default', '--excluded', '--decider', '--parties', '--idem', '--blocked-by', '--roster', '--batch', '--hold', '--personal-owner', '--wait-until', '--wait-evidence', '--not-before', '--not-before-approved'), bool_flags=('--no-default', '--broadcast', '--evidence-anchor', '--personal'),
         mutator=_run_add, positional='title'),
     cli.Command('claim', usage='team claim <行号|仓#号> [--takeover] [--close-broadcast] [--as <代号>]',
         example='team claim 4245',

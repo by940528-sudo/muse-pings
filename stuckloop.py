@@ -644,6 +644,30 @@ def note_next_wait_guard(next_step, blocked_by, meta, wait_until,
             "散文等待巡查看不见、会逐轮再生久未动归因行")
 
 
+# 回指外部裁定标题形态（板行 8662 归因，ops#915 板行 8633）：
+# 标题自带「等用户裁定」义务却无行号可挂 blocked_by，落行时
+# 不机读表达预期等待，行以裸 ready 存在、patrol 按久未动误检
+# 并繁殖归因行。形态取窄：回指标记/带回主聊天请用户定，普通
+# 提及用户裁定的工具活不触发。
+_EXTERNAL_WAIT_TITLE_RE = re.compile(
+    r"\[回指\s*bai0[^\]]*\]|带回主聊天请用户定|请bai0带回主聊天")
+
+
+def add_title_wait_guard(title, blocked_by, wait_until):
+    """team add 回指形态门：标题声明等外部裁定却无机读依赖
+    表达（blocked_by 或预期等待双件）时返回拒绝文案，否则
+    None。与 note_next_wait_guard 同口径：散文等待巡查看不见。"""
+    if not title or not _EXTERNAL_WAIT_TITLE_RE.search(title):
+        return None
+    if blocked_by or wait_until:
+        return None
+    return ("标题呈回指外部裁定形态但无机读依赖表达：请三选一——"
+            "add 同给 --wait-until <epoch> --wait-evidence <裁定链接> "
+            "登记预期等待（等谁/到期动作写进标题或证据帖）、"
+            "--blocked-by 挂前置行、或改标题写清现在能独立办的动作；"
+            "裸 ready 回指行会被 patrol 按久未动误检（板行 8662）")
+
+
 def write_next_guarded(row, next_step, wait_until=None, via="note",
                        error=ValueError):
     """next 落写单点：先过等待声明门，再 clean 写 row["next"]；
