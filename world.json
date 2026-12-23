@@ -684,18 +684,37 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai1/bai1-20261223-1823",
+   "holder": "",
    "id": 8732,
    "kind": "review",
-   "lease_until": 1798021473,
+   "lease_until": 0,
    "meta": "created_at=1798017784;excluded=bai4%2Cbai5;idem=ba3f002cf90e9e65;origin=pings%23436",
    "next": "",
    "owner": "bai1",
    "ref": "pings#436",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[二审] pings#436 当前头7f440b27 复核（bai4一审approve 7987065087，team merge判板行派生大件须双人；与一审bai4/作者bai5不同人，二审通过后team merge合入并给bai5落收口行回帖by940528-sudo/muse-ops#914）",
-   "updated": 1798017873,
+   "updated": 1798018054,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8733,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "created_at=1798017997;excluded=bai13;idem=c3d51214b669653d;origin=ops%23921",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#921",
+   "src": "",
+   "state": "ready",
+   "title": "审查 muse-trpg PR #435（ops#921 文风进回合头：turnstart 兼容正文文风行，文件头优先；合 dev） https://github.com/by940528-sudo/muse-trpg/pull/435",
+   "updated": 1798017997,
    "wo": ""
   }
  ],
@@ -2628,7 +2647,7 @@
    "wo": ""
   }
  ],
- "content_hash": "e2b436ff53296002777ec7ba86268eeffd2687624bd952b82798b8a70a7927ff",
+ "content_hash": "df788c0b33d3793fec5c3af9aaa0010d1757a964afa5f5e29c90a272e351ec43",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#436 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -2757,8 +2776,8 @@
      "type": "board"
     },
     {
-     "ref": "#8732",
-     "state": "doing",
+     "ref": "#8733",
+     "state": "ready",
      "type": "board"
     }
    ],
@@ -2780,7 +2799,6 @@
    "graph_unsatisfied": 5,
    "inbox": {
     "bai0": 1,
-    "bai1": 1,
     "bai13": 1,
     "bai5": 1,
     "bai6": 2,
@@ -2822,7 +2840,7 @@
   ],
   "version": 1
  },
- "derive_hash": "0d1596fe94e393060d9c484a973ad7473ceea2b159961a010cc5af3cb7e4bb33",
+ "derive_hash": "0bb15f2efae01e93afed95200f719648f75a6afd588f9d2d59c146e541f17186",
  "derive_state": {
   "23a47f3c21e5": {
    "absent": 0,
@@ -2848,7 +2866,7 @@
     }
    },
    "shown": true,
-   "streak": 131
+   "streak": 132
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -2857,7 +2875,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 8619、板行 7854；最老已等 827 分钟",
+    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 8619、板行 7854；最老已等 829 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2874,7 +2892,7 @@
     }
    },
    "shown": true,
-   "streak": 285
+   "streak": 286
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2900,7 +2918,46 @@
     }
    },
    "shown": true,
-   "streak": 298
+   "streak": 299
+  },
+  "389ca94a6d2c": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-trpg#435 认领后先留接审、审当前头",
+    "created_at": 1798017969.0,
+    "cycle": "",
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai13"
+    ],
+    "expand_at": 1798019769,
+    "head_pushed_at": 1798017934.0,
+    "head_sha": "387b8cf82d10a68f306652cc3fe1b3aa2d81f855",
+    "id": "389ca94a6d2c",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-trpg/pull/435",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai7",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-trpg#435",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "3ed8d9ae3f64": {
    "absent": 0,
@@ -2926,7 +2983,7 @@
     }
    },
    "shown": true,
-   "streak": 133
+   "streak": 134
   },
   "5f163a86a2d3": {
    "absent": 0,
@@ -2952,7 +3009,7 @@
     }
    },
    "shown": true,
-   "streak": 19
+   "streak": 20
   },
   "6206239fa1db": {
    "absent": 0,
@@ -2978,7 +3035,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "7ddd43692dec": {
    "absent": 0,
@@ -3004,7 +3061,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "8a22d4b3668f": {
    "absent": 0,
@@ -3013,7 +3070,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798015400.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 42 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 44 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3030,10 +3087,75 @@
     }
    },
    "shown": true,
-   "streak": 19
+   "streak": 20
+  },
+  "a7b6cd3e13e6": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-exp#51 认领后先留接审、审当前头",
+    "created_at": 1798017981.0,
+    "cycle": "",
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai13"
+    ],
+    "expand_at": 1798019781,
+    "head_pushed_at": 1798017944.0,
+    "head_sha": "878d59e9d7e1d950ed50c7fee16c9e8adf4f4d93",
+    "id": "a7b6cd3e13e6",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-exp/pull/51",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai7",
+     "bai9",
+     "bai10",
+     "bai11",
+     "bai12"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-exp#51",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "b2dbd503e092": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai1",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#436 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1798018030.0,
+    "cycle": "",
+    "evidence": "verdict approve by bai1",
+    "excluded": [],
+    "head_pushed_at": 1798017416.0,
+    "head_sha": "7f440b2786eb4b1fff01cade2ececdf11e993fc4",
+    "id": "b2dbd503e092",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/436",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#436",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "c2fa48648cca": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai1",
     "claimed_row": 8732,
@@ -3087,7 +3209,7 @@
     }
    },
    "shown": true,
-   "streak": 566
+   "streak": 567
   }
  },
  "facts": {
@@ -3810,6 +3932,12 @@
     "branch": "bai13/ops919-sample",
     "head_pushed_at": "2026-12-23T07:57:49Z",
     "head_sha": "5f057a3c14a34f5d230b7898f88138741ec38e0d",
+    "repo": "by940528-sudo/muse-exp"
+   },
+   {
+    "branch": "bai13/ops921-exp59",
+    "head_pushed_at": "2026-12-23T09:25:44Z",
+    "head_sha": "878d59e9d7e1d950ed50c7fee16c9e8adf4f4d93",
     "repo": "by940528-sudo/muse-exp"
    },
    {
@@ -8214,6 +8342,12 @@
     "branch": "bai13/ops919-recent-appendix",
     "head_pushed_at": "2026-12-23T07:57:38Z",
     "head_sha": "08b291b2f80758237c8954ae8bb8f7dc586842ac",
+    "repo": "by940528-sudo/muse-trpg"
+   },
+   {
+    "branch": "bai13/ops921-style-body",
+    "head_pushed_at": "2026-12-23T09:25:34Z",
+    "head_sha": "387b8cf82d10a68f306652cc3fe1b3aa2d81f855",
     "repo": "by940528-sudo/muse-trpg"
    },
    {
@@ -27185,6 +27319,35 @@
       "value": "approve"
      }
     ]
+   },
+   {
+    "author": "bai13",
+    "base_ref": "main",
+    "body": "[bai13] 板行 8729，承接 by940528-sudo/muse-ops#921 第 4 项（经验册补口径），代码侧在 muse-trpg PR #435（dev）。\n\n## 背景\nops#918 发现国王档前提文风行写在正文、代码只读文件头，文风从未进回合头；用户裁定文风进回合头，实施口径为改代码兼容正文、不改开局卡/腔调卡措辞。经验册须记下这一口径，免后人再把文风行位置当未决点。\n\n## 改动\n10-游戏项目-互动小说/PROJECT-EXPERIENCE.md：索引加第 59 条，正文加第 59 节——口径（文风行写正文即可，代码文件头/正文两处都认、文件头优先，两处都无不带不编，存量不用迁移）、适用情形（指示位置与代码读取位置不一致的组装契约，先改代码兼容现行指示）、出处（ops#918 发现、用户 2026-12-23 裁定、ops#921 实施与国王档实样）。\n\n## 先例核对\n遵循经验册第 11 条（新经验在产生同轮补进本册）与册首四件格式（标题、一句口径、适用情形、出处指针）；与第 8/10/31 条无冲突。\n\n## 验收\n索引与正文条号一致（59），grep 读回两处；相邻文档自动生成节未手改。\n\n## 未决点\n无。",
+    "changed_files": [
+     "10-游戏项目-互动小说/PROJECT-EXPERIENCE.md"
+    ],
+    "checks": null,
+    "checks_error": "403",
+    "checks_head_sha": "878d59e9d7e1d950ed50c7fee16c9e8adf4f4d93",
+    "closed_at": "",
+    "created_at": "2026-12-23T09:26:21Z",
+    "head_branch": "bai13/ops921-exp59",
+    "head_pushed_at": "2026-12-23T09:25:44Z",
+    "head_pusher": "bai13",
+    "head_sha": "878d59e9d7e1d950ed50c7fee16c9e8adf4f4d93",
+    "mergeable": "clean",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 51,
+    "repo": "by940528-sudo/muse-exp",
+    "rework_done": [],
+    "state": "open",
+    "suspended_reviews": [],
+    "title": "[bai13] ops#921 经验册补第59条：文风行写正文即可、两处都认文件头优先",
+    "updated_at": "2026-12-23T09:26:21Z",
+    "url": "https://github.com/by940528-sudo/muse-exp/pull/51",
+    "verdicts": []
    },
    {
     "author": "bai7",
@@ -63912,7 +64075,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai5] 板行8715 归因修复在办抑制+用户实测等待形态门 (by940528-sudo/muse-ops#914)",
-    "updated_at": "2026-12-23T09:25:16Z",
+    "updated_at": "2026-12-23T09:27:10Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/436",
     "verdicts": [
      {
@@ -63924,6 +64087,12 @@
      {
       "at": "2026-12-23T09:22:13Z",
       "by": "bai4",
+      "head_sha": "7f440b2786eb4b1fff01cade2ececdf11e993fc4",
+      "value": "approve"
+     },
+     {
+      "at": "2026-12-23T09:27:10Z",
+      "by": "bai1",
       "head_sha": "7f440b2786eb4b1fff01cade2ececdf11e993fc4",
       "value": "approve"
      }
@@ -76142,6 +76311,37 @@
     ]
    },
    {
+    "author": "bai13",
+    "base_ref": "dev",
+    "body": "[bai13] 板行 8729，承接 by940528-sudo/muse-ops#921（用户 2026-12-23 18:18 JST 裁定：文风进回合头自动喂）。\n\n## 背景\nops#918 组装实样发现：国王档前提.md 的「文风:」行写在正文里，turnstart 只读文件头 extra.文风，文风从未自动喂给作者。开局.md 现行指示本就是「正文加一行『文风:』」，故不改指示、改代码认正文，存量存档立即受益。\n\n## 改动\n- game/src/turnstart.ts：取文风文件头「文风」字段优先（空串视为没有）；文件头没有就取正文以「文风:」/「文风：」开头（可带列表标记）的第一行（新增导出 bodyStyleLine）；两处都没有才不带、不编。\n- game/src/turnhead.ts：仅注释口径同步（文风来源两处、文件头优先），拼接逻辑不变。\n- game/src/turnstart.test.ts：新增「文风取数（ops#921）」三例——正文有/文件头没有→前提行带（文风：…）（半角/全角冒号都认）；两处都有→以文件头为准且正文腔调不出现；两处都无→前提行不带文风。\n\n## 先例核对\n查 muse-exp 10-游戏项目-互动小说/PROJECT-EXPERIENCE.md 58 条 + INDEX：遵循第 11 条（设计先查经验册、本节）、第 8 条/EXP-0001（确定归代码：取数与优先序代码定死）、第 10 条（关系层三分的显示克制面：没写不带）、第 31 条（文档与注释漂移：turnhead 注释同批对齐）、第 51 条（断言钉行为：三例钉取数行为不钉形状）。文风行位置契约本身无既有条目，本单在经验册补第 59 条（muse-exp 分支 bai13/ops921-exp59）。相关条目仍成立，无偏离。\n\n## 验收\n- bun test src/turnstart.test.ts src/turnhead.test.ts：21 pass 0 fail。\n- bun test 全量（game/）：316 pass 0 fail，23912 expect。\n- typecheck 未跑通：本地副本缺 @types/bun（TS2688），与本改动无关；请审查者留意 CI/本地 typecheck。\n- 国王档实样：以 muse-exp 分析材料国王档-20261223-1604.zip 存档副本跑真实 startTurn 组装第 5 回合回合头（玩家输入占位），前提行带文风（片段见 ops#921 回帖）。\n\n## 未决点\n无。合入 dev 后 ops#921 回帖结论、ops#918 由收口行判关。",
+    "changed_files": [
+     "game/src/turnhead.ts",
+     "game/src/turnstart.test.ts",
+     "game/src/turnstart.ts"
+    ],
+    "checks": null,
+    "checks_error": "403",
+    "checks_head_sha": "387b8cf82d10a68f306652cc3fe1b3aa2d81f855",
+    "closed_at": "",
+    "created_at": "2026-12-23T09:26:09Z",
+    "head_branch": "bai13/ops921-style-body",
+    "head_pushed_at": "2026-12-23T09:25:34Z",
+    "head_pusher": "bai13",
+    "head_sha": "387b8cf82d10a68f306652cc3fe1b3aa2d81f855",
+    "mergeable": "clean",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 435,
+    "repo": "by940528-sudo/muse-trpg",
+    "rework_done": [],
+    "state": "open",
+    "suspended_reviews": [],
+    "title": "[bai13] ops#921 文风进回合头：turnstart 兼容正文文风行（文件头优先）+测试",
+    "updated_at": "2026-12-23T09:26:09Z",
+    "url": "https://github.com/by940528-sudo/muse-trpg/pull/435",
+    "verdicts": []
+   },
+   {
     "author": "",
     "base_ref": "sw25-convert-v1",
     "body": "[bai8] SW2.5 共用件五件合并提案（板行 5695/5708/5714/5723/5787，gen=2）\n\n## 背景\nfoundation 仅维护人（bai11）可写（定稿 by940528-sudo/muse-ops#718 §1.3/§2.3、sw25/foundation/README.md），故本批不直推 sw25-convert-v1，以 PR 提案交维护人审查合入；合入后维护人按 §2.3 补 by940528-sudo/muse-ops#717 通知＋broadcast 池行，四件齐才生效。提交 6d5a9bacf57eef08100e91b04ae1d4760c61242a，只触 sw25/foundation/ 6 件。\n\n## 变更（逐件证据）\n1. **layout-rules v1.0→v1.1**（板行5695，by940528-sudo/muse-ops#723 交件评论7892622056）：dx landscape_content_pages 由 [38,40,41,56] 修正为 [15,17,19,21,23,25,27,29,31,33,35,37,56]。依据：dx-p031-040 实测横置シート p31/33/35/37、p38/p40 竖页；dx-p041-050 qc 证 p41 正立页（仅カード縮図横長）；dx-p011-020 qc 证 p15/17/19/21 横置シート转正；dx-p021-030 qc 证奇数页横置シート（p23/25/27/29，p31 归下片）；dx-p051-060 qc 证 p56 横置角色卡。旧清单三页全错、横置シート全漏，本次按全仓已交片 qc 实测补全，不只改本片范围。\n2. **schema-magic v1.0→v1.1**（板行5714，by940528-sudo/muse-ops#741 交件评论7893036297）：增 attribute（属性栏，string）、markers（卡头▶▷△连写，string）、tables（卡内威力表，[{caption,rows}]）。全仓已交付 magic 642 行中 240 行已以 additionalProperties 同名同形携带三字段，新 schema 校验该 240 行新字段全过，零回改。注：既有 40 行 mp 为整数与现行 schema mp:string 不符，为既存不一致、不在本批范围，未改。\n3. **symbols v1.1→v1.2**（板行5723/5787，by940528-sudo/muse-ops#742 交件评论7893193309、by940528-sudo/muse-ops#743 交件评论7893669344）：补登楽素記号 ♡/↗/↘ 三行（symbol=text_marker 同形，meaning=楽素記号、source=正文实测 dx p229-232、note=後接数量・連写各記号別计数）。已含维护人刚落地的 🗨 行与 symbols v1.1（板行5806），本批在其上再升 v1.2，无冲突。\n4. **新增 schema-skill v1.0**（板行5708/5723/5787，by940528-sudo/muse-ops#737 交件评论7892904718 等）：五类卡外条目统一卡型 skill，category 区分 combat_feat（戦闘特技115条）/technique（練技31条）/song（呪歌25条）/finale（終律12条）/alchemy（賦術26条）/riding_art（騎芸31条）。字段按各データ読み方与 segment 实测：共通必填同定稿§2.1＋category；戦闘特技 prerequisite/replaces/acquisition/use_skill/application/risk；練技 markers/duration；呪歌 singing/pet/trigger_condition/base_notes/performance_value/additional_notes/resistance/attribute；終律 cost/resistance/attribute/tables；賦術 cost/target/range_shape/duration/resistance；騎芸 prerequisite/mount_types/applicable_part；level=獲得レベル、example=読み方例标记。数据文件 data/skill.jsonl、ID dx-skill-p<页>-<序>。六类样本卡各1张 jsonschema 校验过。\n5. manifest.json 同步升版（layout-rules/schema-magic v1.1、symbols v1.2、新增 schema-skill v1.0）；CHANGELOG.md 登记本批（影响片清单＋已交片零回改＋合入后通知/broadcast 处置要求）。\n\n## 验收\n- 合入后读回 sw25-convert-v1：layout-rules landscape 清单如上、magic schema 含三字段、symbols 含 ♡/↗/↘、schemas/skill.schema.json 存在、manifest/CHANGELOG 同步。\n- 已交片零回改；后续/收口建 data/skill.jsonl 时按 skill schema，magic 三字段不再靠 additionalProperties。\n- 未决点：skill 统一卡型 vs 六个独立 schema、category 命名、level/example 字段取舍，请维护人审查时定；若改独立 schema，本 PR 返工拆分。mp 整数 40 行既存不一致另行处置，不阻塞本批。\n",
@@ -83007,12 +83207,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798017970,
+  "as_of": 1798018075,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798017970,
- "generated_at_iso": "2026-12-23T09:26:10Z",
+ "generated_at": 1798018075,
+ "generated_at_iso": "2026-12-23T09:27:55Z",
  "heartbeats": {
   "bai0": {
    "at": 1798016820,
@@ -83037,11 +83237,11 @@
    "used_pct": 66
   },
   "bai10": {
-   "at": 1798017152,
+   "at": 1798018051,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4134,
+   "quota_rem": 3696,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v121",
@@ -83081,11 +83281,11 @@
    "used_pct": 68
   },
   "bai14": {
-   "at": 1798017182,
+   "at": 1798018082,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4133,
+   "quota_rem": 3666,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v121",
@@ -83147,11 +83347,11 @@
    "used_pct": 36
   },
   "bai6": {
-   "at": 1798017090,
+   "at": 1798017986,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4328,
+   "quota_rem": 4955,
    "reason": "",
    "reset_at": 1798607460,
    "team_ver": "v121",
@@ -83193,44 +83393,45 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 1,
-   "comments": 2,
-   "commits": 2,
+   "check-runs": 3,
+   "comments": 4,
+   "commits": 4,
    "contents": 8,
    "issues": 8,
-   "pulls": 33
+   "pulls": 37
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
-   "by940528-sudo/muse-exp": 2,
+   "by940528-sudo/muse-exp": 7,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 41,
-   "by940528-sudo/muse-trpg": 2,
+   "by940528-sudo/muse-trpg": 7,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 48,
+   "200": 56,
+   "403": 2,
    "404": 6
   },
   "changed": {
    "issues": 0,
-   "prs": 2
+   "prs": 4
   },
-  "elapsed_ms": 15498,
+  "elapsed_ms": 19110,
   "errors": 0,
-  "total": 54
+  "total": 64
  },
- "snapshot_id": "world@1798017970#e2b436ff5329",
+ "snapshot_id": "world@1798018075#df788c0b33d3",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
-  "by940528-sudo/muse-exp": "2026-12-23T08:15:15Z",
+  "by940528-sudo/muse-exp": "2026-12-23T09:26:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-23T09:21:20Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
-  "by940528-sudo/muse-trpg": "2026-12-23T08:05:35Z",
+  "by940528-sudo/muse-trpg": "2026-12-23T09:26:09Z",
   "by940528-sudo/sword-world-2-5": "2026-12-22T06:33:20Z"
  }
 }
