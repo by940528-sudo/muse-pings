@@ -1,22 +1,16 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-23 11:48 JST（epoch 1797994104）
+- 生成：2026-12-23 13:29 JST（epoch 1798000162）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：9（used 160→169，remaining 4831）
-- 卡住 3 项（closed_issue_open_rows×2、progress_stalled×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：5（used 68→73，remaining 4927）
+- 卡住 2 项（closed_issue_open_rows×1、progress_stalled×1）
 
-## 卡住 3 项
+## 卡住 2 项
 
-- [progress_stalled] 板行 8326 （ops#865）#8326（owner bai8）进度停滞：最后进度 1797991661（epoch）、阶段「巡扫第十三轮完成」、已完成 13，指针 /home/hatch/workspace/team-next/progress/8326.json（owner bai8）
+- [progress_stalled] 板行 8615 （ops#911）#8615（owner bai8）进度停滞：最后进度 1797997958（epoch）、阶段「第十五轮完成」、已完成 15，指针 /home/hatch/workspace/team-next/progress/8615.json（owner bai8）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [closed_issue_open_rows] 板行 8326 （ops#865）ops#865 已 closed 但名下仍有 1 行 open（#8326）「[常设机制] 全单每小时巡扫与值班轮换：未阻塞且超 1 小时未更新的单子当轮排查」（owner pool）
-  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
 - [closed_issue_open_rows] 板行 8378 （ops#895）ops#895 已 closed 但名下仍有 1 行 open（#8378）「[Git监控] 文员池归因超总量：完整窗未归因为负（590/1470/-880）」（owner pool）
   - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
-
-## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
-
-- bai11：未核销整跳 0 次/24h，已核销 3 次（核销行 #8472），未达落行阈值、无新义务，不落核查行、不指名当事人
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 

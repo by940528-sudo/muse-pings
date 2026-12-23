@@ -1,42 +1,27 @@
 {
  "schema": 1,
- "generated_at": 1797994104,
- "generated_jst": "2026-12-23 11:48",
+ "generated_at": 1798000162,
+ "generated_jst": "2026-12-23 13:29",
  "wake": true,
  "reasons": [
-  "卡住 3 项（closed_issue_open_rows×2、progress_stalled×1）"
+  "卡住 2 项（closed_issue_open_rows×1、progress_stalled×1）"
  ],
- "hash": "4b7bcdf896f0f714",
- "count": 3,
+ "hash": "79179049afbc7ac8",
+ "count": 2,
  "findings": [
   {
    "category": "progress_stalled",
-   "row_id": 8326,
+   "row_id": 8615,
    "owner": "bai8",
-   "ref": "ops#865",
-   "waiting_on": "#8326（owner bai8）进度停滞：最后进度 1797991661（epoch）、阶段「巡扫第十三轮完成」、已完成 13，指针 /home/hatch/workspace/team-next/progress/8326.json",
-   "since": 1797991661,
+   "ref": "ops#911",
+   "waiting_on": "#8615（owner bai8）进度停滞：最后进度 1797997958（epoch）、阶段「第十五轮完成」、已完成 15，指针 /home/hatch/workspace/team-next/progress/8615.json",
+   "since": 1797997958,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/8326.json",
-   "progress_at": 1797991661,
-   "progress_stage": "巡扫第十三轮完成",
-   "progress_done": 13,
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/8615.json",
+   "progress_at": 1797997958,
+   "progress_stage": "第十五轮完成",
+   "progress_done": 15,
    "progress_total": null
-  },
-  {
-   "category": "closed_issue_open_rows",
-   "row_id": 8326,
-   "row_ids": [
-    8326
-   ],
-   "owner": "pool",
-   "ref": "ops#865",
-   "entity_title": "[常设机制] 全单每小时巡扫与值班轮换：未阻塞且超 1 小时未更新的单子当轮排查修复",
-   "closed_at": 1797989264,
-   "closed_at_unknown": false,
-   "waiting_on": "ops#865 已 closed 但名下仍有 1 行 open（#8326）「[常设机制] 全单每小时巡扫与值班轮换：未阻塞且超 1 小时未更新的单子当轮排查」",
-   "since": 1797989264,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
   },
   {
    "category": "closed_issue_open_rows",
@@ -62,30 +47,18 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 31.0
+  "elapsed_sec": 27.8
  },
  "error": null,
  "rest": {
-  "delta": 9,
-  "used_before": 160,
-  "used_after": 169,
-  "remaining_after": 4831,
-  "reset": 1797996072
+  "delta": 5,
+  "used_before": 68,
+  "used_after": 73,
+  "remaining_after": 4927,
+  "reset": 1798003295
  },
  "whole_skip": {
-  "members": {
-   "bai11": {
-    "count_24h": 0,
-    "detected_24h": 3,
-    "verified_24h": 3,
-    "last_epoch": 1797960913,
-    "last_gap_min": 31.1,
-    "last_multiple": 2,
-    "last_interval_min": 15,
-    "last_verified_row_id": 8472,
-    "open_row_id": null
-   }
-  },
+  "members": {},
   "error": null,
   "threshold": 3,
   "window_h": 24
