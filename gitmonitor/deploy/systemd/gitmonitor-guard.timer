@@ -1,0 +1,10 @@
+[Unit]
+Description=Git monitor publish-health guard every 5 minutes (ops#864)
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+Unit=gitmonitor-guard.service
+
+[Install]
+WantedBy=timers.target

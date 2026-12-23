@@ -28,15 +28,15 @@ from gitmonitor.hostconfig import (  # noqa: E402
     validate_config, validate_host_path)
 
 EXAMPLE = {
-    "data_dir": "~/.local/share/gitmonitor",
-    "out_path": "~/.local/share/gitmonitor/payload.json",
+    "data_dir": "~/workspace/gitmonitor-host/data",
+    "out_path": "~/workspace/gitmonitor-host/data/payload.json",
     "clone": "~/workspace/muse-pings",
     "cutover_epoch": 0,
     "clerk_reading_source": "transport",
     "repos": ["by940528-sudo/muse-ops", "by940528-sudo/muse-pings",
               "by940528-sudo/muse-trpg", "by940528-sudo/muse-btc",
-              "by940528-sudo/muse-exp", "by940528-sudo/muse-math"],
-    "org_repos": ["TSSL-ISI/sword-world-2-5-1"],
+              "by940528-sudo/muse-exp", "by940528-sudo/muse-math",
+              "by940528-sudo/sword-world-2-5"],
     "mirror": True,
     "repo": "by940528-sudo/muse-pings",
 }
