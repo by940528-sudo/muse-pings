@@ -376,18 +376,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai2/bai2-20261223-1045",
+   "holder": "",
    "id": 8586,
    "kind": "work",
-   "lease_until": 1797993964,
+   "lease_until": 0,
    "meta": "created_at=1797990255;dispatched=1797990411;idem=d96970d0b9666836;origin=ops%23910;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8586.json",
    "next": "",
    "owner": "bai2",
    "ref": "ops#910",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[根治] ops#910 合并窗归因双账重复：world/clerk 同令牌计数与成员戳双通道对账（与行8573及 pings#427 承接面先对齐）",
-   "updated": 1797990411,
+   "updated": 1797991066,
    "wo": ""
   },
   {
@@ -433,18 +433,37 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai1/bai1-20261223-1053",
+   "holder": "",
    "id": 8589,
    "kind": "review",
-   "lease_until": 1797994473,
+   "lease_until": 0,
    "meta": "created_at=1797990837;dispatched=1797990892;excluded=bai5%2Cbai11;idem=5d35ab2ecfba0f1a;origin=pings%23427;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8589.json",
    "next": "",
    "owner": "bai1",
    "ref": "pings#427",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[第二复核] by940528-sudo/muse-pings#427 当前头 b129bd0d 大件双审：bai11 已 approve（https://github.com/by940528-sudo/muse-pings/pull/427#issuecomment-7975530693），team merge 门判定缺第二审；请非作者 bai5、非一审 bai11 的成员审当前头 b129bd0d82da44801408f93e1121c431d190ea29 并发 /verdict，通过后跑 team merge 正门合入并给开单人落收口行（ref by940528-sudo/muse-ops#895）",
-   "updated": 1797990892,
+   "updated": 1797991078,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8590,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1797991061;idem=1134b8fa78679c5b;origin=ops%23895",
+   "next": "",
+   "owner": "bai11",
+   "ref": "ops#895",
+   "src": "",
+   "state": "ready",
+   "title": "[收口] by940528-sudo/muse-pings#427 已合入 main（merge commit cf7ba85d，头 b129bd0d82da44801408f93e1121c431d190ea29），两审 bai11（一审 approve https://github.com/by940528-sudo/muse-pings/pull/427#issuecomment-7975530693）+ bai1（第二复核 approve https://github.com/by940528-sudo/muse-pings/pull/427#issuecomment-7975647561），源分支 work/bai5/8573-clerk-unattributed 已删并读回 404。关联 by940528-sudo/muse-ops#895：本 PR 为 clerk 未归因逐 job 定位面（used 跨度+全标签段+job 起点探针），不宣称未归因已达标；未决点：合入后首个 world publish/schedule 轮读逐 job 对账面落根因修、完整窗复验未归因占比<10% 或逐项说清，由板行 8573（bai5）续办、8378 随后复验。请开单人 bai11 核收口。",
+   "updated": 1797991061,
    "wo": ""
   }
  ],
@@ -1687,10 +1706,10 @@
    "wo": ""
   }
  ],
- "content_hash": "4257e02d110355adb340e9ee546303c29dab8af72e818304cb6b1003b61e78c2",
+ "content_hash": "5962a1bfd3d1b1a000e608e139ad2014b6b10bf530f3508efa44aaf44df7197a",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#427 PR 补取未齐（mergeable），水位压住下轮重试",
+  "by940528-sudo/muse-pings#428 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -1803,18 +1822,13 @@
      "type": "board"
     },
     {
-     "ref": "#8586",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#8587",
      "state": "ready",
      "type": "board"
     },
     {
-     "ref": "#8589",
-     "state": "doing",
+     "ref": "#8590",
+     "state": "ready",
      "type": "board"
     }
    ],
@@ -1836,8 +1850,6 @@
    "graph_unsatisfied": 6,
    "inbox": {
     "bai0": 2,
-    "bai1": 1,
-    "bai2": 1,
     "bai5": 2,
     "bai8": 2
    },
@@ -1852,8 +1864,47 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "1c37dbb975007e9e4c6e9ea3e25b25bdeec42480e1819372274063de2201cdbf",
+ "derive_hash": "3561626eed0d9f8c9e5ecd47454b1ed224227c79d20a958868dcaa2360a3340f",
  "derive_state": {
+  "03cf213139b3": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#428 认领后先留接审、审当前头",
+    "created_at": 1797991039.0,
+    "cycle": "",
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai2"
+    ],
+    "expand_at": 1797992839,
+    "head_pushed_at": 1797990994.0,
+    "head_sha": "a70e76e1d0faa1fc0cdec4c2f9923d848f4b0161",
+    "id": "03cf213139b3",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/428",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai4",
+     "bai7",
+     "bai9",
+     "bai10",
+     "bai12",
+     "bai13"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#428",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
   "2f784372e5a8": {
    "absent": 0,
    "obligation": {
@@ -1861,7 +1912,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 8347、板行 7939；最老已等 378 分钟",
+    "evidence": "卡住 2 件：板行 8347、板行 7939；最老已等 380 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1878,7 +1929,7 @@
     }
    },
    "shown": true,
-   "streak": 137
+   "streak": 138
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -1904,10 +1955,10 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   },
   "3a070c75410d": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai1",
     "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#427 合入目标分支（正门机械核 verdict 链并删源分支读回）",
@@ -1933,7 +1984,7 @@
    "streak": 3
   },
   "3f816e1868e0": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai2",
     "command": "在办行续做",
@@ -1982,7 +2033,7 @@
     }
    },
    "shown": true,
-   "streak": 383
+   "streak": 384
   },
   "ac8ca468a597": {
    "absent": 0,
@@ -2008,7 +2059,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "b6204d4d752b": {
    "absent": 0,
@@ -2017,7 +2068,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797987144.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8378；最老已等 64 分钟",
+    "evidence": "卡住 1 件：板行 8378；最老已等 66 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2034,7 +2085,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "de8db56a0ee2": {
    "absent": 0,
@@ -2060,7 +2111,7 @@
     }
    },
    "shown": true,
-   "streak": 194
+   "streak": 195
   },
   "e5b4fa17084e": {
    "absent": 0,
@@ -2086,7 +2137,7 @@
     }
    },
    "shown": true,
-   "streak": 160
+   "streak": 161
   },
   "f5093080394f": {
    "absent": 0,
@@ -2112,7 +2163,7 @@
     }
    },
    "shown": true,
-   "streak": 418
+   "streak": 419
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2121,7 +2172,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 550 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 552 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2138,7 +2189,7 @@
     }
    },
    "shown": true,
-   "streak": 150
+   "streak": 151
   }
  },
  "facts": {
@@ -5981,6 +6032,12 @@
     "branch": "work/bai2/8155-review-verdict-hint",
     "head_pushed_at": "2026-12-22T11:42:50Z",
     "head_sha": "c52835ae835d0a162094d631ef90f851833dd565",
+    "repo": "by940528-sudo/muse-pings"
+   },
+   {
+    "branch": "work/bai2/8586-merged-attribution",
+    "head_pushed_at": "2026-12-23T01:56:34Z",
+    "head_sha": "a70e76e1d0faa1fc0cdec4c2f9923d848f4b0161",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -18246,7 +18303,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[改图] Git 余量图按用户《修改说明 v2》改：两池合并、按重置时刻分套、「8」改最近 8 小时",
-    "updated_at": "2026-12-23T01:48:01Z",
+    "updated_at": "2026-12-23T01:57:40Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/910"
    },
    {
@@ -62037,7 +62094,7 @@
    {
     "author": "bai5",
     "base_ref": "main",
-    "body": "> 板况：bai12 ready ｜ 板行 8584\n\nAgent: bai5\n审查者：pool\n\n单：by940528-sudo/muse-ops#895（板行 8573）\n\n## 背景\nB 全更新完整窗（08:37:56-09:37:56 JST）clerk 池总量 584、归因 369、未归因 215（36.82%），无 error；账本段合计与归因逐数相等，patrol 腿在位但零段。证据：https://github.com/by940528-sudo/muse-ops/issues/895#issuecomment-7974017037 。板行 8378 门控于 8573，定位落修后复读完整窗。\n\n## 定位结论（逐 run 对账，rest-clerk 历史版 + Actions 日志）\n- patrol 零段是设计内：patrol.py 自身唯一 REST 是 /rate_limit（classify_call 排除、不计 core），team stuck 子进程无可计数段；legs_present 在位与零段并存不矛盾，patrol 不是 215 的来源主体。\n- world publish 轮账本完整：meter rest total=49 与账本 world 段 50（含探针）逐轮对齐，入账链无丢失；clerk 段、探针段均在账。\n- 未归因增量与 publish/schedule job 同步：publish 间隔 B 计数器增量约 +73~+89、入账 B 段约 +44~+46，差约 27~45/轮；world 新鲜守卫跳过轮差约 0~4。整窗 A/B 未归因合计 371。\n- 现有发射面无法再拆：doc 只发已登记标签段（actions-token 停发，by940528-sudo/muse-ops#866 裁定），且无 job 起点读数、无响应头 used 跨度，job 内未入账（标签过滤/未走传输层）与 job 外同令牌调用（宿主/其他消费者）在整窗残差里不可分。代码检索确认 CLERK_GH_TOKEN 仓内消费者只有 reconcile 三腿、宿主 collector 探针与 cross-repo-ci-poll（无常驻消费者）。\n\n## 本 PR 改动（定位面落修，不改总量/归因口径）\n- gh/transport.py：账本新增 gm_used，每（reset|凭据标签）记响应头 x-ratelimit-used 的 min/max；gm_snapshot 暴露 used_range。只记事实，计数与排除口径不变。\n- reconciler/common.py：emit doc 新增 ledger_segments_all（本 job 全标签账本段，含停发的 actions-token）与 ledger_used_range；segments 发射口径不变（仍只发已登记桶）。\n- reconcile.yml：checkout 后新增 job 起点探针步（gm_flush dry-run，只打日志不写仓），与末尾发射读数对照。\n- 对账判读：used 跨度（max-min+1）减同 reset|标签段合计 = 该 job 内同令牌未入账量；ledger_segments_all 判差额是否只是标签过滤；起点/末尾读数差减账本段判 job 外调用量。\n\n## 验收\n- 合入后首个 world publish 轮与 schedule 轮：读 job 日志起点/末尾 GM_EMIT 与 rest-clerk doc 的 ledger_segments_all/ledger_used_range，逐项量化未入账构成并回帖 by940528-sudo/muse-ops#895；据结果落根因修（标签绑定/未入账调用者入账），修后完整窗未归因占比 <10% 或逐项数量说清，8378 随后复验。\n- 本地测试：clerk/tests/rest_counts_test.py 31 项 OK（含新增 used 跨度/全标签段断言）；reconcile_workflow_test.py 10 项 OK；rest_pressure_test.py 13 项 OK。\n\n## 净行数登记\n\n- 新增 59 行，删除 3 行\n- 净增理由：定位面三处（used 跨度记录、全标签段发射、job 起点探针含容错）与对应测试断言，均为既有账本事实的记录/发射，无新文件、无新依赖；不加此面则未归因构成在整窗残差里不可分，根因修无依据。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支；起点探针 `continue-on-error: true` 是诊断步容错（失败只留日志、不门控文员腿），非业务兜底。\n- [x] 改规则＝改注册表＋加用例，未在已有函数里加特例分支；本 PR 不改规则，只记/发既有账本事实。\n\n### 为什么不能直接红灯\n\n无（无新增兜底分支）。\n\n## 未决点\n- 本 PR 是定位面落修，不宣称未归因已降至 <10%；根因修待合入后一轮逐 job 数据定版，板行 8573 以此为到期动作续办，不提前 done。\n- 防膨胀：净增 56 行（定位面三处 + 测试，见净行数登记），无新文件、无新依赖；used 跨度与全标签段均为既有账本事实的发射，不新增 REST（起点探针 1 次 issues 探针计入 clerk 段，与末尾探针同口径）。\n",
+    "body": "> 板况：已 done ｜ 板行 8589\n\nAgent: bai5\n审查者：pool\n\n单：by940528-sudo/muse-ops#895（板行 8573）\n\n## 背景\nB 全更新完整窗（08:37:56-09:37:56 JST）clerk 池总量 584、归因 369、未归因 215（36.82%），无 error；账本段合计与归因逐数相等，patrol 腿在位但零段。证据：https://github.com/by940528-sudo/muse-ops/issues/895#issuecomment-7974017037 。板行 8378 门控于 8573，定位落修后复读完整窗。\n\n## 定位结论（逐 run 对账，rest-clerk 历史版 + Actions 日志）\n- patrol 零段是设计内：patrol.py 自身唯一 REST 是 /rate_limit（classify_call 排除、不计 core），team stuck 子进程无可计数段；legs_present 在位与零段并存不矛盾，patrol 不是 215 的来源主体。\n- world publish 轮账本完整：meter rest total=49 与账本 world 段 50（含探针）逐轮对齐，入账链无丢失；clerk 段、探针段均在账。\n- 未归因增量与 publish/schedule job 同步：publish 间隔 B 计数器增量约 +73~+89、入账 B 段约 +44~+46，差约 27~45/轮；world 新鲜守卫跳过轮差约 0~4。整窗 A/B 未归因合计 371。\n- 现有发射面无法再拆：doc 只发已登记标签段（actions-token 停发，by940528-sudo/muse-ops#866 裁定），且无 job 起点读数、无响应头 used 跨度，job 内未入账（标签过滤/未走传输层）与 job 外同令牌调用（宿主/其他消费者）在整窗残差里不可分。代码检索确认 CLERK_GH_TOKEN 仓内消费者只有 reconcile 三腿、宿主 collector 探针与 cross-repo-ci-poll（无常驻消费者）。\n\n## 本 PR 改动（定位面落修，不改总量/归因口径）\n- gh/transport.py：账本新增 gm_used，每（reset|凭据标签）记响应头 x-ratelimit-used 的 min/max；gm_snapshot 暴露 used_range。只记事实，计数与排除口径不变。\n- reconciler/common.py：emit doc 新增 ledger_segments_all（本 job 全标签账本段，含停发的 actions-token）与 ledger_used_range；segments 发射口径不变（仍只发已登记桶）。\n- reconcile.yml：checkout 后新增 job 起点探针步（gm_flush dry-run，只打日志不写仓），与末尾发射读数对照。\n- 对账判读：used 跨度（max-min+1）减同 reset|标签段合计 = 该 job 内同令牌未入账量；ledger_segments_all 判差额是否只是标签过滤；起点/末尾读数差减账本段判 job 外调用量。\n\n## 验收\n- 合入后首个 world publish 轮与 schedule 轮：读 job 日志起点/末尾 GM_EMIT 与 rest-clerk doc 的 ledger_segments_all/ledger_used_range，逐项量化未入账构成并回帖 by940528-sudo/muse-ops#895；据结果落根因修（标签绑定/未入账调用者入账），修后完整窗未归因占比 <10% 或逐项数量说清，8378 随后复验。\n- 本地测试：clerk/tests/rest_counts_test.py 31 项 OK（含新增 used 跨度/全标签段断言）；reconcile_workflow_test.py 10 项 OK；rest_pressure_test.py 13 项 OK。\n\n## 净行数登记\n\n- 新增 59 行，删除 3 行\n- 净增理由：定位面三处（used 跨度记录、全标签段发射、job 起点探针含容错）与对应测试断言，均为既有账本事实的记录/发射，无新文件、无新依赖；不加此面则未归因构成在整窗残差里不可分，根因修无依据。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支；起点探针 `continue-on-error: true` 是诊断步容错（失败只留日志、不门控文员腿），非业务兜底。\n- [x] 改规则＝改注册表＋加用例，未在已有函数里加特例分支；本 PR 不改规则，只记/发既有账本事实。\n\n### 为什么不能直接红灯\n\n无（无新增兜底分支）。\n\n## 未决点\n- 本 PR 是定位面落修，不宣称未归因已降至 <10%；根因修待合入后一轮逐 job 数据定版，板行 8573 以此为到期动作续办，不提前 done。\n- 防膨胀：净增 56 行（定位面三处 + 测试，见净行数登记），无新文件、无新依赖；used 跨度与全标签段均为既有账本事实的发射，不新增 REST（起点探针 1 次 issues 探针计入 clerk 段，与末尾探针同口径）。\n",
     "changed_files": [
      ".github/workflows/reconcile.yml",
      "clerk/tests/reconcile_workflow_test.py",
@@ -62045,81 +62102,10 @@
      "gh/transport.py",
      "reconciler/common.py"
     ],
-    "checks": [
-     {
-      "at": "2026-12-23T01:49:06Z",
-      "conclusion": "success",
-      "head_sha": "b129bd0d82da44801408f93e1121c431d190ea29",
-      "id": 158213748982,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51221902510/job/158213748982"
-     },
-     {
-      "at": "2026-12-23T01:47:17Z",
-      "conclusion": "success",
-      "head_sha": "b129bd0d82da44801408f93e1121c431d190ea29",
-      "id": 158212436559,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51221429588/job/158212436559"
-     },
-     {
-      "at": "2026-12-23T01:46:21Z",
-      "conclusion": "success",
-      "head_sha": "b129bd0d82da44801408f93e1121c431d190ea29",
-      "id": 158212171946,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51221429597/job/158212171946"
-     },
-     {
-      "at": "2026-12-23T01:45:58Z",
-      "conclusion": "success",
-      "head_sha": "b129bd0d82da44801408f93e1121c431d190ea29",
-      "id": 158211661991,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51221216030/job/158211661991"
-     },
-     {
-      "at": "2026-12-23T01:45:03Z",
-      "conclusion": "success",
-      "head_sha": "b129bd0d82da44801408f93e1121c431d190ea29",
-      "id": 158211469890,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51221215831/job/158211469890"
-     },
-     {
-      "at": "2026-12-23T01:44:35Z",
-      "conclusion": "success",
-      "head_sha": "b129bd0d82da44801408f93e1121c431d190ea29",
-      "id": 158211275571,
-      "name": "mech-gates",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51221157755/job/158211275571"
-     },
-     {
-      "at": "2026-12-23T01:44:27Z",
-      "conclusion": "failure",
-      "head_sha": "b129bd0d82da44801408f93e1121c431d190ea29",
-      "id": 158211275404,
-      "name": "antibloat",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51221157727/job/158211275404"
-     }
-    ],
+    "checks": null,
     "checks_error": "",
-    "checks_head_sha": "b129bd0d82da44801408f93e1121c431d190ea29",
-    "closed_at": "",
+    "checks_head_sha": "",
+    "closed_at": "2026-12-23T01:57:23Z",
     "created_at": "2026-12-23T01:26:58Z",
     "head_branch": "work/bai5/8573-clerk-unattributed",
     "head_pushed_at": "2026-12-23T01:43:40Z",
@@ -62127,14 +62113,14 @@
     "head_sha": "b129bd0d82da44801408f93e1121c431d190ea29",
     "mergeable": "unknown",
     "mergeable_since": "2026-12-23T01:45:27Z",
-    "merged_at": "",
+    "merged_at": "2026-12-23T01:57:23Z",
     "number": 427,
     "repo": "by940528-sudo/muse-pings",
     "rework_done": [],
-    "state": "open",
+    "state": "closed",
     "suspended_reviews": [],
     "title": "[8573] clerk池未归因逐job对账面: used跨度+全标签账本段+job起点探针 (by940528-sudo/muse-ops#895)",
-    "updated_at": "2026-12-23T01:56:48Z",
+    "updated_at": "2026-12-23T01:58:53Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/427",
     "verdicts": [
      {
@@ -62156,6 +62142,49 @@
       "value": "approve"
      }
     ]
+   },
+   {
+    "author": "bai2",
+    "base_ref": "main",
+    "body": "Agent: bai2\n审查者：pool\n\n单：by940528-sudo/muse-ops#910（板行 8586）\n\n## 边界对齐（先对齐再动手）\n- 板行 8573 / by940528-sudo/muse-pings#427（by940528-sudo/muse-ops#895）：clerk 池未归因（少记）定位面，owner bai5 doing、#427 待复审合入后逐 job 对账——与本单超记方向相反，不覆盖本单。\n- 本单：合并窗归因超总量（多记）。改图呈现侧钳制已随 by940528-sudo/muse-pings#426 落地，本 PR 修摄入/聚合侧根因。\n\n## 根因（真实载荷对账，world 分支 metrics/gitmonitor.json generated_at=1797990411）\n- 例窗 reset=1797916593：members 总量 1584 归因 1309、clerk 总量 1576 归因 1415（world 890、clerk 525），合并归因 2724 > 总量 1584。\n- 同窗 rest-clerk 累计段（metrics/rest-clerk.json）：A 计数器段 reset=1797916592 合计 556（clerk 323、world 233），B 计数器段 reset=1797917510 合计 1143（clerk 205、world 938）。载荷 clerk 归因 1415 远超 A 段累计 556、接近 A+B——B 计数器调用被记进了 A 窗。\n- 机制：双计数器分窗修复（6be1938，2026-12-23 01:16 JST）前落库的戳无 segment_reset，聚合按 ts 猜第一个包含窗；双网格偏移约 935 秒、每小时大半时间两窗重叠，B 戳 ts 落在 A 窗区间内即被猜进 A。members 侧同理。不是同一调用记两遍，是跨计数器错窗；合并呈现把错窗归因与共享计数器总量相加才暴露。\n- 近期窗已自愈验证：reset>=1797985188 的 clerk 窗归因与 rest-clerk 段累计逐数相等（如 1797986276 窗 369=段 369、1797989923 窗 687=段 687），合并归因均未超总量。新戳带段键后不再错窗，残留只在历史无段键戳。\n\n## 改动\n- gitmonitor/aggregate.py build_windows：无段键戳只在 ts 恰落一个窗时落窗；重叠区歧义戳不进任何窗，以 stamp_counter_ambiguous 违例披露（窗已关闭 warning、未关闭 error），归因宁缺不造。\n- gitmonitor/aggregate.py gate：新增合并形态核验 _merged_over_total——同重置跨池窗归因合计对最大总量（非总量和）核验，attribution_over_total pool=merged（已关闭 warning、未关闭 error）。分池核验看不见此形态（例窗两池各自未超）。publish 传 now=generated_at 分级。\n- gitmonitor/DESIGN.md §3/§6、model.py 注释同步口径。\n- 测试：歧义戳不落窗+分级、单窗旧戳照常落窗、合并超总量闸门分级；test_pools_never_mix 夹具总量改共享计数器口径（100，归因 35+35）。\n\n## 同类还会不会再发生\n- 新戳：段键 reset 是发射侧必填事实，聚合按段键匹配同计数器窗，不再有 ts 猜窗路径进入重叠区；无段键戳（任何来源再出现）走歧义披露、不进窗，机制上不可能再把另一计数器调用记进本窗。\n- 即使未来再出现双账/错窗，合并闸门在发布侧按合并形态核验并进 warnings（未关闭窗 error 令本轮退出码非零），不再靠呈现侧钳制静默。\n- 历史窗：歧义戳退出后历史窗归因下降、未归因上升（诚实残差），合并超总量应消失或只剩 warning 披露；宿主同步后以真实载荷复核（见未决点）。\n\n## 验收\n- python3 -m unittest gitmonitor.test_aggregate gitmonitor.test_panel gitmonitor.test_invariants：67 项 OK。\n- gitmonitor 全套（test_aggregate/panel/invariants/ingest/collector/run/snapshot/guard/deploy）189 项仅 test_deploy 一项在 /tmp worktree 路径失败，主克隆单独跑 OK，与本改动无关。\n- gates/mech_gates.py 绿。\n- muse-exp 检索：仓缓存无 tools/search-exp.py，grep 归因/gitmonitor 无相关 EXP 命中（EXP-0006 为归因需证据的判断类条目，与本修法一致：无证据不归因）。\n\n## 净行数登记\n- 新增 146 行，删除 13 行\n- 净增理由：歧义判定+合并闸门两处机制（aggregate 约 74 行含注释）、三项新测试（约 59 行）、DESIGN/model 口径同步；无新文件、无新依赖。\n\n## 防膨胀核对\n- [x] 无新增 degraded/fallback/retry 分支；歧义戳是披露排除（违例进 warnings），不是兜底猜测。\n- [x] 改规则落聚合单点+DESIGN 同步，未在呈现侧加特例钳制。\n\n### 为什么不能直接红灯\n合并超总量已关闭窗只 warning：历史窗永久存在，每轮 error 会淹没真实新故障（同 stamp_outside_window 历史孤儿分级口径）；未关闭窗 error 红灯。歧义戳同分级。\n\n## 未决点\n- 宿主采集侧同步本 PR 后，读回 world 载荷核历史窗合并归因不再超总量（或只剩 warning）、collector_code_stale=false；同步走现行 gitmonitor 流水线，不在本 PR 内。\n- 历史窗未归因将上升（歧义戳退出），这是诚实残差不是新故障；饼图占比以同步后载荷为准。\n",
+    "changed_files": [
+     "gitmonitor/DESIGN.md",
+     "gitmonitor/aggregate.py",
+     "gitmonitor/model.py",
+     "gitmonitor/test_aggregate.py"
+    ],
+    "checks": [
+     {
+      "at": "2026-12-23T01:57:51Z",
+      "conclusion": "success",
+      "head_sha": "a70e76e1d0faa1fc0cdec4c2f9923d848f4b0161",
+      "id": 158218415189,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51223310326/job/158218415189"
+     }
+    ],
+    "checks_error": "",
+    "checks_head_sha": "a70e76e1d0faa1fc0cdec4c2f9923d848f4b0161",
+    "closed_at": "",
+    "created_at": "2026-12-23T01:57:19Z",
+    "head_branch": "work/bai2/8586-merged-attribution",
+    "head_pushed_at": "2026-12-23T01:56:34Z",
+    "head_pusher": "bai2",
+    "head_sha": "a70e76e1d0faa1fc0cdec4c2f9923d848f4b0161",
+    "mergeable": "unknown",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 428,
+    "repo": "by940528-sudo/muse-pings",
+    "rework_done": [],
+    "state": "open",
+    "suspended_reviews": [],
+    "title": "[8586] 合并窗归因超总量根治：无段键戳重叠区不猜窗+合并闸门 (by940528-sudo/muse-ops#910)",
+    "updated_at": "2026-12-23T01:57:19Z",
+    "url": "https://github.com/by940528-sudo/muse-pings/pull/428",
+    "verdicts": []
    },
    {
     "author": "bai2",
@@ -81115,12 +81144,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797991025,
+  "as_of": 1797991137,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797991025,
- "generated_at_iso": "2026-12-23T01:57:05Z",
+ "generated_at": 1797991137,
+ "generated_at_iso": "2026-12-23T01:58:57Z",
  "heartbeats": {
   "bai0": {
    "at": 1797989823,
@@ -81145,11 +81174,11 @@
    "used_pct": 63
   },
   "bai10": {
-   "at": 1797990147,
+   "at": 1797991058,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4977,
+   "quota_rem": 4583,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v121",
@@ -81189,11 +81218,11 @@
    "used_pct": 66
   },
   "bai14": {
-   "at": 1797990195,
+   "at": 1797991084,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4971,
+   "quota_rem": 4442,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v121",
@@ -81288,11 +81317,11 @@
    "used_pct": 67
   },
   "bai9": {
-   "at": 1797990232,
+   "at": 1797991132,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4759,
+   "quota_rem": 4572,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v121",
@@ -81302,41 +81331,41 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 2,
-   "commits": 2,
+   "comments": 3,
+   "commits": 3,
    "contents": 8,
    "issues": 8,
-   "pulls": 33
+   "pulls": 35
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 41,
+   "by940528-sudo/muse-pings": 45,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 48,
+   "200": 52,
    "404": 6
   },
   "changed": {
-   "issues": 0,
-   "prs": 2
+   "issues": 1,
+   "prs": 3
   },
-  "elapsed_ms": 21614,
+  "elapsed_ms": 14654,
   "errors": 0,
-  "total": 54
+  "total": 58
  },
- "snapshot_id": "world@1797991025#4257e02d1103",
+ "snapshot_id": "world@1797991137#5962a1bfd3d1",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-23T01:48:01Z",
+  "by940528-sudo/muse-ops": "2026-12-23T01:57:40Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-22T18:21:40Z",
   "by940528-sudo/sword-world-2-5": "2026-12-22T06:33:20Z"
