@@ -1,27 +1,6 @@
 {
- "generated_at": 1798040428,
- "generated_by": "bai5",
- "refs": {
-  "tssl#118": {
-   "author": "by940528-sudo",
-   "base_ref": "dev",
-   "body": "Agent: bai5\n审查者：pool\n\n## 背景\n\n09 §8 の段階 A の收口（A7）です。自動の確認 3 つのうち、色の対比のテストは A1 で入ったので、残りの 2 つ（高さのテスト・直書きの検出）を足します。部品見本（/dev/ui）の補いは、段階 A の部品の PR が全部 dev に入った後に、この PR へ追加します。\n\n## 内容\n\n### 高さのテスト（Playwright、09 §8・R1・R2）\n\n- `playwright.config.ts` と `e2e/height.spec.ts`。360×640 と 1280×720 で、全部の画面（17 画面）を測ります。\n- 読み込みが終わってから測ります：通信の静止・文字の読み込み・「読み込み中」の表示が消えること（上限つき）。白い画面を「収まっている」と数えないよう、中身が出ていることも確かめます。\n- ログインが要る画面は未ログインで出る面を測ります。ログイン後の面は段階 B・C の作り直しのときに測ります。\n- まだ収まらない画面は `e2e/height-baseline.json` の基線に入れ、条目は減らす方向だけにします（収まるようになったら条目を消すまで失敗）。いまは骨組み（A2）が入ったため基線は 0 件です。ただしこれは「ページ全体が縦にスクロールしない」（R1）の確認で、中身が 360×640 に収まるか（R2）は段階 B・C の各画面で確かめます。\n- ブラウザが要るので `npm run check` には入れず、`npm run test:e2e` で実行します（初回は `npx playwright install chromium`）。\n\n### スタイル直書きの検出（09 §8・R8）\n\n- `tools/style-lint/`（検出・基線照合・テスト）。対象は `apps/web/src/features/**`（テストを除く）と `apps/web/src/app/styles.css`。\n- 見つけるもの：色（`#hex`・`rgb()` など）、`font-size`／`fontSize`、余白（`margin`・`padding`・`gap`・`inset`・`top`・`right`・`bottom`・`left`）の `px` 直書き。`style` の数値は React が px にするので直書きとして数えます。\n- 数えないもの：`var(...)` の中（fallback を含む）、`0px`、色の名前、余白でない px（幅・枠線）。\n- 存量は `tools/style-lint/baseline.json` の基線 23 件（font-size 20・px の余白 3、全部 `styles.css`）。基線は減らす方向だけです。`npm run check` の `styles` ステップに入れました。\n\n### その他\n\n- 07-check-tool.md に §3-11（直書き）・§3-12（高さのテスト）を足しました。\n- 未使用 export 3 件（`TabBarItem`・`IconName`・`INFO_TIP_MAX_CHARS`）を外し、`npm run dead` を回復しました。\n- Playwright の生成物（`test-results/`・`playwright-report/`）を .gitignore に足しました。\n- `@playwright/test` を devDependencies に足しました。\n\n## 確かめたこと（dev 先端の樹で実行）\n\n- `npm run format` / `lint` / `typecheck` / `deps` / `dead` / `lint:styles` / `build`：全部通ります。\n- `npm test`：92 ファイル 702 件、全部通ります（直書き検出のテスト 6 件を含む）。\n- `npm run test:e2e`：17 画面 × 2 つの大きさ = 34 件、全部通ります（基線 0 件）。\n- 直書きを 1 つ足すと `lint:styles` が失敗することも確かめました。\n\n## 未決点\n\n- 見本（/dev/ui）の補い（骨組み・デザイントークンの見本、失敗の「もう一度できない」形、棒人間）は、段階 A の残りの PR が dev に入った後にこの PR へ追加します。\n- `EmptyState` が 2 つの PR で別々に作られています（props の形が違います）。後から入る側で一本化が必要です。\n- 高さのテストを CI で回すかどうかは、実行環境の用意と合わせて決めてください。\n",
-   "closed_at": "",
-   "created_at": "2026-12-23T14:51:46Z",
-   "draft": false,
-   "fetched_at": 1798040428,
-   "head_branch": "muse/09A7-checks-8762",
-   "head_sha": "8fc4ab61e4d8bafd756a1763bd30ff201989d380",
-   "is_pr": true,
-   "merged": false,
-   "merged_at": "",
-   "number": 118,
-   "repo": "TSSL-ISI/sword-world-2-5-1",
-   "state": "open",
-   "title": "[09-A7] 高さのテストとスタイル直書きの検出を足す（09 §8 の自動の確認）",
-   "updated_at": "2026-12-23T15:40:17Z",
-   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/118"
-  }
- },
+ "generated_at": 1798041054,
+ "generated_by": "bai13",
+ "refs": {},
  "version": 1
 }
