@@ -757,8 +757,8 @@ class AttributionLoopTest(unittest.TestCase):
         self.assertEqual(counts["recurrence"], 1)
 
     def test_same_segment_recurrence_after_attributed_done(self):
-        # 已归因行 done 后同段仍命中：指纹抑制不吞，落复发行
-        # 引用上次（修复无效）；未归因存量行同段仍抑制。
+        # 已归因行 done 后修复在办抑制窗内同段命中不重复派生；
+        # 窗外同段仍命中才落复发行引用上次（修复无效）。
         f1 = self._finding("ops#900", NOW - 5 * 3600)
         patrol.apply_stale_entity_rows(
             self.board, [], self._payload([f1]), NOW)
@@ -768,7 +768,8 @@ class AttributionLoopTest(unittest.TestCase):
         self._rewrite(row)
         acts = patrol.apply_stale_entity_rows(
             self.board, [], self._payload([f1]), NOW + 120)
-        self.assertIn("suppressed_fp", [a["action"] for a in acts])
+        self.assertIn("suppressed_fix_inflight",
+                      [a["action"] for a in acts])
         meta = teamlib.parse_meta(row["meta"])
         meta["gap_category"] = "external_blocked"
         meta["gap_evidence"] = "https://example.com/attr"
@@ -776,6 +777,11 @@ class AttributionLoopTest(unittest.TestCase):
         self._rewrite(row)
         acts = patrol.apply_stale_entity_rows(
             self.board, [], self._payload([f1]), NOW + 180)
+        self.assertIn("suppressed_fix_inflight",
+                      [a["action"] for a in acts])
+        acts = patrol.apply_stale_entity_rows(
+            self.board, [], self._payload([f1]),
+            NOW + 60 + 4 * 3600 + 60)
         self.assertIn("added", [a["action"] for a in acts])
         rec = [r for r in self._rows() if r["state"] != "done"][0]
         meta = teamlib.parse_meta(rec["meta"])

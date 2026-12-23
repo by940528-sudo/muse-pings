@@ -268,7 +268,9 @@ _EXTERNAL_WAIT_TITLE_RE = re.compile(
     r"\[回指\s*bai0[^\]]*\]|带回主聊天请用户定|请bai0带回主聊天"
     r"|经bai0转达|空间宿主处置"
     r"|待[^，。；]{0,24}(?:发生后|出现后|到达后|齐备后|就绪后)"
-    r"|到期动作\s*[：:]")
+    r"|到期动作\s*[：:]"
+    r"|(?:待|等)用户[^，。；]{0,16}(?:验收|实测|确认)"
+    r"|用户[^，。；]{0,8}实测(?:事项|验收|后)")
 
 
 def add_title_wait_guard(title, blocked_by, wait_until):
@@ -356,3 +358,52 @@ def offline_diff(old_rows, new_rows, me, archived_ids=()):
         elif o is not None and o["owner"] == me and r["owner"] != me:
             out["out"].append(r)
     return out
+
+
+FIX_INFLIGHT_SUPPRESS_SEC = 4 * 3600
+
+
+def fix_inflight_suppression(rows, archive_rows, key, finding, now):
+    """归因修复在办抑制判据（出处见 rules.registry）：同键
+    已有 done 归因行（patrol src、meta 键或人工标题标记＋
+    目标认读）、done 在抑制窗内、且本次命中与上次同静默
+    段（段信息双边齐备才比对，缺失以窗为准）时返回上次
+    归因行 id，patrol 不重复派生归因行；窗外返回 None，
+    同段再命中照常按复发落行。归因行 done 只证明归因与
+    修工具已派生，修复合入与存量登记完成在其后，窗内
+    重派生只会繁殖同义归因行争认领容量。"""
+    seg = str((finding or {}).get("entity_updated_at")
+              or (finding or {}).get("since") or "")
+    best = None
+    for r in list(rows or ()) + list(archive_rows or ()):
+        if r.get("state") != "done":
+            continue
+        src, title = r.get("src") or "", r.get("title") or ""
+        if not (src.startswith((teamlib.STALE_ENTITY_SRC_PREFIX,
+                                teamlib.STALE_ROW_SRC_PREFIX))
+                or title.startswith(("[行级久未动归因]",
+                                     "[久未更新归因]"))):
+            continue
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        # 标题认读须带数字边界：子串兜底会把超串异行
+        # 误认同键，静默误抑制真静默行。
+        if str(key).isdigit():
+            title_hit = re.search(
+                r"板行\s*#?" + str(key) + r"(?!\d)", title)
+        else:
+            title_hit = re.search(
+                re.escape(str(key)) + r"(?!\d)", title)
+        if key not in (meta.get("stale_row_id"),
+                       meta.get("stale_ref")) \
+                and not src.endswith(":" + str(key)) \
+                and not title_hit:
+            continue
+        prev_seg = str(meta.get("entity_updated_at")
+                       or meta.get("since") or "")
+        if seg and prev_seg and seg != prev_seg:
+            continue
+        if 0 <= now - int(r.get("updated") or 0) \
+                < FIX_INFLIGHT_SUPPRESS_SEC:
+            if best is None or r["id"] > best:
+                best = r["id"]
+    return best

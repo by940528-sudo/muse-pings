@@ -430,6 +430,59 @@ class AttributionLoopTest(unittest.TestCase):
                 board, [host2], {}, "8002", finding2, T, set())
         self.assertIsNone(act2)
 
+    def test_fix_inflight_suppression(self):
+        # 人工归因行 done 且修复在办窗内：同对象同段再命中
+        # 不重复派生；窗外照常落行（复发）；异段不抑制。
+        import tempfile
+        prev = mkrow(id=8700, owner="bai11", state="done",
+                     ref="ops#914", updated=T - 1800,
+                     title="[行级久未动归因] 板行8681（owner bai0）")
+        finding = {"category": "stale_unblocked", "row_id": 8681,
+                   "owner": "bai0", "ref": "ops#914",
+                   "since": T - 9000}
+        with tempfile.TemporaryDirectory() as board:
+            act = stuckloop.attribution_handle(
+                board, [], {}, "8681", finding, T, set(), [prev])
+        self.assertEqual(act, {"action": "suppressed_fix_inflight",
+                               "ref": "8681", "row_id": 8700})
+        old = dict(prev, updated=T - 5 * H)
+        with tempfile.TemporaryDirectory() as board:
+            act = stuckloop.attribution_handle(
+                board, [], {}, "8681", finding, T, set(), [old])
+        self.assertIsNone(act)
+        patrol_prev = mkrow(
+            id=8600, owner="bai3", state="done", ref="ops#900",
+            src="patrol-stale-row:8500", updated=T - 600,
+            meta=teamlib.fmt_meta({"stale_row_id": "8500",
+                                   "since": str(T - 9000)}))
+        finding2 = dict(finding, row_id=8500, ref="ops#900",
+                        since=T - 3000)
+        with tempfile.TemporaryDirectory() as board:
+            act = stuckloop.attribution_handle(
+                board, [], {}, "8500", finding2, T, set(),
+                [patrol_prev])
+        self.assertIsNone(act)
+        # 超串标题不抑制：标题认读带数字边界，异行
+        # 板行18681 不认 key 8681、ops#914 不认 ops#91，
+        # 窗内也不得静默误抑制。
+        super_row = dict(
+            prev, id=8701,
+            title="[行级久未动归因] 板行18681（owner bai0）")
+        with tempfile.TemporaryDirectory() as board:
+            act = stuckloop.attribution_handle(
+                board, [], {}, "8681", finding, T, set(),
+                [super_row])
+        self.assertIsNone(act)
+        super_ref = dict(
+            prev, id=8702,
+            title="[久未更新归因] by940528-sudo/muse-ops#914")
+        finding3 = dict(finding, ref="ops#91")
+        with tempfile.TemporaryDirectory() as board:
+            act = stuckloop.attribution_handle(
+                board, [], {}, "ops#91", finding3, T, set(),
+                [super_ref])
+        self.assertIsNone(act)
+
     def test_note_gap_validation(self):
         for cat, ev in (("missing_state", ""),
                         ("", "https://e.com/x"),
