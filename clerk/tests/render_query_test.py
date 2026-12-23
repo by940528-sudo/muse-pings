@@ -238,6 +238,26 @@ class ChainLoadStuckTest(unittest.TestCase):
         self.assertIn("分支 work/bai1/x", text)
         self.assertIn("工单 ops#261", text)
 
+    def test_row_view_expected_wait(self):
+        # 板行 8838：row_view 呈现 expected_wait 双件读回面，
+        # 无双件为 null；show 文本同步呈现机读双件。
+        rows = [mkrow(1, state="ready", owner="bai0",
+                      meta=teamlib.fmt_meta(
+                          {"expected_wait_until": str(NOW + 86400),
+                           "expected_wait_evidence":
+                               "https://example/ops894"})),
+                mkrow(2, state="ready", owner="bai0")]
+        snap = snap_of(rows)
+        res = render.show_result(snap, 1, NOW, versions=None)
+        self.assertEqual(res["row"]["expected_wait"],
+                         {"until": NOW + 86400,
+                          "evidence": "https://example/ops894"})
+        text = "\n".join(render.fmt_show(res))
+        self.assertIn("预期等待至", text)
+        self.assertIn("https://example/ops894", text)
+        res2 = render.show_result(snap, 2, NOW, versions=None)
+        self.assertIsNone(res2["row"]["expected_wait"])
+
     def test_stuck_clean(self):
         snap = snap_of([mkrow(1, state="done")])
         snap["stamp_epochs"] = {}

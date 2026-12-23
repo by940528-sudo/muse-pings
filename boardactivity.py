@@ -278,7 +278,10 @@ _EXTERNAL_WAIT_TITLE_RE = re.compile(
     r"|待[^，。；]{0,24}(?:发生后|出现后|到达后|齐备后|就绪后)"
     r"|到期动作\s*[：:]"
     r"|(?:待|等)用户[^，。；]{0,16}(?:验收|实测|确认)"
-    r"|用户[^，。；]{0,8}实测(?:事项|验收|后)")
+    r"|用户[^，。；]{0,8}实测(?:事项|验收|后)"
+    r"|expected_wait(_until)?\s*(?:至|到|=|：|:)"
+    r"|预期等待\s*(?:至|到|：|:)"
+    r"|升级(?:主聊天|bai0)[^，。；]{0,8}定[^，。；]{0,8}(?:路径|执行)")
 _BAI0_PENDING_REVIEW_RE = re.compile(
     r"待池审|待合入|合入后(?:收口|回指|关单)")
 
@@ -298,7 +301,8 @@ def add_title_wait_guard(title, blocked_by, wait_until, owner=""):
     if blocked_by or wait_until:
         return None
     return ("标题呈外部等待形态（回指/经bai0转达/空间宿主处置/"
-            "待事件发生/bai0名下待池审待合入/到期动作散文）"
+            "待事件发生/bai0名下待池审待合入/到期动作散文/"
+            "expected_wait字面散文）"
             "但无机读依赖表达：请三选一——"
             "add 同给 --wait-until <epoch> --wait-evidence <证据链接> "
             "登记预期等待（等谁/等什么/到期动作写进标题或证据帖）、"

@@ -2776,6 +2776,19 @@ class AddWaitTest(unittest.TestCase):
             wait_evidence="https://example/ops917")
         self.assertEqual(rc, 0)
 
+    def test_expected_wait_prose_title_without_expression_refused(self):
+        # 板行 8838：标题字面写 expected_wait 至某时却无机读
+        # 双件，与散文等待同形，add 形态门须拦截指路双件。
+        with self.assertRaises(team.BusinessError) as cm:
+            self._add("管理员配置残余：expected_wait至明日09:00不变，"
+                      "到期未执行升级主聊天定路径", owner="bai0")
+        self.assertIn("--wait-until", str(cm.exception))
+        rc, rows, _ = self._add(
+            "管理员配置残余：expected_wait至明日09:00不变",
+            owner="bai0", wait_until=str(T + 86400),
+            wait_evidence="https://example/ops894")
+        self.assertEqual(rc, 0)
+
     def test_plain_user_test_mention_unaffected(self):
         rc, rows, _ = self._add("修工具：用户实测发现的标题渲染问题",
                                 owner="pool")

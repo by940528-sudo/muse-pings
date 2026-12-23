@@ -580,6 +580,26 @@ class AttributionLoopTest(unittest.TestCase):
         self.assertIsNone(stuckloop.note_next_wait_guard(
             "现在转达并回帖，回答到后另落实施行进池",
             [], {}, None))
+        # expected_wait 字面散文整类拦截（板行 8838 原文形态）：
+        # 字面写等待却无机读双件不放行；带双件/blocked_by 放行
+        for prose in (
+                "残余8项全归bai0管理员执行；expected_wait至"
+                "2026-12-25 09:00 JST不变，到期未执行升级主聊天"
+                "定路径、续期须新证据",
+                "预期等待至明日09:00，到期动作升级主聊天",
+                "expected_wait_until=1798156800"):
+            self.assertIsNotNone(
+                stuckloop.note_next_wait_guard(
+                    prose, [], {}, None), prose)
+            self.assertIsNone(
+                stuckloop.note_next_wait_guard(
+                    prose, [], {}, "1798000000"), prose)
+            self.assertIsNone(
+                stuckloop.note_next_wait_guard(
+                    prose, [7], {}, None), prose)
+        # 可行动步提及 expected_wait 判据本身不误拦
+        self.assertIsNone(stuckloop.note_next_wait_guard(
+            "修 expected_wait 判据并跑回归测试", [], {}, None))
 
     def test_duty_text_close_conditions(self):
         duty = stuckloop.ATTRIBUTION_DUTY
