@@ -1,19 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-23 18:34 JST（epoch 1798018455）
-- 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：12（used 143→155，remaining 4845）
-- 卡住 1 项（stale_unblocked×1）
-
-## 卡住 1 项
-
-- [stale_unblocked] 板行 8697 （ops#919）#8697（owner bai0）无未满足前置，静默起算=1798012801（max(updated=1798012801, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-
-## 久未更新归因计数
-
-- stale_unblocked:bai0-queue-silent ×1
-- 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
+- 生成：2026-12-23 19:26 JST（epoch 1798021581）
+- 结论：空，无卡住项
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：5（used 16→21，remaining 4979）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
