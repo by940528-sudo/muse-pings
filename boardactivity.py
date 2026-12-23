@@ -302,6 +302,75 @@ def expected_wait_active(row, now):
     return bool(ew and now < ew[0])
 
 
+def covers_refs(row):
+    """行 meta covers_refs 机读覆盖的其它 ref 列表（归一去重）。
+
+    一行只有一个 ref 列：正本单的预期等待行同时覆盖同件重复单
+    时，覆盖关系此前只能写进标题散文，stale_entity 逐 ref 派生
+    看不见、把已被等待覆盖的重复单误报久未更新。登记入口
+    team add/note
+    --covers-ref，判据消费见 covered_by_expected_wait。坏值
+    （认不出的 ref）不认、不换豁免。"""
+    meta = teamlib.parse_meta((row or {}).get("meta") or "")
+    out = []
+    for part in str(meta.get("covers_refs") or "").split(","):
+        ref = teamlib.normalize_ref(part.strip())
+        if ref and teamlib.parse_ref(ref) and ref not in out:
+            out.append(ref)
+    return out
+
+
+def note_covers_refs(meta, value, error):
+    """team add/note --covers-ref 登记校验＋落 meta：逗号分隔
+    ref 逐个归一校验，空串清除，None 不动。"""
+    if value is None:
+        return meta
+    refs = []
+    for part in str(value).split(","):
+        part = part.strip()
+        if not part:
+            continue
+        ref = teamlib.normalize_ref(part)
+        if not ref or not teamlib.parse_ref(ref):
+            raise error(f"--covers-ref 非法：{part!r}（须为 ref，"
+                        "如 sw#101，多值逗号分隔；空串清除）")
+        if ref not in refs:
+            refs.append(ref)
+    if refs:
+        meta["covers_refs"] = ",".join(refs)
+    else:
+        meta.pop("covers_refs", None)
+    return meta
+
+
+def covered_by_expected_wait(rows, ref):
+    """ref 是否被某活行的预期等待跨 ref 覆盖：活行（非终结、
+    非 virtual）expected_wait 双件齐全且 covers_refs 含 ref。
+    双件齐全即抑制 stale_entity（同 _row_blocked 口径：到期由
+    expected_wait_expired decide 承接，不双报）；双件缺一/
+    坏值或覆盖行已终结照常检出，不让散文覆盖换豁免。"""
+    want = teamlib.normalize_ref(ref or "")
+    if not want:
+        return False
+    for r in rows or ():
+        if r.get("virtual") or teamlib.dependency_terminal(r):
+            continue
+        if expected_wait(r) and want in covers_refs(r):
+            return True
+    return False
+
+
+def other_covers_registration(row, me, covers_only):
+    """他人行 covers_refs 补登记判据：仅带 --covers-ref、行
+    ready、尚无 covers_refs、且非本人行时许纯新增登记（同
+    other_wait_registration 口径）；已有覆盖的改/清仍只许行主。"""
+    if not covers_only or (row or {}).get("owner") == me:
+        return False
+    if row.get("state") != "ready":
+        return False
+    return not covers_refs(row)
+
+
 def expected_wait_expired(row, now):
     """到期未终结返回 (until, evidence)，否则 None；
     teamgraph 据此报 expected_wait_expired、patrol 落

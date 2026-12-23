@@ -44,7 +44,7 @@ from rules.policy import ( # noqa: E402,F401 阈值单点
     STALE_UNBLOCKED_SEC, T1_SEC)
 
 # QUERY_SCHEMA_VER 沿革（23 及以前）：23＝stuck disclosures 增 xrepo_errors（仓名->截断脱敏错误原文）与 gh_unknown_detail（ref->失败原因），patrol 收件箱同步呈现，unknown 不再只有仓名/计数；local:ages 改最新往回走组合变化即停（结果等价、只提速）。22＝R7 收口：静默检出阈值 2 小时改 1.5 小时（STALE_THRESHOLD_SEC 单一正本，派生点同调、显示走 stale_threshold_label）；巡查落行并入文员 15 分钟轮、patrol.yml 撤。21＝新增只读查询 team ready（PR 就绪一句话判据，teamlib.pr_ready_verdict 唯一判据＋derive.verdict_chain 复用，render.ready_result/fmt_ready 同 dict 双呈现）；team quota 顶部配额一句话（teamlib.rate_limit_verdict 区分 core/二级限流）＋周用量与 core 余量分行标注。20＝stuck 新增 progress_stalled 类（doing＋派单标记＋进度指针行，基准 max(dispatched, progress_at) 超 PROGRESS_STALL_SEC 30 分钟报进度停滞回明最后进度时刻/阶段/计数，patrol 按行落 pool 检查行 src=patrol-progress-stalled:<行号>）；row_view 增 progress 指针/时刻/阶段/计数。19＝静默检出阈值统一 3 小时改 2 小时（用户 2026-12-18 亲令），teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调；18＝stuck 新增 held_only_issue 类（open 单名下实质行已有终结、剩余活行全为 /hold 暂停且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>，处置＝证据齐关单/复测独立成行或事故重开/事件依赖 gate，不许关单挂未来时间窗）；stale_entity 的 hold 豁免加 3 小时上限（hold_at 超窗不再抑制，防无到期 hold 无限掩盖静默）；17＝stuck 撤 zombie_issue 类（板行全终结单未关改文员直关，巡查不报不落行），stale_entity 让位简化；16＝closed_issue_open_rows 整类豁免文员静默行（kind=silence/src=clerk-silence*，teamlib.is_silence_row 单点；静默行 ref 借挂 SILENCE_REF 已关单或借挂活行单随后关闭，均不再触发巡查关单收尾行循环再生，stuck 逐 ref 查询面同口径排除静默行）；15＝zombie_issue finding 增 entity_title、patrol 按单落 pool 收尾行 src=patrol-zombie-issue:<ref>（不再只进聚合巡查行），档案豁免改标题形态判读（teamlib.is_archive_title，子串「档案」误豁免 整类修复）；14＝方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 撞号顺延 13，两次与 main 撞号，顺延 14）；13＝stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 撞号，顺延 13）；12＝stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、expected_waiting 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，expected_waiting 只剩广播行项）；9＝stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，render 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝用户 2026-12-13 23:41/23:45 亲令：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 expected_waiting 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝stuck 预期等待单列（expected_waiting 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝stuck 两型判据（findings 类别只增）
-QUERY_SCHEMA_VER = 40    # 40＝stale_entity 认跨 ref 预期等待承接行（boardactivity.cross_ref_wait_rows 单点，出处见 rules.registry）：他 ref 活行双件齐全且题内明写本单 ref/证据链接指向本单/裸号带关闭处置语境时不报无实质行久未更新，本单自有可行动行静默照报；字段不变、判据口径变。39＝row_view 增 expected_wait 双件呈现（until/evidence，无双件为 null，判据 boardactivity.expected_wait 单点，出处见 rules.registry），字段只增。38＝stuck/find 逐 ref 读改走 mergegate.ref_api 路由（出处见 rules.registry）：组织仓成员机注册凭据现读、无凭据面（Actions patrol）消费成员机发布面 orgfacts，open/closed-merged 可核不再 gh_unknown 且打架类 finding 照报，缺失/过期/真 404 仍 unknown，团队仓零 REST 不变；字段不变、判据口径变。37＝blocker_idle 认 expected_wait 双件抑制（boardactivity.expected_wait_active 单点，出处见 rules.registry）：blocker 行或等待行任一端双件未到期不报 blocker_idle（patrol 消费 stuck findings 同口径，不再逐轮重落巡查行），到期 expected_wait_expired decide 承接且 blocker_idle 恢复照报，双件缺一/坏值照报；字段不变、判据口径变。36＝stale_entity 实质行排除文员机制检查行（boardactivity.is_clerk_check_row 单点，出处见 rules.registry）：实质工作行全阻塞时不再因机制检查行可行动而误报非阻塞久未更新；字段不变、判据口径变。35＝文员/patrol/wholeskip/派生落行统一落 meta created_at（teamlib.with_origin_meta 单点，出处见 rules.registry）：stale 静默段对文员新生行自落行时刻起算、未满阈值不报（此前缺戳退回单据 updated 出生即超阈）；字段不变、判据口径变。34＝久未更新归因回路（出处见 rules.registry）：stale_unblocked 自指命中归因行（深度封顶一层）、finding 增 attribution_row 字段、两类 action 改归因＋修工具义务；patrol 归因行不自动收尾只标注消解、同签名已归因在办并入计数、复发引用上次。33＝expected_wait 双件判据去 held 前置（出处见 rules.registry）：note 登记双件未 hold 行未到期同样抑制 progress_stalled/owner_silent/dispatch_stale/lease_expired/stale_unblocked/stale_entity 与租约回收/SLA，到期 expected_wait_expired 落 pool decide、行级检出恢复常态，双件缺一/坏值照常检出。32＝held_only/stale_entity 认预期等待双件：剩余活行双件齐全不报 held_only、stale 非阻塞判定认双件，未到期预期等待/到期 expected_wait_expired decide 承接不双报，双件缺一照常检出；team add --hold 同写 hold_at=创建时刻。31＝预期等待机读呈现（meta expected_wait_until/evidence＋hold，出处见 boardactivity.expected_wait）：到期前三类活动检出抑制，到期未终结 stuck 新增 expected_wait_expired 类、patrol 落 pool decide 再裁。30＝门控等待活动钟暂停（出处见 rules.registry）：doing 行 blocked_by 未解期间 progress_stalled/dispatch_stale/lease_expired 不检出、租约不回收，解锁后活动钟自解锁时刻恢复（progress 基准/派单上限/租约宽限同取 gate_resume_at）；owner_silent/blocker_idle/dangling/cycle 照报。29＝stale_entity finding 增 stale_row_ids（见 render.py）；28＝（出处见 rules.registry，原 27 与 main 撞号、同步 main 解冲突顺延 28）：stale_entity/stale_unblocked 静默起算的实质板面活动候选增 meta created_at（新建可行动行落行即活动，未满阈值不报、创建后静默满阈值照报）；27＝closed_issue_open_rows/board_gh_conflict finding 增 closed_at_unknown 字段、disclosures 增 closed_at_unknown_refs，closed_at 缺失时照报并披露 unknown、证据锚豁免只认显式标记；26＝（原 24、25 先后撞号，同步 main 解冲突顺延 26）：stale_entity/stale_unblocked 静默起算计入 blocked 期间，逐可行动行 max(对象 updated, 解锁时刻 teamlib.unblocked_since, 实质板面活动) 取最早一段，刚解锁不误报、满阈值照报。25＝stuck board_gh_conflict/closed_issue_open_rows 区分证据锚 follow-up 行（teamlib.is_evidence_anchor_row 单点），证据锚行不报打架/反向僵尸；24＝stale_entity 静默基准计入实质板面活动，finding 增 board_activity_at（沿革见上一行与 render.py）
+QUERY_SCHEMA_VER = 42    # 42＝stale_entity 认跨 ref 预期等待承接行（boardactivity.cross_ref_wait_rows 单点，出处见 rules.registry）：他 ref 活行双件齐全且题内明写本单 ref/证据链接指向本单/裸号带关闭处置语境时不报无实质行久未更新，本单自有可行动行静默照报；字段不变、判据口径变（原 40 与 main 撞号、main 已至 41，同步 main 解冲突顺延 42）。41＝ready/merge 就绪判据改相对 base 差分：PR 头红 check 与 base 头同名最新亦红者降存量红明示不拦（verdict 增 stock_red 字段），base 绿/无此 check/读不到照拦、pending 不豁免、unstable 仅全存量红无 pending 时降明示，判据 teamlib.pr_ready_verdict 单点（原 40 与 main 撞号、同步 main 解冲突顺延 41）。40＝stale_entity 认跨 ref 预期等待覆盖（boardactivity.covered_by_expected_wait，meta covers_refs），字段不变、判据口径变。39＝row_view 增 expected_wait 双件呈现（until/evidence，无双件为 null，判据 boardactivity.expected_wait 单点，出处见 rules.registry），字段只增。38＝stuck/find 逐 ref 读改走 mergegate.ref_api 路由（出处见 rules.registry）：组织仓成员机注册凭据现读、无凭据面（Actions patrol）消费成员机发布面 orgfacts，open/closed-merged 可核不再 gh_unknown 且打架类 finding 照报，缺失/过期/真 404 仍 unknown，团队仓零 REST 不变；字段不变、判据口径变。37＝blocker_idle 认 expected_wait 双件抑制（boardactivity.expected_wait_active 单点，出处见 rules.registry）：blocker 行或等待行任一端双件未到期不报 blocker_idle（patrol 消费 stuck findings 同口径，不再逐轮重落巡查行），到期 expected_wait_expired decide 承接且 blocker_idle 恢复照报，双件缺一/坏值照报；字段不变、判据口径变。36＝stale_entity 实质行排除文员机制检查行（boardactivity.is_clerk_check_row 单点，出处见 rules.registry）：实质工作行全阻塞时不再因机制检查行可行动而误报非阻塞久未更新；字段不变、判据口径变。35＝文员/patrol/wholeskip/派生落行统一落 meta created_at（teamlib.with_origin_meta 单点，出处见 rules.registry）：stale 静默段对文员新生行自落行时刻起算、未满阈值不报（此前缺戳退回单据 updated 出生即超阈）；字段不变、判据口径变。34＝久未更新归因回路（出处见 rules.registry）：stale_unblocked 自指命中归因行（深度封顶一层）、finding 增 attribution_row 字段、两类 action 改归因＋修工具义务；patrol 归因行不自动收尾只标注消解、同签名已归因在办并入计数、复发引用上次。33＝expected_wait 双件判据去 held 前置（出处见 rules.registry）：note 登记双件未 hold 行未到期同样抑制 progress_stalled/owner_silent/dispatch_stale/lease_expired/stale_unblocked/stale_entity 与租约回收/SLA，到期 expected_wait_expired 落 pool decide、行级检出恢复常态，双件缺一/坏值照常检出。32＝held_only/stale_entity 认预期等待双件：剩余活行双件齐全不报 held_only、stale 非阻塞判定认双件，未到期预期等待/到期 expected_wait_expired decide 承接不双报，双件缺一照常检出；team add --hold 同写 hold_at=创建时刻。31＝预期等待机读呈现（meta expected_wait_until/evidence＋hold，出处见 boardactivity.expected_wait）：到期前三类活动检出抑制，到期未终结 stuck 新增 expected_wait_expired 类、patrol 落 pool decide 再裁。30＝门控等待活动钟暂停（出处见 rules.registry）：doing 行 blocked_by 未解期间 progress_stalled/dispatch_stale/lease_expired 不检出、租约不回收，解锁后活动钟自解锁时刻恢复（progress 基准/派单上限/租约宽限同取 gate_resume_at）；owner_silent/blocker_idle/dangling/cycle 照报。29＝stale_entity finding 增 stale_row_ids（见 render.py）；28＝（出处见 rules.registry，原 27 与 main 撞号、同步 main 解冲突顺延 28）：stale_entity/stale_unblocked 静默起算的实质板面活动候选增 meta created_at（新建可行动行落行即活动，未满阈值不报、创建后静默满阈值照报）；27＝closed_issue_open_rows/board_gh_conflict finding 增 closed_at_unknown 字段、disclosures 增 closed_at_unknown_refs，closed_at 缺失时照报并披露 unknown、证据锚豁免只认显式标记；26＝（原 24、25 先后撞号，同步 main 解冲突顺延 26）：stale_entity/stale_unblocked 静默起算计入 blocked 期间，逐可行动行 max(对象 updated, 解锁时刻 teamlib.unblocked_since, 实质板面活动) 取最早一段，刚解锁不误报、满阈值照报。25＝stuck board_gh_conflict/closed_issue_open_rows 区分证据锚 follow-up 行（teamlib.is_evidence_anchor_row 单点），证据锚行不报打架/反向僵尸；24＝stale_entity 静默基准计入实质板面活动，finding 增 board_activity_at（沿革见上一行与 render.py）
 _DISCLOSURE_TOKEN_RE = re.compile(
     r"github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|hsurr:[A-Za-z0-9._~+/=-]+|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?i:bearer)\s+[A-Za-z0-9._~+/=-]{16,}|(?i:authorization)\s*[:=]\s*\S+")
 
@@ -561,12 +561,8 @@ def corresponding_review_rows(rows, work_row):
 def hard_dep_warnings(rows, downstream_title, blocked_ids):
     """落门控时校验 blocked_by 目标，返回提示文案列表（空＝无提示）。
 
-    目标是工作行（kind 空/work）且满足任一：①已有对应活审查行
-    ——提示改挂审查行；②下游或目标标题含硬依赖语义——提示无审查
-    行时先挂工作行占位并在 gate_reason 注明「待 PR 开出改挂审查
-    行」。审查/decide/check 行目标不提示（软依赖合法挂法不误报）。
-    提示不拦截落行：硬/软最终判据是「上游 PR 不合入时下游产出是
-    否作废」，工具只把判据端到落行人面前。"""
+    目标是工作行（kind 空/work）且满足任一：①已有对应活审查行——提示改挂审查行；②下游或目标标题含硬依赖语义——提示无审查行时先挂工作行占位并在 gate_reason 注明「待 PR 开出改挂审查行」。审查/decide/check 行目标不提示（软依赖合法挂法不误报）。
+    提示不拦截落行：硬/软最终判据是「上游 PR 不合入时下游产出是否作废」，工具只把判据端到落行人面前。"""
     by_id = {r.get("id"): r for r in rows or ()}
     warns = []
     for b in blocked_ids or ():
@@ -680,14 +676,9 @@ def title_gate_errors(rows, title, blocked_by=(), kind="", meta="",
                       archived_ids=()):
     """标题门控声明与机读门控不一致 -> 错误文案列表（空＝一致）。
 
-    两条：①标题声明前置行号（形态见 _TITLE_GATE_PREREQ_RES）
-    须在 blocked_by 内，缺挂明示缺哪行；已终结/已归档前置
-    （blocked_resolved 沿 superseded 链判解）豁免。②触发型
-    标题（强声明一律、弱触发词只认本行自身属性形态且
-    decide/check/广播豁免）须带机读门控：blocked_by 非空或
-    meta hold 非空（hold 文案含恢复责任人代号由落行端校验，
-    存量 /hold 原因在此只认非空）。rows 为判读时活板行集
-    （终结判读用），archived_ids 为归档行号集。"""
+    两条：①标题声明前置行号（形态见 _TITLE_GATE_PREREQ_RES）须在 blocked_by 内，缺挂明示缺哪行；已终结/已归档前置（blocked_resolved 沿 superseded 链判解）豁免。
+    ②触发型标题（强声明一律、弱触发词只认本行自身属性形态且 decide/check/广播豁免）须带机读门控：blocked_by 非空或 meta hold 非空（hold 文案含恢复责任人代号由落行端校验，存量 /hold 原因在此只认非空）。
+    rows 为判读时活板行集（终结判读用），archived_ids 为归档行号集。"""
     text = _TITLE_GATE_QUOTED_RE.sub("", title or "")
     meta_d = meta if isinstance(meta, dict) else parse_meta(meta or "")
     broadcast = meta_d.get("broadcast") == "1" or \
@@ -748,11 +739,8 @@ def title_gate_errors(rows, title, blocked_by=(), kind="", meta="",
 def data_flow_verdict(member, stamp_epoch, data_epoch, now):
     """存活看数据流双判（方案 §3-G②）：戳龄＋数据更新时刻。
 
-    定时器在位（戳新）但数据不流（world 数据时刻超静默阈值）报
-    FAIL 并回明最后数据时刻；戳本身过期/缺失亦 FAIL；数据时刻
-    读不到报 WARN 不假装 PASS。阈值：戳 TTL 沿 heartbeat_stale_sec，
-    数据阈值沿 STALE_THRESHOLD_SEC（静默检出统一阈值，不另设数）。
-    返回 (PASS|WARN|FAIL, 一句话说明含正解)。"""
+    定时器在位（戳新）但数据不流（world 数据时刻超静默阈值）报 FAIL 并回明最后数据时刻；戳本身过期/缺失亦 FAIL；数据时刻读不到报 WARN 不假装 PASS。
+    阈值：戳 TTL 沿 heartbeat_stale_sec，数据阈值沿 STALE_THRESHOLD_SEC（静默检出统一阈值，不另设数）。返回 (PASS|WARN|FAIL, 一句话说明含正解)。"""
     import datetime as _dt
     def _fmt(epoch):
         return _dt.datetime.fromtimestamp(
@@ -956,12 +944,9 @@ def is_held(row):
 
 
 def personal_owner(row):
-    """个人机绑定行判据单点（出处见 rules.registry）：meta
-    personal_owner=baiN 非空且形状合法即个人绑定行，值即只能由
-    本人本机办的人。只认机读 meta，不靠标题文字匹配（标题写
-    「个人收口」但无标记不算，存量行经 team correct-meta
-    personal_owner 补登标记后才进本判据）。坏值返回 ''（不猜人，
-    按普通行处理，避免坏标记把行锁死给不存在的人）。"""
+    """个人机绑定行判据单点（出处见 rules.registry）：meta personal_owner=baiN 非空且形状合法即个人绑定行，值即只能由本人本机办的人。
+    只认机读 meta，不靠标题文字匹配（标题写「个人收口」但无标记不算，存量行经 team correct-meta personal_owner 补登标记后才进本判据）。
+    坏值返回 ''（不猜人，按普通行处理，避免坏标记把行锁死给不存在的人）。"""
     v = parse_meta((row or {}).get("meta") or "").get(
         "personal_owner", "").strip()
     return v if re.fullmatch(MEMBER_SHAPE, v) else ""
@@ -1503,13 +1488,9 @@ def parse_closure_sections(body):
 
 
 def closure_section_owners(body, acceptor="验收人"):
-    """三段归谁判 -> (呈现文本, meta dict)。
-    机械可判的段由文员判、不可判的明示归谁，不静默：
-    - 证据段含「机械」标记 -> 文员判；否则归验收人核证据；
-    - 转交段写明对象（bai0..baiN／pool）-> 文员核板上是否有行
-      给该对象；未写对象 -> 归验收人；
-    - 判断段 -> 归验收人（判断不可机械判）；
-    - 一段都没解析到 -> 明示「未结构化」，整体归验收人判断。"""
+    """三段归谁判 -> (呈现文本, meta dict)。机械可判的段由文员判、不可判的明示归谁，不静默：
+    证据段含「机械」标记 -> 文员判，否则归验收人核证据；转交段写明对象（bai0..baiN／pool）-> 文员核板上是否有行给该对象，未写对象 -> 归验收人；
+    判断段 -> 归验收人（判断不可机械判）；一段都没解析到 -> 明示「未结构化」，整体归验收人判断。"""
     secs = parse_closure_sections(body)
     if not secs:
         return (f"关闭条件未结构化（无证据／转交／判断三段声明），"
@@ -2152,13 +2133,9 @@ def _epoch_jst(epoch):
 
 
 def rate_limit_verdict(signal=None, core=None, now=None):
-    """GitHub 配额一句话判据（唯一实现，纯函数）。signal＝最近一次响应
-    事实 {status, retry_after_sec, remaining, reset_at, message, at}；
-    core＝/rate_limit 的 core 池读数或戳内 quota_rem 归一形状。分类口径：
-    remaining=0 是 core（一级）耗尽；403/429 带 retry-after 或正文
-    secondary rate limit 且 core 未耗尽是二级限流；读不到明示未核实，绝不
-    假绿。返回 {kind, can_continue, remaining, limit, recover_at, summary,
-    as_of, source}，kind ∈ core_exhausted/secondary/ok/unknown。"""
+    """GitHub 配额一句话判据（唯一实现，纯函数）。signal＝最近一次响应事实 {status, retry_after_sec, remaining, reset_at, message, at}；core＝/rate_limit 的 core 池读数或戳内 quota_rem 归一形状。
+    分类口径：remaining=0 是 core（一级）耗尽；403/429 带 retry-after 或正文 secondary rate limit 且 core 未耗尽是二级限流；读不到明示未核实，绝不假绿。
+    返回 {kind, can_continue, remaining, limit, recover_at, summary, as_of, source}，kind ∈ core_exhausted/secondary/ok/unknown。"""
     signal = signal or {}
     core = core or {}
     now = int(now if now is not None else time.time())
@@ -2248,18 +2225,47 @@ def quota_label_lines(meta):
     ]
 
 
+def _latest_checks(checks):
+    """check-runs 列表 -> {name: 最新一条}（id/at 判先后）。"""
+    latest = {}
+    for c in checks or []:
+        if isinstance(c, dict):
+            name = c.get("name") or "未命名检查"
+            key = (c.get("id") or 0, str(c.get("at") or ""))
+            if name not in latest or key >= latest[name][0]:
+                latest[name] = (key, c)
+    return {n: c for n, (_k, c) in latest.items()}
+
+
+def _check_red(c):
+    return (str(c.get("status") or "") == "completed" and str(c.get("conclusion") or "") not in ("success", "neutral", "skipped"))
+
+
+def _checks_diff(facts):
+    """头 checks 相对 base 差分分类（pr_ready_verdict 唯一消费）：返回 (新增红, 存量红, 未完成, 头最新项数)，条目 name=conclusion。
+    存量＝头红且 base_checks 同名最新亦红；base_checks 缺失/读不到（None）、同名绿/未完成/无此 check 一律归新增红照拦。"""
+    checks = facts.get("checks")
+    if not checks:
+        return [], [], [], 0
+    latest, base_latest = _latest_checks(checks), _latest_checks(facts.get("base_checks"))
+    red, stock, pending = [], [], []
+    for name, c in sorted(latest.items()):
+        if str(c.get("status") or "") != "completed":
+            pending.append(name)
+        elif _check_red(c):
+            item = f"{name}={c.get('conclusion') or '无结论'}"
+            b = base_latest.get(name)
+            (stock if b is not None and _check_red(b) else red).append(item)
+    return red, stock, pending, len(latest)
+
+
 def pr_ready_verdict(facts, chain=None, now=None, org=False):
     """PR 就绪一句话判据（唯一实现，纯函数）。
 
-    facts＝gh.pr_readiness_facts 现查形状（state/merged_at/
-    draft/mergeable_state/mergeable/checks/checks_error/
-    head_sha/base_ref/ref）；chain＝derive.verdict_chain 结论
-    （verdict 链判据只在 derive，此处只转述 missing，不另写）。
-    返回 {kind, summary, blockers, unknowns, notes, queue_reason,
-    head_sha, as_of, source}，kind ∈ ready/blocked/unknown/
-    merged/closed。checks 读不到进 unknowns 明示原因、结论不
-    假绿：无卡点时 kind=unknown，有卡点时 blocked 并附未核实项；
-    无 checks 运行只记 notes，不作绿灯证据。"""
+    facts＝gh.pr_readiness_facts 现查形状（state/merged_at/draft/mergeable_state/mergeable/checks/checks_error/head_sha/base_ref/base_sha/base_checks/base_checks_error/ref）；chain＝derive.verdict_chain 结论（verdict 链判据只在 derive，此处只转述 missing，不另写）。
+    返回 {kind, summary, blockers, unknowns, notes, queue_reason, stock_red, head_sha, as_of, source}，kind ∈ ready/blocked/unknown/merged/closed。
+    checks 相对 base 差分：头红 check 与 base 头同名最新亦红者降存量红明示（stock_red）不拦；base 同名绿/无此 check/base checks 读不到照拦（fail-closed），pending 不豁免，unstable 仅红项全存量且无 pending 时降明示。
+    checks 读不到进 unknowns 明示原因、结论不假绿；无 checks 运行只记 notes，不作绿灯证据。"""
     facts = facts or {}
     now = int(now if now is not None else time.time())
     ref = facts.get("ref") or "PR"
@@ -2269,13 +2275,14 @@ def pr_ready_verdict(facts, chain=None, now=None, org=False):
             ("closed", f"{ref} 已关闭未合入，不可合入")
             if facts.get("state") != "open" else None)
     if done:
-        return {**base, "kind": done[0], "blockers": [], "unknowns": [],
-                "notes": [], "queue_reason": "", "summary": done[1]}
+        return {**base, "kind": done[0], "blockers": [], "unknowns": [], "notes": [],
+                "queue_reason": "", "stock_red": [], "summary": done[1]}
     blockers, unknowns, notes = [], [], []
     queue = ""
     if facts.get("draft"):
         blockers.append("draft 草稿未转正式")
         queue = queue or "draft"
+    red, stock, pending, latest_n = _checks_diff(facts)
     ms = str(facts.get("mergeable_state") or "").lower()
     if ms in ("dirty", "conflicting") or facts.get("mergeable") is False:
         blockers.append(f"与目标分支 {facts.get('base_ref') or 'main'} 冲突"
@@ -2285,9 +2292,10 @@ def pr_ready_verdict(facts, chain=None, now=None, org=False):
         blockers.append("mergeable_state=blocked（分支保护/必需检查未满足）")
         queue = queue or "分支保护未满足"
     elif ms == "unstable" and org:
-        # 组织仓与快照路径同口径只认 verdict 链，checks 为披露
-        # 项（审查者须明示现状）；可读且红灯/未完成仍在下方拦。
+        # 组织仓与快照路径同口径只认 verdict 链，checks 为披露项（审查者须明示现状）；可读且新增红/未完成仍在下方拦。
         notes.append("mergeable_state=unstable（组织仓 checks 披露项，见 verdict 明示）")
+    elif ms == "unstable" and stock and not red and not pending:
+        notes.append("mergeable_state=unstable（红项全为存量红且无未完成，降明示）")
     elif ms == "unstable":
         blockers.append("mergeable_state=unstable（检查未全过）")
         queue = queue or "检查未全过"
@@ -2298,42 +2306,30 @@ def pr_ready_verdict(facts, chain=None, now=None, org=False):
     checks = facts.get("checks")
     if checks is None and org:
         notes.append("checks 未核实（组织令牌 check-runs 读不到："
-                     f"{facts.get('checks_error') or '原因未知'}；"
-                     "组织仓以 verdict 明示为准，不假绿）")
+                     f"{facts.get('checks_error') or '原因未知'}；组织仓以 verdict 明示为准，不假绿）")
     elif checks is None:
-        unknowns.append("checks 未核实（check-runs 读不到："
-                        f"{facts.get('checks_error') or '原因未知'}，不假绿）")
+        unknowns.append(f"checks 未核实（check-runs 读不到：{facts.get('checks_error') or '原因未知'}，不假绿）")
     elif not checks:
         notes.append("无 checks 运行（不作绿灯证据）")
     else:
-        latest = {}
-        for c in checks:
-            if not isinstance(c, dict):
-                continue
-            name = c.get("name") or "未命名检查"
-            key = (c.get("id") or 0, str(c.get("at") or ""))
-            if name not in latest or key >= latest[name][0]:
-                latest[name] = (key, c)
-        red, pending = [], []
-        for name, (_k, c) in sorted(latest.items()):
-            if str(c.get("status") or "") != "completed":
-                pending.append(name)
-            elif str(c.get("conclusion") or "") not in (
-                    "success", "neutral", "skipped"):
-                red.append(f"{name}={c.get('conclusion') or '无结论'}")
+        if stock:
+            notes.append(
+                f"存量红明示（base {facts.get('base_ref') or 'main'}@{str(facts.get('base_sha') or '')[:8] or 'unknown'}"
+                " 同名 check 最新亦红，不拦合入；approver verdict 须明示存量红项与分项子集证据）：" + "、".join(stock))
         if red:
-            blockers.append("checks 红灯：" + "、".join(red))
+            why = (f"（base checks 未现读/读不到：{facts.get('base_checks_error') or '无 base 现查事实'}，fail-closed 照拦）"
+                   if facts.get("base_checks") is None else "")
+            blockers.append("checks 红灯：" + "、".join(red) + why)
             queue = queue or "CI 红灯"
         if pending:
             blockers.append("checks 未完成：" + "、".join(pending))
             queue = queue or "等 checks"
-        if not red and not pending:
-            notes.append(f"checks 全过（{len(latest)} 项）")
+        if not red and not pending and not stock:
+            notes.append(f"checks 全过（{latest_n} 项）")
     if chain is None:
         unknowns.append("verdict 链未核实（事实未取到）")
     elif chain.get("ok"):
-        notes.append("verdict 链齐（approver：" + "、".join(chain.get("approvers") or [])
-                     + "），合入走 team merge 正门")
+        notes.append("verdict 链齐（approver：" + "、".join(chain.get("approvers") or []) + "），合入走 team merge 正门")
     else:
         for m in chain.get("missing") or ["verdict 链缺环"]:
             blockers.append("verdict 链：" + str(m))
@@ -2350,9 +2346,8 @@ def pr_ready_verdict(facts, chain=None, now=None, org=False):
     else:
         kind = "ready"
         summary = f"{ref} 可合入：" + "、".join(notes)
-    return {**base, "kind": kind, "summary": summary,
-            "blockers": blockers, "unknowns": unknowns,
-            "notes": notes, "queue_reason": queue}
+    return {**base, "kind": kind, "summary": summary, "blockers": blockers,
+            "unknowns": unknowns, "notes": notes, "queue_reason": queue, "stock_red": stock}
 
 
 def parse_subscription_status(text, t):
