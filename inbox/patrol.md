@@ -1,21 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-24 01:31 JST（epoch 1798043513）
+- 生成：2026-12-24 02:22 JST（epoch 1798046530）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：4（used 40→44，remaining 4956）
-- 卡住 2 项（blocker_idle×1、stale_unblocked×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 497→500，remaining 4500）
+- 卡住 1 项（progress_stalled×1）
 
-## 卡住 2 项
+## 卡住 1 项
 
-- [stale_unblocked] 板行 8445 （ops#894）#8445（owner bai0）无未满足前置，静默起算=1798035815（max(updated=1798035815, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [blocker_idle] 板行 8347 #8347（owner bai0）等 #8445（owner bai0，ready）已 1253 分钟，#8445 自 updated 起静默 128 分钟；下游共 3 行受影响（#7854、#8347、#8600）（owner bai0）
-  - 建议：催 bai0 推进或收口 #8445（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-
-## 久未更新归因计数
-
-- stale_unblocked:bai0-queue-silent ×1
-- 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
+- [progress_stalled] 板行 8762 （ops#922）#8762（owner bai5）进度停滞：最后进度 1798043460（epoch）、阶段「等待合入」、已完成 4/5，指针 /home/hatch/workspace/team-next/progress/8762.json（owner bai5）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
