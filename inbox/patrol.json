@@ -1,77 +1,23 @@
 {
  "schema": 1,
- "generated_at": 1798015077,
- "generated_jst": "2026-12-23 17:37",
+ "generated_at": 1798018455,
+ "generated_jst": "2026-12-23 18:34",
  "wake": true,
  "reasons": [
-  "卡住 5 项（closed_issue_open_rows×2、progress_stalled×1、stale_unblocked×2）"
+  "卡住 1 项（stale_unblocked×1）"
  ],
- "hash": "89ef142a79d66f2b",
- "count": 5,
+ "hash": "df1c84bcbe2a521e",
+ "count": 1,
  "findings": [
   {
-   "category": "progress_stalled",
-   "row_id": 8615,
-   "owner": "bai8",
-   "ref": "ops#911",
-   "waiting_on": "#8615（owner bai8）进度停滞：最后进度 1798012998（epoch）、阶段「第十九轮完成待第二十轮」、已完成 19，指针 /home/hatch/workspace/team-next/progress/8615.json",
-   "since": 1798012998,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/8615.json",
-   "progress_at": 1798012998,
-   "progress_stage": "第十九轮完成待第二十轮",
-   "progress_done": 19,
-   "progress_total": null
-  },
-  {
    "category": "stale_unblocked",
-   "row_id": 8681,
-   "owner": "bai0",
-   "ref": "ops#914",
-   "waiting_on": "#8681（owner bai0）无未满足前置，静默起算=1798006766（max(updated=1798006766, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1798006766,
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
-   "attribution_row": 0
-  },
-  {
-   "category": "stale_unblocked",
-   "row_id": 8686,
-   "owner": "bai0",
-   "ref": "ops#917",
-   "waiting_on": "#8686（owner bai0）无未满足前置，静默起算=1798008322（max(updated=1798008322, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1798008322,
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
-   "attribution_row": 0
-  },
-  {
-   "category": "closed_issue_open_rows",
-   "row_id": 8383,
-   "row_ids": [
-    8383
-   ],
-   "owner": "pool",
-   "ref": "ops#896",
-   "entity_title": "[分派分析] 组织仓 issue#80 回答评论：逐条对应、分派与依赖路径",
-   "closed_at": 1798013192,
-   "closed_at_unknown": false,
-   "waiting_on": "ops#896 已 closed 但名下仍有 1 行 open（#8383）「[分派分析] 组织仓 issue#80 回答评论：逐条对应、分派与依赖路径」",
-   "since": 1798013192,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
-  },
-  {
-   "category": "closed_issue_open_rows",
    "row_id": 8697,
-   "row_ids": [
-    8697
-   ],
-   "owner": "pool",
+   "owner": "bai0",
    "ref": "ops#919",
-   "entity_title": "[小说] 回合头新增附录：最近3段玩家输入与正文原文全文按序附入（子标题用文件名）",
-   "closed_at": 1798014348,
-   "closed_at_unknown": false,
-   "waiting_on": "ops#919 已 closed 但名下仍有 1 行 open（#8697）「[小说] 回合头新增附录：最近3段玩家输入与正文原文全文按序附入（子标题用文件名」",
-   "since": 1798014348,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
+   "waiting_on": "#8697（owner bai0）无未满足前置，静默起算=1798012801（max(updated=1798012801, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798012801,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0
   }
  ],
  "expected_waiting": [],
@@ -82,15 +28,15 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.7
+  "elapsed_sec": 27.8
  },
  "error": null,
  "rest": {
-  "delta": 5,
-  "used_before": 278,
-  "used_after": 283,
-  "remaining_after": 4717,
-  "reset": 1798017806
+  "delta": 12,
+  "used_before": 143,
+  "used_after": 155,
+  "remaining_after": 4845,
+  "reset": 1798021411
  },
  "whole_skip": {
   "members": {},
