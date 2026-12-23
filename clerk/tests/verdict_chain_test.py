@@ -1904,6 +1904,68 @@ class MergeBoardGateTest(unittest.TestCase):
         self.assertFalse(gate["maintainer_type"])
         self.assertTrue(gate["ok"], gate["missing"])
 
+    def test_cross_repo_title_mention_not_derived(self):
+        # 板行 8983（8981 卡 ops#929 实证）：跨仓待审行
+        # ref 明确指向他仓 PR、标题首引即该他仓 PR，后续
+        # 提及本 PR 号（同步/同批关系说明）时，不得认作
+        # 本 PR 待复核行——7689 首个同仓引用判据只看
+        # 本仓引用序列，跨仓首引不在序列内致误认；首个
+        # 仓引用（不限同仓）定主体后同类形态一并覆盖。
+        # 维护人分类同走 pr_board_rows，一并不得误派生。
+        fact = pr(number=929, changed_files=["spec/x.md"],
+                  author="bai4", head_pusher="bai4",
+                  verdicts=[v("approve", "bai12"),
+                            v("approve", "bai13", at=OLD + 60)])
+        for ref, title in (
+                ("pings#449",
+                 "[复核][大件双审] by940528-sudo/muse-pings#449"
+                 " 存量红差分豁免落地；spec 同步"
+                 " by940528-sudo/muse-ops#929 同批"),
+                ("muse-pings#449",
+                 "[复核] pings#449 复核，ops#929 同步后合入"),
+                ("by940528-sudo/muse-pings#449",
+                 "[复核] muse-pings#449 复核，muse-ops#929"
+                 " 同批")):
+            board = [{"id": 8981, "owner": "pool",
+                      "state": "ready", "ref": ref,
+                      "kind": "review", "title": title}]
+            self.assertEqual(
+                MB.pr_board_rows(fact, board), [], ref)
+            self.assertEqual(
+                MB.second_review_rows(board, fact), [], ref)
+            gate = MB.merge_board_gate(
+                fact, board, merger="bai13", registrations={},
+                approvers=["bai12", "bai13"])
+            self.assertTrue(gate["ok"], (ref, gate["missing"]))
+            self.assertEqual(gate["pending_second"], [], ref)
+            self.assertFalse(gate["derived_big"], ref)
+        board = [{"id": 8981, "owner": "bai4",
+                  "state": "doing", "ref": "pings#449",
+                  "kind": "work",
+                  "title": "[维护人合入] pings#449 等 ops#929"
+                           " 合入后改指"}]
+        gate = MB.merge_board_gate(
+            fact, board, merger="bai13", registrations={},
+            approvers=["bai12", "bai13"])
+        self.assertFalse(gate["maintainer_type"])
+        self.assertTrue(gate["ok"], gate["missing"])
+        # 对称负例：本行主体即 ops#929（首引本 PR）而
+        # 后续提及他仓 PR，照旧派生待复核拦截，不因
+        # 跨仓提及收窄过头。
+        board = [{"id": 8977, "owner": "bai13",
+                  "state": "doing", "ref": "ops#800",
+                  "kind": "review",
+                  "title": "[复核] ops#929 复核（pings#449"
+                           " 同批同步）"}]
+        self.assertEqual(
+            [r["id"] for r in
+             MB.second_review_rows(board, fact)], [8977])
+        gate = MB.merge_board_gate(
+            fact, board, merger="bai13", registrations={},
+            approvers=["bai12", "bai13"])
+        self.assertFalse(gate["ok"], gate["missing"])
+        self.assertEqual(gate["pending_second"], [8977])
+
     def test_same_pr_and_cross_repo_ref_title_mention_derives(self):
         # 负例（防收窄过头）：ref 同 PR（标题亦提及）仍
         # 派生待复核拦截；ref 挂他仓实施单、或挂同仓
