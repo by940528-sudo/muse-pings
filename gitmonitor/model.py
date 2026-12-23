@@ -75,8 +75,9 @@ class AttributionStamp:
     # counters with offset reset windows and /rate_limit reports
     # only one, so a stamp joins the window of its own counter,
     # never the flush-time window of the other counter. 0 = legacy
-    # stamp without segment reset; those join by ts only when
-    # exactly one counter window contains ts (overlap ambiguous).
+    # stamp without segment reset; ts alone cannot identify the
+    # counter (both hourly grids cover every instant), so those
+    # join no window and surface as stamp_counter_ambiguous.
     segment_reset: int = 0
 
 

@@ -27,9 +27,14 @@ def reading(at_offset, used, pool="members", reset_at=RESET):
 
 
 def stamp(at_offset, actor="bai1", category="repo_read", count=1,
-          pool="members", reset_at=RESET):
-    return AttributionStamp(ts=reset_at + at_offset, pool=pool,
-                            actor=actor, category=category, count=count)
+          pool="members", reset_at=RESET, segment_reset=None):
+    # Real stamps carry the segment reset of the counter they hit;
+    # segment_reset=0 builds a legacy stamp without one.
+    return AttributionStamp(
+        ts=reset_at + at_offset, pool=pool, actor=actor,
+        category=category, count=count,
+        segment_reset=reset_at if segment_reset is None
+        else segment_reset)
 
 
 def seed_store(data_dir, readings, stamps):
@@ -100,12 +105,34 @@ class Aggregation(unittest.TestCase):
             readings, stamps, now=RESET - 50)
         self.assertEqual(violations[0].severity, "error")
 
-    def test_legacy_stamp_single_window_still_assigned(self):
+    def test_legacy_stamp_single_known_grid_not_assigned(self):
+        # Historical shape: only one counter grid has readings
+        # (the second counter was not probed yet), so ts falls in
+        # exactly one KNOWN window -- but the other counter's
+        # window still covered that instant, and its calls are in
+        # the legacy stamp batch. Single-candidate assignment is
+        # how second-counter calls landed in the first counter's
+        # window and merged attribution exceeded the shared
+        # total; the stamp enters no window instead.
+        legacy = [stamp(-2900, count=20, segment_reset=0),
+                  stamp(-1000, actor="bai2",
+                        category="repo_write", count=15,
+                        segment_reset=0)]
         windows, violations = build_windows(
-            good_readings(), good_stamps())
-        self.assertEqual(violations, [])
-        self.assertEqual(windows["members"][0].by_actor,
-                         {"bai1": 20, "bai2": 15})
+            good_readings(), legacy, now=RESET + 7200)
+        # Aggregated per (pool, severity): one violation
+        # carrying the full excluded count, not one per stamp.
+        self.assertEqual([v.code for v in violations],
+                         ["stamp_counter_ambiguous"])
+        self.assertEqual(violations[0].severity, "warning")
+        self.assertIn("count=35", violations[0].detail)
+        w = windows["members"][0]
+        self.assertEqual(w.by_actor, {})
+        self.assertEqual(w.unattributed, w.total)
+        # No round clock: stays error, never silently assigned.
+        _, violations = build_windows(good_readings(), legacy)
+        self.assertTrue(all(v.severity == "error"
+                            for v in violations))
 
     def test_merged_over_total_gate(self):
         # Each pool alone under its total, merged attribution
@@ -116,8 +143,6 @@ class Aggregation(unittest.TestCase):
                         reset_at=RESET),
                   stamp(-100, actor="world", count=60,
                         pool="clerk", reset_at=RESET)]
-        for s in stamps:
-            object.__setattr__(s, "segment_reset", RESET)
         windows, violations = build_windows(readings, stamps)
         self.assertEqual(violations, [])
         merged = [v for v in gate(windows, now=RESET - 50)
@@ -176,7 +201,8 @@ class Aggregation(unittest.TestCase):
     def test_stamp_outside_known_window_refused_not_dropped(self):
         windows, violations = build_windows(
             good_readings(),
-            good_stamps() + [stamp(100, reset_at=RESET)])  # next window
+            good_stamps() + [stamp(100, reset_at=RESET,
+                                   segment_reset=RESET + 3600)])
         self.assertEqual([v.code for v in violations],
                          ["stamp_outside_window"])
         self.assertTrue(gate(windows, violations))
@@ -187,7 +213,8 @@ class Aggregation(unittest.TestCase):
         # as a warning instead of failing every round forever.
         # The same orphan while its window may still appear, and
         # with no round clock, stays error.
-        orphan = stamp(100, reset_at=RESET)  # next window, absent
+        orphan = stamp(100, reset_at=RESET,
+                       segment_reset=RESET + 3600)  # absent window
         _, v = build_windows(good_readings(),
                              good_stamps() + [orphan],
                              now=RESET + 7200)

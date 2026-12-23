@@ -59,7 +59,8 @@ def seed_window(store, pool="members", reset_at=RESET, total=55):
         run_id="t"))
     store.append_stamp(AttributionStamp(
         ts=reset_at - 1000, pool=pool, actor="bai1",
-        category="repo_read", count=20, event_id="e1"))
+        category="repo_read", count=20, event_id="e1",
+        segment_reset=reset_at))
 
 
 class Rebuild(unittest.TestCase):
@@ -93,7 +94,8 @@ class Rebuild(unittest.TestCase):
         # Readings lost, stamps survive: stamp_outside_window.
         self.store.append_stamp(AttributionStamp(
             ts=RESET - 1000, pool="members", actor="bai1",
-            category="repo_read", count=20, event_id="e1"))
+            category="repo_read", count=20, event_id="e1",
+            segment_reset=RESET))
         self.assertIn("readings_missing_stamps_present",
                       detect_state_loss(self.data))
         mirror = {"generated_at": RESET, "pools": {"members": {
@@ -112,7 +114,8 @@ class Rebuild(unittest.TestCase):
         seed_window(self.store)
         self.store.append_stamp(AttributionStamp(
             ts=RESET + 100, pool="members", actor="bai1",
-            category="repo_read", count=3, event_id="orphan1"))
+            category="repo_read", count=3, event_id="orphan1",
+            segment_reset=RESET + 3600))
         result = publish(self.data, self.out, generated_at=RESET)
         # The orphan stamp grades error and marks the payload, but
         # no longer freezes publication (ops#872 ruling 2026-12-22);

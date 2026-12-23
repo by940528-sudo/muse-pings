@@ -33,16 +33,18 @@ def fixture_payload():
         ]
         stamps += [
             AttributionStamp(reset - 2000, "members", "bai1",
-                             "repo_read", 30),
+                             "repo_read", 30, segment_reset=reset),
             AttributionStamp(reset - 1000, "members", "bai2",
-                             "issues_pulls_write", 20),
+                             "issues_pulls_write", 20,
+                             segment_reset=reset),
         ]
     for i in range(2):
         reset = RESET - (1 - i) * 3600
         readings.append(
             Reading("clerk", reset - 60, reset, 5000, 4995, 5 + i))
         stamps.append(AttributionStamp(
-            reset - 1000, "clerk", "clerk", "repo_read", 5 + i))
+            reset - 1000, "clerk", "clerk", "repo_read", 5 + i,
+            segment_reset=reset))
     windows, violations = build_windows(readings, stamps)
     assert not violations, violations
     payload = build_payload(windows, GEN)
