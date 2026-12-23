@@ -16,6 +16,10 @@
 - `deploy/sync-clone.sh`：采集轮前克隆自愈（gitmonitor.service 的
   ExecStartPre 直指脚本本体，仓内 mode 100755，install.sh 装机时
   再 chmod +x 兜底，防可执行位丢失被 unit 的 `-` 前缀静默吞掉）。
+  同步失败（fetch 失败、脏树挡快进、历史分叉、快进失败、克隆
+  缺失）一律非零退出并把原因（含 git 原始报错）打到 stderr 进
+  journal，不再恒 exit 0 吞错（ops#928 补充条）；`-` 前缀只保证
+  采集轮照常跑，失败当轮在 journal 可见，不等 stale 滞后暴露。
 - `deploy/install-one-click.sh`：一键封装（install.sh＋数据/空间
   就位检查＋守护钩子注册），仓内布局与打包布局（脚本在包根）
   两种都认。
