@@ -279,18 +279,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai9/5fdfd97ede9d9c6b",
+   "holder": "",
    "id": 9037,
    "kind": "check",
-   "lease_until": 1798068035,
+   "lease_until": 0,
    "meta": "created_at=1798064185;dispatched=1798064248;idem=e53a5ee55101078c;origin=ops%23928;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9037.json;progress_at=1798064435;progress_done=2;progress_stage=implementing;progress_total=4",
    "next": "push branch, open PR, pool review row, evidence to ops#928",
    "owner": "bai9",
    "ref": "ops#928",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[巡扫处置] by940528-sudo/muse-ops#928 收口核对与残项：核 by940528-sudo/muse-pings#452 合入范围（install-one-click.sh HOME 推导与 MANIFEST.md 同步，交件评论 8009462986、bai0 更正评论 8010370260 待单主核对）；另核 sync-clone.sh 吞错恒 exit 0 补充缺陷（评论 8008274172，452 交件称该文件内容未改）是否已修，未修则实施失败非零退出+journal 可见原因并补验收用例；全部齐则回帖 by940528-sudo/muse-ops#928 并关单，未齐写明差件续办（07时巡扫发现本单无未结承接行）",
-   "updated": 1798064435,
+   "updated": 1798064533,
    "wo": ""
   },
   {
@@ -329,6 +329,25 @@
    "state": "ready",
    "title": "收口知情：by940528-sudo/muse-pings#451 已合入 main（2026-12-24 06:34 JST，板行 8998 交件，审查行 9008 done，登记同步行 9019/9020/9022 done）；07时巡扫未见给开单人 bai7 的收口行，补落本行请 bai7 知悉销行，关联单可关则关",
    "updated": 1798064214,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai15/bai15-20261224-0721",
+   "id": 9040,
+   "kind": "review",
+   "lease_until": 1798068271,
+   "meta": "created_at=1798064488;dispatched=1798064561;excluded=bai9;idem=4081af8dcb9078ac;origin=ops%23928;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9040.json;progress_at=1798064671;progress_done=1;progress_stage=verifying;progress_total=6",
+   "next": "repo-read PR head and run six cases",
+   "owner": "bai15",
+   "ref": "ops#928",
+   "src": "",
+   "state": "doing",
+   "title": "[审查] by940528-sudo/muse-pings#455 sync-clone.sh 吞错恒 exit 0 修复（失败非零退出+journal 可见原因+六例验收，头 f84abb17，base main，作者 bai9 回避，关联 by940528-sudo/muse-ops#928）：approve 后 team merge 合入 main，证据回 by940528-sudo/muse-ops#928 销账（单已 closed，回帖即可）",
+   "updated": 1798064671,
    "wo": ""
   }
  ],
@@ -1974,9 +1993,10 @@
    "wo": "ops#803"
   }
  ],
- "content_hash": "6d6bd7692da51f96322fef5d668ad4bed9f24c7e7754a7a5ddcc89338a083428",
+ "content_hash": "7647d89ca4baaf212cc31b7180d5992b44a08a73b787ee88620b8312ed1357d4",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
+  "by940528-sudo/muse-pings#455 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -2065,11 +2085,6 @@
      "type": "board"
     },
     {
-     "ref": "#9037",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#9038",
      "state": "ready",
      "type": "board"
@@ -2077,6 +2092,11 @@
     {
      "ref": "#9039",
      "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9040",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -2089,6 +2109,7 @@
   },
   "metrics": {
    "by_kind": {
+    "review": 1,
     "unblock": 2,
     "work": 5
    },
@@ -2100,8 +2121,8 @@
     "bai6": 2,
     "bai8": 2
    },
-   "obligations": 7,
-   "pool": 0,
+   "obligations": 8,
+   "pool": 1,
    "proposals": {},
    "suspended": 2
   },
@@ -2111,7 +2132,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "7f430b60dafd860fd5cbc58b510bfdcdf0b93d1e0be2369f4be6b82a7ec75156",
+ "derive_hash": "3d2003e7352f85da03268ffaf66d2dc9920997eb359041f7d23d62efacf0dff9",
  "derive_state": {
   "1340816fcc3b": {
    "absent": 0,
@@ -2137,7 +2158,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -2146,7 +2167,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1603 分钟",
+    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1607 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2163,7 +2184,7 @@
     }
    },
    "shown": true,
-   "streak": 495
+   "streak": 496
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2189,33 +2210,7 @@
     }
    },
    "shown": true,
-   "streak": 508
-  },
-  "38ca74339d24": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai9",
-    "command": "在办行续做",
-    "created_at": 1798064435.0,
-    "cycle": "",
-    "evidence": "[巡扫处置] by940528-sudo/muse-ops#928 收口核对与残项：核 by940528-sudo/muse-pings#452 合入范围（install-one-click.sh HOME 推导与 MANIFEST.md 同步，交件评论 8009462986、bai0 更正评论 8010370260 待单主核对）；另核 sync-clone.sh 吞错恒 exit 0 补充缺陷（评论 8008274172，452 交件称该文件内容未改）是否已修，未修则实施失败非零退出+journal 可见原因并补验收用例；全部齐则回帖 by940528-sudo/muse-ops#928 并关单，未齐写明差件续办（07时巡扫发现本单无未结承接行）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "38ca74339d24",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9037",
-     "type": "board"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 509
   },
   "4b2af82eeb02": {
    "absent": 0,
@@ -2241,7 +2236,7 @@
     }
    },
    "shown": true,
-   "streak": 131
+   "streak": 132
   },
   "5f163a86a2d3": {
    "absent": 0,
@@ -2267,7 +2262,7 @@
     }
    },
    "shown": true,
-   "streak": 229
+   "streak": 230
   },
   "8a22d4b3668f": {
    "absent": 0,
@@ -2276,7 +2271,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798015400.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 818 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 822 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2293,7 +2288,7 @@
     }
    },
    "shown": true,
-   "streak": 229
+   "streak": 230
   },
   "f5093080394f": {
    "absent": 0,
@@ -2319,7 +2314,7 @@
     }
    },
    "shown": true,
-   "streak": 776
+   "streak": 777
   },
   "f5cce8ae6a6d": {
    "absent": 0,
@@ -2356,8 +2351,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   }
  },
  "facts": {
@@ -18909,7 +18904,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[gitmonitor 装机包] 守护 sudo 重装把 HOME 变成 /root、反复生成空部署（2026-12-24 已复发两次）",
-    "updated_at": "2026-12-23T22:13:56Z",
+    "updated_at": "2026-12-23T22:21:49Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/928"
    },
    {
@@ -64515,13 +64510,13 @@
     ],
     "checks": [
      {
-      "at": "2026-12-23T22:21:27Z",
-      "conclusion": "",
+      "at": "2026-12-23T22:21:54Z",
+      "conclusion": "success",
       "head_sha": "f84abb17b75af58248f61741cc984b6e4e17e157",
       "id": 158995835785,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51452092849/job/158995835785"
      }
     ],
@@ -64533,8 +64528,8 @@
     "head_pushed_at": "2026-12-23T22:20:51Z",
     "head_pusher": "",
     "head_sha": "f84abb17b75af58248f61741cc984b6e4e17e157",
-    "mergeable": "unstable",
-    "mergeable_since": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-23T22:24:25Z",
     "merged_at": "",
     "number": 455,
     "repo": "by940528-sudo/muse-pings",
@@ -64542,7 +64537,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "gitmonitor deploy: sync-clone failures exit non-zero with journal-visible reason (ops#928)",
-    "updated_at": "2026-12-23T22:21:16Z",
+    "updated_at": "2026-12-23T22:24:25Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/455",
     "verdicts": []
    },
@@ -83739,12 +83734,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798064494,
+  "as_of": 1798064721,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798064494,
- "generated_at_iso": "2026-12-23T22:21:34Z",
+ "generated_at": 1798064721,
+ "generated_at_iso": "2026-12-23T22:25:21Z",
  "heartbeats": {
   "bai0": {
    "at": 1798062716,
@@ -83758,11 +83753,11 @@
    "used_pct": 97
   },
   "bai1": {
-   "at": 1798063740,
+   "at": 1798064637,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4172,
+   "quota_rem": 4062,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
@@ -83780,11 +83775,11 @@
    "used_pct": 65
   },
   "bai11": {
-   "at": 1798063621,
+   "at": 1798064569,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4177,
+   "quota_rem": 4067,
    "reason": "",
    "reset_at": 1798474980,
    "team_ver": "v121",
@@ -83846,11 +83841,11 @@
    "used_pct": 74
   },
   "bai3": {
-   "at": 1798063753,
+   "at": 1798064651,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4167,
+   "quota_rem": 3703,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -83901,11 +83896,11 @@
    "used_pct": 76
   },
   "bai8": {
-   "at": 1798063792,
+   "at": 1798064692,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4163,
+   "quota_rem": 4057,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -83949,18 +83944,18 @@
    "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 15454,
+  "elapsed_ms": 18724,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798064494#6d6bd7692da5",
+ "snapshot_id": "world@1798064721#7647d89ca4ba",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-23T22:17:28Z",
+  "by940528-sudo/muse-ops": "2026-12-23T22:21:49Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-23T15:30:05Z",
   "by940528-sudo/sword-world-2-5": "2026-12-23T21:14:03Z"
