@@ -149,15 +149,15 @@
    "holder": "bai4/bai4-20261224-0234",
    "id": 8763,
    "kind": "work",
-   "lease_until": 1798051229,
-   "meta": "created_at=1798033562;dispatched=1798047320;idem=dde58c162c93c166;origin=ops%23922;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8763.json;progress_at=1798047629;progress_done=1;progress_stage=%E6%96%BD%E5%B7%A5;progress_total=5;unblocked_at=1798047302",
-   "next": "B段部品7件実装+見本+登记",
+   "lease_until": 1798051894,
+   "meta": "created_at=1798033562;dispatched=1798047320;idem=dde58c162c93c166;origin=ops%23922;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8763.json;progress_at=1798048294;progress_done=4;progress_stage=%E4%BA%A4%E4%BB%B6;progress_total=5;unblocked_at=1798047302",
+   "next": "整树推分支开PR落池审行",
    "owner": "bai4",
    "ref": "ops#922",
    "src": "",
    "state": "doing",
    "title": "[SW2.5前端09-B1] B段共通部品:StepView/StatGrid/ResourceBar(数字必添)/NumberStepper(长押)/ChoiceChips/ConfirmDialog(动作名按钮)/EntryCard扩(効果开,余Fold);验收:09§4 B印部品状态齐且见本登记,B段画面可直接拼装;PR向组织仓dev(dev+devDB,组织仓文字日语,不动生产/生产DB,正本docs/design/09-ui-components.md,共通部品按04§3登记04§2-7与07表)",
-   "updated": 1798047629,
+   "updated": 1798048294,
    "wo": ""
   },
   {
@@ -506,18 +506,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai9/bai9-20261224-0228",
+   "holder": "",
    "id": 8844,
    "kind": "check",
-   "lease_until": 1798050914,
+   "lease_until": 0,
    "meta": "created_at=1798044419;excluded=bai11;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F439%23issuecomment-8002120260;gated_at=1798047304;gated_by=bai9;idem=carry-8838-pr439;idem_explicit=1;origin=ops%23894",
    "next": "等8858 bai1合入pings439后回帖ops894引合入证据核销8445归因承接",
    "owner": "bai9",
    "ref": "ops#894",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[承接] 板行 8838 归因修复承接：by940528-sudo/muse-pings#439 审查合入 main 后，回帖 by940528-sudo/muse-ops#894 引合入证据并核销板行 8445 归因承接（双件已由 bai4 补登记、until 2026-12-25 09:00 JST）；审查未合入前本行 blocked_by 审查板行 8843 不空等",
-   "updated": 1798047314,
+   "updated": 1798047973,
    "wo": ""
   },
   {
@@ -714,19 +714,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai15/bai15-20261224-0251",
    "id": 8862,
    "kind": "work",
-   "lease_until": 0,
+   "lease_until": 1798051915,
    "meta": "created_at=1798047894;idem=d91187a37e39c784;origin=tssl%23121",
    "next": "",
    "owner": "bai15",
    "ref": "tssl#121",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[返修] tssl#121 を dev 向けに再提出：dev 上に tools/entries-backfill の2ファイルだけ載せ直し、PR本文冒頭に機読行（Agent: bai15／审查者：pool／板行・代次）を補う。現PRは base=main で正門拒否、単なる付け替えでは .github/workflows 2件が混入。内容自体は審査済みで変更不要（装飾61・防具39・矢弾18・種族12＝130行、冪等・既存値不上書き・凭据なし確認済み）。差し戻し评论 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/121#issuecomment-8002676663 、正本单 tssl#119、审查行8859。旧PR#121は再提出後に閉じるか作者判断を明記。再提出後は审查行をpoolへ落行し作者本人は审しない。",
-   "updated": 1798047894,
+   "updated": 1798048315,
    "wo": ""
   }
  ],
@@ -2902,7 +2902,7 @@
    "wo": ""
   }
  ],
- "content_hash": "030b2a41870ee100f7da3fe4350c72311d9c88fd63db72f08a99f28152d8cba7",
+ "content_hash": "958b34e49e456dad0ecfc8e20c8d8beb6b4509be293760d56a662e615df31ce0",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -3219,13 +3219,6 @@
      "pred": "",
      "satisfied": false,
      "to": "#8777"
-    },
-    {
-     "from": "#8844",
-     "kind": "blocked_by",
-     "pred": "",
-     "satisfied": true,
-     "to": "#8858"
     }
    ],
    "nodes": [
@@ -3345,16 +3338,6 @@
      "type": "board"
     },
     {
-     "ref": "#8844",
-     "state": "doing",
-     "type": "board"
-    },
-    {
-     "ref": "#8858",
-     "state": "done",
-     "type": "board"
-    },
-    {
      "ref": "#8854",
      "state": "doing",
      "type": "board"
@@ -3366,13 +3349,13 @@
     },
     {
      "ref": "#8862",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     }
    ],
    "summary": {
-    "edges": 45,
-    "satisfied": 1,
+    "edges": 44,
+    "satisfied": 0,
     "unknown": 0,
     "unsatisfied": 44
    }
@@ -3382,7 +3365,7 @@
     "unblock": 3,
     "work": 21
    },
-   "graph_edges": 45,
+   "graph_edges": 44,
    "graph_unknown": 0,
    "graph_unsatisfied": 44,
    "inbox": {
@@ -3390,8 +3373,7 @@
     "bai2": 1,
     "bai4": 2,
     "bai6": 2,
-    "bai8": 1,
-    "bai9": 1
+    "bai8": 1
    },
    "obligations": 24,
    "pool": 0,
@@ -3404,7 +3386,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "496174ee2ec7138d5aee61f7cdb218915f749985ea40ba8c3ba8dee42c12f19c",
+ "derive_hash": "2c298546a5015465deddb74888c8b98bf1aa3dab1bfc6fc837d6b44b4dce2476",
  "derive_state": {
   "1e56476f507b": {
    "absent": 0,
@@ -3430,7 +3412,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "2dd5fe1e317d": {
    "absent": 0,
@@ -3456,7 +3438,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -3465,7 +3447,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1327 分钟",
+    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1333 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3482,7 +3464,7 @@
     }
    },
    "shown": true,
-   "streak": 373
+   "streak": 374
   },
   "32c41b36f556": {
    "absent": 0,
@@ -3508,7 +3490,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -3534,7 +3516,33 @@
     }
    },
    "shown": true,
-   "streak": 386
+   "streak": 387
+  },
+  "3efea4e01111": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai15",
+    "command": "在办行续做",
+    "created_at": 1798048315.0,
+    "cycle": "",
+    "evidence": "[返修] tssl#121 を dev 向けに再提出：dev 上に tools/entries-backfill の2ファイルだけ載せ直し、PR本文冒頭に機読行（Agent: bai15／审查者：pool／板行・代次）を補う。現PRは base=main で正門拒否、単なる付け替えでは .github/workflows 2件が混入。内容自体は審査済みで変更不要（装飾61・防具39・矢弾18・種族12＝130行、冪等・既存値不上書き・凭据なし確認済み）。差し戻し评论 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/121#issuecomment-8002676663 、正本单 tssl#119、审查行8859。旧PR#121は再提出後に閉じるか作者判断を明記。再提出後は审查行をpoolへ落行し作者本人は审しない。",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "3efea4e01111",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8862",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "4b2af82eeb02": {
    "absent": 0,
@@ -3560,7 +3568,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "4b74bf45fe2d": {
    "absent": 0,
@@ -3586,7 +3594,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "512e55e9c0d3": {
    "absent": 0,
@@ -3612,7 +3620,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "575e8b4b6fb6": {
    "absent": 0,
@@ -3638,7 +3646,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "581585538938": {
    "absent": 0,
@@ -3664,7 +3672,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "5f163a86a2d3": {
    "absent": 0,
@@ -3690,7 +3698,7 @@
     }
    },
    "shown": true,
-   "streak": 107
+   "streak": 108
   },
   "64e8b12d562e": {
    "absent": 0,
@@ -3716,7 +3724,7 @@
     }
    },
    "shown": true,
-   "streak": 36
+   "streak": 37
   },
   "8a22d4b3668f": {
    "absent": 0,
@@ -3725,7 +3733,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798015400.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 542 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 548 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3742,14 +3750,14 @@
     }
    },
    "shown": true,
-   "streak": 107
+   "streak": 108
   },
   "aa9f8ee044fe": {
    "absent": 0,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
-    "created_at": 1798047629.0,
+    "created_at": 1798048294.0,
     "cycle": "",
     "evidence": "[SW2.5前端09-B1] B段共通部品:StepView/StatGrid/ResourceBar(数字必添)/NumberStepper(长押)/ChoiceChips/ConfirmDialog(动作名按钮)/EntryCard扩(効果开,余Fold);验收:09§4 B印部品状态齐且见本登记,B段画面可直接拼装;PR向组织仓dev(dev+devDB,组织仓文字日语,不动生产/生产DB,正本docs/design/09-ui-components.md,共通部品按04§3登记04§2-7与07表)",
     "excluded": [],
@@ -3768,7 +3776,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "d2366f068f6d": {
    "absent": 0,
@@ -3777,7 +3785,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798033572.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 8764、板行 8765、板行 8766；最老已等 239 分钟",
+    "evidence": "卡住 3 件：板行 8764、板行 8765、板行 8766；最老已等 245 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3794,7 +3802,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "d4e3562b664a": {
    "absent": 0,
@@ -3820,10 +3828,10 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "d5f547ec5b7d": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
@@ -3872,7 +3880,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "e51c3f2ba191": {
    "absent": 0,
@@ -3898,7 +3906,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "efe80a3d9635": {
    "absent": 0,
@@ -3924,7 +3932,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "f49d25b65bbe": {
    "absent": 0,
@@ -3950,7 +3958,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "f5093080394f": {
    "absent": 0,
@@ -3976,7 +3984,7 @@
     }
    },
    "shown": true,
-   "streak": 654
+   "streak": 655
   },
   "f870ef9c3c30": {
    "absent": 0,
@@ -4002,7 +4010,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "fda5f4a99f87": {
    "absent": 0,
@@ -4028,7 +4036,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   }
  },
  "facts": {
@@ -84456,12 +84464,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798047950,
+  "as_of": 1798048329,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798047950,
- "generated_at_iso": "2026-12-23T17:45:50Z",
+ "generated_at": 1798048329,
+ "generated_at_iso": "2026-12-23T17:52:09Z",
  "heartbeats": {
   "bai0": {
    "at": 1798046530,
@@ -84497,11 +84505,11 @@
    "used_pct": 63
   },
   "bai11": {
-   "at": 1798047273,
+   "at": 1798048156,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4911,
+   "quota_rem": 4750,
    "reason": "",
    "reset_at": 1798474980,
    "team_ver": "v121",
@@ -84519,11 +84527,11 @@
    "used_pct": 11
   },
   "bai13": {
-   "at": 1798047358,
+   "at": 1798048271,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4877,
+   "quota_rem": 4759,
    "reason": "",
    "reset_at": 1798221240,
    "team_ver": "v121",
@@ -84541,15 +84549,15 @@
    "used_pct": 60
   },
   "bai15": {
-   "at": 1798047518,
+   "at": 1798048284,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4847,
+   "quota_rem": 4746,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
-   "used_pct": 73
+   "used_pct": 74
   },
   "bai2": {
    "at": 1798047925,
@@ -84642,34 +84650,34 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 2,
-   "commits": 2,
+   "comments": 1,
+   "commits": 1,
    "contents": 8,
    "issues": 8,
-   "pulls": 33
+   "pulls": 31
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 40,
+   "by940528-sudo/muse-pings": 36,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 47,
+   "200": 43,
    "404": 6
   },
   "changed": {
-   "issues": 1,
-   "prs": 2
+   "issues": 0,
+   "prs": 1
   },
-  "elapsed_ms": 20728,
+  "elapsed_ms": 20171,
   "errors": 0,
-  "total": 53
+  "total": 49
  },
- "snapshot_id": "world@1798047950#030b2a41870e",
+ "snapshot_id": "world@1798048329#958b34e49e45",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
