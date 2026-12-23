@@ -3,19 +3,10 @@
 Implements DESIGN.md sections 2, 4, 6 and 7 (implementation step 2/5,
 board row 6712), on top of the collector's append-only store:
 
-- Window aggregation: one account, one counter (ops#913 comment
-  7976524523). Readings group by reset_at alone -- members/clerk
-  are source labels of credentials sampling the same counter, so
-  same-reset readings from both sources form ONE account window
-  whose total is recorded once (the max sampled used, never the
-  sum and never once per source); a stamp joins the account
-  window of the counter it hit (segment reset), whatever source
-  bound it. Attribution sums across sources, unattributed is the
-  single residual -- the same merged caliber the panel v2 view
-  presents (ops#910), now the published caliber itself instead of
-  a presentation-side merge of two double-recorded totals. A
-  stamp outside every known window is a violation, never moved
-  across windows and never silently dropped.
+- Window aggregation: readings group by (pool, reset_at); a stamp joins
+  the window of its own pool whose [reset_at-3600, reset_at) contains
+  its ts. A stamp outside every known window of its pool is a
+  violation, never moved across windows and never silently dropped.
 - Curve segmentation, payload assembly and the invariant gate reuse
   invariants.py: the same check_windows() that the tests exercise is
   the publish criterion (DESIGN.md section 7). Category stamps outside
@@ -56,29 +47,35 @@ from .collector import Store
 from .snapshot import build_snapshot, check_block_graph
 from .invariants import Violation, check_windows, curve_segments
 from .model import (
-    ACCOUNT_POOL,
     DEFAULT_WINDOW_TOLERANCE,
+    EXCLUDED_CREDENTIAL_LABELS,
+    POOLS,
     RESERVED_POOLS,
-    SOURCE_POOLS,
     WINDOW_SECONDS,
     Window,
+    normalize_pool,
 )
 
-SCHEMA_VERSION = 1
-
-MERGED_RESET_TOLERANCE = 5  # same counter, same reset moment
+# Schema 2: single "account" pool (ops#914). Schema 1 payloads
+# carried members/clerk pools merged only for display.
+SCHEMA_VERSION = 2
+# Same counter read through two channels can report reset_at a
+# second or two apart (members 1797996072 vs clerk 1797996071 in
+# the 2026-12-23 payload); readings whose resets sit within this
+# tolerance are one window of the single pool, never two windows
+# each carrying the full counter total. The two counter grids are
+# offset by ~935s, so 5s cannot fuse distinct counters.
+RESET_CLUSTER_TOLERANCE = 5
 
 
 def build_windows(readings, stamps, cutover_epoch=0, now=None):
-    """Group raw readings/stamps into aggregated account windows.
+    """Group raw readings/stamps into aggregated windows per pool.
 
-    Returns ({"account": [Window, ...]}, violations): one window
-    per counter reset, both sources merged (ops#913). Readings and
-    stamps before the cutover epoch are not read (DESIGN.md
-    section 5: history is not migrated). Unknown source labels and
-    stamps outside every known window come back as violations for
-    the gate to refuse on, rather than being dropped or guessed
-    into a window.
+    Returns (windows_by_pool, violations). Readings and stamps before
+    the cutover epoch are not read (DESIGN.md section 5: history is
+    not migrated). Unknown pools and stamps outside every known window
+    of their pool come back as violations for the gate to refuse on,
+    rather than being dropped or guessed into a pool/window.
     A stamp_outside_window whose window has already closed grades
     warning, not error (by940528-sudo/muse-ops#908): no reading
     sampled live can still create that past window, so the orphan
@@ -91,90 +88,79 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
     """
     violations: list[Violation] = []
     ambiguous: dict = {}
-    # One account window per counter reset. Sources sampling the
-    # same counter report the same reset moment (a second or two
-    # of clock/reporting skew at most, the panel v2 merge
-    # tolerance), so readings cluster by reset within
-    # MERGED_RESET_TOLERANCE; the cluster's smallest reset is the
-    # canonical window reset, as in panel.merge_windows.
-    clusters: list[Window] = []
-    for r in sorted(readings, key=lambda r: r.reset_at):
+    # Single pool (ops#914): legacy members/clerk readings and
+    # stamps normalize into "account"; same-counter resets a few
+    # seconds apart cluster into one window (canonical reset is
+    # the cluster maximum). Org-labelled stamps are excluded from
+    # attribution wherever they were stored.
+    raw_readings = []
+    for r in readings:
         if r.observed_at < cutover_epoch:
             continue
-        if r.pool not in SOURCE_POOLS:
-            # Includes reserved org (decide row 6915): a same-bucket
-            # org reading must never publish as a second total.
+        pool = normalize_pool(r.pool)
+        if pool is None:
             violations.append(Violation(
                 "unknown_pool", r.pool, r.reset_at,
                 f"reading for unregistered/reserved pool {r.pool!r}"
                 + (" (reserved, decide row 6915)"
                    if r.pool in RESERVED_POOLS else "")))
             continue
-        if clusters and r.reset_at - clusters[-1].reset_at \
-                <= MERGED_RESET_TOLERANCE:
-            clusters[-1].readings.append(r)
+        raw_readings.append((pool, r))
+    clusters: list[list] = []  # [canonical_reset, Window]
+    for pool, r in sorted(raw_readings, key=lambda x: x[1].reset_at):
+        if clusters and r.reset_at - clusters[-1][0] \
+                <= RESET_CLUSTER_TOLERANCE:
+            window = clusters[-1][1]
+            if r.reset_at > window.reset_at:
+                window.reset_at = r.reset_at
+                clusters[-1][0] = r.reset_at
         else:
-            w = Window(pool=ACCOUNT_POOL, reset_at=r.reset_at)
-            w.readings.append(r)
-            clusters.append(w)
+            window = Window(pool=pool, reset_at=r.reset_at)
+            clusters.append([r.reset_at, window])
+        window.readings.append(r)
+    by_key: dict[tuple[str, int], Window] = {}
+    for _reset, window in clusters:
+        # Normalize stored readings to the window identity so the
+        # pool-isolation invariant reads one pool, one reset.
+        window.readings = [
+            type(r)(pool=window.pool, observed_at=r.observed_at,
+                    reset_at=window.reset_at, limit=r.limit,
+                    remaining=r.remaining, used=r.used,
+                    run_id=r.run_id)
+            for r in window.readings]
+        by_key[(window.pool, window.reset_at)] = window
     for s in stamps:
         if s.ts < cutover_epoch:
             continue
-        if s.pool not in SOURCE_POOLS:
+        if s.credential_label in EXCLUDED_CREDENTIAL_LABELS:
+            continue  # org channel: never in usage attribution
+        pool = normalize_pool(s.pool)
+        if pool is None:
             violations.append(Violation(
                 "unknown_pool", s.pool, None,
                 f"stamp for unregistered/reserved pool {s.pool!r}"))
             continue
-        # A stamp with a segment reset joins the account window
-        # of the counter it actually hit, whatever source bound
-        # it: GitHub core is at least two counters with offset
-        # reset windows, and assigning by flush ts mixes the
-        # second counter's calls into the /rate_limit counter's
-        # window, where attribution then exceeds that counter's
-        # total. Segment resets can sit a second or two off the
-        # reading reset of the same counter window, hence the
-        # tolerance match. Source no longer restricts the match:
-        # a clerk-bound stamp whose window only members sampled
-        # (or vice versa) still lands in that one account window
-        # instead of orphaning into unattributed.
+        if pool != s.pool:
+            s = type(s)(ts=s.ts, pool=pool, actor=s.actor,
+                        category=s.category, count=s.count,
+                        event_id=s.event_id,
+                        credential_label=s.credential_label,
+                        segment_reset=s.segment_reset)
         target = None
         seg_reset = int(getattr(s, "segment_reset", 0) or 0)
         if seg_reset:
             best = None
-            for w in clusters:
-                delta = abs(w.reset_at - seg_reset)
+            for (wpool, reset_at), w in by_key.items():
+                if wpool != s.pool:
+                    continue
+                delta = abs(reset_at - seg_reset)
                 if delta <= DEFAULT_WINDOW_TOLERANCE and (
                         best is None or delta < best[0]):
                     best = (delta, w)
             target = best[1] if best else None
         else:
-            # Legacy stamp without a segment reset: ts cannot
-            # identify the counter. The two counter grids are
-            # both hourly and offset, so together they cover
-            # every instant -- a ts always lies in one window
-            # of EACH grid, whether or not readings for the
-            # other grid were ever collected. The historical
-            # residue is exactly that shape: before the second
-            # counter was probed, only one grid has windows, so
-            # a "single candidate" test assigns second-counter
-            # calls to the first counter's window and merged
-            # attribution exceeds the shared total. A missing
-            # window is missing readings, not a missing
-            # counter. Assign nothing; disclose instead of
-            # fabricating attribution. Historical grading
-            # mirrors stamp_outside_window: once every window
-            # that could contain ts has closed, the stamp is
-            # permanent history (warning); while its window
-            # may still be live it stays error. now=None keeps
-            # it error.
             historical = now is not None and \
                 s.ts + WINDOW_SECONDS + DEFAULT_WINDOW_TOLERANCE <= now
-            # One aggregated violation per (pool, severity):
-            # the legacy residue is every pre-segment stamp in
-            # the store, and one warning per stamp object would
-            # flood the payload marker the panel renders. The
-            # aggregate keeps the full count, stamp-object
-            # count and ts span, so nothing is hidden.
             slot = ambiguous.setdefault(
                 (s.pool, "warning" if historical else "error"),
                 {"objects": 0, "count": 0, "first": s.ts,
@@ -185,11 +171,6 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
             slot["last"] = max(slot["last"], s.ts)
             continue
         if target is None:
-            # The last window that could contain this stamp ends
-            # at its segment reset, or within one window after
-            # its ts. Once that end (plus tolerance) is past, no
-            # live-sampled reading can create the window: the
-            # orphan is historical and permanent (ops#908).
             window_end = seg_reset or s.ts + WINDOW_SECONDS
             historical = now is not None and \
                 window_end + DEFAULT_WINDOW_TOLERANCE <= now
@@ -197,7 +178,7 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
                 "stamp_outside_window", s.pool, None,
                 f"stamp at {s.ts} (actor={s.actor} "
                 f"category={s.category}) outside every known "
-                f"account window"
+                f"{s.pool} window"
                 + (" (historical orphan, window closed)"
                    if historical else ""),
                 severity="warning" if historical else "error"))
@@ -214,46 +195,37 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
             + (" (historical, windows closed)"
                if severity == "warning" else ""),
             severity=severity))
-    for w in clusters:
+    windows_by_pool: dict[str, list[Window]] = {p: [] for p in POOLS}
+    for w in by_key.values():
         w.aggregate()
-    clusters.sort(key=lambda w: w.reset_at)
-    return {ACCOUNT_POOL: clusters}, violations
+        windows_by_pool[w.pool].append(w)
+    for pool in windows_by_pool:
+        windows_by_pool[pool].sort(key=lambda w: w.reset_at)
+    return windows_by_pool, violations
 
 
 def gate(windows_by_pool, extra_violations=(),
          window_tolerance=DEFAULT_WINDOW_TOLERANCE, now=None):
-    """All invariant violations over the account windows.
+    """All invariant violations of the single pool.
 
-    One check, one caliber (ops#913): attribution sums across
-    sources against the single recorded total, so the old
-    per-pool check plus merged re-check plus known-gap grading
-    (ops#872) collapse into check_windows on the account
-    windows -- there is no second total for an overage to hide
-    behind and no other pool's residual to excuse it with.
-    Grading: attribution_over_total / unattributed_negative on
-    a window that has already closed is permanent history and
-    grades warning (disclosed in warnings, window dropped by
-    _drop_bad_windows, round not failed forever -- the same
-    historical grading as stamp_outside_window, ops#908); on
-    an open window it grades error. now=None keeps error.
-    Every violation, either severity, is carried into the
-    payload as the panel error-state marker; severity decides
-    the round's outcome for team/agent consumers (the run exit
-    code), never whether the panel payload publishes (ops#872
-    user ruling 2026-12-22).
+    Every violation is graded: warning-severity entries and
+    error-severity entries alike are carried into the payload as
+    the panel error-state marker. Severity decides the round's
+    outcome for team/agent consumers (the run exit code), never
+    whether the panel payload publishes (ops#872 user ruling
+    2026-12-22). Attribution over total grades by window closure
+    (ops#914 single pool): an open window over its total is a
+    live counting defect (error); a closed window is permanent
+    history, disclosed as warning and dropped from the payload
+    by the bad-window rule, so it cannot fail every round
+    forever. The former cross-pool known-gap grading (ops#872)
+    has no second pool to read a gap from and is retired.
     """
     violations = list(extra_violations)
-    for v in check_windows(
-            windows_by_pool.get(ACCOUNT_POOL, []),
-            window_tolerance=window_tolerance):
-        if (v.code in ("attribution_over_total",
-                       "unattributed_negative")
-                and now is not None and v.reset_at is not None
-                and v.reset_at <= now):
-            v = Violation(v.code, v.pool, v.reset_at,
-                          v.detail + " (historical, window closed)",
-                          severity="warning")
-        violations.append(v)
+    for pool in POOLS:
+        violations.extend(check_windows(
+            windows_by_pool.get(pool, []),
+            window_tolerance=window_tolerance, now=now))
     return violations
 
 
@@ -263,9 +235,9 @@ def _drop_bad_windows(windows_by_pool, data_dir, generated_at):
     User ruling 2026-12-22 (ops#872): wrong values are deleted,
     not presented and not repaired. A window whose attribution
     exceeds its sampled total is removed from windows_by_pool in
-    place -- whatever its gate grade: a warning-grade historical
-    overage still leaves a negative residual, which no view can
-    present; the grade survives in
+    place -- whatever its gate grade: a warning-grade overage
+    (covered by the known cross-pool gap) still leaves a negative
+    residual, which no view can present; the grade survives in
     the violations/warnings for team/agent consumers. Its full
     record is appended to
     dropped-bad-windows.jsonl in the data dir, once per distinct
@@ -291,13 +263,14 @@ def _drop_bad_windows(windows_by_pool, data_dir, generated_at):
                 seen.add((rec.get("pool"), rec.get("reset_at"),
                           rec.get("unattributed")))
     dropped = []
-    kept = []
-    for w in windows_by_pool.get(ACCOUNT_POOL, []):
-        if w.unattributed is not None and w.unattributed < 0:
-            dropped.append(w)
-        else:
-            kept.append(w)
-    windows_by_pool[ACCOUNT_POOL] = kept
+    for pool in POOLS:
+        kept = []
+        for w in windows_by_pool.get(pool, []):
+            if w.unattributed is not None and w.unattributed < 0:
+                dropped.append(w)
+            else:
+                kept.append(w)
+        windows_by_pool[pool] = kept
     fresh = [w for w in dropped
              if (w.pool, w.reset_at, w.unattributed) not in seen]
     if fresh:
@@ -329,29 +302,17 @@ def build_payload(windows_by_pool, generated_at, warnings=(),
     window is complete once its reset_at has been reached at
     generated_at; only complete windows get the flat tail extension
     of the ops#887 curve ruling.
-
-    The payload carries exactly one pool, "account" (ops#913):
-    the counter total appears once per window. Legacy payloads
-    with members/clerk pools are read-side only (panel/rebuild
-    fall back to merging them); nothing publishes them anymore.
     """
     pools = {}
-    for pool in (ACCOUNT_POOL,):
+    for pool in POOLS:
         windows = sorted(windows_by_pool.get(pool, []),
                          key=lambda w: w.reset_at)
         # Freshness is a fact about readings received, not about
-        # windows that survived the bad-window drop: an account
-        # whose newest windows were all dropped must still report
-        # its newest reading, or a live collector looks dead and
-        # the real fault (the dropped windows) is misdiagnosed.
+        # windows that survived the bad-window drop: a pool whose
+        # newest windows were all dropped must still report its
+        # newest reading, or a live collector looks dead and the
+        # real fault (the dropped windows) is misdiagnosed.
         last_reading_at = (last_reading_by_pool or {}).get(pool)
-        if last_reading_at is None and last_reading_by_pool:
-            # Source-keyed freshness from a caller that still
-            # tracks per-source readings: the account's newest
-            # reading is the max across sources.
-            last_reading_at = max(
-                (v for v in last_reading_by_pool.values()
-                 if v is not None), default=None)
         if last_reading_at is None:
             last_reading_at = max(
                 (r.observed_at for w in windows for r in w.readings),
@@ -460,10 +421,11 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
     # set and archived to the data dir. The violations stay on the
     # result and in the payload warnings -- deletion removes the
     # wrong numbers from the panel, not the error signal.
-    last_reading_by_pool = {ACCOUNT_POOL: max(
-        (r.observed_at
-         for w in windows_by_pool.get(ACCOUNT_POOL, [])
-         for r in w.readings), default=None)}
+    last_reading_by_pool = {
+        pool: max((r.observed_at
+                   for w in windows_by_pool.get(pool, [])
+                   for r in w.readings), default=None)
+        for pool in POOLS}
     dropped = _drop_bad_windows(windows_by_pool, data_dir,
                                  generated_at)
     # Snapshot (DESIGN.md section 8) shares this gate and this
@@ -485,8 +447,7 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
             # by construction.
             violations = violations + check_block_graph(
                 snapshot["items"])
-    counts = {ACCOUNT_POOL:
-              len(windows_by_pool.get(ACCOUNT_POOL, []))}
+    counts = {p: len(windows_by_pool[p]) for p in POOLS}
     # The panel payload always publishes (ops#872 user ruling
     # 2026-12-22): every violation, warning- and error-severity
     # alike, travels in the payload's "warnings" marker list, and

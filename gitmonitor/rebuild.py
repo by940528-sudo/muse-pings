@@ -8,9 +8,9 @@ recovery path short of manual reconstruction.
 
 Rebuild sources, both already in the repo:
 - world branch metrics/gitmonitor.json (the published payload
-  mirror): account windows (legacy payloads: per-pool windows)
-  with reset_at/total give back a reading for every published
-  window, so surviving stamps land in their windows again.
+  mirror): per-pool windows with reset_at/total give back a
+  reading for every published window, so surviving stamps land
+  in their windows again.
 - stamps branch member stamps + metrics/rest-clerk.json: the
   ingest cursors (member_cum, clerk_segments) are re-derived
   from the latest values the writers themselves published.
@@ -29,7 +29,7 @@ import json
 import os
 
 from .collector import Store
-from .model import ACCOUNT_POOL, SOURCE_POOLS, WINDOW_SECONDS, Reading
+from .model import WINDOW_SECONDS, Reading, normalize_pool
 
 
 def detect_state_loss(data_dir):
@@ -59,13 +59,12 @@ def detect_state_loss(data_dir):
     if stamps and not readings:
         reasons.append("readings_missing_stamps_present")
     elif stamps:
-        # One account counter (ops#913): a stamp's window is any
-        # reading window covering its ts, whatever source sampled
-        # it or bound the stamp.
-        resets = {r.reset_at for r in readings}
+        windows = {(normalize_pool(r.pool), r.reset_at)
+                   for r in readings}
         for s in stamps:
-            if not any(reset - WINDOW_SECONDS <= s.ts < reset
-                       for reset in resets):
+            if not any(pool == normalize_pool(s.pool)
+                       and reset - WINDOW_SECONDS <= s.ts < reset
+                       for pool, reset in windows):
                 reasons.append("stamp_outside_window")
                 break
     return reasons
@@ -83,19 +82,22 @@ def rebuild_readings_from_mirror(store, payload):
     """
     if not isinstance(payload, dict):
         return 0
-    existing = {(r.pool, r.reset_at) for r in store.load_readings()}
-    # Same reset already rebuilt from any source needs no second
-    # reading: one counter, one total (ops#913).
-    existing_resets = {reset for _pool, reset in existing}
+    existing = {(normalize_pool(r.pool), r.reset_at)
+                for r in store.load_readings()}
     appended = 0
+    # Legacy two-pool mirrors normalize into the single pool; the
+    # same reset in both legacy pools is one counter, so keep
+    # only the largest total per reset. An "account" pool is
+    # authoritative (ops#913): when present, legacy pools beside
+    # it are not read at all -- account already contains both
+    # sources, and a stale legacy total must not outvote it.
     pools = payload.get("pools") or {}
-    # Account payload is authoritative; legacy members/clerk are
-    # read only when no account pool is present, never beside it
-    # (that would rebuild the same total twice).
-    items = [(ACCOUNT_POOL, pools[ACCOUNT_POOL])] \
-        if pools.get(ACCOUNT_POOL) is not None else pools.items()
-    for pool, entry in items:
-        if pool not in SOURCE_POOLS or not isinstance(entry, dict):
+    items = [("account", pools["account"])] \
+        if pools.get("account") is not None else pools.items()
+    best: dict[int, tuple] = {}
+    for raw_pool, entry in items:
+        pool = normalize_pool(raw_pool)
+        if pool is None or not isinstance(entry, dict):
             continue
         last_reading_at = entry.get("last_reading_at")
         for window in entry.get("windows") or []:
@@ -103,20 +105,23 @@ def rebuild_readings_from_mirror(store, payload):
             total = window.get("total")
             if not isinstance(reset_at, int) \
                     or not isinstance(total, int) \
-                    or reset_at in existing_resets:
+                    or (pool, reset_at) in existing:
                 continue
             observed = reset_at - 1
             if isinstance(last_reading_at, int) and \
                     reset_at - WINDOW_SECONDS <= last_reading_at \
                     < reset_at:
                 observed = last_reading_at
-            store.append_reading(Reading(
-                pool=pool, observed_at=observed, reset_at=reset_at,
-                limit=total, remaining=0, used=total,
-                run_id="rebuild:mirror"))
-            existing.add((pool, reset_at))
-            existing_resets.add(reset_at)
-            appended += 1
+            if reset_at not in best or total > best[reset_at][1]:
+                best[reset_at] = (pool, total, observed)
+    for reset_at, (pool, total, observed) in sorted(best.items()):
+        if (pool, reset_at) in existing:
+            continue
+        store.append_reading(Reading(
+            pool=pool, observed_at=observed, reset_at=reset_at,
+            limit=total, remaining=0, used=total,
+            run_id="rebuild:mirror"))
+        appended += 1
     return appended
 
 
@@ -128,12 +133,14 @@ def quarantine_orphan_stamps(store):
     preserved in quarantine.jsonl with the full stamp payload.
     """
     readings = store.load_readings()
-    resets = {r.reset_at for r in readings}
+    windows = {(normalize_pool(r.pool), r.reset_at)
+               for r in readings}
     stamps = store.load_stamps()
     keep, orphans = [], []
     for s in stamps:
-        if any(reset - WINDOW_SECONDS <= s.ts < reset
-               for reset in resets):
+        if any(pool == normalize_pool(s.pool)
+               and reset - WINDOW_SECONDS <= s.ts < reset
+               for pool, reset in windows):
             keep.append(s)
         else:
             orphans.append(s)

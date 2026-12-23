@@ -1,19 +1,16 @@
 <!doctype html>
-<!-- Git monitor panel (by940528-sudo/muse-ops#810, step 4/5).
+<!-- Git monitor panel (by940528-sudo/muse-ops#810, step 4/5;
+     single-pool model by by940528-sudo/muse-ops#914).
      Reads only the published payload (default ./payload.json, or
-     ?data=<url>). Error-grade violations never publish; warning-
-     grade ones (ops#872) ride in payload.warnings and render as
-     the error-state marker below. Every
-     number below is derived from that one payload exactly as
-     gitmonitor/panel.py derives it (merged view,
-     by940528-sudo/muse-ops#910; single-account payload
-     by940528-sudo/muse-ops#913): the account pool is read
-     directly, legacy members/clerk payloads merge same-reset
-     windows (same counter, max not sum), split into
-     reset lanes, "8" = reset within the last 8 hours, "1" = each
-     lane's current window; one pie over all selected windows plus
-     the always-present unattributed slice (clamped at zero per
-     window); counts sum the same windows; list/counts are the
+     ?data=<url>), schema 2 with one "account" pool and no pool
+     switch; legacy members/clerk payloads render merged only
+     when no account pool is present, never beside it (ops#913). Violations ride in payload.warnings and render as
+     the error-state marker below. Every number is derived from
+     that one payload exactly as gitmonitor/panel.py derives it:
+     windows split into reset lanes, "8" = reset within the last
+     8 hours, "1" = each lane's current window; one pie over all
+     selected windows plus the always-present unattributed
+     slice; counts sum the same windows; list/counts are the
      payload snapshot verbatim. -->
 <html lang="zh-CN">
 <head>
@@ -133,8 +130,8 @@ function view() {
   const cycles = Number(selected("cycles"));
   const dimension = selected("dimension");
   const now = payload.generated_at || 0;
-  // Account pool when present (ops#913); legacy members/clerk
-  // only as fallback -- never both, account already merges both.
+  // Account pool when present; legacy members/clerk only as
+  // fallback -- never both, account already merges both.
   const pools = payload.pools.account != null
     ? [payload.pools.account]
     : ["members", "clerk"]

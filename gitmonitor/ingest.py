@@ -21,7 +21,8 @@ import json
 import os
 
 from .collector import DEFAULT_POOL_BY_LABEL, Store
-from .model import CATEGORIES, WINDOW_SECONDS, AttributionStamp
+from .model import (CATEGORIES, EXCLUDED_CREDENTIAL_LABELS,
+                    WINDOW_SECONDS, AttributionStamp)
 
 
 def _state_path(data_dir):
@@ -67,6 +68,13 @@ def _expand(store, result, *, actor, flush_ts, segments, cutover,
         if count <= 0 or reset - WINDOW_SECONDS < cutover \
                 and flush_ts < cutover:
             continue
+        if label in EXCLUDED_CREDENTIAL_LABELS:
+            # Org channel counts never enter usage attribution
+            # (ops#914): not stamped, not quarantined, no error.
+            # The member gm_cum gap check upstream still sees the
+            # segment total, so exclusion cannot mask a gap.
+            result["excluded"] = result.get("excluded", 0) + count
+            continue
         pool = pool_by_label.get(label)
         event_id = hashlib.sha256(
             f"{actor}|{reset}|{label}|{category}|{flush_ts}"
@@ -110,7 +118,7 @@ def ingest_member_stamp(store, state, *, actor, epoch, gm_cum,
     """One member stamp. gm_segments from reststamp.parse_gm_segments.
     Returns result dict; state mutated only on acceptance."""
     result = {"stamps": 0, "quarantined": 0, "errors": [],
-              "duplicate": False, "gap": 0}
+              "duplicate": False, "gap": 0, "excluded": 0}
     if gm_cum is None or epoch < cutover_epoch:
         result["duplicate"] = True
         return result
@@ -149,7 +157,7 @@ def ingest_clerk_doc(store, state, doc, *, cutover_epoch=0,
     /rate_limit counter reading and, when present, the second
     counter's reading (clerk_reading_b)."""
     result = {"stamps": 0, "quarantined": 0, "errors": [],
-              "duplicate": False, "gap": 0}
+              "duplicate": False, "gap": 0, "excluded": 0}
     gm = (doc or {}).get("gm") or {}
     flush_ts = int((doc or {}).get("generated_at") or 0)
     if flush_ts < cutover_epoch:

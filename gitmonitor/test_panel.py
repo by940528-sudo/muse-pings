@@ -89,27 +89,57 @@ class PanelAlignment(unittest.TestCase):
         self.assertTrue(any("work_status" in p and "#810" in p
                             for p in problems), problems)
 
-    def test_negative_unattributed_needs_warning_marker(self):
-        # Merged view (ops#910): over-attribution clamps the pie
-        # slice at zero but still needs the gate marker.
-        # ops#872: graded warning payload aligns; same numbers
-        # without the marker are a problem.
+    def test_negative_unattributed_never_aligns(self):
+        # Single pool (ops#914): a published window must satisfy
+        # by_actor + unattributed = total with unattributed >= 0;
+        # a negative residual is an alignment problem even with a
+        # warnings marker (bad windows are dropped upstream).
         payload = copy.deepcopy(self.payload)
         w = payload["pools"]["account"]["windows"][-1]
         w["by_actor"]["bai1"] += w["unattributed"] + 5
         w["by_category"]["repo_read"] += w["unattributed"] + 5
         w["unattributed"] = -5
-        self.assertTrue(any("unattributed negative" in p
-                            for p in check_alignment(payload)))
         payload["warnings"] = [{
             "code": "attribution_over_total", "pool": "account",
             "reset_at": w["reset_at"], "detail": "over 5",
             "severity": "warning"}]
-        self.assertEqual(check_alignment(payload), [])
-        self.assertEqual(view(payload, 1, "actor")
-                         ["warnings"], payload["warnings"])
-        v = view(payload, 1, "actor")
-        self.assertEqual(v["pie"]["unattributed"], 0)
+        problems = check_alignment(payload)
+        self.assertTrue(any("unattributed" in p and "< 0" in p
+                            for p in problems), problems)
+
+    def test_legacy_payload_merges_and_account_never_double_reads(self):
+        # ops#913 read side: a legacy members/clerk payload renders
+        # as one merged account window (total max, attribution
+        # summed); once "account" is present it is authoritative
+        # and legacy beside it is never read (no double count).
+        def win(total, actor, count):
+            return {"start": RESET - 3600, "reset_at": RESET,
+                    "total": total, "unattributed": total - count,
+                    "by_actor": {actor: count},
+                    "by_category": {"repo_read": count},
+                    "segments": [[[RESET - 3600, 0],
+                                  [RESET - 60, total]]]}
+        legacy = {"schema": 1, "generated_at": GEN, "warnings": [],
+                  "snapshot": {"items": [], "counts": {}},
+                  "pools": {
+                      "members": {"last_reading_at": GEN,
+                                  "windows": [win(627, "bai1", 311)]},
+                      "clerk": {"last_reading_at": GEN,
+                                "windows": [win(617, "world", 251)]}}}
+        v = view(legacy, 1, "actor")
+        self.assertEqual(v["counts"], {"windows": 1, "total": 627,
+                                       "attributed": 562,
+                                       "unattributed": 65})
+        both = copy.deepcopy(legacy)
+        both["schema"] = 2
+        both["pools"]["account"] = {
+            "last_reading_at": GEN,
+            "windows": [win(627, "bai1", 562)]}
+        both["pools"]["members"]["windows"][0]["by_actor"] = {
+            "bai1": 9999}
+        v = view(both, 1, "actor")
+        self.assertEqual(v["counts"]["attributed"], 562)
+        self.assertEqual(v["counts"]["unattributed"], 65)
 
     def test_eight_is_last_8_hours_one_is_current_per_lane(self):
         # ops#910: "8" = windows resetting within 8 hours (both
@@ -203,11 +233,11 @@ class PanelAlignment(unittest.TestCase):
         bad2["snapshot"]["counts"]["blocked"] = 99
         self.assertTrue(check_alignment(bad2))
 
-    def test_org_pool_is_not_a_page_pool(self):
-        # Reserved/disabled (decide row 6915): org is neither in the
-        # payload nor a page pool.
-        self.assertNotIn("org", self.payload["pools"])
-        self.assertNotIn("org", PAGE_POOLS)
+    def test_single_account_pool_only(self):
+        # ops#914: exactly one pool in payload and page; org and
+        # the legacy members/clerk pools never appear.
+        self.assertEqual(set(self.payload["pools"]), {"account"})
+        self.assertEqual(PAGE_POOLS, ("account",))
         with self.assertRaises(ValueError):
             view(self.payload, 4, "actor")
 
@@ -231,8 +261,7 @@ class SpecV2Acceptance(unittest.TestCase):
     spec table (the snapshot file itself lives on bai0's machine):
     now=1797986682, lane :19 line ends 901..88, lane :38 ends
     863,584,62, pie centre 4591, "1" one line per lane (88, 62).
-    Each window is split across both legacy pools at the same
-    reset to pin merge-not-add on pre-913 payloads."""
+    Windows are single-pool account entries (ops#914)."""
 
     NOW = 1797986682
 
@@ -247,42 +276,32 @@ class SpecV2Acceptance(unittest.TestCase):
                 tzinfo=jst).timestamp())
 
         def split(reset, total):
+            # One account window: member+clerk attribution already
+            # summed upstream, total is the shared counter once.
             start = reset - 3600
-            members = {
+            attributed = total // 2 + 10
+            return {
                 "start": start, "reset_at": reset, "total": total,
-                "unattributed": total - total // 2,
-                "by_actor": {"bai1": total // 2},
-                "by_category": {"repo_read": total // 2},
+                "unattributed": total - attributed,
+                "by_actor": {"bai1": total // 2, "clerk": 10},
+                "by_category": {"repo_read": attributed},
                 "segments": [[[start, 0], [start + 1800, total]]]}
-            clerk = {
-                "start": start, "reset_at": reset, "total": total - 10,
-                "unattributed": total - 20,
-                "by_actor": {"clerk": 10},
-                "by_category": {"repo_read": 10},
-                "segments": [[[start, 0], [start + 900, total // 2]]]}
-            return members, clerk
 
         lane_a = [901, 703, 479, 357, 278, 276, 88]  # resets ..10:19
         lane_b = [863, 584, 62]                      # resets ..10:38
-        pools = {"members": [], "clerk": []}
+        windows = []
         for i, total in enumerate(lane_a):
-            m, c = split(at(10, 19) - (len(lane_a) - 1 - i) * 3600,
-                          total)
-            pools["members"].append(m)
-            pools["clerk"].append(c)
+            windows.append(split(
+                at(10, 19) - (len(lane_a) - 1 - i) * 3600, total))
         for i, total in enumerate(lane_b):
-            m, c = split(at(10, 38) - (len(lane_b) - 1 - i) * 3600,
-                          total)
-            pools["members"].append(m)
-            pools["clerk"].append(c)
+            windows.append(split(
+                at(10, 38) - (len(lane_b) - 1 - i) * 3600, total))
         # One window resetting over 8 hours ago: excluded from "8".
-        m, c = split(at(10, 19) - 9 * 3600, 999)
-        pools["members"].append(m)
-        pools["clerk"].append(c)
+        windows.append(split(at(10, 19) - 9 * 3600, 999))
         return {
-            "schema": 1, "generated_at": self.NOW, "warnings": [],
-            "pools": {name: {"windows": ws, "last_reading_at": self.NOW}
-                      for name, ws in pools.items()},
+            "schema": 2, "generated_at": self.NOW, "warnings": [],
+            "pools": {"account": {"windows": windows,
+                                  "last_reading_at": self.NOW}},
         }
 
     def test_spec_table(self):

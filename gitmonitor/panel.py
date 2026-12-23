@@ -8,23 +8,23 @@ curve, pie, counts, list -- is derived here from that one payload in
 one pass, and the page's script mirrors this same derivation, so no
 two places on the page can disagree (requirement 7).
 
-Merged view (ops#910, user spec v2; single-account payload
-ops#913): the members/clerk switch is gone. The payload now
-publishes one account pool -- same-reset windows from both
-sources already merged at aggregation, total recorded once --
-and this view reads it directly. Legacy payloads that still
-carry members/clerk pools are merged here exactly as before
-(sample union, total the maximum, never added) so an old
-payload renders the same numbers. Merged windows split into
-lanes by reset offset (normally two lanes, one chart each,
-titled by the lane's latest reset minute). Cycles "8" means
-windows resetting within the last 8 hours, "1" means each
-lane's current unreset window. One pie covers every window in
-both charts; a window whose attribution exceeds its total
-contributes a zero unattributed slice instead of a negative
-one, and the alignment check still flags it unless the payload
-warnings carry the gate marker. Org is reserved/disabled
-(decide row 6915): not in the payload, never in the view.
+Single-pool view (ops#914, superseding the ops#910 display
+merge): the payload carries one "account" pool whose windows
+were merged at aggregation -- same counter, samples unioned,
+total the maximum, never added, org-channel stamps excluded.
+Merged windows split into lanes by reset offset (normally two
+lanes, one chart each, titled by the lane's latest reset
+minute). Cycles "8" means windows resetting within the last 8
+hours, "1" means each lane's current unreset window. One pie
+covers every window in both charts; every published window
+satisfies by_actor + unattributed = total with unattributed
+>= 0, and the alignment check enforces exactly that. Legacy
+pre-single-pool payloads (members/clerk, ops#913 read side) are
+still rendered by merging the two legacy pools -- but only when
+no "account" pool is present: account already contains both
+sources, so reading legacy beside it would double-count. The
+alignment check stays strict for published payloads (schema 2,
+exactly {account}); the legacy path is view-only transition.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ import sys
 
 from .snapshot import block_depths, block_graph, check_block_graph
 
-PAGE_POOLS = ("account",)  # the one published pool (ops#913)
+PAGE_POOLS = ("account",)  # single pool (ops#914); org never counted
 LEGACY_PAGE_POOLS = ("members", "clerk")  # pre-913 payloads only
 
 
@@ -41,7 +41,7 @@ def _page_pools(payload):
     """Pool entries to render: account when present, else the
     legacy members/clerk pair (merged by merge_windows). Never
     both -- account already contains both sources, so reading
-    legacy beside it would double-count attribution."""
+    legacy beside it would double-count attribution (ops#913)."""
     pools = payload.get("pools", {})
     if pools.get("account") is not None:
         return [pools["account"]]
@@ -272,11 +272,27 @@ def check_alignment(payload):
     attribute the same sum.
     """
     problems = []
-    if payload.get("schema") != 1:
-        problems.append(f"schema {payload.get('schema')!r} != 1")
-    if not _page_pools(payload):
-        problems.append("payload missing page pool account "
-                        "(or legacy members/clerk)")
+    if payload.get("schema") != 2:
+        problems.append(f"schema {payload.get('schema')!r} != 2")
+    for pool in PAGE_POOLS:
+        if pool not in payload.get("pools", {}):
+            problems.append(f"payload missing page pool {pool}")
+    extra = set(payload.get("pools", {})) - set(PAGE_POOLS)
+    if extra:
+        problems.append(
+            f"payload carries non-single pools {sorted(extra)}")
+    for pool in PAGE_POOLS:
+        for w in payload.get("pools", {}).get(pool, {}).get(
+                "windows", []):
+            if sum(w["by_actor"].values()) + w["unattributed"] \
+                    != w["total"]:
+                problems.append(
+                    f"window {w['reset_at']} by_actor sum + "
+                    f"unattributed != total {w['total']}")
+            if w["unattributed"] < 0:
+                problems.append(
+                    f"window {w['reset_at']} unattributed "
+                    f"{w['unattributed']} < 0 published")
     if problems:
         return problems
     now = payload.get("generated_at") or 0

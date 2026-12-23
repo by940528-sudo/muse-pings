@@ -86,10 +86,9 @@ REPO_SHORT_NAMES = {
 }
 # Repos only reachable through the org credential channel
 # (surrogate:custom.github-tssl). Fetching them is read-only. Their
-# API consumption attribution follows decide row 6915 (tssl-org is
-# the same bucket as members) until a later ruling says otherwise;
-# ops#845's independent tssl-org presentation is NOT implemented
-# here and awaits that ruling (see DESIGN.md section 8).
+# Their API consumption is excluded from usage counting
+# (ops#914, decide row 6915 void); fetching the issue/PR list
+# for display is unaffected (see DESIGN.md sections 1 and 8).
 ORG_REPOS = ("TSSL-ISI/sword-world-2-5-1",)
 ORG_AUTH_SPEC = "surrogate:custom.github-tssl"
 

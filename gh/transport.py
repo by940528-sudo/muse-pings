@@ -152,8 +152,9 @@ _PROC = {"last_remaining": None, "last_remaining_at": None,
 GM_LEDGER_VERSION = 2
 
 
-# 组织共用连接 -> 它自己桶的标签：组织令牌是独立限额桶（独立
-# 重置时刻），哪个进程用它都记它自己的池，不许随进程主人落进
+# 组织共用连接 -> tssl-org 标签：该标签只作凭据身份识别，
+# 其调用退出用量计数（用户 2026-12-23 裁定，decide
+# 6915 作废），不进 gm 段/gm_cum，也不随进程主人落进
 # member/clerk-pat。键是连接名（凭据标识本身），不按仓名判。
 _ORG_CONN_LABELS = {"custom.github-tssl": "tssl-org"}
 
@@ -394,7 +395,9 @@ def record_response(method, url, headers, auth_label=None,
             if resource == "core" and rem is not None:
                 _PROC["last_remaining"] = rem
                 _PROC["last_remaining_at"] = _now
-            if kind == "exclude":
+            if kind == "exclude" or pool == "tssl-org":
+                # tssl-org 退出用量计数：不落 gm 段、
+                # 不动 gm_cum；组织仓单据展示的只读调用本身不受影响。
                 return
             d = _load_count_file()
             if d.get("first_at") is None:
@@ -422,7 +425,7 @@ def record_response(method, url, headers, auth_label=None,
                     else:
                         rng = [min(rng[0], used), max(rng[1], used)]
                     d.setdefault("gm_used", {})[ukey] = rng
-                if pool in ("member", "tssl-org"):
+                if pool == "member":
                     d["gm_cum"] = int(d.get("gm_cum") or 0) + 1
             _save_count_file(d)
     except Exception:

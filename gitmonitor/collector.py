@@ -33,6 +33,7 @@ from dataclasses import asdict, dataclass, field
 
 from .model import (
     CATEGORIES,
+    EXCLUDED_CREDENTIAL_LABELS,
     POOLS,
     WINDOW_SECONDS,
     AttributionStamp,
@@ -42,32 +43,29 @@ from .model import (
 _READ_METHODS = ("GET", "HEAD")
 _WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 
-# Source registry (DESIGN.md section 1): credential label ->
-# source label. One account, one counter (ops#913): member,
-# clerk-pat and tssl-org credentials all draw on the same
-# counter, so the label is attribution provenance only, never a
-# metering pool; aggregation merges every source into the one
-# account window. Labels are the credential identities the
-# transport binds at request time (gh.transport._auth_label); a
-# new bucket must be registered here before its calls are
-# attributed. Anything else (e.g. actions-token) is
-# unregistered and quarantined, not guessed. Independent org
-# metering is reserved/disabled (decide row 6915).
+# Pool registry (DESIGN.md section 1): credential-bucket label -> pool.
+# Labels are the credential identities the transport already binds at
+# request time (gh.transport._auth_label); a new bucket must be
+# registered here before its calls enter any pool. Anything else
+# (e.g. actions-token) is unregistered and quarantined, not guessed.
+# User ruling 2026-12-23 (ops#914): member and clerk-pat channels
+# draw on the same account counters, so both bind to the single
+# "account" pool. tssl-org is absent on purpose: the org channel
+# is excluded from usage counting (EXCLUDED_CREDENTIAL_LABELS),
+# not pooled and not quarantined as unregistered. Decide row 6915
+# (tssl-org pooled into members) is void.
 DEFAULT_POOL_BY_LABEL = {
-    "member": "members",
-    "clerk-pat": "clerk",
-    "tssl-org": "members",
+    "member": "account",
+    "clerk-pat": "account",
 }
 
-# Fixed credential per source for the authoritative /rate_limit
-# read (DESIGN.md sections 2 and 5), named by auth spec only.
-# Both sources sample the same account counter; two samplers are
-# freshness redundancy, not two totals (ops#913). No org entry:
-# the collector never direct-reads an org credential and never
-# produces an org reading (decide row 6915).
+# One fixed credential for the single pool's authoritative
+# /rate_limit read (DESIGN.md sections 2 and 5), named by auth spec
+# only. Clerk-channel readings arriving by transport are extra
+# samples of the same counters and join the same pool; the org
+# credential is never direct-read for counting.
 FIXED_CREDENTIALS = {
-    "members": "surrogate:custom.github",
-    "clerk": "env:CLERK_GH_TOKEN",
+    "account": "surrogate:custom.github",
 }
 
 
@@ -282,6 +280,10 @@ def record_call(store, *, ts, credential_label, actor, method, path,
         kind, value = "count", "unclassified"
     if kind == "exclude":
         return {"outcome": "excluded", "reason": value}
+    if credential_label in EXCLUDED_CREDENTIAL_LABELS:
+        # Org channel: excluded from usage counting by ruling
+        # (ops#914) -- no stamp, no inbox event, no error.
+        return {"outcome": "excluded", "reason": "excluded_label"}
     event = {
         "event_id": event_id or uuid.uuid4().hex,
         "ts": int(ts),
@@ -305,6 +307,7 @@ class CollectResult:
     run_id: str
     readings: list = field(default_factory=list)
     stamps: int = 0
+    excluded: int = 0
     quarantined: int = 0
     skipped_pre_cutover: int = 0
     duplicates: int = 0
@@ -435,9 +438,9 @@ class Collector:
                 if s.event_id}
         seen |= {q.get("event_id") for q in self.store.load_quarantine()
                  if not q.get("alarm_only")}
-        # Known account windows: any source's reading establishes
-        # the window for every source's stamps (ops#913).
-        windows = {r.reset_at for r in self.store.load_readings()}
+        windows = {}
+        for r in self.store.load_readings():
+            windows.setdefault(r.pool, set()).add(r.reset_at)
         for event in events:
             self._gather_one(event, windows, seen, result)
         self.store.save_inbox_offset(new_offset)
@@ -466,6 +469,9 @@ class Collector:
             self._quarantine(event, event["quarantine_reason"], result)
             return
         label = event.get("credential_label")
+        if label in EXCLUDED_CREDENTIAL_LABELS:
+            result.excluded += 1
+            return
         pool = self.pool_by_label.get(label)
         if pool is None:
             # Unregistered bucket: no pool, no guessing (section 1).
@@ -481,7 +487,7 @@ class Collector:
                 f"event {event_id}: category {category!r} not in enum")
             return
         if not any(reset - WINDOW_SECONDS <= ts < reset
-                   for reset in windows):
+                   for reset in windows.get(pool, ())):
             self._quarantine(event, "outside_known_window", result)
             return
         self.store.append_stamp(AttributionStamp(

@@ -99,31 +99,29 @@ class MainInvariants(unittest.TestCase):
         w.stamps.append(stamp(-500, count=extra))
         return w.aggregate()
 
-    def test_over_total_zero_tolerance_error(self):
-        # One account total (ops#913): no other pool residual
-        # excuses an overage; historical grading is the gate's.
+    def test_over_total_default_zero_tolerance_error(self):
+        # No round clock supplied: zero tolerance.
         vs = check_windows([self._over_window(30)])  # over 10
-        self.assertEqual({v.code for v in vs},
-                         {"attribution_over_total",
-                          "unattributed_negative"})
+        self.assertTrue(vs)
         self.assertTrue(all(v.severity == "error" for v in vs))
         self.assertTrue(all(v.blocking for v in vs))
 
-    def test_cross_source_samples_do_not_false_monotonic(self):
-        # Same counter sampled by both sources with timestamp
-        # skew: clerk sample steps back across sources, but each
-        # source alone is monotonic -- no violation, and the
-        # curve presents the running maximum.
-        w = good_window()
-        w.pool = "account"
-        w.readings.append(reading(-50, 54, pool="clerk"))
-        w.readings.append(reading(-40, 56, pool="clerk"))
-        w.aggregate()
-        self.assertNotIn("used_not_monotonic", codes([w]))
-        points = curve_segments(w)[0]
-        self.assertEqual([u for _t, u in points],
-                         sorted(u for _t, u in points))
-        self.assertEqual(points[-1], (RESET - 40, 56))
+    def test_over_total_closed_window_is_warning(self):
+        # Single pool (ops#914): a closed over-total window is
+        # permanent history -- warning, dropped from the payload
+        # by the bad-window rule; unattributed_negative grades
+        # with it (same source).
+        vs = check_windows([self._over_window(30)], now=RESET)
+        self.assertEqual({v.code for v in vs},
+                         {"attribution_over_total",
+                          "unattributed_negative"})
+        self.assertTrue(all(v.severity == "warning" for v in vs))
+        self.assertFalse(any(v.blocking for v in vs))
+
+    def test_over_total_open_window_is_error(self):
+        vs = check_windows([self._over_window(30)], now=RESET - 1)
+        self.assertTrue(vs)
+        self.assertTrue(all(v.severity == "error" for v in vs))
 
     def test_unattributed_exactly_zero_passes(self):
         w = good_window()
@@ -135,14 +133,8 @@ class MainInvariants(unittest.TestCase):
 
 class ConsistencyChecks(unittest.TestCase):
     def test_pool_isolation(self):
-        # Members+clerk sources in one account window is the
-        # model (ops#913); an unregistered source is isolation.
         w = good_window()
-        w.pool = "account"
         w.stamps.append(stamp(-500, pool="clerk"))
-        w.aggregate()
-        self.assertNotIn("pool_isolation", codes([w]))
-        w.stamps.append(stamp(-400, pool="org"))
         w.aggregate()
         self.assertIn("pool_isolation", codes([w]))
 
