@@ -1,20 +1,8 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-24 06:21 JST（epoch 1798060878）
-- 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：8（used 1336→1344，remaining 3656）
-- 卡住 1 项（closed_issue_open_rows×1）
-- GitHub 侧 1 处读不到（unknown 不当干净）
-
-## 卡住 1 项
-
-- [closed_issue_open_rows] 板行 8907 （ops#925）ops#925 已 closed 但名下仍有 1 行 open（#8907）「[常设机制] 全单巡扫值班（规则正本·每6小时换班重开·换人排除当前执行人）：单」（owner pool）
-  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
-
-## 读不到（不当干净）
-
-- 1 个 ref 的 GitHub 状态读不到
-- tssl#139：issues/139 HTTP 404: TSSL-ISI/sword-world-2-5-1#139 不在组织仓状态发布面（generated_at=1798060521）
+- 生成：2026-12-24 07:13 JST（epoch 1798064039）
+- 结论：空，无卡住项
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 871→874，remaining 4126）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
