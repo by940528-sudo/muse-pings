@@ -260,19 +260,18 @@ def expected_wait_expired(row, now):
 # 裁定/空间宿主处置义务却无行号可挂 blocked_by，落行时不机读
 # 表达预期等待，行以裸 ready 存在、patrol 按久未动误检并
 # 繁殖归因行。形态取窄：回指标记/带回主聊天请用户定/经bai0
-# 转达/空间宿主处置，普通提及用户裁定或空间宿主的工具活不触发
-# （板行 8700：空间宿主残项裸 ready 进 bai0 队列无到期提醒）。
-# 判据与 expected_wait 同住
-# 本模块（预期等待单点），stuckloop 已达体量上限不进。
+# 转达/空间宿主处置，普通提及用户裁定或空间宿主的工具活不
+# 触发。判据与 expected_wait 同住本模块（预期等待单点），
+# stuckloop 已达体量上限不进。
 _EXTERNAL_WAIT_TITLE_RE = re.compile(
     r"\[回指\s*bai0[^\]]*\]|带回主聊天请用户定|请bai0带回主聊天"
     r"|经bai0转达|空间宿主处置")
 
 
 def add_title_wait_guard(title, blocked_by, wait_until):
-    """team add 回指形态门（出处见 rules.registry）：标题
-    声明等外部裁定却无机读依赖表达（blocked_by 或预期等待
-    双件）时返回拒绝文案，否则 None。与 stuckloop 的
+    """team add 外部等待形态门（出处见 rules.registry）：标题
+    声明等外部裁定/处置却无机读依赖表达（blocked_by 或预期
+    等待双件）时返回拒绝文案，否则 None。与 stuckloop 的
     note_next_wait_guard 同口径：散文等待巡查看不见。"""
     if not title or not _EXTERNAL_WAIT_TITLE_RE.search(title):
         return None
@@ -282,7 +281,7 @@ def add_title_wait_guard(title, blocked_by, wait_until):
             "add 同给 --wait-until <epoch> --wait-evidence <裁定链接> "
             "登记预期等待（等谁/到期动作写进标题或证据帖）、"
             "--blocked-by 挂前置行、或改标题写清现在能独立办的动作；"
-            "裸 ready 外部等待行会被 patrol 按久未动误检（板行 8662/8700）")
+            "裸 ready 外部等待行会被 patrol 按久未动误检")
 
 
 def add_row_warnings(rows, row, title, blocked_by, kind,
