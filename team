@@ -3382,38 +3382,34 @@ def cmd_retype(me, tid, kind):
 
 def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_until=None, wait_evidence=None, gap_category=None, gap_evidence=None):
     """给本人行写交接现状三列（ops#261 Phase 0）：branch 在办分支／
-    next 下一步一句话／wo 工单 ref。只许本人未 done 行（交接现状
-    只有行主写得准，别人写就是替人报状态）；至少给一列，空串＝
-    清该列。CAS 写沿 commit 写路（快照 sha 校验、冲突重读重算），
-    gen 不动（沿 retype/dispatch：不是转球不围栏旧引用）；更新
-    updated，doing 行同动作续租（lease_until 沿 claim 口径
-    now+LEASE，真动手信号），ready 行无租约可续、只更新 updated。"""
+    next 下一步一句话／wo 工单 ref。交接三列只许本人未 done 行
+    （只有行主写得准）；例外仅带预期等待双件时许给他人 ready
+    行纯新增补登记（判据 boardactivity.other_wait_registration，
+    出处见 rules.registry）。至少给一列，空串＝清该列。CAS 写
+    沿 commit 写路，gen 不动；更新 updated，doing 行同动作续租，
+    ready 行无租约可续、只更新 updated。"""
     stuckloop.note_expected_wait({}, wait_until, wait_evidence, BusinessError)
     stuckloop.note_gap({}, gap_category, gap_evidence, BusinessError)
     if all(v is None for v in (branch, next_step, wo, progress, wait_until, gap_category)):
         raise BusinessError('note 至少给一列：--branch/--next/--wo/--progress/--wait-until+--wait-evidence/--gap-category+--gap-evidence')
     if wo and teamlib.parse_ref(wo) is None:
-        raise BusinessError(
-            f"wo 非法：{wo!r}（须为工单 ref，如 ops#261）")
+        raise BusinessError(f"wo 非法：{wo!r}（须为工单 ref，如 ops#261）")
     t = begin(me)
+    wait_only = bool(wait_until) and all(v is None for v in (branch, next_step, wo, progress, gap_category))
 
     def fn(rows, stamps, shas):
         stamps[me] = t
         r = _row_or_raise(rows, tid)
-        if r["owner"] != me:
-            raise BusinessError(
-                f"#{tid} 是 {r['owner']} 的行：note 只许写本人行")
+        other_wait = boardactivity.other_wait_registration(r, me, wait_only)
+        if r["owner"] != me and not other_wait:
+            raise BusinessError(f"#{tid} 是 {r['owner']} 的行：note 只许写本人行（例外：他人 ready 行尚无预期等待双件时，仅带 --wait-until+--wait-evidence 可纯新增补登记）")
         if r["state"] == "done":
             raise BusinessError(f"#{tid} 已 done，不写交接现状")
         conflict = holder_conflict(r, me)
-        if conflict:
-            raise BusinessError(
-                f"#{tid} 由你另一会话持有（holder={conflict}），不写 note")
+        if conflict: raise BusinessError(f"#{tid} 由你另一会话持有（holder={conflict}），不写 note")
         stuckloop.write_next_guarded(r, next_step, wait_until, error=BusinessError)
-        if branch is not None:
-            r["branch"] = teamlib.clean_field(branch)
-        if wo is not None:
-            r["wo"] = teamlib.normalize_ref(wo) if wo else ""
+        if branch is not None: r["branch"] = teamlib.clean_field(branch)
+        if wo is not None: r["wo"] = teamlib.normalize_ref(wo) if wo else ""
         if progress is not None:
             # 进度指针改/清（ops#594）：空串清指针与摘要，
             # 停滞判读随之停（存量行退出约定走此路）。
@@ -3423,12 +3419,14 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_
             else:
                 teamlib.clear_progress_meta(_m)
             r["meta"] = teamlib.fmt_meta(_m)
-        if wait_until is not None: r["meta"] = teamlib.fmt_meta(stuckloop.note_expected_wait(teamlib.parse_meta(r.get("meta") or ""), wait_until, wait_evidence, BusinessError))
+        if wait_until is not None:
+            _mw = stuckloop.note_expected_wait(teamlib.parse_meta(r.get("meta") or ""), wait_until, wait_evidence, BusinessError)
+            if other_wait: _mw.update(wait_registered_by=me, wait_registered_at=str(t))
+            r["meta"] = teamlib.fmt_meta(_mw)
         if gap_category is not None:  # 归因登记单点 stuckloop.note_gap_row
             r["meta"] = teamlib.fmt_meta(stuckloop.note_gap_row(teamlib.parse_meta(r.get("meta") or ""), r, gap_category, gap_evidence, BusinessError, now=t))
         r["updated"] = t
-        if r["state"] == "doing":
-            r["lease_until"] = t + LEASE
+        if r["state"] == "doing": r["lease_until"] = t + LEASE
         return writes_of(rows, shas, {tid}), r
 
     r, _, _ = transact_rows(fn, f"team note #{tid} by {me}")
