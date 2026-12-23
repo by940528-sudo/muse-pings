@@ -1,4 +1,5 @@
-"""Panel view derivation + alignment check (by940528-sudo/muse-ops#810).
+"""Panel view derivation + alignment check (by940528-sudo/muse-ops#810,
+merged-pool view by by940528-sudo/muse-ops#910).
 
 Implementation step 4/5 (board row 6714), DESIGN.md section 6: the
 panel page (panel.html, beside this module) reads only the published
@@ -7,21 +8,21 @@ curve, pie, counts, list -- is derived here from that one payload in
 one pass, and the page's script mirrors this same derivation, so no
 two places on the page can disagree (requirement 7).
 
-Switches, three groups in one row (requirement 3): pool
-(members/clerk; org is reserved/disabled per decide row 6915, is
-not in the payload, and never enters either view), cycles (8/1, a slice of the window list,
-default 8), dimension (actor/category, two cuts of the same stamps).
-The unattributed residual is always its own pie slice and legend
-entry, even when zero (requirement 5).
-
-check_alignment() is the acceptance gate for step 4/5: it walks all
-2x2x2 combinations of a real published payload and verifies curve,
-pie, counts and list against each other and against the payload
-fields. It reports problems; it never repairs numbers. Error-grade
-violations never reach the page (publish gate, step 2/5); warning-
-grade violations (ops#872 graded over-total) publish inside the
-payload "warnings" list and the page renders that error-state
-marker verbatim.
+Merged view (ops#910, user spec v2): the members/clerk switch is
+gone. Windows from both pools with the same reset moment are the
+same counter (sample union never goes backwards), so they merge
+into one window -- samples unioned, total the maximum, never added.
+Merged windows split into lanes by reset offset (normally two
+lanes, one chart each, titled by the lane's latest reset minute).
+Cycles "8" means windows resetting within the last 8 hours, "1"
+means each lane's current unreset window. One pie covers every
+window in both charts; a merged window whose attribution exceeds
+its total (known double-count residue, ops#910) contributes a
+zero unattributed slice instead of a negative one, and the
+alignment check still flags it unless the payload warnings carry
+the gate marker. Metering stays per-pool in the payload; only the
+presentation merges. Org is reserved/disabled (decide row 6915):
+not in the payload, never in the view.
 """
 from __future__ import annotations
 
@@ -35,58 +36,163 @@ CYCLES = (8, 1)
 DIMENSIONS = ("actor", "category")
 _DIM_FIELD = {"actor": "by_actor", "category": "by_category"}
 UNATTRIBUTED = "unattributed"
+MERGE_RESET_TOLERANCE = 5  # seconds; same counter, same reset moment
 
 
-def select_windows(payload, pool, cycles):
-    """The last `cycles` windows of one pool: a slice, not a recompute."""
-    if pool not in PAGE_POOLS:
-        raise ValueError(f"pool {pool!r} is not a page pool {PAGE_POOLS}")
+def _add_into(a, b):
+    out = dict(a)
+    for key, value in b.items():
+        out[key] = out.get(key, 0) + value
+    return out
+
+
+def merge_windows(windows, now):
+    """Merge same-reset windows across pools (same counter).
+
+    Samples union by timestamp keeping the maximum used (one
+    counter read from two pools), replayed as a running maximum so
+    the merged line never goes backwards; total is the maximum of
+    the group, never the sum; attribution sums across pools (each
+    stamp was bound to the credential actually used). The raw
+    unattributed residual may go negative when attribution exceeds
+    the sampled total -- kept raw here, clamped only at the pie.
+    """
+    groups = []
+    for w in sorted(windows, key=lambda w: w["reset_at"]):
+        if groups and w["reset_at"] - groups[-1][0]["reset_at"] \
+                <= MERGE_RESET_TOLERANCE:
+            groups[-1].append(w)
+        else:
+            groups.append([w])
+    merged = []
+    for group in groups:
+        start, reset_at = group[0]["start"], group[0]["reset_at"]
+        by_time = {}
+        for w in group:
+            for seg in w["segments"]:
+                for t, used in seg:
+                    if t <= start or t >= reset_at:
+                        continue  # start point / padded end point
+                    by_time[t] = max(used, by_time.get(t, 0))
+        top = 0
+        points = [[start, 0]]
+        for t in sorted(by_time):
+            top = max(top, by_time[t])
+            points.append([t, top])
+        if reset_at <= now:
+            points.append([reset_at, top])
+        total = max(w["total"] for w in group)
+        by_actor, by_category = {}, {}
+        for w in group:
+            by_actor = _add_into(by_actor, w["by_actor"])
+            by_category = _add_into(by_category, w["by_category"])
+        merged.append({
+            "start": start, "reset_at": reset_at, "total": total,
+            "by_actor": by_actor, "by_category": by_category,
+            "segments": [points],
+            "unattributed": total - sum(by_actor.values()),
+        })
+    return merged
+
+
+def assign_lanes(windows):
+    """Split merged windows into non-overlapping reset lanes.
+
+    A window joins the lane whose last reset it starts at/after
+    (60s slack), preferring the lane whose reset minute-of-hour is
+    closest to its own; otherwise it opens a new lane. Input must
+    be sorted by reset_at (merge_windows output is).
+    """
+    def dist(a, b):
+        d = abs(a - b) % 3600
+        return min(d, 3600 - d)
+
+    last = []
+    out = []
+    for w in windows:
+        lane = -1
+        for i, r in enumerate(last):
+            if w["start"] >= r - 60 and (
+                    lane < 0
+                    or dist(r, w["reset_at"]) < dist(last[lane],
+                                                      w["reset_at"])):
+                lane = i
+        if lane < 0:
+            lane = len(last)
+            last.append(w["reset_at"])
+        else:
+            last[lane] = w["reset_at"]
+        out.append({**w, "lane": lane})
+    return out
+
+
+def select_windows(payload, cycles):
+    """Merged, laned windows for one cycles setting.
+
+    "8" = reset within the last 8 hours; "1" = each lane's current
+    unreset window. `now` is the payload generation time, so the
+    view is a pure function of the payload.
+    """
     if cycles not in CYCLES:
         raise ValueError(f"cycles {cycles!r} not in {CYCLES}")
-    windows = payload["pools"][pool]["windows"]
-    return windows[-cycles:] if windows else []
+    now = payload.get("generated_at") or 0
+    pools = [payload["pools"][p] for p in PAGE_POOLS
+             if payload.get("pools", {}).get(p) is not None]
+    all_windows = assign_lanes(merge_windows(
+        [w for p in pools for w in p["windows"]], now))
+    start_from = now - 8 * 3600 if cycles == 8 else now
+    return [w for w in all_windows if w["reset_at"] > start_from]
 
 
-def view(payload, pool, cycles, dimension):
+def view(payload, cycles, dimension):
     """One switch combination, derived once from the payload.
 
-    Curve: the selected windows' published segments verbatim (one
-    joined line per window, shaped at publish time per ops#887).
-    Pie: the
-    dimension's attribution summed over the selected windows, plus
-    the unattributed residual as its own always-present slice.
-    Counts: totals summed from the same selected windows. List: the
-    snapshot items and counts of the same payload (pool/cycle/
-    dimension switches do not re-filter the list; its counts are the
-    published counts, checked against the list itself).
+    Curve: one lane group per reset lane, each window's merged
+    segment verbatim. Pie: the dimension's attribution summed over
+    every selected window in both lanes, plus the unattributed
+    residual (clamped at zero per window) as its own
+    always-present slice. Counts sum the same selected windows.
+    List: the snapshot items and counts of the same payload.
     """
     if dimension not in DIMENSIONS:
         raise ValueError(f"dimension {dimension!r} not in {DIMENSIONS}")
-    windows = select_windows(payload, pool, cycles)
+    windows = select_windows(payload, cycles)
     field = _DIM_FIELD[dimension]
     pie = {}
     for w in windows:
         for key, value in w[field].items():
             pie[key] = pie.get(key, 0) + value
-    unattributed = sum(w["unattributed"] for w in windows)
+    attributed = sum(pie.values())
+    unattributed = sum(max(0, w["unattributed"]) for w in windows)
     pie[UNATTRIBUTED] = unattributed  # always present, even when 0
     total = sum(w["total"] for w in windows)
+    lanes = []
+    for lane in sorted({w["lane"] for w in windows}):
+        lane_windows = [w for w in windows if w["lane"] == lane]
+        lanes.append({
+            "lane": lane,
+            "reset_at": lane_windows[-1]["reset_at"],
+            "windows": lane_windows,
+            "curve": [{"reset_at": w["reset_at"], "start": w["start"],
+                       "total": w["total"], "segments": w["segments"]}
+                      for w in lane_windows],
+        })
+    pools = [payload["pools"][p] for p in PAGE_POOLS
+             if payload.get("pools", {}).get(p) is not None]
     snapshot = payload.get("snapshot") or {"items": [], "counts": {}}
     return {
-        "pool": pool,
         "cycles": cycles,
         "dimension": dimension,
         "generated_at": payload["generated_at"],
-        "last_reading_at": payload["pools"][pool]["last_reading_at"],
+        "last_reading_at": max(
+            (p["last_reading_at"] for p in pools), default=None),
         "windows": windows,
-        "curve": [{"reset_at": w["reset_at"], "start": w["start"],
-                   "total": w["total"], "segments": w["segments"]}
-                  for w in windows],
+        "lanes": lanes,
         "pie": dict(sorted(pie.items())),
         "counts": {
             "windows": len(windows),
             "total": total,
-            "attributed": total - unattributed,
+            "attributed": attributed,
             "unattributed": unattributed,
         },
         "list": snapshot["items"],
@@ -129,17 +235,8 @@ def _check_snapshot(payload, problems):
                 problems.append(
                     f"{x['id']} blocked_by {bid} not in top-level list "
                     f"(closed or unknown blocker must not block)")
-    # Item-level blocked graph (snapshot.py canonical derivation):
-    # no item in its own derived blocker set, no cycle. The page
-    # renders exactly this graph, so a problem here is a problem
-    # on the page.
     for v in check_block_graph(items):
         problems.append(f"snapshot block graph: {v.detail}")
-    # Label/dot consistency: work_status "blocked" must be exactly
-    # "blocked depth > 0" over the same graph. The page shows the
-    # label only at depth 0 and the dot always, so a payload whose
-    # label claims blocked at depth 0 (ops#858) renders a direct
-    # contradiction; flag it here instead of on the user's phone.
     depths = block_depths(block_graph(items))
     for x in items:
         if x["kind"] in ("issue", "pull"):
@@ -153,12 +250,16 @@ def _check_snapshot(payload, problems):
 def check_alignment(payload):
     """All-combination alignment problems; empty list means aligned.
 
-    For every pool x cycles x dimension: pie slices (incl. the
-    unattributed slice) sum to the count total; attributed +
-    unattributed = total; each curve window's segment maximum equals
-    that window's published total and its first point is the window
-    start at 0; the 1-cycle view is exactly the last window of the
-    8-cycle view; actor and category pies attribute the same sum.
+    For every cycles x dimension over the merged view: pie slices
+    (incl. the clamped unattributed slice) sum to attributed +
+    unattributed; counts total is the sum of merged window totals;
+    each curve window starts at (start, 0), is time-ordered and
+    its segment maximum equals the window total; a merged window
+    with negative raw unattributed needs the payload warnings gate
+    marker. The 8 setting holds only windows resetting within the
+    last 8 hours, the 1 setting at most one unreset window per
+    lane and a subset of the 8 setting; actor and category pies
+    attribute the same sum.
     """
     problems = []
     if payload.get("schema") != 1:
@@ -166,31 +267,35 @@ def check_alignment(payload):
     for pool in PAGE_POOLS:
         if pool not in payload.get("pools", {}):
             problems.append(f"payload missing page pool {pool}")
-            continue
-        views = {(c, d): view(payload, pool, c, d)
-                 for c in CYCLES for d in DIMENSIONS}
-        for (cycles, dim), v in sorted(views.items()):
-            tag = f"{pool}/{cycles}/{dim}"
-            if sum(v["pie"].values()) != v["counts"]["total"]:
-                problems.append(
-                    f"{tag} pie sum {sum(v['pie'].values())} "
-                    f"!= total {v['counts']['total']}")
-            if UNATTRIBUTED not in v["pie"]:
-                problems.append(f"{tag} pie missing unattributed slice")
-            if (v["counts"]["attributed"]
-                    + v["counts"]["unattributed"]
-                    != v["counts"]["total"]):
-                problems.append(f"{tag} attributed+unattributed != total")
-            if v["counts"]["unattributed"] < 0 and not any(
-                    w.get("pool") == pool
-                    and w.get("code") in ("attribution_over_total",
-                                          "unattributed_negative")
-                    for w in payload.get("warnings") or []):
-                # Negative residual is publishable only with its
-                # gate marker in the payload (ops#872); an unmarked
-                # negative is a silent inconsistency.
-                problems.append(f"{tag} unattributed negative")
-            for line in v["curve"]:
+    if problems:
+        return problems
+    now = payload.get("generated_at") or 0
+    views = {(c, d): view(payload, c, d)
+             for c in CYCLES for d in DIMENSIONS}
+    for (cycles, dim), v in sorted(views.items()):
+        tag = f"{cycles}/{dim}"
+        if sum(v["pie"].values()) != (
+                v["counts"]["attributed"]
+                + v["counts"]["unattributed"]):
+            problems.append(
+                f"{tag} pie sum {sum(v['pie'].values())} != "
+                f"attributed+unattributed "
+                f"{v['counts']['attributed'] + v['counts']['unattributed']}")
+        if UNATTRIBUTED not in v["pie"]:
+            problems.append(f"{tag} pie missing unattributed slice")
+        if v["counts"]["total"] != sum(
+                w["total"] for w in v["windows"]):
+            problems.append(f"{tag} counts total != window totals")
+        over = [w for w in v["windows"] if w["unattributed"] < 0]
+        if over and not any(
+                w.get("code") in ("attribution_over_total",
+                                  "unattributed_negative")
+                for w in payload.get("warnings") or []):
+            problems.append(
+                f"{tag} unattributed negative on merged window(s) "
+                f"{[w['reset_at'] for w in over]} without gate marker")
+        for lane in v["lanes"]:
+            for line in lane["curve"]:
                 points = [p for seg in line["segments"] for p in seg]
                 if not points or points[0] != [line["start"], 0]:
                     problems.append(
@@ -206,20 +311,26 @@ def check_alignment(payload):
                         problems.append(
                             f"{tag} window {line['reset_at']} segment "
                             f"not time-ordered")
-        for dim in DIMENSIONS:
-            one, eight = views[(1, dim)], views[(8, dim)]
-            if eight["windows"] and (
-                    one["windows"] != eight["windows"][-1:]):
-                problems.append(
-                    f"{pool}/{dim} 1-cycle view is not the last "
-                    f"window of the 8-cycle view")
-        for cycles in CYCLES:
-            a = views[(cycles, "actor")]["counts"]["attributed"]
-            c = views[(cycles, "category")]["counts"]["attributed"]
-            if a != c:
-                problems.append(
-                    f"{pool}/{cycles} actor attributed {a} "
-                    f"!= category attributed {c}")
+    eight = views[(8, "actor")]["windows"]
+    one = views[(1, "actor")]["windows"]
+    if any(w["reset_at"] <= now - 8 * 3600 for w in eight):
+        problems.append("8 view holds a window resetting over "
+                        "8 hours ago")
+    if any(w["reset_at"] <= now for w in one):
+        problems.append("1 view holds an already-reset window")
+    lanes_one = [w["lane"] for w in one]
+    if len(lanes_one) != len(set(lanes_one)):
+        problems.append("1 view holds two windows of one lane")
+    eight_keys = {(w["lane"], w["reset_at"]) for w in eight}
+    if any((w["lane"], w["reset_at"]) not in eight_keys for w in one):
+        problems.append("1 view window missing from 8 view")
+    for cycles in CYCLES:
+        a = views[(cycles, "actor")]["counts"]["attributed"]
+        c = views[(cycles, "category")]["counts"]["attributed"]
+        if a != c:
+            problems.append(
+                f"{cycles} actor attributed {a} "
+                f"!= category attributed {c}")
     _check_snapshot(payload, problems)
     return problems
 
@@ -229,7 +340,8 @@ def main(argv=None):
 
     parser = argparse.ArgumentParser(
         description="Git monitor panel alignment check "
-                    "(by940528-sudo/muse-ops#810 step 4/5).")
+                    "(by940528-sudo/muse-ops#810 step 4/5, "
+                    "merged view by940528-sudo/muse-ops#910).")
     parser.add_argument("--payload", required=True,
                         help="published payload JSON file")
     args = parser.parse_args(argv)
@@ -237,19 +349,19 @@ def main(argv=None):
         payload = json.load(f)
     problems = check_alignment(payload)
     table = []
-    for pool in PAGE_POOLS:
-        for cycles in CYCLES:
-            for dim in DIMENSIONS:
-                v = view(payload, pool, cycles, dim)
-                table.append({
-                    "pool": pool, "cycles": cycles, "dimension": dim,
-                    "windows": v["counts"]["windows"],
-                    "total": v["counts"]["total"],
-                    "attributed": v["counts"]["attributed"],
-                    "unattributed": v["counts"]["unattributed"],
-                    "pie_slices": len(v["pie"]),
-                    "list_items": len(v["list"]),
-                })
+    for cycles in CYCLES:
+        for dim in DIMENSIONS:
+            v = view(payload, cycles, dim)
+            table.append({
+                "cycles": cycles, "dimension": dim,
+                "windows": v["counts"]["windows"],
+                "lanes": len(v["lanes"]),
+                "total": v["counts"]["total"],
+                "attributed": v["counts"]["attributed"],
+                "unattributed": v["counts"]["unattributed"],
+                "pie_slices": len(v["pie"]),
+                "list_items": len(v["list"]),
+            })
     print(json.dumps({"aligned": not problems, "problems": problems,
                       "combinations": table},
                      ensure_ascii=False, sort_keys=True))
