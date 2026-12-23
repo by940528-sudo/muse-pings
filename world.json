@@ -688,13 +688,13 @@
    "kind": "work",
    "lease_until": 0,
    "meta": "created_at=1797992253;idem=6fecd8d8b590040c;origin=ops%23913",
-   "next": "需用户：等用户经安全录入提供 clerk 专用 PAT（与成员令牌分离），凭据只走安全录入不经聊天/板面；录入后 bai0 换入 Actions secret CLERK_GH_TOKEN、读回一轮 reconcile job 双计数器 reset 与成员机读数不同并回帖 ops#913，8378 随后完整窗复验；本行已于 2026-12-23 本轮经收轮报告升级主聊天转达用户",
+   "next": "作废：ops#913 根因已证伪（账号共池、非令牌共用，证据见 ops#913 评论 7976524523），用户无需录入任何 PAT，本行依赖解除。",
    "owner": "bai0",
    "ref": "ops#913",
    "src": "",
-   "state": "ready",
+   "state": "done",
    "title": "[需用户] clerk专用PAT换入Actions secret CLERK_GH_TOKEN与成员令牌分离:根因实证见ops#913正文(CLerk与成员同枚PAT致未归因主体),换后读回一轮reconcile job双计数器reset与成员机读数不同并回帖ops#913,凭据只走安全录入;8378随后完整窗复验",
-   "updated": 1797992702,
+   "updated": 1797993144,
    "wo": ""
   },
   {
@@ -725,14 +725,14 @@
    "id": 8604,
    "kind": "work",
    "lease_until": 1797996516,
-   "meta": "created_at=1797992836;idem=063d179b0e268a0e;origin=ops%23910",
+   "meta": "created_at=1797992836;dispatched=1797992937;idem=063d179b0e268a0e;origin=ops%23910;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8604.json",
    "next": "",
    "owner": "bai14",
    "ref": "ops#910",
    "src": "",
    "state": "doing",
    "title": "[根治续件] ops#910 历史窗合并归因同步后仍超总量：world载荷generated_at=1797992533 code_stale=false但merged attribution_over_total warning 22件、例窗reset=1797916593合并2724>总量1584未变（pings#428合入后、终局复核板行8603证据见ops#910最新评论）；承接面为gitmonitor aggregate历史无段键/错窗戳再归因与载荷重派生，办结判据为新world载荷历史窗合并归因不超总量或warning口径经裁定明确可关单",
-   "updated": 1797992916,
+   "updated": 1797992937,
    "wo": ""
   }
  ],
@@ -1975,7 +1975,7 @@
    "wo": ""
   }
  ],
- "content_hash": "a6b68b7bfb06d863fde5b60de05f966abe962fda9cdf2aba2a88579bdec0db75",
+ "content_hash": "4ec06379f13eeb36094750f2fa67519b9f229f473dce71dc1263ddccc07dbfd5",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -2010,7 +2010,7 @@
      "from": "#8378",
      "kind": "blocked_by",
      "pred": "",
-     "satisfied": false,
+     "satisfied": true,
      "to": "#8602"
     },
     {
@@ -2071,7 +2071,7 @@
     },
     {
      "ref": "#8602",
-     "state": "ready",
+     "state": "done",
      "type": "board"
     },
     {
@@ -2097,9 +2097,9 @@
    ],
    "summary": {
     "edges": 6,
-    "satisfied": 1,
+    "satisfied": 2,
     "unknown": 0,
-    "unsatisfied": 5
+    "unsatisfied": 4
    }
   },
   "metrics": {
@@ -2109,9 +2109,10 @@
    },
    "graph_edges": 6,
    "graph_unknown": 0,
-   "graph_unsatisfied": 5,
+   "graph_unsatisfied": 4,
    "inbox": {
     "bai0": 2,
+    "bai14": 1,
     "bai8": 2
    },
    "obligations": 7,
@@ -2132,39 +2133,22 @@
      8593,
      8594
     ]
+   },
+   "by940528-sudo/muse-ops#913": {
+    "linked_prs": [],
+    "open_linked_prs": [],
+    "pending_close": true,
+    "ref": "by940528-sudo/muse-ops#913",
+    "row_ids": [
+     8602
+    ]
    }
   },
   "proposals": [],
   "version": 1
  },
- "derive_hash": "02e56ba15b66abf5c2ef35cbe450f304529022db0a7d10c6a3888f2b286aa8c4",
+ "derive_hash": "3952f6012ce4979673de24a756734f08c6dec96deffdb89b930f7709169e7c8a",
  "derive_state": {
-  "1b9d74335c3d": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai3",
-    "command": "在办行续做",
-    "created_at": 1797991920.0,
-    "cycle": "",
-    "evidence": "[巡扫催办] bai3 板行8378: 租约剩0s、expected_wait已到期(8574 decide已done),blocked_by 8573;pings#427已合入,用户10:25裁定未归因10%线暂不作门禁(ops#895评论7974924705);请续租并在8573根因修/对账数据出后立即复读完整窗三数如实回帖(占比只记录不卡关),8378 ref挂已关ops#895请随8573承接单改指(ops#911第十三轮巡扫)",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "1b9d74335c3d",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "8593",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 2
-  },
   "2f784372e5a8": {
    "absent": 0,
    "obligation": {
@@ -2172,7 +2156,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 8347、板行 8600；最老已等 410 分钟",
+    "evidence": "卡住 2 件：板行 8347、板行 8600；最老已等 415 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2189,7 +2173,7 @@
     }
    },
    "shown": true,
-   "streak": 146
+   "streak": 147
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2215,40 +2199,14 @@
     }
    },
    "shown": true,
-   "streak": 159
-  },
-  "5fac9a0f00fe": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai0",
-    "command": "先解阻塞行，下游在等",
-    "created_at": 1797992846.0,
-    "cycle": "",
-    "evidence": "卡住 1 件：板行 8378；最老已等 1 分钟",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "5fac9a0f00fe",
-    "kind": "unblock",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "8602",
-     "type": "board"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 160
   },
   "b1cb3b7e992d": {
    "absent": 0,
    "obligation": {
     "assignee": "bai14",
     "command": "在办行续做",
-    "created_at": 1797992916.0,
+    "created_at": 1797992937.0,
     "cycle": "",
     "evidence": "[根治续件] ops#910 历史窗合并归因同步后仍超总量：world载荷generated_at=1797992533 code_stale=false但merged attribution_over_total warning 22件、例窗reset=1797916593合并2724>总量1584未变（pings#428合入后、终局复核板行8603证据见ops#910最新评论）；承接面为gitmonitor aggregate历史无段键/错窗戳再归因与载荷重派生，办结判据为新world载荷历史窗合并归因不超总量或warning口径经裁定明确可关单",
     "excluded": [],
@@ -2266,8 +2224,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "de8db56a0ee2": {
    "absent": 0,
@@ -2293,7 +2251,7 @@
     }
    },
    "shown": true,
-   "streak": 203
+   "streak": 204
   },
   "e5b4fa17084e": {
    "absent": 0,
@@ -2319,7 +2277,7 @@
     }
    },
    "shown": true,
-   "streak": 169
+   "streak": 170
   },
   "f5093080394f": {
    "absent": 0,
@@ -2345,7 +2303,7 @@
     }
    },
    "shown": true,
-   "streak": 427
+   "streak": 428
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2354,7 +2312,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 582 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 587 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2371,7 +2329,7 @@
     }
    },
    "shown": true,
-   "streak": 159
+   "streak": 160
   }
  },
  "facts": {
@@ -18521,7 +18479,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[Git监控] clerk池未归因根因实证：CLERK_GH_TOKEN与成员令牌同为一枚PAT，承接已关 by940528-sudo/muse-ops#895 未完项",
-    "updated_at": "2026-12-23T02:28:02Z",
+    "updated_at": "2026-12-23T02:32:05Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/913"
    },
    {
@@ -81346,12 +81304,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797992944,
+  "as_of": 1797993257,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797992944,
- "generated_at_iso": "2026-12-23T02:29:04Z",
+ "generated_at": 1797993257,
+ "generated_at_iso": "2026-12-23T02:34:17Z",
  "heartbeats": {
   "bai0": {
    "at": 1797992523,
@@ -81387,22 +81345,22 @@
    "used_pct": 57
   },
   "bai11": {
-   "at": 1797992370,
+   "at": 1797993264,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3955,
+   "quota_rem": 3787,
    "reason": "",
    "reset_at": 1798474980,
    "team_ver": "v121",
    "used_pct": 40
   },
   "bai12": {
-   "at": 1797992140,
+   "at": 1797993021,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4409,
+   "quota_rem": 3821,
    "reason": "",
    "reset_at": 1798565400,
    "team_ver": "v121",
@@ -81442,11 +81400,11 @@
    "used_pct": 70
   },
   "bai2": {
-   "at": 1797992129,
+   "at": 1797993027,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4411,
+   "quota_rem": 4935,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v121",
@@ -81497,11 +81455,11 @@
    "used_pct": 87
   },
   "bai7": {
-   "at": 1797992089,
+   "at": 1797993000,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4419,
+   "quota_rem": 3823,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v121",
@@ -81552,21 +81510,21 @@
    "404": 6
   },
   "changed": {
-   "issues": 3,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 15985,
+  "elapsed_ms": 17945,
   "errors": 0,
   "total": 49
  },
- "snapshot_id": "world@1797992944#a6b68b7bfb06",
+ "snapshot_id": "world@1797993257#4ec06379f13e",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-23T02:28:02Z",
+  "by940528-sudo/muse-ops": "2026-12-23T02:32:05Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-22T18:21:40Z",
   "by940528-sudo/sword-world-2-5": "2026-12-22T06:33:20Z"
