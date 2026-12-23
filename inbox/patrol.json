@@ -1,27 +1,24 @@
 {
  "schema": 1,
- "generated_at": 1797983730,
- "generated_jst": "2026-12-23 08:55",
+ "generated_at": 1797987428,
+ "generated_jst": "2026-12-23 09:57",
  "wake": true,
  "reasons": [
-  "卡住 1 项（progress_stalled×1）"
+  "卡住 1 项（expected_wait_expired×1）"
  ],
- "hash": "993ef293a886664d",
+ "hash": "b9f17623db3c81fe",
  "count": 1,
  "findings": [
   {
-   "category": "progress_stalled",
-   "row_id": 8326,
-   "owner": "bai8",
-   "ref": "ops#865",
-   "waiting_on": "#8326（owner bai8）进度停滞：最后进度 1797980769（epoch）、阶段「巡扫第十轮完成」、已完成 10，指针 /home/hatch/workspace/team-next/progress/8326.json",
-   "since": 1797980769,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/8326.json",
-   "progress_at": 1797980769,
-   "progress_stage": "巡扫第十轮完成",
-   "progress_done": 10,
-   "progress_total": null
+   "category": "expected_wait_expired",
+   "row_id": 8378,
+   "owner": "bai3",
+   "ref": "ops#895",
+   "waiting_on": "#8378（owner bai3）预期等待到期（until=1797987000）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/895#issuecomment-7973483568",
+   "since": 1797987000,
+   "action": "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避",
+   "expected_wait_until": 1797987000,
+   "expected_wait_evidence": "https://github.com/by940528-sudo/muse-ops/issues/895#issuecomment-7973483568"
   }
  ],
  "expected_waiting": [],
@@ -32,15 +29,15 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 29.9
+  "elapsed_sec": 30.6
  },
  "error": null,
  "rest": {
-  "delta": 2,
-  "used_before": 173,
-  "used_after": 175,
-  "remaining_after": 4825,
-  "reset": 1797985189
+  "delta": 3,
+  "used_before": 137,
+  "used_after": 140,
+  "remaining_after": 4860,
+  "reset": 1797988795
  },
  "whole_skip": {
   "members": {

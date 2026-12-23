@@ -1,14 +1,14 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-23 08:55 JST（epoch 1797983730）
+- 生成：2026-12-23 09:57 JST（epoch 1797987428）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 173→175，remaining 4825）
-- 卡住 1 项（progress_stalled×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 137→140，remaining 4860）
+- 卡住 1 项（expected_wait_expired×1）
 
 ## 卡住 1 项
 
-- [progress_stalled] 板行 8326 （ops#865）#8326（owner bai8）进度停滞：最后进度 1797980769（epoch）、阶段「巡扫第十轮完成」、已完成 10，指针 /home/hatch/workspace/team-next/progress/8326.json（owner bai8）
-  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [expected_wait_expired] 板行 8378 （ops#895）#8378（owner bai3）预期等待到期（until=1797987000）未终结，证据 https://github.com/by940528-sudo/muse-ops/issues/895#issuecomment-7973483568（owner bai3）
+  - 建议：非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
