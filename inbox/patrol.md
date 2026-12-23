@@ -1,27 +1,20 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-24 04:57 JST（epoch 1798055879）
+- 生成：2026-12-24 06:21 JST（epoch 1798060878）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：8（used 591→599，remaining 4401）
-- 卡住 2 项（progress_stalled×1、stale_entity×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：8（used 1336→1344，remaining 3656）
+- 卡住 1 项（closed_issue_open_rows×1）
 - GitHub 侧 1 处读不到（unknown 不当干净）
 
-## 卡住 2 项
+## 卡住 1 项
 
-- [progress_stalled] 板行 8811 （ops#925）#8811（owner bai2）进度停滞：最后进度 1798053032（epoch）、阶段「04时段续扫完成」、已完成 5/6，指针 /home/hatch/workspace/goals/team-hooks-and-self-rescue-upkeep/hidden_files/patrol-8811-progress.md（owner bai2）
-  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [stale_entity] （sw#101）sw#101（单）非阻塞静默超 1.5 小时（起算=1798047361，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「Notion DB 不完全」，无实质活板行（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-
-## 久未更新归因计数
-
-- stale_entity:issue:no-actionable-row ×1
-- 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
+- [closed_issue_open_rows] 板行 8907 （ops#925）ops#925 已 closed 但名下仍有 1 行 open（#8907）「[常设机制] 全单巡扫值班（规则正本·每6小时换班重开·换人排除当前执行人）：单」（owner pool）
+  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
 
 ## 读不到（不当干净）
 
 - 1 个 ref 的 GitHub 状态读不到
-- tssl#138：issues/138 HTTP 404: TSSL-ISI/sword-world-2-5-1#138 不在组织仓状态发布面（generated_at=1798055601）
+- tssl#139：issues/139 HTTP 404: TSSL-ISI/sword-world-2-5-1#139 不在组织仓状态发布面（generated_at=1798060521）
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
