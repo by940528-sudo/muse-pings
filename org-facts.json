@@ -1,6 +1,6 @@
 {
- "generated_at": 1798050493,
- "generated_by": "bai14",
+ "generated_at": 1798051157,
+ "generated_by": "bai3",
  "refs": {
   "tssl#119": {
    "author": "Ravath",
@@ -9,7 +9,7 @@
    "closed_at": "",
    "created_at": "2026-12-23T16:38:57Z",
    "draft": false,
-   "fetched_at": 1798050493,
+   "fetched_at": 1798051157,
    "head_branch": "",
    "head_sha": "",
    "is_pr": false,
@@ -29,7 +29,7 @@
    "closed_at": "",
    "created_at": "2026-12-23T16:44:55Z",
    "draft": false,
-   "fetched_at": 1798050493,
+   "fetched_at": 1798051157,
    "head_branch": "",
    "head_sha": "",
    "is_pr": false,
@@ -41,26 +41,6 @@
    "title": "Notion DB",
    "updated_at": "2026-12-23T16:44:55Z",
    "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/issues/120"
-  },
-  "tssl#127": {
-   "author": "by940528-sudo",
-   "base_ref": "dev",
-   "body": "Agent: bai4\n审查者：pool\n代次：板行 8764 gen=2\n\n## 背景\n\n設計 `docs/design/09-ui-components.md` §6 の S03 キャラ作成の分页化です。スマホでの高さが 11.7 画面分あった作成画面を、いまの手順 1〜7 をそのまま各 1 ページに分け、最後に確認ページを足して、1 画面に収まる形にします。段階 B の共通部品（`StepView`・`StatGrid`・`NumberStepper`・`ChoiceChips`）は先行 PR #122 で `dev` に入ったものを使います。機能・計算・イベントは変えていません（09 §8）。作成の送信（`character.create` のあと習得を順に送る流れ）と、経験点・所持金の最終判定をサーバーが行う点も従来どおりです。\n\n## 変更内容\n\n- **手順 1〜7＋確認の 8 ページ**（`CharacterCreatePage.tsx`、`StepView`）：上に進み具合（未入力／入力済み／エラーあり）、下に「戻る・次へ」。入力済みの手順は押して戻れます。確認ページの主ボタンは動作の名前「この内容で作成する」で、未入力や不足があるときは無効になり理由を文字で出します。手順 7 は作成前の点検（直すところの一覧と要約）です。\n- **部品の使い分け**（09 §6 の表どおり）：入力は `Field`＋`TextInput`／`SelectField`（必須には ⓘ の `InfoTip`）、種族特徴・技能レベル・言語は `ChoiceChips`、基礎能力値の手入力・能力値補正 A〜F・購入個数は `NumberStepper`、基礎能力値・経験点・所持金・能力値・確認の要約は `StatGrid` です。\n- **選んでいない候補の詳細は `Fold`**（09 §6）：技能・言語・戦闘特技・練技など・魔法・アイテムは、選んだものを前に出し、選んでいない候補は件数の要約つきでたたみます（候補の中は名前で探せます。表示上限 60 件も従来どおり）。種族特徴・任意のプロフィール・振ったダイスの組・確認の詳細も `Fold` です。\n- **高さ**（`character-create.css`）：画面全体を表示領域の高さに収め、手順の中身だけが枠の中でスクロールします（09 §2 R1〜R3）。色・文字・余白は `theme.css` の変数だけを使います。\n- **テスト**（`character-create.test.tsx` 3 件）：手順が 1 ページずつ出て進み戻れること、選んでいない候補がたたまれていること、確認ページで未入力の理由が出て作成ボタンが無効になることを確かめます。\n\n共通部品の新設・変更は無いため、04 §2-7・07 の表への登記は不要です。本番ブランチと本番 DB には触れていません（`dev` 向け、実測は開発 DB のみ）。\n\n## 確認結果\n\n- `npm run typecheck`：通る。\n- `npm run lint`：通る。\n- `npm run format`：通る。\n- `npm test`：97 ファイル・765 件すべて通る（新規 3 件を含む）。\n- `npm run build`：通る（既存の chunk サイズ警告のみ）。\n- `npm run lint:styles`：直書き基線と一致（24 件、増えていない）。\n- `npm run dead`（knip）：未使用なし。\n- 高さのテスト `npm run test:e2e`：34 件すべて通る（スマホ 360×640・PC 1280×720、S03 を含む）。\n- 開発 DB での実測（ローカル起動＋開発プロジェクト接続、GM テストアカウント、スマホ 360×640）：手順 1〜7＋確認の全ページで文書の高さが表示領域と一致（360×640、比 1.0。従来 11.7）。キャンペーン・名前・種族（エルフ）・生まれ（エルフ／剣士）・ダイス 3 組から 1 組を選び、技能・言語・購入は自動選択と初期値のまま確認ページから作成し、開発 DB の `characters` に作成行が入ったことを読み戻して確かめました。候補の件数も実データで出ています（技能 16・言語 21・戦闘特技 121・練技など 123・魔法 401・アイテム 634 件が `Fold` の要約に出ます）。\n- GitHub の checks と Cloudflare のプレビューは、この接続では未確認です（権限のある側で確認をお願いします）。\n\n## 未決点\n\n- 手順 2（ダイス 6 個）・手順 4（言語・特技・練技・魔法の 4 区分）・手順 6（数値の一覧）は、中身が枠の中で縦にスクロールします。ページ全体は 1 画面に収まりますが、手順の中をさらに分けるかどうかは、実機で触ってからの判断として残します。\n",
-   "closed_at": "",
-   "created_at": "2026-12-23T18:16:03Z",
-   "draft": false,
-   "fetched_at": 1798050493,
-   "head_branch": "muse/09B2-s03-paging-8764",
-   "head_sha": "71b6ac534c819d99ba959cb8631d1bb5f9bc371e",
-   "is_pr": true,
-   "merged": false,
-   "merged_at": "",
-   "number": 127,
-   "repo": "TSSL-ISI/sword-world-2-5-1",
-   "state": "open",
-   "title": "S03 キャラ作成の分页化：手順1〜7＋確認（09 §6）",
-   "updated_at": "2026-12-23T18:24:01Z",
-   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/127"
   }
  },
  "version": 1
