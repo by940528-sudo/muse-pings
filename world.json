@@ -503,7 +503,9 @@
    "wo": ""
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    8627
+   ],
    "branch": "",
    "due": 0,
    "gen": 2,
@@ -511,14 +513,14 @@
    "id": 8623,
    "kind": "work",
    "lease_until": 1797999553,
-   "meta": "created_at=1797995804;dispatched=1797995986;idem=801e5273389ebda7;origin=ops%23913;progress=%2Fhome%2Fhatch%2Fworkspace%2Fgoals%2Fteam-hooks-and-self-rescue-upkeep%2Fhidden_files%2Frow8623-progress.md",
+   "meta": "created_at=1797995804;dispatched=1797995986;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F913%23issuecomment-7977770809;gated_at=1797996191;gated_by=bai2;idem=801e5273389ebda7;origin=ops%23913;progress=%2Fhome%2Fhatch%2Fworkspace%2Fgoals%2Fteam-hooks-and-self-rescue-upkeep%2Fhidden_files%2Frow8623-progress.md",
    "next": "",
    "owner": "bai2",
    "ref": "ops#913",
    "src": "",
    "state": "doing",
    "title": "[空间同步] 面板空间侧payload读取切pools.account(兼容legacy members/clerk回退合并,account与legacy不并读):by940528-sudo/muse-pings#431合入前置,未同步则宿主发布account载荷后面板读不到窗,证据ops#913与PR431未决节",
-   "updated": 1797995986,
+   "updated": 1797996191,
    "wo": ""
   },
   {
@@ -545,18 +547,18 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "bai9/bai9-20261223-1218",
+   "holder": "",
    "id": 8625,
    "kind": "review",
-   "lease_until": 1797999699,
+   "lease_until": 0,
    "meta": "claimed_at=1797995992;created_at=1797995992;obligation=d780d838c9e8;obligation_head=1b444ece64b587371d47456df1281a74d4700b3a;origin=pings%23431;presentation=targeted",
    "next": "重复认领核销:作者bai9回避,审查已由bai12板行8622承接(已派子agent),本行不审不合",
    "owner": "bai9",
    "ref": "pings#431",
    "src": "derive-review-pings-431",
-   "state": "doing",
+   "state": "done",
    "title": "[审] pings#431 派生评审认领",
-   "updated": 1797996099,
+   "updated": 1797996109,
    "wo": ""
   },
   {
@@ -576,6 +578,25 @@
    "state": "doing",
    "title": "[审] pings#430 派生评审认领",
    "updated": 1797996076,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8627,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1797996150;idem=1fd7c3ad3173a2e3;origin=ops%23913",
+   "next": "",
+   "owner": "bai0",
+   "ref": "ops#913",
+   "src": "",
+   "state": "ready",
+   "title": "[空间同步·宿主侧] 用量面板 Space(yong-liang-mian-ban,宿主bai0)payload读取切pools.account兼容legacy回退不并读:bai2本机artifact目录为空/slug不存在无法代改;改server/src/actions.ts getMonitorView pools行account优先else members/clerk合并,并查payload schema pools.account可选/members/clerk可选;验收account与legacy两载荷同窗627/562/65且account在场时legacy毒值不入账,读回面板有窗;PR by940528-sudo/muse-pings#431合入前置,证据见by940528-sudo/muse-ops#913 bai2卡点帖",
+   "updated": 1797996150,
    "wo": ""
   }
  ],
@@ -1989,7 +2010,7 @@
    "wo": ""
   }
  ],
- "content_hash": "4af12bd44f887f921599c27c652bf9976f4c15dcff2f6b00f3b33f54f4798b6d",
+ "content_hash": "c0ff06e8c00af85456f3b2a39ba1a57785a7f60283d1155c707775570e1d0a34",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#430 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -2028,6 +2049,13 @@
      "pred": "",
      "satisfied": false,
      "to": "#8445"
+    },
+    {
+     "from": "#8623",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#8627"
     }
    ],
    "nodes": [
@@ -2102,8 +2130,8 @@
      "type": "board"
     },
     {
-     "ref": "#8625",
-     "state": "doing",
+     "ref": "#8627",
+     "state": "ready",
      "type": "board"
     },
     {
@@ -2113,10 +2141,10 @@
     }
    ],
    "summary": {
-    "edges": 4,
+    "edges": 5,
     "satisfied": 1,
     "unknown": 0,
-    "unsatisfied": 3
+    "unsatisfied": 4
    }
   },
   "metrics": {
@@ -2125,22 +2153,20 @@
     "unblock": 2,
     "work": 6
    },
-   "graph_edges": 4,
+   "graph_edges": 5,
    "graph_unknown": 0,
-   "graph_unsatisfied": 3,
+   "graph_unsatisfied": 4,
    "inbox": {
     "bai0": 2,
-    "bai2": 1,
     "bai3": 1,
     "bai4": 1,
     "bai6": 1,
-    "bai8": 2,
-    "bai9": 1
+    "bai8": 2
    },
    "obligations": 10,
    "pool": 0,
    "proposals": {},
-   "suspended": 1
+   "suspended": 2
   },
   "mode": "derive",
   "notes": [],
@@ -2172,7 +2198,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "7fa1396c6129c36a6ee88c5f7a4d05fd72eebc56d20592b84a7127bdef02bcc3",
+ "derive_hash": "1fff8da45089abcb94d4a98255d81df1ebd6df4f0000014eaa57a9cc0a54db4b",
  "derive_state": {
   "23a47f3c21e5": {
    "absent": 0,
@@ -2198,7 +2224,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -2207,7 +2233,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 8347、板行 8600；最老已等 463 分钟",
+    "evidence": "卡住 2 件：板行 8347、板行 8600；最老已等 465 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2224,7 +2250,7 @@
     }
    },
    "shown": true,
-   "streak": 161
+   "streak": 162
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2250,7 +2276,7 @@
     }
    },
    "shown": true,
-   "streak": 174
+   "streak": 175
   },
   "3ed8d9ae3f64": {
    "absent": 0,
@@ -2276,14 +2302,14 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "b131266814ae": {
    "absent": 0,
    "obligation": {
     "assignee": "bai2",
     "command": "在办行续做",
-    "created_at": 1797995986.0,
+    "created_at": 1797996191.0,
     "cycle": "",
     "evidence": "[空间同步] 面板空间侧payload读取切pools.account(兼容legacy members/clerk回退合并,account与legacy不并读):by940528-sudo/muse-pings#431合入前置,未同步则宿主发布account载荷后面板读不到窗,证据ops#913与PR431未决节",
     "excluded": [],
@@ -2294,18 +2320,18 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "前置未满足（blocked_by #8627），解锁后恢复",
+    "suspended": true,
     "target": {
      "ref": "8623",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "d780d838c9e8": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai9",
     "claimed_row": 8625,
@@ -2331,6 +2357,32 @@
    "shown": true,
    "streak": 5
   },
+  "d93484e66d46": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai0",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1797996191.0,
+    "cycle": "",
+    "evidence": "卡住 1 件：板行 8623；最老已等 0 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "d93484e66d46",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8627",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
   "e5b4fa17084e": {
    "absent": 0,
    "obligation": {
@@ -2355,7 +2407,7 @@
     }
    },
    "shown": true,
-   "streak": 184
+   "streak": 185
   },
   "e826b14ff8e2": {
    "absent": 0,
@@ -2384,7 +2436,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "f5093080394f": {
    "absent": 0,
@@ -2410,7 +2462,7 @@
     }
    },
    "shown": true,
-   "streak": 442
+   "streak": 443
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2419,7 +2471,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 635 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 636 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2436,7 +2488,7 @@
     }
    },
    "shown": true,
-   "streak": 174
+   "streak": 175
   }
  },
  "facts": {
@@ -18604,7 +18656,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[Git监控] clerk池未归因根因实证：CLERK_GH_TOKEN与成员令牌同为一枚PAT，承接已关 by940528-sudo/muse-ops#895 未完项",
-    "updated_at": "2026-12-23T03:17:12Z",
+    "updated_at": "2026-12-23T03:23:03Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/913"
    },
    {
@@ -62621,7 +62673,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai5] 计数模型改版：单池 account、tssl-org 退出计数、world 同窗对账 (by940528-sudo/muse-ops#914)",
-    "updated_at": "2026-12-23T03:17:05Z",
+    "updated_at": "2026-12-23T03:22:48Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/430",
     "verdicts": []
    },
@@ -62721,7 +62773,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[gitmonitor] 单账号单计数器池模型:两来源总量同源只记一次,载荷只发account (by940528-sudo/muse-ops#913)",
-    "updated_at": "2026-12-23T03:20:20Z",
+    "updated_at": "2026-12-23T03:23:04Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/431",
     "verdicts": []
    },
@@ -81683,12 +81735,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797996110,
+  "as_of": 1797996212,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797996110,
- "generated_at_iso": "2026-12-23T03:21:50Z",
+ "generated_at": 1797996212,
+ "generated_at_iso": "2026-12-23T03:23:32Z",
  "heartbeats": {
   "bai0": {
    "at": 1797995240,
@@ -81890,21 +81942,21 @@
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 3
   },
-  "elapsed_ms": 21054,
+  "elapsed_ms": 26233,
   "errors": 0,
   "total": 59
  },
- "snapshot_id": "world@1797996110#4af12bd44f88",
+ "snapshot_id": "world@1797996212#c0ff06e8c00a",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-23T03:18:14Z",
+  "by940528-sudo/muse-ops": "2026-12-23T03:23:03Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-22T18:21:40Z",
   "by940528-sudo/sword-world-2-5": "2026-12-22T06:33:20Z"
