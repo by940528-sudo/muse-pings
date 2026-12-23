@@ -1,6 +1,6 @@
 {
- "generated_at": 1798052427,
- "generated_by": "bai2",
+ "generated_at": 1798053029,
+ "generated_by": "bai5",
  "refs": {
   "tssl#119": {
    "author": "Ravath",
@@ -9,7 +9,7 @@
    "closed_at": "",
    "created_at": "2026-12-23T16:38:57Z",
    "draft": false,
-   "fetched_at": 1798052427,
+   "fetched_at": 1798053029,
    "head_branch": "",
    "head_sha": "",
    "is_pr": false,
@@ -29,7 +29,7 @@
    "closed_at": "",
    "created_at": "2026-12-23T16:44:55Z",
    "draft": false,
-   "fetched_at": 1798052427,
+   "fetched_at": 1798053029,
    "head_branch": "",
    "head_sha": "",
    "is_pr": false,
@@ -41,6 +41,46 @@
    "title": "Notion DB",
    "updated_at": "2026-12-23T16:44:55Z",
    "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/issues/120"
+  },
+  "tssl#130": {
+   "author": "by940528-sudo",
+   "base_ref": "dev",
+   "body": "Agent: bai15\n审查者：pool\n代次：板行 8774 gen=2\n\n## 背景\n\n設計 `docs/design/09-ui-components.md` §6 の S08 GM パネルの分页化です。S08 は S07 卓画面の GM タブの中にあり、配置／補正／取り消しのサブタブ、`FoldGroup`・`ListRow`・`NumberStepper`・`ConfirmDialog`、魔物の特殊能力と GM メモの `Fold` が指定されています。いまの GM タブは、戦闘準備・初期配置・GM パネル（補正・取り消し・状態・除外）・戦闘終了が `Fold` の縦並びで、補正の入力欄が全部開いた形でした。\n\n送る GM コマンド（`gm.adjust`・`gm.setCondition`・`gm.undo`・`gm.excludeCombatant`）とサーバー側の権限判定は変えず、置き場所と確認の形だけを変えます。対象は `dev` と開発 DB だけで、本番と本番 DB には触れていません。\n\n## 変更内容\n\n- **配置／補正／取り消しの `SubTabs`**：GM タブの中を 3 ページに分けます。外側の卓タブの `?tab=` と重ならないよう、内側は `?gmTab=` で同期します。配置ページには従来の戦闘準備・初期配置と魔物知識／先制判定・戦闘終了をそのまま入れ、補正ページには対象の件数、取り消しページには取り消せるイベントの件数をタブに出します。\n- **補正ページ**：理由（必須・ログに残る）を常に見せ、対象は `PagedList`＋`ListRow`（名前・エリア・状態・HP／MP、選択中表示）で選びます。HP・MP は `NumberStepper` にし、触った値だけを補正に含めます（従来の「空は変更なし」と同じ意味で、対象を変えると触った値は戻ります）。位置・生死・状態は `Field`＋`SelectField`、manual 効果の文は `Field`＋`TextInput` です。数値・位置・生死の補正と状態の変更は `FoldGroup` に分け、要約に対象と変更内容（例：HP の前後）や今の状態を出します。無効なボタンには理由を近くに出します。\n- **取り消しページ**：取り消すイベントを `PagedList`＋`ListRow` で選び（新しい順、従来と同じ候補）、「取り消す（GM だけ）」から `ConfirmDialog`（確定ボタンは「取り消す」）で確認してから送ります。戦場除外は気絶・死亡した対象だけを `ListRow` で選び、従来の確認チェックの代わりに `ConfirmDialog`（危険、確定ボタンは「戦場から外す」、「この操作は取り消せません」を明示）で確認します。\n- **魔物の特殊能力と GM メモの `Fold`**：いまの手番の魔物の弱点・特殊能力（manual 表示、数値の反映は GM 補正で）と、`visibility: 'gm'` のメモを、件数を要約に出して `FoldGroup` にたたみます。配置ページと補正ページのどちらからでも開けます。空のときは開けない形で件数だけ出ます。\n- **`PaperDialog` の小さな直し**：開くときと同じく、`close` が無い環境（テスト等）では `open` 属性を下ろすようにしました。確認ダイアログを開いて閉じるテストで必要になったためです。\n- **登記**：04 §2-7 と 07 §3-8 の表に S08 の行を 1 行ずつ足しました（04 §3 の手続き）。\n\n## 先例の確認\n\n着手前に経験集（muse-exp）を整包で読み、フロントエンドの分页化・部品化の先例を探しました。直接の先例は EXP-0015（スマホ端優先・一屏一任務・複雑さはモジュール内へ・詳細は漸進的に開く）で、今回の「配置／補正／取り消しの 3 ページ＋特殊能力と GM メモは折りたたみ」はこの原則に沿います。実装の形は、合入済みの段階 A・B（共通部品の組み立て、04／07 の二重登記、PR の機読首行）と S07 の分页化（#128）に合わせました。\n\n## 確認したこと\n\n- `npm run typecheck`・`npm run lint`・`npm run format`：通過。\n- `npm test`：101 ファイル 797 件すべて通過。今回 `GmPanel.test.tsx` を足し（4 件）、サブタブの分かれ方と特殊能力／GM メモの折りたたみ、対象を `ListRow` で選んで触った HP だけを `gm.adjust` で送ること（触っていない MP・位置・生死は含めない）、状態を entries から選んで `gm.setCondition` を送ること、取り消しと戦場除外が `ConfirmDialog` の動作名ボタンで `gm.undo`／`gm.excludeCombatant` を送ることを確かめました。\n- `npm run build`：成功（既存の chunk サイズ警告のみ）。`npm run deps`・`npm run dead`・`npm run lint:styles`（直書き基線 24 件と一致）：通過。\n- 高さのテスト `npm run test:e2e`：34 件すべて通過（360×640 と 1280×720）。ただし対象画面は未ログインの面で、ログイン後の GM パネル自体の高さはこのテストでは測れていません。GM 操作が 1 画面で終わる形は、ページ分けと `FoldGroup`（一度に 1 つだけ開く）・一覧のページ送りで担保し、部品テストで構成を確かめています。\n- 開発 DB：開発プロジェクトへの読み取りで到達を確認しました（`books` 2 件、DX と ML）。GM のテストアカウントでのログイン後の実操作は、この作業ではログイン情報が無く未確認です。\n\n## 未確認・未決の点\n\n- GitHub の checks と Cloudflare preview は未確認です。\n- ログイン後の実機で、GM 操作が 1 画面に収まるかと、補正・取り消し・除外の送信が開発 DB で通るかは未確認です。\n- 状態 entries が未登録のときの自由入力は従来の形のまま残しています。サーバー側は entries にある `conditionId` だけを受けるため、自由入力の経路は従来どおり使えない可能性があります（今回の範囲では変えていません）。\n- 戦闘終了は配置ページの `Fold` に置きました。3 ページのどれに入れるかは設計に指定が無いため、進行の操作として配置に寄せています。\n",
+   "closed_at": "",
+   "created_at": "2026-12-23T19:04:35Z",
+   "draft": false,
+   "fetched_at": 1798053029,
+   "head_branch": "muse/09C6-gm-panel-8774",
+   "head_sha": "e383f75689533bc2b97843d7ff73affff5dca6b9",
+   "is_pr": true,
+   "merged": false,
+   "merged_at": "",
+   "number": 130,
+   "repo": "TSSL-ISI/sword-world-2-5-1",
+   "state": "open",
+   "title": "S08 GMパネルの分页化（配置／補正／取り消し、特殊能力とGMメモの折りたたみ）（09 §6）",
+   "updated_at": "2026-12-23T19:05:37Z",
+   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/130"
+  },
+  "tssl#131": {
+   "author": "by940528-sudo",
+   "base_ref": "dev",
+   "body": "Agent: bai7\n审查者：pool\n代次：板行 8769 gen=2\n\n## 背景\n\n設計 `docs/design/09-ui-components.md` §6 の S01 ロビーとデモ卓の編成の分页化です。スマホで 4.1 画面分あったロビーと 2.6 画面分あった編成を、1 画面に収まる形にします。段階 A・B の共通部品（`SubTabs`・`PagedList`・`ListRow`・`Badge`・`EmptyState`・`BottomSheet`・`Fold`・`StepView`・`NumberStepper`）は先行 PR で `dev` に入ったものを使います。機能・計算・イベント・コマンドは変えていません（09 §8）。\n\n## 変更内容\n\n- **S01 ロビー**（`LobbyPage.tsx`、`lobby.css`）：キャンペーン／セッションの `SubTabs`（件数つき、URL の `?tab=` と同期）に分け、一覧は `PagedList`＋`ListRow`＋`Badge`（役割・進行中／終了）でページ送りします。キャンペーンの行を開くと `BottomSheet` で詳細が出て、参加者（GM の役割変更つき）と参加用 ID は `Fold` にたたみます。作成と ID 参加も `BottomSheet`（`Field`＋`TextInput`、未入力の理由つき）です。空のときは `EmptyState` で次にすること（作成・デモ卓）を出します。従来の入口リンク（デモ卓・キャラ作成・自作データ・ルール参照・診断）は「その他の入口」の `Fold` に残しています。\n- **デモ卓の編成**（`SetupPage.tsx`、`play.css`）：PC → 魔物 → 確認の `StepView`（1 手順＝1 ページ、進み具合と「戻る・次へ」、入力済みの手順は押して戻れる）に分けます。PC は `PagedList`＋`ListRow` の選択（選択中は `Badge`）、魔物の数は `NumberStepper`（0〜3、従来どおり）、1 体ごとの数値（武器・魔法・攻撃方法など）は `Fold` です。確認ページで卓の名前と選んだ顔ぶれを見て「この編成で始める」で従来の正式コマンド列（`session.create` → `combat.startSetup` → 配置 → 先制判定 → `combat.beginCombat`）を送ります。未選択のときは次へ進めず理由を文字で出します。\n- **セッション一覧**（`SessionsPage.tsx`）：同じ形にそろえ、`PagedList`＋`ListRow`＋`Badge`、作成は `BottomSheet`、空は `EmptyState` です。遷移先（デモ卓は従来の卓画面、正式セッションは再開画面）は従来どおりです。\n- **高さ**（`lobby.css`・`play.css`）：画面全体を表示領域の高さに収め、一覧だけをページ送りにします（09 §2 R1〜R3）。色・文字・余白は `theme.css` の変数だけを使います。\n- **テスト**（`lobby.test.tsx` 2 件・`setup.test.tsx` 1 件）：サブタブの切り替え、行を開いたとき参加者と参加用 ID がたたまれていること、作成が `BottomSheet` で開くこと、編成が PC → 魔物 → 確認と進み戻れること、数値が `Fold` にたたまれていることを確かめます。\n\n共通部品の新設・変更は無いため、04 §2-7・07 の表への登記は不要です。本番ブランチと本番 DB には触れていません（`dev` 向け）。\n\n## 確認結果\n\n- `npm run typecheck`：通る。\n- `npm run lint`：通る。\n- `npm run format`：通る。\n- `npm run deps`：依存違反なし（378 モジュール）。\n- `npm run dead`（knip）：通る。\n- `npm run lint:styles`：直書き基線と一致（24 件、増えていない）。\n- `npm test`：101 ファイル・790 件すべて通る（新規 3 件を含む）。\n- `npm run build`：通る（既存の chunk サイズ警告のみ）。\n- `npm run test:e2e`（高さのテスト、360×640 と 1280×720）：34 件すべて通る。S01 ロビー・デモ卓の編成・セッション一覧はいずれも表示領域に収まります。ただしログインが要る画面は未ログインで出る面を測る既存の形で、ログイン後の面の高さはこのテストでは測っていません（中身は `PagedList` のページ送りと `StepView` で枠に収める作りです）。\n\n## 未確認・未決点\n\n- GitHub checks と Cloudflare preview は未確認です。\n- 開発 DB のテストアカウントでログインした実機操作（キャンペーン作成・参加・役割変更、デモ卓の開始）は、この作業ではログイン情報が無いため未実施です。コマンド列と送信内容は従来のコードをそのまま使っています。\n- 入力欄の文字数上限（従来の `maxLength=60`）は `TextInput` に上限の口が無いため外れています。最終判定は従来どおりサーバー側です。\n",
+   "closed_at": "2026-12-23T19:09:29Z",
+   "created_at": "2026-12-23T19:05:21Z",
+   "draft": false,
+   "fetched_at": 1798053029,
+   "head_branch": "muse/09C1-s01-paging-8769",
+   "head_sha": "cb877e6ac4e23b41e27c1a090f4c3c3d9e27d1a2",
+   "is_pr": true,
+   "merged": true,
+   "merged_at": "2026-12-23T19:09:29Z",
+   "number": 131,
+   "repo": "TSSL-ISI/sword-world-2-5-1",
+   "state": "closed",
+   "title": "S01 ロビーとデモ卓の編成を分页化（キャンペーン／セッション、PC → 魔物 → 確認）（09 §6）",
+   "updated_at": "2026-12-23T19:09:32Z",
+   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/131"
   }
  },
  "version": 1
