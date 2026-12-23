@@ -2697,7 +2697,7 @@ class AddWaitTest(unittest.TestCase):
         self.assertIn("expected-wait:", out)
 
     def test_add_covers_ref_stored_and_invalid_refused(self):
-        # 板行 8928：等待行跨 ref 覆盖重复单，covers_refs 机读落 meta
+        # 等待行跨 ref 覆盖重复单，covers_refs 机读落 meta
         rc, rows, out = self._add(
             "[等待外部确认] 正本等待覆盖重复单处置",
             owner="bai15", wait_until=str(T + 86400),

@@ -816,10 +816,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                 continue
             if now - updated <= teamlib.STALE_ENTITY_SEC:
                 continue
-            if ref in covered_refs:
-                continue
-            if boardactivity.covered_by_expected_wait(
-                    snap["all_rows"], ref):
+            if ref in covered_refs or boardactivity.covered_by_expected_wait(snap["all_rows"], ref):
                 continue  # 跨 ref 预期等待覆盖（重复单同件等待）
             rows = rows_by_ref.get(ref) or []
             live = [r for r in rows if not teamlib.dependency_terminal(r)]

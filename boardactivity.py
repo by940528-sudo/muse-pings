@@ -251,8 +251,8 @@ def covers_refs(row):
 
     一行只有一个 ref 列：正本单的预期等待行同时覆盖同件重复单
     时，覆盖关系此前只能写进标题散文，stale_entity 逐 ref 派生
-    看不见、把已被等待覆盖的重复单误报久未更新（板行 8928
-    实证 sw#101 与 tssl#119）。登记入口 team add/note
+    看不见、把已被等待覆盖的重复单误报久未更新。登记入口
+    team add/note
     --covers-ref，判据消费见 covered_by_expected_wait。坏值
     （认不出的 ref）不认、不换豁免。"""
     meta = teamlib.parse_meta((row or {}).get("meta") or "")

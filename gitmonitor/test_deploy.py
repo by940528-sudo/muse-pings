@@ -4,6 +4,8 @@ Run: python3 -m unittest gitmonitor.test_deploy
 """
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -222,6 +224,96 @@ class SymlinkAndInstall(unittest.TestCase):
         self.assertEqual(
             main(["--write", "/var/lib/gitmonitor/config.json"],
                  home=self.home), 1)
+
+
+class CallerHomeIgnored(unittest.TestCase):
+    """A sudo reinstall carries HOME=/root (or no HOME at all);
+    rendering must derive the deployment home from the clone
+    location and produce byte-identical units either way."""
+
+    def setUp(self):
+        # Home fixture must not sit under a volatile prefix
+        # (/tmp), or validation rightly refuses everything in it.
+        repo_root = os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__)))
+        self.tmp = tempfile.TemporaryDirectory(dir=repo_root)
+        self.home = os.path.realpath(
+            os.path.join(self.tmp.name, "home"))
+        self.clone = os.path.join(
+            self.home, "workspace", "muse-pings")
+        deploy_dst = os.path.join(
+            self.clone, "gitmonitor", "deploy")
+        shutil.copytree(
+            os.path.join(repo_root, "gitmonitor", "deploy"),
+            deploy_dst,
+            ignore=shutil.ignore_patterns(
+                "__pycache__", "install-one-click.sh"))
+        for name in ("__init__.py", "hostconfig.py"):
+            shutil.copy(
+                os.path.join(repo_root, "gitmonitor", name),
+                os.path.join(self.clone, "gitmonitor", name))
+        self.config = os.path.join(
+            self.home, ".config", "gitmonitor", "config.json")
+        os.makedirs(os.path.dirname(self.config))
+        os.makedirs(os.path.join(
+            self.home, "workspace", "ts-spaces", "git-jian-kong"))
+        with open(self.config, "w", encoding="utf-8") as f:
+            json.dump({
+                "data_dir": "~/workspace/gitmonitor-host/data",
+                "out_path":
+                    "~/workspace/gitmonitor-host/data/payload.json",
+                "clone": "~/workspace/muse-pings",
+                "space_dir": "~/workspace/ts-spaces/git-jian-kong",
+            }, f)
+        self.script = os.path.join(deploy_dst, "install.sh")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def dry_run(self, env):
+        proc = subprocess.run(
+            ["bash", self.script, "--dry-run"], env=env,
+            capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return proc.stdout
+
+    def test_render_identical_whatever_caller_home(self):
+        path = os.environ["PATH"]
+        rendered = [
+            self.dry_run({"PATH": path, "HOME": "/root"}),
+            self.dry_run({"PATH": path, "HOME": self.home}),
+            self.dry_run({"PATH": path}),
+        ]
+        self.assertEqual(rendered[0], rendered[1])
+        self.assertEqual(rendered[1], rendered[2])
+        self.assertNotIn("/root", rendered[0])
+        # All four services pin the derived home and config.
+        self.assertEqual(
+            rendered[0].count(
+                "Environment=HOME=" + self.home + "\n"), 4)
+        self.assertEqual(
+            rendered[0].count(
+                "Environment=GITMONITOR_CONFIG="
+                + self.config + "\n"), 4)
+
+    def test_derive_home_from_clone_location(self):
+        from .deploy.install import derive_home
+        self.assertEqual(derive_home(self.clone), self.home)
+        self.assertEqual(
+            derive_home("/home/tester/workspace/worktrees/8953"),
+            "/home/tester")
+        self.assertIsNone(derive_home("/opt/muse-pings"))
+
+    def test_check_tilde_config_under_root_home(self):
+        proc = subprocess.run(
+            ["python3", "-m", "gitmonitor.deploy.install",
+             "--check", "~/.config/gitmonitor/config.json"],
+            cwd=self.clone,
+            env={"PATH": os.environ["PATH"], "HOME": "/root"},
+            capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn(self.home, proc.stdout)
+        self.assertNotIn("/root", proc.stdout)
 
 
 if __name__ == "__main__":

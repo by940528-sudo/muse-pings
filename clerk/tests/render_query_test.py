@@ -849,7 +849,7 @@ class StaleEntityTest(unittest.TestCase):
                          ["ops#10", "ops#12"])
 
     def test_cross_ref_expected_wait_covers_duplicate_issue(self):
-        # 板行 8928：正本 ref 等待行 covers_refs 覆盖重复单，
+        # 正本 ref 等待行 covers_refs 覆盖重复单，
         # 重复单无实质行也不误报 stale；双件缺一/覆盖行终结照报
         def wait_row(state="ready", **meta):
             base = {"covers_refs": "ops#31",
