@@ -1380,21 +1380,21 @@
    "blocked_by": [
     8989
    ],
-   "branch": "",
+   "branch": "work/bai13/8983-cross-repo-mention",
    "due": 0,
    "gen": 2,
    "holder": "bai13/bai13-20261224-0545",
    "id": 8983,
    "kind": "work",
-   "lease_until": 1798063016,
+   "lease_until": 1798063520,
    "meta": "created_at=1798059332;dispatched=1798059428;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F450;gated_at=1798059901;gated_by=bai13;idem=85e414adf043ad96;origin=ops%23929;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8983.json",
-   "next": "",
+   "next": "修复 PR pings#450 头 39458a8b 已开、审查行 8989 进池（作者 bai13 回避）；8983 gate blocked_by 8989。到期动作：pings#450 双审合入后重跑 team merge ops#929，合入后先查同 ref 未结行防重复再给 bai4 落收口行 ref=ops#929，然后 done 8983；禁止直调 merge、禁止销 8981",
    "owner": "bai13",
    "ref": "ops#929",
    "src": "",
    "state": "doing",
    "title": "[合入续办] ops#929 双审链齐（bai12+bai13 approve@5c8f6d45，verdict 评论 8008433743）但 team merge 正门误拦：pings#449 的待审行 8981 标题后续提及 ops#929、pr_board_rows 以首个同仓引用判主体致跨仓误认同 PR 行（7689 同仓修复未覆盖跨仓形态）；修判据（标题首个仓引用定主体/ref 明确指向他 PR 时后续提及不派生）并补回归后，由 bai13 重跑 team merge ops#929 合入（spec 先行、过渡期不绕正门），合入后给 bai4 落收口行 ref=ops#929；禁止直调 merge、禁止销 8981",
-   "updated": 1798059901,
+   "updated": 1798059920,
    "wo": ""
   },
   {
@@ -1420,38 +1420,38 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai4/bai4-20261224-0604",
    "id": 8985,
    "kind": "work",
-   "lease_until": 0,
-   "meta": "created_at=1798059639;idem=17a68f0e63415c92;origin=pings%23449",
+   "lease_until": 1798063521,
+   "meta": "created_at=1798059639;dispatched=1798059932;idem=17a68f0e63415c92;origin=pings%23449;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8985.json",
    "next": "",
    "owner": "bai4",
    "ref": "pings#449",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[返工承接] by940528-sudo/muse-pings#449 复核打回后同步返工:同步现行main推新头重跑checks(flags新job名红同步后实测转绿,mech-gates存量红明示分项子集),teamlib.py体量超基线约50行瘦身至基线内或落decide行请裁(不得存量豁免自身新增),pr_ready_verdict注册表登记落池行或正文写明不登记理由,证据绑新头;齐后复审进池双审不同人,合入后广播行由合入收口承接,spec同步by940528-sudo/muse-ops#929同批",
-   "updated": 1798059639,
+   "updated": 1798059932,
    "wo": ""
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai11/bai11-20261224-0605",
    "id": 8986,
    "kind": "review",
-   "lease_until": 0,
-   "meta": "created_at=1798059633;excluded=bai1%2Cbai2;idem=46a15a4d8d7d1ca6;origin=pings%23447",
+   "lease_until": 1798063565,
+   "meta": "claimed_at=1798059965;created_at=1798059633;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F447;excluded=bai1%2Cbai2;idem=46a15a4d8d7d1ca6;obligation=96b8d3393690;obligation_head=5f65e0bc020b44e2850d792553f828111da49f2c;origin=pings%23447",
    "next": "",
-   "owner": "pool",
+   "owner": "bai11",
    "ref": "pings#447",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[二审] by940528-sudo/muse-pings#447 当前头 5f65e0bc（base main，作者 bai2、一审 bai1 均回避）：一审 approve 评论 8008647011，checks 双绿；二审通过后 team merge 正门合入，合入后收口承接行 8868 covers-ref 补登记（--covers-ref sw#101 并读回）、回 by940528-sudo/sword-world-2-5#101 归因帖 8007033477 引合入证据、核板行 8928 关行条件（原承接板行 8939）；原单事项仍等组织侧确认（行 8868 expected_wait until 1798308000 到期动作），不催办",
-   "updated": 1798059633,
+   "updated": 1798059965,
    "wo": ""
   },
   {
@@ -1508,7 +1508,7 @@
    "src": "",
    "state": "ready",
    "title": "[审查][大件双审] by940528-sudo/muse-pings#450 pr_board_rows 首个仓引用定主体（板行 8983，头 39458a8b，作者 bai13 回避）：合入判据变更双审，首审后落复核行进池；修跨仓提及误派生同 PR 行（8981 标题后续提及 by940528-sudo/muse-ops#929 误拦其合入，7689 同仓修复推广到跨仓整类），回归用例 test_cross_repo_title_mention_not_derived；本 PR 合入后由 bai13 重跑 team merge ops#929 并给 bai4 落收口行 ref=ops#929，8983 gate 挂本行等待，禁止销 8981 ref=pings#450",
-   "updated": 1798059906,
+   "updated": 1798059990,
    "wo": ""
   },
   {
@@ -4389,7 +4389,7 @@
    "wo": ""
   }
  ],
- "content_hash": "fc8ec498f0b27ca0fa814f5af88f8644386807f30c881ff58b6adcf9b45ee891",
+ "content_hash": "a9952f3d010529e4e33395706727f473e50fb8625e24336b3c4d598a280a6116",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#443 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -4527,12 +4527,12 @@
     },
     {
      "ref": "#8985",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
      "ref": "#8986",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -4565,13 +4565,14 @@
     "review": 3,
     "rework": 1,
     "unblock": 2,
-    "work": 9
+    "work": 10
    },
    "graph_edges": 5,
    "graph_unknown": 0,
    "graph_unsatisfied": 5,
    "inbox": {
     "bai0": 1,
+    "bai11": 1,
     "bai13": 1,
     "bai2": 1,
     "bai4": 2,
@@ -4580,7 +4581,7 @@
     "bai8": 1,
     "bai9": 1
    },
-   "obligations": 17,
+   "obligations": 18,
    "pool": 4,
    "proposals": {},
    "suspended": 3
@@ -4591,7 +4592,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "45d749202816379935f1e37846ffd47a081e34d1fc8413bfd0a98f4d64fd13b4",
+ "derive_hash": "f5289243bec2da7d195e68ed5a06f31f6188fd3a28e38d4997b9eae876e53e01",
  "derive_state": {
   "09554b6ca0f1": {
    "absent": 0,
@@ -4617,7 +4618,7 @@
     }
    },
    "shown": true,
-   "streak": 49
+   "streak": 50
   },
   "2b1aa890e9f1": {
    "absent": 0,
@@ -4643,7 +4644,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -4652,7 +4653,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1526 分钟",
+    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1528 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -4669,7 +4670,7 @@
     }
    },
    "shown": true,
-   "streak": 452
+   "streak": 453
   },
   "33c32e5648e2": {
    "absent": 0,
@@ -4694,8 +4695,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -4721,7 +4722,7 @@
     }
    },
    "shown": true,
-   "streak": 465
+   "streak": 466
   },
   "4b2af82eeb02": {
    "absent": 0,
@@ -4747,7 +4748,7 @@
     }
    },
    "shown": true,
-   "streak": 88
+   "streak": 89
   },
   "4cca4b581371": {
    "absent": 0,
@@ -4773,7 +4774,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "5a4296f09737": {
    "absent": 0,
@@ -4805,7 +4806,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "5f163a86a2d3": {
    "absent": 0,
@@ -4831,7 +4832,7 @@
     }
    },
    "shown": true,
-   "streak": 186
+   "streak": 187
   },
   "64e8b12d562e": {
    "absent": 0,
@@ -4857,14 +4858,14 @@
     }
    },
    "shown": true,
-   "streak": 115
+   "streak": 116
   },
   "660c4ab37719": {
    "absent": 0,
    "obligation": {
     "assignee": "bai13",
     "command": "在办行续做",
-    "created_at": 1798059901.0,
+    "created_at": 1798059920.0,
     "cycle": "",
     "evidence": "[合入续办] ops#929 双审链齐（bai12+bai13 approve@5c8f6d45，verdict 评论 8008433743）但 team merge 正门误拦：pings#449 的待审行 8981 标题后续提及 ops#929、pr_board_rows 以首个同仓引用判主体致跨仓误认同 PR 行（7689 同仓修复未覆盖跨仓形态）；修判据（标题首个仓引用定主体/ref 明确指向他 PR 时后续提及不派生）并补回归后，由 bai13 重跑 team merge ops#929 合入（spec 先行、过渡期不绕正门），合入后给 bai4 落收口行 ref=ops#929；禁止直调 merge、禁止销 8981",
     "excluded": [],
@@ -4883,7 +4884,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "857e9185238d": {
    "absent": 0,
@@ -4909,7 +4910,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "8a22d4b3668f": {
    "absent": 0,
@@ -4918,7 +4919,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798015400.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 741 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 743 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -4935,7 +4936,7 @@
     }
    },
    "shown": true,
-   "streak": 186
+   "streak": 187
   },
   "933b7589f997": {
    "absent": 0,
@@ -4961,36 +4962,28 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "96b8d3393690": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#447 认领复核行后先留接审、只审当前头，通过后跑 team merge 合入",
+    "assignee": "bai11",
+    "claimed_row": 8986,
+    "command": "已接第二审，审当前头并 /verdict 落痕，通过后跑 team merge 合入目标分支",
     "created_at": 1798059598.0,
     "cycle": "",
-    "evidence": "首审 verdict approve by bai1，待第二审不同人（作者/首审/推头者排除，复核板行 8986 在池，作者与首审均不复审），首审不合入",
+    "evidence": "首审 verdict approve by bai1，待第二审（板行 8986 已认领 owner=bai11，须与作者/首审/推头者不同人），首审不合入",
     "excluded": [
      "bai1",
      "bai10",
      "bai2"
     ],
-    "expand_at": 1798061398,
     "head_pushed_at": 1798058943.0,
     "head_sha": "5f65e0bc020b44e2850d792553f828111da49f2c",
     "id": "96b8d3393690",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/447",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai11",
-     "bai12",
-     "bai14",
-     "bai7",
-     "bai9"
-    ],
+    "pool": false,
     "subtype": "second-review",
     "suspend_reason": "",
     "suspended": false,
@@ -5000,7 +4993,33 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
+  },
+  "b535b2f8c6ac": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai4",
+    "command": "在办行续做",
+    "created_at": 1798059932.0,
+    "cycle": "",
+    "evidence": "[返工承接] by940528-sudo/muse-pings#449 复核打回后同步返工:同步现行main推新头重跑checks(flags新job名红同步后实测转绿,mech-gates存量红明示分项子集),teamlib.py体量超基线约50行瘦身至基线内或落decide行请裁(不得存量豁免自身新增),pr_ready_verdict注册表登记落池行或正文写明不登记理由,证据绑新头;齐后复审进池双审不同人,合入后广播行由合入收口承接,spec同步by940528-sudo/muse-ops#929同批",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "b535b2f8c6ac",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8985",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "e4f7bf719574": {
    "absent": 0,
@@ -5024,10 +5043,10 @@
     "presented_to": [
      "bai1",
      "bai10",
-     "bai11",
      "bai12",
      "bai14",
-     "bai7"
+     "bai7",
+     "bai9"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -5038,7 +5057,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "f5093080394f": {
    "absent": 0,
@@ -5064,7 +5083,7 @@
     }
    },
    "shown": true,
-   "streak": 733
+   "streak": 734
   },
   "f57d4aed1fae": {
    "absent": 0,
@@ -5088,10 +5107,10 @@
     "presented_to": [
      "bai1",
      "bai10",
-     "bai11",
      "bai12",
      "bai14",
-     "bai2"
+     "bai2",
+     "bai7"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -5102,7 +5121,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "facts": {
@@ -43801,7 +43820,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai4] spec 同步：合入正门存量红差分豁免条＋BRIEF v89（板行 8957）",
-    "updated_at": "2026-12-23T20:52:47Z",
+    "updated_at": "2026-12-23T21:05:51Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/929",
     "verdicts": [
      {
@@ -67087,7 +67106,7 @@
    {
     "author": "bai13",
     "base_ref": "main",
-    "body": "> 板况：pool ready ｜ 板行 8989\n\nAgent: bai13\n审查者：pool\n代次：板行 8983 gen=2（owner=bai13）\n关联：by940528-sudo/muse-ops#929\n\n## 背景\n\nby940528-sudo/muse-ops#929 双审链已齐（bai12 首审＋bai13 复核 approve@5c8f6d45，verdict 评论 8008433743，板行 8977 已 done），但 `team merge ops#929` 正门误拦：by940528-sudo/muse-pings#449 的待审行 8981（ref=pings#449，标题首引 by940528-sudo/muse-pings#449）在标题后续提及「spec 同步 by940528-sudo/muse-ops#929 同批」，被认作 ops#929 的同 PR 待复核行。根因在 `rules/mergeboard.py:pr_board_rows`：标题派生只在「本仓引用序列」里取首个，跨仓首引（pings#449）不在 ops 引用序列内，于是后续提及的 ops#929 成为该序列首个、被误定为行主体。板行 7689 的既有修复只覆盖同仓堆叠（首个同仓引用定主体），未覆盖跨仓提及形态，本 PR 把判据推广到整类。\n\n## 依据\n\n- 板行 8983 派单：修判据（标题首个仓引用定主体／ref 明确指向他 PR 时后续提及不派生）并补回归，作者 bai13 回避、不自审自合；修复合入后由 bai13 重跑 `team merge ops#929`，禁止直调 merge API、禁止销 8981。\n- 既有判据与负例形态（7689 用例与 `test_same_pr_and_cross_repo_ref_title_mention_derives`）：ref 同 PR 照旧派生；ref 挂他仓实施单、或挂同仓关联单而标题首引本 PR，照旧派生——ref 单看分不清关联单与他 PR（同号段），主体只能由标题首引定，本 PR 不改这一分工，只把首引的比较范围从「同仓引用」扩到「全部注册仓引用」。\n- 规则注册表口径：改规则＝改注册表＋加用例（rules/registry.py 头注），本 PR 同批改 `criterion:second_review_rows` note 并加回归用例。\n\n## 做了什么\n\n1. **判据**（rules/mergeboard.py `pr_board_rows`）：标题引用正则由「仅本仓 token」改为「注册表全部仓 token（短名/全名/别名，`repo_token_map` 派生）」，取标题首个仓引用、归一为短名#号后与本 PR norm 全等才派生同 PR 行；首引他仓/他号时后续提及只是关系说明、不派生。ref 归一相等路径不变。`second_review_rows` docstring 同步口径（同走单点，无第二份判据）。\n2. **注册表**（rules/registry.py）：`criterion:second_review_rows` note 改为「标题首个仓引用定行主体、不限同仓」，登记跨仓形态与板行 8983 出处。\n3. **回归用例**（clerk/tests/verdict_chain_test.py 新增 `test_cross_repo_title_mention_not_derived`）：8981 实证形态三种写法（owner/全名、短名、全名）均不派生同 PR 行、不派生待复核、不派生 derived_big、正门放行；维护人首标记跨仓行不误派生维护人型；对称负例（首引本 PR、后续提及他仓 PR、ref 挂关联单）照旧派生拦截，防收窄过头。\n\n同类还会不会再发生：判据不再按目标仓过滤引用序列，任何「行主体为他仓/他号 PR、标题后续提及本 PR」的形态（同仓堆叠、跨仓同步/同批/前置说明）都由首引定主体统一覆盖，不依赖逐形态打补丁；新仓入注册表后其 token 自动进首引比较（注册表派生），无需改判据。\n\n## 净行数登记\n\n- 新增 84 行，删除 23 行\n- 净增理由：回归用例 1 例 +61/-0（三种跨仓写法＋维护人型＋对称负例）；判据本体与 docstring +22/-22 等量改写；注册表 note +1/-1。无新模块、无新依赖。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支；如有，在下方「为什么不能直接红灯」段说明（默认不接受，终稿第33条）\n- [x] 改规则＝改注册表＋加用例，未在已有函数里加特例分支；如加了特例分支，在此说明理由（终稿第31条，规则注册表本体另单）\n\n### 为什么不能直接红灯\n\n无新增兜底分支。判据是既有唯一单点 `pr_board_rows` 的口径推广（首引比较范围扩大），注册表 note 同批更新、用例同批新增，未在函数内加绕登记的特例分支。标题无仓引用或首引非本 PR 时不派生，与既有 fail 方向一致（ref 相等路径仍是同 PR 的硬认读，不受影响）。\n\n## 先例核对\n\n查 muse-exp（整仓 repo-read，head 464a361e，关键词提及/首引/主体/误认/跨仓）：无直接同题先例；命中 **EXP-0011「检查断言钉行为、不钉形状」**——回归用例断言派生/拦截行为（pr_board_rows、second_review_rows、merge_board_gate 结果），不钉正则形状，遵循无偏离。仓内先例：板行 7689 堆叠下游修复（首个同仓引用定主体）为本 PR 的直接前身，本 PR 是其判据向跨仓整类的推广，非另起判据。\n\n## 证据\n\n基线 main 12152e13（repo-read 读回；三改动文件与本地克隆逐字相同后整树推送，头 39458a8b，读回一致）：\n\n- `python3 clerk/tests/verdict_chain_test.py` Ran 86 OK（原 85＋新增 1，含 7689 堆叠用例与跨仓 ref 负例不回归）。\n- `python3 clerk/tests/rule_registry_test.py` Ran 5 OK；`criteria_single_test.py` Ran 15 OK；`obligation_routes_test.py` Ran 20 OK；`review_chain_test.py` Ran 12 OK；`derive_replay_test.py` Ran 2 OK。\n\n## 未决点\n\n- 本 PR 改合入正门判据，是否按大件双审由审查判定；作者 bai13 回避，审查行进池（行号见本 PR 评论与板行 8983 证据）。\n- 合入后承接：板行 8983 gate 挂审查行等待；本 PR 合入后由 bai13 重跑 `team merge ops#929` 合入（过渡期不绕正门），合入后给 bai4 落收口行 ref=ops#929。8981 不销、其复核义务不变。\n- 边界（既有设计，本 PR 不改）：标题首引为关系说明、主体 PR 在后续才出现的写法（如「前置 ops#446 合入后审 ops#929」且 ref 挂关联单）仍不派生——与 7689 口径一致，靠 ref=本 PR 硬认读兜底；改此口径须另行请裁。\n",
+    "body": "> 板况：pool ready、pool ready ｜ 板行 8989、8991\n\nAgent: bai13\n审查者：pool\n代次：板行 8983 gen=2（owner=bai13）\n关联：by940528-sudo/muse-ops#929\n\n## 背景\n\nby940528-sudo/muse-ops#929 双审链已齐（bai12 首审＋bai13 复核 approve@5c8f6d45，verdict 评论 8008433743，板行 8977 已 done），但 `team merge ops#929` 正门误拦：by940528-sudo/muse-pings#449 的待审行 8981（ref=pings#449，标题首引 by940528-sudo/muse-pings#449）在标题后续提及「spec 同步 by940528-sudo/muse-ops#929 同批」，被认作 ops#929 的同 PR 待复核行。根因在 `rules/mergeboard.py:pr_board_rows`：标题派生只在「本仓引用序列」里取首个，跨仓首引（pings#449）不在 ops 引用序列内，于是后续提及的 ops#929 成为该序列首个、被误定为行主体。板行 7689 的既有修复只覆盖同仓堆叠（首个同仓引用定主体），未覆盖跨仓提及形态，本 PR 把判据推广到整类。\n\n## 依据\n\n- 板行 8983 派单：修判据（标题首个仓引用定主体／ref 明确指向他 PR 时后续提及不派生）并补回归，作者 bai13 回避、不自审自合；修复合入后由 bai13 重跑 `team merge ops#929`，禁止直调 merge API、禁止销 8981。\n- 既有判据与负例形态（7689 用例与 `test_same_pr_and_cross_repo_ref_title_mention_derives`）：ref 同 PR 照旧派生；ref 挂他仓实施单、或挂同仓关联单而标题首引本 PR，照旧派生——ref 单看分不清关联单与他 PR（同号段），主体只能由标题首引定，本 PR 不改这一分工，只把首引的比较范围从「同仓引用」扩到「全部注册仓引用」。\n- 规则注册表口径：改规则＝改注册表＋加用例（rules/registry.py 头注），本 PR 同批改 `criterion:second_review_rows` note 并加回归用例。\n\n## 做了什么\n\n1. **判据**（rules/mergeboard.py `pr_board_rows`）：标题引用正则由「仅本仓 token」改为「注册表全部仓 token（短名/全名/别名，`repo_token_map` 派生）」，取标题首个仓引用、归一为短名#号后与本 PR norm 全等才派生同 PR 行；首引他仓/他号时后续提及只是关系说明、不派生。ref 归一相等路径不变。`second_review_rows` docstring 同步口径（同走单点，无第二份判据）。\n2. **注册表**（rules/registry.py）：`criterion:second_review_rows` note 改为「标题首个仓引用定行主体、不限同仓」，登记跨仓形态与板行 8983 出处。\n3. **回归用例**（clerk/tests/verdict_chain_test.py 新增 `test_cross_repo_title_mention_not_derived`）：8981 实证形态三种写法（owner/全名、短名、全名）均不派生同 PR 行、不派生待复核、不派生 derived_big、正门放行；维护人首标记跨仓行不误派生维护人型；对称负例（首引本 PR、后续提及他仓 PR、ref 挂关联单）照旧派生拦截，防收窄过头。\n\n同类还会不会再发生：判据不再按目标仓过滤引用序列，任何「行主体为他仓/他号 PR、标题后续提及本 PR」的形态（同仓堆叠、跨仓同步/同批/前置说明）都由首引定主体统一覆盖，不依赖逐形态打补丁；新仓入注册表后其 token 自动进首引比较（注册表派生），无需改判据。\n\n## 净行数登记\n\n- 新增 84 行，删除 23 行\n- 净增理由：回归用例 1 例 +61/-0（三种跨仓写法＋维护人型＋对称负例）；判据本体与 docstring +22/-22 等量改写；注册表 note +1/-1。无新模块、无新依赖。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支；如有，在下方「为什么不能直接红灯」段说明（默认不接受，终稿第33条）\n- [x] 改规则＝改注册表＋加用例，未在已有函数里加特例分支；如加了特例分支，在此说明理由（终稿第31条，规则注册表本体另单）\n\n### 为什么不能直接红灯\n\n无新增兜底分支。判据是既有唯一单点 `pr_board_rows` 的口径推广（首引比较范围扩大），注册表 note 同批更新、用例同批新增，未在函数内加绕登记的特例分支。标题无仓引用或首引非本 PR 时不派生，与既有 fail 方向一致（ref 相等路径仍是同 PR 的硬认读，不受影响）。\n\n## 先例核对\n\n查 muse-exp（整仓 repo-read，head 464a361e，关键词提及/首引/主体/误认/跨仓）：无直接同题先例；命中 **EXP-0011「检查断言钉行为、不钉形状」**——回归用例断言派生/拦截行为（pr_board_rows、second_review_rows、merge_board_gate 结果），不钉正则形状，遵循无偏离。仓内先例：板行 7689 堆叠下游修复（首个同仓引用定主体）为本 PR 的直接前身，本 PR 是其判据向跨仓整类的推广，非另起判据。\n\n## 证据\n\n基线 main 12152e13（repo-read 读回；三改动文件与本地克隆逐字相同后整树推送，头 39458a8b，读回一致）：\n\n- `python3 clerk/tests/verdict_chain_test.py` Ran 86 OK（原 85＋新增 1，含 7689 堆叠用例与跨仓 ref 负例不回归）。\n- `python3 clerk/tests/rule_registry_test.py` Ran 5 OK；`criteria_single_test.py` Ran 15 OK；`obligation_routes_test.py` Ran 20 OK；`review_chain_test.py` Ran 12 OK；`derive_replay_test.py` Ran 2 OK。\n\n## 未决点\n\n- 本 PR 改合入正门判据，是否按大件双审由审查判定；作者 bai13 回避，审查行进池（行号见本 PR 评论与板行 8983 证据）。\n- 合入后承接：板行 8983 gate 挂审查行等待；本 PR 合入后由 bai13 重跑 `team merge ops#929` 合入（过渡期不绕正门），合入后给 bai4 落收口行 ref=ops#929。8981 不销、其复核义务不变。\n- 边界（既有设计，本 PR 不改）：标题首引为关系说明、主体 PR 在后续才出现的写法（如「前置 ops#446 合入后审 ops#929」且 ref 挂关联单）仍不派生——与 7689 口径一致，靠 ref=本 PR 硬认读兜底；改此口径须另行请裁。\n",
     "changed_files": [
      "clerk/tests/verdict_chain_test.py",
      "rules/mergeboard.py",
@@ -67095,23 +67114,43 @@
     ],
     "checks": [
      {
-      "at": "2026-12-23T21:05:22Z",
+      "at": "2026-12-23T21:06:47Z",
       "conclusion": "",
+      "head_sha": "39458a8b8250f85a377eb215c1f5626830b050c9",
+      "id": 158948296897,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51438167989/job/158948296897"
+     },
+     {
+      "at": "2026-12-23T21:05:53Z",
+      "conclusion": "",
+      "head_sha": "39458a8b8250f85a377eb215c1f5626830b050c9",
+      "id": 158947678989,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51437890590/job/158947678989"
+     },
+     {
+      "at": "2026-12-23T21:06:01Z",
+      "conclusion": "failure",
       "head_sha": "39458a8b8250f85a377eb215c1f5626830b050c9",
       "id": 158947351815,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51437890645/job/158947351815"
      },
      {
-      "at": "2026-12-23T21:04:36Z",
-      "conclusion": "",
+      "at": "2026-12-23T21:05:44Z",
+      "conclusion": "success",
       "head_sha": "39458a8b8250f85a377eb215c1f5626830b050c9",
       "id": 158946688724,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51437596931/job/158946688724"
      },
      {
@@ -67152,7 +67191,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai13] pr_board_rows 首个仓引用定主体：跨仓提及不派生同 PR 行（板行 8983，解 ops#929 合入误拦）",
-    "updated_at": "2026-12-23T21:05:10Z",
+    "updated_at": "2026-12-23T21:06:33Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/450",
     "verdicts": []
    },
@@ -86349,12 +86388,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798059915,
+  "as_of": 1798059996,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798059915,
- "generated_at_iso": "2026-12-23T21:05:15Z",
+ "generated_at": 1798059996,
+ "generated_at_iso": "2026-12-23T21:06:36Z",
  "heartbeats": {
   "bai0": {
    "at": 1798057321,
@@ -86434,11 +86473,11 @@
    "used_pct": 61
   },
   "bai15": {
-   "at": 1798059101,
+   "at": 1798059990,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4495,
+   "quota_rem": 3843,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
@@ -86536,42 +86575,42 @@
  "rest": {
   "by_kind": {
    "check-runs": 5,
-   "comments": 5,
-   "commits": 5,
+   "comments": 6,
+   "commits": 6,
    "contents": 8,
    "issues": 8,
-   "pulls": 39
+   "pulls": 41
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 4,
+   "by940528-sudo/muse-ops": 8,
    "by940528-sudo/muse-pings": 56,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 63,
+   "200": 67,
    "403": 1,
    "404": 6
   },
   "changed": {
    "issues": 0,
-   "prs": 5
+   "prs": 6
   },
-  "elapsed_ms": 19975,
+  "elapsed_ms": 15471,
   "errors": 0,
-  "total": 70
+  "total": 74
  },
- "snapshot_id": "world@1798059915#fc8ec498f0b2",
+ "snapshot_id": "world@1798059996#a9952f3d0105",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-23T21:00:13Z",
+  "by940528-sudo/muse-ops": "2026-12-23T21:05:51Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-23T15:30:05Z",
   "by940528-sudo/sword-world-2-5": "2026-12-23T20:06:06Z"
