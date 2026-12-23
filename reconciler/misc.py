@@ -35,8 +35,9 @@ from .hygiene import (  # noqa: E402
 )
 from .review import reconcile_decide_default  # noqa: E402
 from .xrepo import (  # noqa: E402
-    reconcile_merged_verdict_audit, reconcile_review_dedup, reconcile_xrepo_ci_rows, reconcile_xrepo_rounds, reconcile_xrepo_verdict_rows,
+    reconcile_review_dedup, reconcile_xrepo_ci_rows, reconcile_xrepo_rounds, reconcile_xrepo_verdict_rows,
 )
+from .mergeaudit import reconcile_merged_verdict_audit  # noqa: E402
 
 
 def _contract_deciders(ev):

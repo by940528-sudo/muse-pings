@@ -60,8 +60,9 @@ from .review import (  # noqa: E402,F401
     rounds_actions, pr_decide_parties, reconcile_decide_default,
 )
 from .xrepo import (  # noqa: E402,F401
-    reconcile_xrepo_verdict_rows, reconcile_xrepo_rounds, reconcile_xrepo_ci_rows, reconcile_review_dedup, reconcile_merged_verdict_audit,
+    reconcile_xrepo_verdict_rows, reconcile_xrepo_rounds, reconcile_xrepo_ci_rows, reconcile_review_dedup,
 )
+from .mergeaudit import reconcile_merged_verdict_audit  # noqa: E402,F401
 from .commands import (  # noqa: E402,F401
     apply_command, command_actions, reconcile_ask, reconcile_blocked, reconcile_hold, reconcile_ready, reconcile_done_human, reconcile_handoff, reconcile_slash_scan,
 )

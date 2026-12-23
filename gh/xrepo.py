@@ -300,14 +300,26 @@ class XRepoSource:
                         or "")
                     pr["head_commit_message"] = \
                         commit.get("message") or ""
+                    # 载体关系事实：头提交父链供对账判本头
+                    # 是否为载体头祖先（两路同形）。
+                    pr["head_commit_parents"] = [
+                        x.get("sha") or "" for x
+                        in cd.get("parents") or []
+                        if isinstance(x, dict)]
                     merge_sha = d.get("merge_commit_sha") or ""
+                    pr["merge_commit_sha"] = merge_sha
                     if merge_sha:
                         md = self._get(
                             full, f"commits/{merge_sha}") or {}
                         pr["merge_commit_message"] = (
                             (md.get("commit") or {}).get("message"))
+                        pr["merge_commit_parents"] = [
+                            x.get("sha") or "" for x
+                            in md.get("parents") or []
+                            if isinstance(x, dict)]
                     else:
                         pr["merge_commit_message"] = None
+                        pr["merge_commit_parents"] = []
                     files, page = [], 1
                     while True:
                         data = self._get(
@@ -611,8 +623,10 @@ class XRepoSource:
     _GQL_CLOSED_PR_FIELDS = (
         "id number title body createdAt updatedAt mergedAt closedAt "
         "baseRefName headRefOid "
-        "commits(last: 1) { nodes { commit { committedDate message } } } "
-        "mergeCommit { oid message } "
+        "commits(last: 1) { nodes { commit { committedDate message "
+        "parents(first: 10) { nodes { oid } } } } } "
+        "mergeCommit { oid message "
+        "parents(first: 10) { nodes { oid } } } "
         "files(first: 100) { totalCount nodes { path } } "
         "comments(first: 100) { totalCount "
         "pageInfo { hasNextPage endCursor } nodes { %s } }"
@@ -832,15 +846,27 @@ class XRepoSource:
                     commit = (commits[-1].get("commit") or {}) \
                         if commits else {}
                     files = n.get("files") or {}
+                    merge_commit = n.get("mergeCommit") or {}
                     merged_item.update({
                         "head_sha": n.get("headRefOid") or "",
                         "head_pushed_at":
                             commit.get("committedDate") or "",
                         "head_commit_message":
                             commit.get("message") or "",
+                        "head_commit_parents": [
+                            x.get("oid") or "" for x in
+                            ((commit.get("parents") or {})
+                             .get("nodes") or [])
+                            if isinstance(x, dict)],
+                        "merge_commit_sha":
+                            merge_commit.get("oid") or "",
                         "merge_commit_message":
-                            (n.get("mergeCommit") or {})
-                            .get("message"),
+                            merge_commit.get("message"),
+                        "merge_commit_parents": [
+                            x.get("oid") or "" for x in
+                            ((merge_commit.get("parents") or {})
+                             .get("nodes") or [])
+                            if isinstance(x, dict)],
                         "changed_files": [
                             f.get("path") or ""
                             for f in files.get("nodes") or []],

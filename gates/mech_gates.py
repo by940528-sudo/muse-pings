@@ -52,6 +52,8 @@ BASELINE_RENAMES = {
     "functions": {
         "clerk/clerk_actions.py:plan_merged_verdict_audit":
             "reconciler/xrepo.py:reconcile_merged_verdict_audit",
+        "reconciler/xrepo.py:reconcile_merged_verdict_audit":
+            "reconciler/mergeaudit.py:reconcile_merged_verdict_audit",
         "clerk/clerk_actions.py:plan_ops_issue_coverage":
             "reconciler/misc.py:reconcile_ops_issue_coverage",
         "clerk/clerk_actions.py:plan_slash_scan":
@@ -247,6 +249,9 @@ COMMENT_SCAN_GLOBS = SCAN_GLOBS + ("gh/*.py",)
 COMMENT_BASELINE_MERGES = {
     "schema.py": ("facts.py", "boardsnap.py", "boardhist.py"),
     "render.py": ("teamquery.py", "wakebrief.py"),
+    # 合入审计簇自跨仓对账文件拆出：存量注释条目随函数搬家，
+    # 上限为原文件条目集，不借搬家新增。
+    "reconciler/mergeaudit.py": ("reconciler/xrepo.py",),
 }
 # 单号/板行号形态：ops 井号数字、仓名井号数字、裸井号数字、
 # 板行加数字。井号前须非词字符，防颜色码与锚点误伤。
