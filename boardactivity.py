@@ -237,6 +237,62 @@ def expected_wait(row):
     return int(until), ev
 
 
+# 跨 ref 预期等待承接（出处见 rules.registry）：等待行挂他单 ref、
+# 双件齐全且题内/证据写明到期处置本单时，本单无同 ref 实质行不是
+# 裸挂，不报无实质行久未更新。强信号任一命中：题内显式仓引用与
+# 本单一致（teamlib.title_ref_mentions 单点）、双件证据链接指向
+# 本单、裸号带关闭/处置语境且裸号与等待行自身 ref 号不同。
+# 前置门取严防掩盖真静默：只认活实质行（排除巡查/文员机制行）、
+# 双件齐全（缺一不认，到期由 expected_wait_expired 落 decide）、
+# ref 与本单不同；普通提及他单号、异仓同号引用不认。裸「关」
+# 不进处置词表窗口匹配（关注/关于/相关等普通提及不认），只认
+# 「关」紧贴裸号的动词形态，前置排除相关/有关/无关/开关，
+# 后置要求「关」后不接汉字复合词。
+_CROSS_WAIT_DISPOSITION = "关闭|关单|关掉|处置|收口|核销"
+
+
+def cross_ref_wait_rows(rows, ref):
+    """跨 ref 预期等待承接行清单（判据见上注，出处见
+    rules.registry）：ref 不同于本单、双件齐全、强信号指向
+    本单的活实质行；自有可行动行静默时调用方照报。"""
+    parsed = teamlib.parse_ref(ref or "")
+    if not parsed:
+        return []
+    short, num = parsed
+    bare = r"(?<![A-Za-z0-9_-])#" + str(num) + r"(?!\d)"
+    bare_re = re.compile(
+        r"(?:" + _CROSS_WAIT_DISPOSITION + r")[^#\d，。；;]{0,6}"
+        + bare
+        + r"|" + bare
+        + r"[^，。；;]{0,8}(?:" + _CROSS_WAIT_DISPOSITION + r")"
+        # 裸「关」只认紧贴裸号形态，见上注。
+        + r"|(?<![相有无开])关\s*" + bare
+        + r"|" + bare + r"\s*关(?:(?=可否|了)|(?![\u4e00-\u9fff]))")
+    out = []
+    for r in rows or ():
+        if r.get("virtual") or teamlib.dependency_terminal(r):
+            continue
+        if teamlib.is_patrol_row(r) or is_clerk_check_row(r):
+            continue
+        own = teamlib.parse_ref(r.get("ref") or "")
+        if own == parsed:
+            continue
+        ew = expected_wait(r)
+        if not ew:
+            continue
+        title = r.get("title") or ""
+        if any(s == short and n == num
+               for s, n, _raw in teamlib.title_ref_mentions(title)):
+            out.append(r)
+            continue
+        if teamlib.parse_ref(ew[1]) == parsed:
+            out.append(r)
+            continue
+        if own and own[1] != num and bare_re.search(title):
+            out.append(r)
+    return out
+
+
 def expected_wait_active(row, now):
     """预期等待未到期（now < until）：活动检出/回收抑制
     （progress_stalled/owner_silent/dispatch_stale/

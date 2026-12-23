@@ -848,6 +848,77 @@ class StaleEntityTest(unittest.TestCase):
         self.assertEqual([f["ref"] for f in self._stale(res)],
                          ["ops#10", "ops#12"])
 
+    def test_cross_ref_expected_wait_cover_not_stale(self):
+        # ops#925 板行 8887：等待行挂他单 ref、双件齐全且题内
+        # 写明到期处置本单时，本单无同 ref 实质行不报 stale。
+        wait = teamlib.fmt_meta({
+            "expected_wait_until": str(NOW + 3 * 86400),
+            "expected_wait_evidence":
+                "https://github.com/by940528-sudo/muse-ops/issues/927"})
+        rows = [mkrow(8854, owner="bai8", state="doing",
+                      ref="tssl#120", lease_until=NOW + 3600,
+                      title="数据侧投入;到期收口关ops#927",
+                      meta=wait)]
+        res = self._res(rows, issues=[self._issue(927, 5)])
+        self.assertEqual(self._stale(res), [])
+        # 裸号带关闭处置语境（行 8868 形态）：sw#101 不误报
+        wait2 = teamlib.fmt_meta({
+            "expected_wait_until": str(NOW + 3 * 86400),
+            "expected_wait_evidence":
+                "https://github.com/TSSL-ISI/sword-world-2-5-1/"
+                "issues/119#issuecomment-1"})
+        rows = [mkrow(8868, owner="bai15", state="ready",
+                      ref="tssl#119",
+                      title="本番適用担当・個人仓重复单#101关闭可否",
+                      meta=wait2)]
+        res = self._res(rows, issues=[self._issue(101, 5)],
+                        repo="sword-world-2-5")
+        self.assertEqual(self._stale(res), [])
+        # 裸「关」紧贴裸号的动词形态仍认承接
+        for title in ("到期关#927", "#927关可否"):
+            rows = [mkrow(8868, owner="bai15", state="ready",
+                          ref="tssl#119", title=title,
+                          meta=teamlib.fmt_meta({
+                              "expected_wait_until":
+                                  str(NOW + 3 * 86400),
+                              "expected_wait_evidence":
+                                  "https://example.invalid/wait"}))]
+            res = self._res(rows, issues=[self._issue(927, 5)])
+            self.assertEqual(self._stale(res), [], title)
+        # 反例：双件缺一、普通提及裸号、异仓同号显式引用、
+        # 裸号与等待行自身 ref 同号，均不认承接、照报；
+        # 「关注/关于/相关」等普通提及里的「关」不是关闭
+        # 处置（by940528-sudo/muse-pings#443 一审返工）
+        for title, meta, ref in (
+                ("到期收口关ops#927", "", "tssl#120"),
+                ("参考 #927 的做法", wait, "tssl#120"),
+                ("关注 #927 进展", wait, "tssl#120"),
+                ("关于 #927 的等待", wait, "tssl#120"),
+                ("#927 相关事项等待中", wait, "tssl#120"),
+                ("相关 #927 事项", wait, "tssl#120"),
+                ("有关 #927 的记录", wait, "tssl#120"),
+                ("到期处置 sw#927", wait, "tssl#120"),
+                ("处置#927 关闭可否", wait, "tssl#927")):
+            rows = [mkrow(7, owner="bai8", state="doing", ref=ref,
+                          lease_until=NOW + 3600, title=title,
+                          meta=meta)]
+            if meta:
+                rows[0]["meta"] = teamlib.fmt_meta({
+                    "expected_wait_until": str(NOW + 3 * 86400),
+                    "expected_wait_evidence":
+                        "https://example.invalid/wait"})
+            res = self._res(rows, issues=[self._issue(927, 5)])
+            self.assertEqual([f["ref"] for f in self._stale(res)],
+                             ["ops#927"], title)
+        # 本单自有可行动行静默：跨 ref 等待不掩盖真停滞
+        rows = [mkrow(8854, owner="bai8", state="doing",
+                      ref="tssl#120", lease_until=NOW + 3600,
+                      title="到期收口关ops#927", meta=wait),
+                mkrow(8, owner="bai1", state="doing", ref="ops#927",
+                      lease_until=NOW + 3600)]
+        res = self._res(rows, issues=[self._issue(927, 5)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#927"])
     def test_cross_ref_expected_wait_covers_duplicate_issue(self):
         # 正本 ref 等待行 covers_refs 覆盖重复单，
         # 重复单无实质行也不误报 stale；双件缺一/覆盖行终结照报
