@@ -2647,7 +2647,7 @@
    "wo": ""
   }
  ],
- "content_hash": "859d0e6dd1d21e1f3ea6d8193d670edd8260f839dfb5a7e9f0cbc176a66db37d",
+ "content_hash": "d81f0aafcc1b45be7d0d538948dbd815e9c486dadebe8951b094e00df4f7d1a5",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -2772,8 +2772,7 @@
    "graph_unsatisfied": 5,
    "inbox": {
     "bai0": 1,
-    "bai6": 2,
-    "bai8": 1
+    "bai6": 2
    },
    "obligations": 7,
    "pool": 0,
@@ -2837,7 +2836,7 @@
   ],
   "version": 1
  },
- "derive_hash": "078477070ee335385759c12000bf7c247a2b1148910ed74d6726ab1fdb197c82",
+ "derive_hash": "8b3e387bd2fe49b1bc761a8c2c15498b4f857aee36d5b1f17c92ad5575681099",
  "derive_state": {
   "23a47f3c21e5": {
    "absent": 0,
@@ -2863,7 +2862,7 @@
     }
    },
    "shown": true,
-   "streak": 144
+   "streak": 145
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -2872,7 +2871,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 7854、板行 8619；最老已等 867 分钟",
+    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 7854、板行 8619；最老已等 873 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2889,7 +2888,7 @@
     }
    },
    "shown": true,
-   "streak": 298
+   "streak": 299
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2915,10 +2914,10 @@
     }
    },
    "shown": true,
-   "streak": 311
+   "streak": 312
   },
   "3ed8d9ae3f64": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai8",
     "command": "在办行续做",
@@ -2967,7 +2966,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "8a22d4b3668f": {
    "absent": 0,
@@ -2976,7 +2975,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798015400.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 82 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 88 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2993,7 +2992,37 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
+  },
+  "cc82a0b1fb17": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "送回池供认领，原行留痕",
+    "created_at": 1798020666.0,
+    "cycle": "",
+    "evidence": "租约过期 owner=bai8 且分支无新推送（双条件）",
+    "excluded": [
+     "bai8"
+    ],
+    "expected_gen": 2,
+    "from_owner": "bai8",
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "cc82a0b1fb17",
+    "kind": "stale-lease",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8615",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "f5093080394f": {
    "absent": 0,
@@ -3019,7 +3048,7 @@
     }
    },
    "shown": true,
-   "streak": 579
+   "streak": 580
   }
  },
  "facts": {
@@ -83054,12 +83083,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798020320,
+  "as_of": 1798020680,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798020320,
- "generated_at_iso": "2026-12-23T10:05:20Z",
+ "generated_at": 1798020680,
+ "generated_at_iso": "2026-12-23T10:11:20Z",
  "heartbeats": {
   "bai0": {
    "at": 1798019649,
@@ -83073,11 +83102,11 @@
    "used_pct": 93
   },
   "bai1": {
-   "at": 1798019642,
+   "at": 1798020542,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4631,
+   "quota_rem": 4401,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
@@ -83117,11 +83146,11 @@
    "used_pct": 5
   },
   "bai13": {
-   "at": 1798019455,
+   "at": 1798020359,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4770,
+   "quota_rem": 4415,
    "reason": "",
    "reset_at": 1798221240,
    "team_ver": "v121",
@@ -83139,11 +83168,11 @@
    "used_pct": 59
   },
   "bai15": {
-   "at": 1798019485,
+   "at": 1798020390,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4671,
+   "quota_rem": 4412,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
@@ -83161,11 +83190,11 @@
    "used_pct": 67
   },
   "bai3": {
-   "at": 1798019668,
+   "at": 1798020624,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4628,
+   "quota_rem": 4539,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -83183,22 +83212,22 @@
    "used_pct": 62
   },
   "bai5": {
-   "at": 1798019732,
+   "at": 1798020628,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4612,
+   "quota_rem": 4400,
    "reason": "",
    "reset_at": 1798461600,
    "team_ver": "v121",
    "used_pct": 36
   },
   "bai6": {
-   "at": 1798019789,
+   "at": 1798020688,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4601,
+   "quota_rem": 4370,
    "reason": "",
    "reset_at": 1798607460,
    "team_ver": "v121",
@@ -83216,11 +83245,11 @@
    "used_pct": 71
   },
   "bai8": {
-   "at": 1798019716,
+   "at": 1798020594,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4641,
+   "quota_rem": 4541,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -83260,14 +83289,14 @@
    "404": 6
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 15197,
+  "elapsed_ms": 14297,
   "errors": 0,
   "total": 49
  },
- "snapshot_id": "world@1798020320#859d0e6dd1d2",
+ "snapshot_id": "world@1798020680#d81f0aafcc1b",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
