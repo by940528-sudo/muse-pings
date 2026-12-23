@@ -848,6 +848,28 @@ class StaleEntityTest(unittest.TestCase):
         self.assertEqual([f["ref"] for f in self._stale(res)],
                          ["ops#10", "ops#12"])
 
+    def test_cross_ref_expected_wait_covers_duplicate_issue(self):
+        # 正本 ref 等待行 covers_refs 覆盖重复单，
+        # 重复单无实质行也不误报 stale；双件缺一/覆盖行终结照报
+        def wait_row(state="ready", **meta):
+            base = {"covers_refs": "ops#31",
+                    "expected_wait_until": str(NOW + 86400),
+                    "expected_wait_evidence": "https://e.com/x"}
+            base.update(meta)
+            return mkrow(9, owner="bai15", state=state, ref="ops#30",
+                         updated=NOW - 3600,
+                         meta=teamlib.fmt_meta(base))
+        res = self._res([wait_row()], issues=[self._issue(31, 9)])
+        self.assertEqual(self._stale(res), [])
+        res = self._res([wait_row(expected_wait_evidence="")],
+                        issues=[self._issue(31, 9)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#31"])
+        res = self._res([wait_row(state="done")],
+                        issues=[self._issue(31, 9)])
+        self.assertEqual([f["ref"] for f in self._stale(res)],
+                         ["ops#31"])
+
     def test_dedup_stale_unblocked_board_done(self):
         # stale_unblocked：ready 行超 2h 未动，单也超 2h，只报行级
         rows = [mkrow(1, owner="pool", state="ready", ref="ops#20",

@@ -2696,6 +2696,20 @@ class AddWaitTest(unittest.TestCase):
                          "https://example/ops915")
         self.assertIn("expected-wait:", out)
 
+    def test_add_covers_ref_stored_and_invalid_refused(self):
+        # 等待行跨 ref 覆盖重复单，covers_refs 机读落 meta
+        rc, rows, out = self._add(
+            "[等待外部确认] 正本等待覆盖重复单处置",
+            owner="bai15", wait_until=str(T + 86400),
+            wait_evidence="https://example/tssl119",
+            covers_ref="sw#101, ops#803,sw#101")
+        self.assertEqual(rc, 0)
+        meta = team.teamlib.parse_meta(rows[0]["meta"])
+        self.assertEqual(meta["covers_refs"], "sw#101,ops#803")
+        self.assertIn("covers-refs:", out)
+        with self.assertRaises(team.BusinessError):
+            self._add("普通件", covers_ref="bogus")
+
     def test_add_wait_single_piece_refused(self):
         with self.assertRaises(team.BusinessError):
             self._add("普通件", wait_until=str(T + 86400))
