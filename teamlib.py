@@ -1821,13 +1821,13 @@ def clear_progress_meta(meta):
     return meta
 
 
-def heartbeat_stale_sec(member, hb=None):
-    """心跳过期时限（板行 3384 裁定）：只按身份常量——bai0 恒
-    45 分钟一轮放宽 2 小时（漏一轮不误派），其余恒 15 分钟一轮为 T1=1 小时；
-    不读用量/旧戳档位字段。hb 参数保留兼容旧调用形状。"""
-    if member in AUTO_ASSIGN_EXCLUDED:
-        return 2 * T1_SEC
-    return T1_SEC
+def heartbeat_stale_sec(member, hb=None, now=None):
+    """心跳过期时限：随唤醒档位放宽，TTL=2×(间隔+15 分钟)——
+    其余 15 分钟档 1 小时、45 分钟档 2 小时；bai0 45 分钟档
+    2 小时、2 小时档 4.5 小时（用户 2026-12-24 亲令）。hb 带
+    used_pct/reset_at 时按档位判读，缺失按快档。"""
+    interval = wake_interval_min(member, hb, now)
+    return 2 * (interval + 15) * 60
 
 
 def degraded_verdict(member, hb, now):
@@ -1845,7 +1845,7 @@ def degraded_verdict(member, hb, now):
         at = int(at)
     except (TypeError, ValueError):
         return {"degraded": False, "reason": "心跳事实缺失，不误判"}
-    if now - at > heartbeat_stale_sec(member, hb):
+    if now - at > heartbeat_stale_sec(member, hb, now):
         return {"degraded": True,
                 "reason": f"心跳过期（{max(0, now - at) // 60} 分钟）"}
     return {"degraded": False, "reason": ""}
@@ -2059,31 +2059,42 @@ def ref_target(ref):
 
 
 def stamp_ttl_sec(meta, t, member):
-    """戳过期时限（秒，板行 3384 裁定）：只按身份常量——bai0
-    恒 45 分钟一轮为 2×T1，其余恒 15 分钟一轮回到 T1=1 小时
-    （漏两轮仍在窗内）；不读 √t 用量。
-    一切戳新鲜判读（回收改派／候选人新鲜关／视图）共用本函数，
-    调用方有代号时传 member。meta/t 参数保留兼容旧调用形状。"""
-    if member in AUTO_ASSIGN_EXCLUDED:
-        return 2 * T1_SEC
-    return T1_SEC
+    """戳过期时限（秒）：随唤醒档位放宽，TTL=2×(间隔+15 分钟)
+    ——其余 15/45 分钟档为 1/2 小时，bai0 45 分钟/2 小时档为
+    2/4.5 小时（用户 2026-12-24 亲令）。一切戳新鲜判读（回收
+    改派／候选人新鲜关／视图）共用本函数，meta 带额度字段时
+    按档位判读，缺失按快档。"""
+    return heartbeat_stale_sec(member, meta, t)
 
 
-# team next 预定任务间隔（板行 3384 裁定，ops#310 删除清单第 5 项）：
-# 只按身份定版、安装时一次设入 schedule，不再按 √t 机算自切；
-# √t 保留为引擎路由/claim 额度门（quota_numbers/pool_split/
-# claim_quota_gate/derive 评审适格），不兼任降频。
+# team next 预定任务间隔（用户 2026-12-24 亲令）：按用量档位
+# 切换——其余成员 15↔45 分钟，判据 u>√t（与 claim 额度门同
+# 线）；bai0 45 分钟↔2 小时，判据 u>t（线性，不用 √t，bai0
+# 不认领池任务、用量只作降频）。额度缺失/unknown 按快档，
+# 不冒充超线。门铃每轮机算本档，简报指示改 schedule。
 WAKE_INTERVAL_MIN = 15
+WAKE_INTERVAL_SLOW_MIN = 45
 WAKE_INTERVAL_BAI0_MIN = 45
+WAKE_INTERVAL_BAI0_SLOW_MIN = 120
 
 
-def wake_interval_min(member):
-    """本人 team-next 预定任务恒定间隔（分钟）：bai0 恒 45
-    （by940528-sudo/muse-ops#361，不认领池任务不变），其余
-    成员恒 15，不随用量切换。唯一实现，模板/安装/指标共用。"""
-    if member in AUTO_ASSIGN_EXCLUDED:
-        return WAKE_INTERVAL_BAI0_MIN
-    return WAKE_INTERVAL_MIN
+def wake_interval_min(member, meta=None, now=None):
+    """本人 team-next 预定任务间隔（分钟）：其余成员 u>√t 切
+    45、否则 15；bai0 u>t 切 120、否则 45。meta 带
+    used_pct/reset_at 才判档，缺失按快档。唯一实现，模板/
+    安装/指标/戳过期共用。"""
+    bai0 = member in AUTO_ASSIGN_EXCLUDED
+    fast = WAKE_INTERVAL_BAI0_MIN if bai0 else WAKE_INTERVAL_MIN
+    slow = (WAKE_INTERVAL_BAI0_SLOW_MIN if bai0
+            else WAKE_INTERVAL_SLOW_MIN)
+    if not meta or now is None:
+        return fast
+    qn = quota_numbers(meta, now)
+    if qn is None:
+        return fast
+    u, t, limit, _qr = qn
+    over = u > t if bai0 else u > limit
+    return slow if over else fast
 
 
 

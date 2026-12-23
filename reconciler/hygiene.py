@@ -187,8 +187,10 @@ def _stamp_epoch(stamps, who):
 
 def _stamp_stale(stamps, who, t):
     epoch = _stamp_epoch(stamps, who)
+    st = (stamps or {}).get(who)
+    raw = st.get("raw") if isinstance(st, dict) else None
     return epoch is None or (t - epoch) > teamlib.stamp_ttl_sec(
-        None, t, member=who)
+        raw, t, member=who)
 
 
 def _pick_new_owner(rows, stamps, exclude, t):

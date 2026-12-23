@@ -283,8 +283,9 @@ team-next-{member}），本机唯一唤醒源。本任务正文为薄壳：
     cd {root} && TEAM_AUTH=surrogate:custom.github TEAM_CLONE={root} python3 ./doorbell.py --as {member} --root {root}
     cd {root} && TEAM_AUTH=surrogate:custom.github TEAM_CLONE={root} python3 ./team next --as {member}
 
-间隔按身份恒定（其余 15 分钟、bai0 45 分钟，安装时一次设入
-schedule 并 cron.view 读回），每轮不机算自切。
+间隔按用量档位切换（其余 15↔45 分钟、bai0 45 分钟↔2 小时，
+门铃摘要 interval_min 机算），不一致时当轮改 schedule 并
+cron.view 读回。
 """
 
 
