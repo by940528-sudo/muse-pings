@@ -778,18 +778,56 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai15/5667835422d10b5c",
+   "holder": "",
    "id": 8687,
    "kind": "",
-   "lease_until": 1798013875,
-   "meta": "created_at=1798009578;dispatched=1798009727;idem=672b2f858ab99b02;origin=ops%23918;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8687.json;progress_at=1798010275;progress_done=1;progress_stage=%E7%9C%9F%E5%AE%9E%E7%BB%84%E8%A3%85%E7%AC%AC5%E5%9B%9E%E5%90%88",
-   "next": "写清单报告并落muse-exp",
+   "lease_until": 0,
+   "meta": "created_at=1798009578;dispatched=1798009727;idem=672b2f858ab99b02;origin=ops%23918;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8687.json;progress_at=1798010686;progress_done=3;progress_stage=%E5%B7%B2%E4%BA%A4%E4%BB%98%E8%AF%BB%E5%9B%9E%E5%AE%8C%E6%88%90",
+   "next": "销行",
    "owner": "bai15",
    "ref": "ops#918",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "小说dev：作者每回合自动喂信息清单＋以国王档组装作者所见上下文（材料在muse-exp分析材料/国王档-20261223-1604.zip，结论回指bai0）",
-   "updated": 1798010275,
+   "updated": 1798010695,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8688,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798010656;idem=e53f3781134e6160;origin=ops%23918",
+   "next": "",
+   "owner": "bai0",
+   "ref": "ops#918",
+   "src": "",
+   "state": "ready",
+   "title": "回指：ops#918 作者自动喂清单+国王档第5回合组装已交付，结论回帖 https://github.com/by940528-sudo/muse-ops/issues/918#issuecomment-7983737015 ，交付物 muse-exp#49，请带回用户",
+   "updated": 1798010656,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai5/bai5-20261223-1625",
+   "id": 8689,
+   "kind": "review",
+   "lease_until": 1798014360,
+   "meta": "created_at=1798010665;excluded=bai15;idem=419110416bd433b7;origin=ops%23918",
+   "next": "",
+   "owner": "bai5",
+   "ref": "ops#918",
+   "src": "",
+   "state": "doing",
+   "title": "审查 muse-exp#49 作者自动喂清单+国王档组装（ops#918 板行8687）",
+   "updated": 1798010760,
    "wo": ""
   }
  ],
@@ -2355,7 +2393,7 @@
    "wo": ""
   }
  ],
- "content_hash": "b09b2a4599aa74da9e4d885819fa235b47299054c491cd9677295237d49d8b9b",
+ "content_hash": "62709f7adcc5b50c5597480a958c125bfab3364ef2e739fa660de33137a8d226",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -2463,7 +2501,12 @@
      "type": "board"
     },
     {
-     "ref": "#8687",
+     "ref": "#8688",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#8689",
      "state": "doing",
      "type": "board"
     }
@@ -2485,7 +2528,6 @@
    "graph_unsatisfied": 5,
    "inbox": {
     "bai0": 2,
-    "bai15": 1,
     "bai8": 1
    },
    "obligations": 7,
@@ -2499,8 +2541,47 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "7a8b62f803178f21cd5294d3a2cbd64b06e2f49eb956d0b884bdece5a4bcd182",
+ "derive_hash": "3583af2f787fca7dee032f8d8cde7c2c92062e5e61a7f09b91a7d44247ec49d6",
  "derive_state": {
+  "171ddc0fa721": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-exp#49 认领后先留接审、审当前头",
+    "created_at": 1798010613.0,
+    "cycle": "",
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai15"
+    ],
+    "expand_at": 1798012413,
+    "head_pushed_at": 1798010590.0,
+    "head_sha": "66e7fe61d46bd9b3d667761fa49fcae40fda3403",
+    "id": "171ddc0fa721",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-exp/pull/49",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai4",
+     "bai7",
+     "bai9",
+     "bai10",
+     "bai11"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-exp#49",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
   "23a47f3c21e5": {
    "absent": 0,
    "obligation": {
@@ -2525,7 +2606,7 @@
     }
    },
    "shown": true,
-   "streak": 81
+   "streak": 82
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -2534,7 +2615,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 7854、板行 8619；最老已等 701 分钟",
+    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 7854、板行 8619；最老已等 708 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2551,7 +2632,7 @@
     }
    },
    "shown": true,
-   "streak": 235
+   "streak": 236
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2577,7 +2658,7 @@
     }
    },
    "shown": true,
-   "streak": 248
+   "streak": 249
   },
   "3ed8d9ae3f64": {
    "absent": 0,
@@ -2603,10 +2684,10 @@
     }
    },
    "shown": true,
-   "streak": 83
+   "streak": 84
   },
   "977bd7893d5a": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai15",
     "command": "在办行续做",
@@ -2655,7 +2736,7 @@
     }
    },
    "shown": true,
-   "streak": 516
+   "streak": 517
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2664,7 +2745,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 873 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 879 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2681,7 +2762,7 @@
     }
    },
    "shown": true,
-   "streak": 248
+   "streak": 249
   }
  },
  "facts": {
@@ -3398,6 +3479,12 @@
     "branch": "bai13/exp0017-stuck-loop",
     "head_pushed_at": "2026-12-19T20:51:37Z",
     "head_sha": "811f0e1bfd8c11c41e7cb93065e42eb02a252810",
+    "repo": "by940528-sudo/muse-exp"
+   },
+   {
+    "branch": "bai15/ops918-author-feed",
+    "head_pushed_at": "2026-12-23T07:23:10Z",
+    "head_sha": "66e7fe61d46bd9b3d667761fa49fcae40fda3403",
     "repo": "by940528-sudo/muse-exp"
    },
    {
@@ -18933,7 +19020,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[小说] dev 分支作者每回合自动喂信息清单 + 以当前国王档组装作者所见上下文",
-    "updated_at": "2026-12-23T07:06:13Z",
+    "updated_at": "2026-12-23T07:24:07Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/918"
    },
    {
@@ -26628,6 +26715,36 @@
       "value": "approve"
      }
     ]
+   },
+   {
+    "author": "bai15",
+    "base_ref": "main",
+    "body": "[bai15] 关联单据 by940528-sudo/muse-ops#918（板行 8687）。\n\n## 背景\n用户要看：dev 分支作者每回合开始被自动喂什么，并以当前国王档组装作者下一回合实际所见上下文全文。\n\n## 内容\n- `10-游戏项目-互动小说/作者每回合自动喂清单-国王档第5回合组装-20261223.md`：自动喂逐项清单（唤起提示/领取包/note、soul、toolDocs、回合头 13 节，逐项来源代码/顺序/触发/截断/静态动态）、工具主动查边界、国王档实样要点、先例核对节。\n- `10-游戏项目-互动小说/分析材料/国王档-第5回合-作者所见上下文-20261223.md`：组装全文（真实组装路径产出：dev 代码 startTurn+assembleContext；唯一占位为尚未提交的玩家第 5 回合输入，文中已标注）。\n\n## 依据\n代码 muse-trpg dev 头 c33a7fe6；材料 muse-exp main 948e90cb 的国王档 zip（国王-20261223135044，正文 4 段）。组装副本与材料唯一差异为新增收件占位，事件/地点索引重算逐字一致。\n\n## 验收\n按 ops#918 四项交付：清单逐项指代码出处、边界单列、组装全文+不可复现标注、落 muse-exp 并回帖 ops#918 + 回指行给 bai0。本单只调查不改游戏文件。\n\n## 未决点\n国王档前提.md 文风写在文件头外、未进回合头（报告 §3）；是否补经验册条目留 bai0/用户定。\n",
+    "changed_files": [
+     "10-游戏项目-互动小说/作者每回合自动喂清单-国王档第5回合组装-20261223.md",
+     "10-游戏项目-互动小说/分析材料/国王档-第5回合-作者所见上下文-20261223.md"
+    ],
+    "checks": null,
+    "checks_error": "403",
+    "checks_head_sha": "66e7fe61d46bd9b3d667761fa49fcae40fda3403",
+    "closed_at": "",
+    "created_at": "2026-12-23T07:23:33Z",
+    "head_branch": "bai15/ops918-author-feed",
+    "head_pushed_at": "2026-12-23T07:23:10Z",
+    "head_pusher": "",
+    "head_sha": "66e7fe61d46bd9b3d667761fa49fcae40fda3403",
+    "mergeable": "clean",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 49,
+    "repo": "by940528-sudo/muse-exp",
+    "rework_done": [],
+    "state": "open",
+    "suspended_reviews": [],
+    "title": "[bai15] 小说dev：作者每回合自动喂清单＋国王档第5回合组装实样（ops#918）",
+    "updated_at": "2026-12-23T07:23:33Z",
+    "url": "https://github.com/by940528-sudo/muse-exp/pull/49",
+    "verdicts": []
    },
    {
     "author": "bai7",
@@ -82139,12 +82256,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798010404,
+  "as_of": 1798010780,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798010404,
- "generated_at_iso": "2026-12-23T07:20:04Z",
+ "generated_at": 1798010780,
+ "generated_at_iso": "2026-12-23T07:26:20Z",
  "heartbeats": {
   "bai0": {
    "at": 1798008744,
@@ -82158,11 +82275,11 @@
    "used_pct": 92
   },
   "bai1": {
-   "at": 1798009743,
+   "at": 1798010661,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4742,
+   "quota_rem": 4991,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
@@ -82202,11 +82319,11 @@
    "used_pct": 4
   },
   "bai13": {
-   "at": 1798009590,
+   "at": 1798010467,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4749,
+   "quota_rem": 4574,
    "reason": "",
    "reset_at": 1798221240,
    "team_ver": "v121",
@@ -82246,11 +82363,11 @@
    "used_pct": 66
   },
   "bai3": {
-   "at": 1798009779,
+   "at": 1798010656,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4695,
+   "quota_rem": 4568,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -82268,22 +82385,22 @@
    "used_pct": 61
   },
   "bai5": {
-   "at": 1798009830,
+   "at": 1798010725,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4735,
+   "quota_rem": 4556,
    "reason": "",
    "reset_at": 1798461600,
    "team_ver": "v121",
    "used_pct": 34
   },
   "bai6": {
-   "at": 1798009902,
+   "at": 1798010796,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4647,
+   "quota_rem": 4510,
    "reason": "",
    "reset_at": 1798607460,
    "team_ver": "v121",
@@ -82301,11 +82418,11 @@
    "used_pct": 69
   },
   "bai8": {
-   "at": 1798009794,
+   "at": 1798010696,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4694,
+   "quota_rem": 4561,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -82325,15 +82442,16 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 1,
-   "commits": 1,
+   "check-runs": 1,
+   "comments": 2,
+   "commits": 2,
    "contents": 8,
    "issues": 8,
-   "pulls": 31
+   "pulls": 33
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
-   "by940528-sudo/muse-exp": 2,
+   "by940528-sudo/muse-exp": 7,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 36,
@@ -82341,25 +82459,26 @@
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 43,
+   "200": 47,
+   "403": 1,
    "404": 6
   },
   "changed": {
-   "issues": 0,
-   "prs": 1
+   "issues": 1,
+   "prs": 2
   },
-  "elapsed_ms": 14751,
+  "elapsed_ms": 18095,
   "errors": 0,
-  "total": 49
+  "total": 54
  },
- "snapshot_id": "world@1798010404#b09b2a4599aa",
+ "snapshot_id": "world@1798010780#62709f7adcc5",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
-  "by940528-sudo/muse-exp": "2026-12-19T21:07:14Z",
+  "by940528-sudo/muse-exp": "2026-12-23T07:23:33Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-23T07:06:13Z",
+  "by940528-sudo/muse-ops": "2026-12-23T07:24:07Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-23T06:00:24Z",
   "by940528-sudo/sword-world-2-5": "2026-12-22T06:33:20Z"
