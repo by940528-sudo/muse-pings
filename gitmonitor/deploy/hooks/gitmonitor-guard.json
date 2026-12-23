@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "gitmonitor-guard",
+  "enabled": true,
+  "script_path": "~/hooks/scripts/gitmonitor-guard.sh",
+  "prompt": "Git 监控 guard 唤醒：快照过期或 guard-wake 有条目时，重新生成 payload 与数据（余量/用量/人工介入）装进空间 git-jian-kong 发布验证，同步封装包 ~/workspace/team-next/gitmonitor-package/，消费 wake 条目；无事不打扰用户。",
+  "poll_interval_secs": 60,
+  "script_timeout_secs": 600,
+  "delivery": {
+    "surface": "main"
+  },
+  "presentation_locale": "zh-CN",
+  "created_at_ms": 1798044191489,
+  "updated_at_ms": 1798044210068
+}
