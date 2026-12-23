@@ -1,33 +1,29 @@
 {
  "schema": 1,
- "generated_at": 1798040810,
- "generated_jst": "2026-12-24 00:46",
+ "generated_at": 1798043513,
+ "generated_jst": "2026-12-24 01:31",
  "wake": true,
  "reasons": [
-  "卡住 2 项（blocker_idle×1、progress_stalled×1）"
+  "卡住 2 项（blocker_idle×1、stale_unblocked×1）"
  ],
- "hash": "b6d777eb1df8c5f1",
+ "hash": "ef4d6a6b9897f41b",
  "count": 2,
  "findings": [
   {
-   "category": "progress_stalled",
-   "row_id": 8762,
-   "owner": "bai5",
-   "ref": "ops#922",
-   "waiting_on": "#8762（owner bai5）进度停滞：最后进度 1798037559（epoch）、阶段「等待合入」、已完成 4/5，指针 /home/hatch/workspace/team-next/progress/8762.json",
-   "since": 1798037559,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/8762.json",
-   "progress_at": 1798037559,
-   "progress_stage": "等待合入",
-   "progress_done": 4,
-   "progress_total": 5
+   "category": "stale_unblocked",
+   "row_id": 8445,
+   "owner": "bai0",
+   "ref": "ops#894",
+   "waiting_on": "#8445（owner bai0）无未满足前置，静默起算=1798035815（max(updated=1798035815, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798035815,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0
   },
   {
    "category": "blocker_idle",
    "row_id": 8347,
    "owner": "bai0",
-   "waiting_on": "#8347（owner bai0）等 #8445（owner bai0，ready）已 1208 分钟，#8445 自 updated 起静默 83 分钟；下游共 3 行受影响（#7854、#8347、#8600）",
+   "waiting_on": "#8347（owner bai0）等 #8445（owner bai0，ready）已 1253 分钟，#8445 自 updated 起静默 128 分钟；下游共 3 行受影响（#7854、#8347、#8600）",
    "since": 1797968300,
    "action": "催 bai0 推进或收口 #8445（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -45,15 +41,15 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.7
+  "elapsed_sec": 27.8
  },
  "error": null,
  "rest": {
-  "delta": 3,
-  "used_before": 229,
-  "used_after": 232,
-  "remaining_after": 4768,
-  "reset": 1798043069
+  "delta": 4,
+  "used_before": 40,
+  "used_after": 44,
+  "remaining_after": 4956,
+  "reset": 1798046690
  },
  "whole_skip": {
   "members": {},
