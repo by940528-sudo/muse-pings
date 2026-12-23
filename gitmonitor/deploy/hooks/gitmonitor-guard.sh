@@ -41,9 +41,15 @@ mkdir -p "$HOST_DATA" "$(dirname "$PKG_PAYLOAD")"
 gen_of() { jq -r '.generated_at // 0' "$1" 2>/dev/null || echo 0; }
 NOW=$(date +%s)
 GEN=0; [ -f "$PAYLOAD" ] && GEN=$(gen_of "$PAYLOAD")
+case "$GEN" in ''|*[!0-9]*) GEN=0;; esac
 AGE=$(( NOW - GEN ))
+if [ "$GEN" -gt 0 ]; then AGE_MIN=$((AGE/60)); LOCAL_FAULT=payload_stale
+else AGE_MIN=null; LOCAL_FAULT=payload_missing; fi
 if [ "$GEN" -gt 0 ] && [ "$AGE" -le "$MAX_AGE" ]; then
-  silent "snapshot fresh" "{\"age_min\":$((AGE/60))}"
+  # host 新鲜也核封装包：缺失/过期/与 host 不一致就补同步
+  PKG_GEN=0; [ -f "$PKG_PAYLOAD" ] && PKG_GEN=$(gen_of "$PKG_PAYLOAD")
+  if [ "$PKG_GEN" != "$GEN" ]; then cp "$PAYLOAD" "$PKG_PAYLOAD" 2>/dev/null || true; fi
+  silent "snapshot fresh" "{\"age_min\":$AGE_MIN}"
   exit 0
 fi
 
@@ -54,21 +60,29 @@ if [ ! -d "$CLONE/.git" ]; then
 elif git -C "$CLONE" diff --quiet 2>/dev/null; then
   git -C "$CLONE" pull --ff-only -q origin main 2>/dev/null || true
 fi
+FAIL_FAULT=self_heal_failed; SRC_AGE_MIN=null
 if git -C "$CLONE" fetch -q origin world:refs/remotes/origin/world 2>/dev/null \
    && git -C "$CLONE" show origin/world:metrics/gitmonitor.json > "$PAYLOAD.tmp" 2>/dev/null \
    && jq -e '.generated_at' "$PAYLOAD.tmp" >/dev/null 2>&1; then
-  mv "$PAYLOAD.tmp" "$PAYLOAD"
-  cp "$PAYLOAD" "$PKG_PAYLOAD" 2>/dev/null || true
-  NEWGEN=$(gen_of "$PAYLOAD")
-  rm -f "$STATE"
-  silent "snapshot self-healed" "{\"age_min\":$(( (NOW-NEWGEN)/60 )),\"generated_at\":$NEWGEN}"
-  exit 0
+  SRCGEN=$(gen_of "$PAYLOAD.tmp")
+  case "$SRCGEN" in ''|*[!0-9]*) SRCGEN=0;; esac
+  # 源快照本身过期（采集/发布冻结）不得覆盖、不得报自愈成功：
+  # 走失败唤醒路径，faults 区分 source_stale（留 120 秒时钟偏差）
+  if [ "$SRCGEN" -gt 0 ] && [ $(( NOW - SRCGEN )) -le $(( MAX_AGE + 120 )) ]; then
+    mv "$PAYLOAD.tmp" "$PAYLOAD"
+    cp "$PAYLOAD" "$PKG_PAYLOAD" 2>/dev/null || true
+    rm -f "$STATE"
+    silent "snapshot self-healed" "{\"age_min\":$(( (NOW-SRCGEN)/60 )),\"generated_at\":$SRCGEN}"
+    exit 0
+  fi
+  FAIL_FAULT=source_stale
+  [ "$SRCGEN" -gt 0 ] && SRC_AGE_MIN=$(( (NOW-SRCGEN)/60 ))
 fi
 rm -f "$PAYLOAD.tmp"
 # 失败唤醒带 6 小时冷却（仿 v3-service-guard），成功清状态
 LAST=$(jq -r '.last_wake // 0' "$STATE" 2>/dev/null || echo 0)
 if [ $(( NOW - LAST )) -lt 21600 ]; then
-  silent "self_heal_failed_cooldown" "{\"age_min\":$((AGE/60))}"; exit 0
+  silent "self_heal_failed_cooldown" "{\"faults\":[\"$LOCAL_FAULT\",\"$FAIL_FAULT\"],\"age_min\":$AGE_MIN,\"source_age_min\":$SRC_AGE_MIN}"; exit 0
 fi
 printf '{"last_wake":%s}\n' "$NOW" > "$STATE"
-wake "gitmonitor self-heal failed" "{\"faults\":[\"payload_stale\",\"self_heal_failed\"],\"age_min\":$((AGE/60)),\"reason\":\"守护自愈拉取失败，人工核查克隆与 world 分支\"}"
+wake "gitmonitor self-heal failed" "{\"faults\":[\"$LOCAL_FAULT\",\"$FAIL_FAULT\"],\"age_min\":$AGE_MIN,\"source_age_min\":$SRC_AGE_MIN,\"reason\":\"守护自愈失败（源过期或拉取失败），人工核查采集发布与 world 分支\"}"
