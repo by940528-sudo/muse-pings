@@ -72,14 +72,14 @@
    "id": 8445,
    "kind": "work",
    "lease_until": 0,
-   "meta": "created_at=1797960466;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F894%23issuecomment-7966189399;gated_at=1797970662;gated_by=bai1;idem=d756f0d1091d332f;origin=ops%23894;unblocked_at=1797974025",
+   "meta": "created_at=1797960466;expected_wait_evidence=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F894%23issuecomment-7996137129;expected_wait_until=1798156800;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F894%23issuecomment-7966189399;gated_at=1797970662;gated_by=bai1;idem=d756f0d1091d332f;origin=ops%23894;unblocked_at=1797974025;wait_registered_at=1798043950;wait_registered_by=bai4",
    "next": "前提更新（源行8786）：tssl PR#111已合入dev（merged 2026-12-23 22:37 JST，merge b5906ceb，行8753 done）；对方完成侧＝回调许可名单代码＋合入后dev版setup-discord残手作業清单＋member_invites开发成员4人登记；8445残余8项全归bai0管理员执行（以合入后dev版setup-discord为准）：1 Cloudflare建sw25-app-dev 2 Discord dev应用新建+Activities 3 URL Mappings 2行 4 Redirects 2项 5 Supabase dev Secrets DISCORD_CLIENT_ID/SECRET 6 Cloudflare回填VITE_DISCORD_CLIENT_ID重建 7 discord-auth向dev再部署（PR#111合入后可执行） 8 App Testers/安装；expected_wait至2026-12-25 09:00 JST不变，到期未执行升级主聊天定路径、续期须新证据",
    "owner": "bai0",
    "ref": "ops#894",
    "src": "",
    "state": "ready",
    "title": "[管理员配置][SW2.5] bai0 指名：PR#100 合入 dev 后，①Cloudflare TSSL-TRPG 账号新建 Worker 项目 sw25-app-dev（Import TSSL-ISI/sword-world-2-5-1，Production branch=dev，Root=/，Build=npm run build，Deploy=npx wrangler deploy --env dev，Non-production=npx wrangler versions upload --env dev；Build variables：VITE_SUPABASE_URL=https://nbcbygmcoesqekrczqux.supabase.co、VITE_SUPABASE_PUBLISHABLE_KEY=dev 项目 publishable key、VITE_DEV_TEST_LOGIN=true，不设 VITE_SUPABASE_PROXY_BASE；不改生产 sw25-app 任何设置）②Discord 另建 dev 专用应用（不改现行生产应用映射）：Activities URL Mappings /=sw25-app-dev.tssl-trpg.workers.dev、/supabase=nbcbygmcoesqekrczqux.supabase.co，Redirects 加 https://127.0.0.1 与 https://sw25-app-dev.tssl-trpg.workers.dev/auth/callback，Guild Install＋App Testers，dev Supabase 项目 Edge Functions Secrets 设 DISCORD_CLIENT_ID/SECRET（生产不改），Cloudflare sw25-app-dev Build variables 回填 VITE_DISCORD_CLIENT_ID=dev 应用 ID 并重建，登录者入 dev member_invites ③页面验收留证据回 by940528-sudo/muse-ops#894：打开 https://sw25-app-dev.tssl-trpg.workers.dev 先诊断核 dev 连接与 dev 最新 commit→测试账号登录→demo 开局→进卓操作→刷新会话保持；Discord Activity 内登录进同一 dev 卓。手续正本仓内 docs/setup-cloudflare.md 与 docs/setup-discord.md dev 节，证据 https://github.com/by940528-sudo/muse-ops/issues/894#issuecomment-7960768966",
-   "updated": 1798035815,
+   "updated": 1798043950,
    "wo": ""
   },
   {
@@ -525,18 +525,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai4/bai4-20261224-0134",
+   "holder": "",
    "id": 8837,
    "kind": "check",
-   "lease_until": 1798047324,
+   "lease_until": 0,
    "meta": "created_at=1798043513;dispatched=1798043756;origin=ops%23286;patrol_changed=findings;patrol_fp=ef4d6a6b9897f41b;patrol_hash=ef4d6a6b9897;patrol_inputs=%7B%22expected_waiting%22%3A%20%5B%5D%2C%20%22findings%22%3A%20%5B%5B8347%2C%20%22%22%2C%20%22%238347%28owner%20bai0%29%E7%AD%89%20%238445%28owner%20bai0%2Cready%29%E5%B7%B2%201253%20%E5%88%86%E9%92%9F%2C%238445%20%E8%87%AA%20updated%20%E8%B5%B7%E9%9D%99%E9%BB%98%20128%20%E5%88%86%E9%92%9F%3B%E4%B8%8B%E6%B8%B8%E5%85%B1%203%20%E8%A1%8C%E5%8F%97%E5%BD%B1%E5%93%8D%28%237854%E3%80%81%238347%E3%80%81%238600%29%22%2C%20%22bai0%22%2C%20%22blocker_idle%22%5D%2C%20%5B8445%2C%20%22%238445%28owner%20bai0%29%E6%97%A0%E6%9C%AA%E6%BB%A1%E8%B6%B3%E5%89%8D%E7%BD%AE%2C%E9%9D%99%E9%BB%98%E8%B5%B7%E7%AE%97%3D1798035815%28max%28updated%3D1798035815%2C%20%E8%A7%A3%E9%94%81%E6%97%B6%E5%88%BB%29%2Cops%23668%29%E8%B5%B7%E8%B6%85%201.5%20%E5%B0%8F%E6%97%B6%E6%9C%AA%E5%8A%A8%22%2C%20%22bai0%22%2C%20%22ops%23894%22%2C%20%22stale_unblocked%22%5D%5D%2C%20%22unknown%22%3A%200%2C%20%22unknown_errors%22%3A%20%5B%5D%2C%20%22whole_skip%22%3A%20%5B%5D%2C%20%22whole_skip_error%22%3A%20false%7D;patrol_prev_fp=b6d777eb1df8c5f1;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8837.json",
-   "next": "看 world 分支 inbox/patrol.md 逐项处置（git show origin/world:inbox/patrol.md）；结论指纹已变（上次核销行 #8827），变化项：findings；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
+   "next": "证据ops894评论8000613029;8445已机读登记expected_wait至2026-12-25 09:00 JST等bai0,归因8838 bai11 doing,8347 blocked_by8445在位;done本行",
    "owner": "bai4",
    "ref": "ops#286",
    "src": "patrol-stuck",
-   "state": "doing",
+   "state": "done",
    "title": "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 inbox/patrol.md（git show origin/world:inbox/patrol.md）逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1798043756,
+   "updated": 1798043990,
    "wo": "ops#286"
   },
   {
@@ -563,18 +563,37 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai13/bai13-20261224-0135",
+   "holder": "",
    "id": 8839,
    "kind": "ask",
-   "lease_until": 1798047412,
+   "lease_until": 0,
    "meta": "created_at=1798043775;idem=5a0a37a0de3f031c;note=%E5%BC%95%E7%94%A8%E6%A0%BC%E5%BC%8F%E6%8F%90%E9%86%92%EF%BC%88%E8%A3%B8%20%23%20%E5%8F%B7%E5%8F%AA%E9%93%BE%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%89%EF%BC%9A%20-%20%E3%80%8C%60ops%23926%60%E3%80%8D%E8%A3%B8%20%23%20%E5%8F%B7%E4%BC%9A%E8%AF%AF%E9%93%BE%E5%88%B0%E6%9C%AC%E4%BB%93%E5%90%8C%E5%8F%B7%E5%8D%95%EF%BC%8C%E8%AF%B7%E6%94%B9%20by940528-sudo%2Fmuse-ops%23926%20%E6%88%96%E5%85%A8%20URL;origin=pings%23438",
    "next": "",
    "owner": "bai13",
    "ref": "pings#438",
    "src": "needs-human:cross-ref:pings#438",
-   "state": "doing",
+   "state": "done",
    "title": "[问] 跨仓引用误链提示：「`ops#926`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1798043812,
+   "updated": 1798043956,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai1/bai1-20261224-0138",
+   "id": 8840,
+   "kind": "review",
+   "lease_until": 1798047577,
+   "meta": "created_at=1798043928;excluded=bai5;idem=c66b04c204d91c14;origin=pings%23438",
+   "next": "",
+   "owner": "bai1",
+   "ref": "pings#438",
+   "src": "",
+   "state": "doing",
+   "title": "审查 by940528-sudo/muse-pings#438 gitmonitor 单一正本装机包入仓（头 753de291，关联单 by940528-sudo/muse-ops#926）",
+   "updated": 1798043977,
    "wo": ""
   }
  ],
@@ -2674,7 +2693,7 @@
    "wo": ""
   }
  ],
- "content_hash": "cc28c521e75f96c28348eca5435ed6c80602e110592106a36b62e1d9046b10bd",
+ "content_hash": "e5dfccc71bb77e360edc80e4606a7541d727c3fabe48fe9011ccade9ef9ae60c",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#438 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -3123,17 +3142,12 @@
      "type": "board"
     },
     {
-     "ref": "#8837",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#8838",
      "state": "doing",
      "type": "board"
     },
     {
-     "ref": "#8839",
+     "ref": "#8840",
      "state": "doing",
      "type": "board"
     }
@@ -3156,15 +3170,14 @@
    "graph_unsatisfied": 45,
    "inbox": {
     "bai0": 1,
+    "bai1": 1,
     "bai11": 1,
-    "bai13": 1,
     "bai2": 1,
-    "bai4": 1,
     "bai5": 2,
     "bai6": 2
    },
    "obligations": 27,
-   "pool": 1,
+   "pool": 0,
    "proposals": {},
    "suspended": 17
   },
@@ -3174,10 +3187,10 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "d6dc7338e7c9f4d8deb52464054b2b76c47695e839e6af3167030205ebbc7030",
+ "derive_hash": "b5da579f69a0699508bc7e10ff86fb94a8d4969ee887297419e5644c0c90bd97",
  "derive_state": {
   "071ee5f89cbc": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai13",
     "command": "在办行续做",
@@ -3226,7 +3239,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "2dd5fe1e317d": {
    "absent": 0,
@@ -3252,7 +3265,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -3261,7 +3274,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1260 分钟",
+    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1262 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3278,7 +3291,7 @@
     }
    },
    "shown": true,
-   "streak": 352
+   "streak": 353
   },
   "32c41b36f556": {
    "absent": 0,
@@ -3304,7 +3317,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -3330,7 +3343,7 @@
     }
    },
    "shown": true,
-   "streak": 365
+   "streak": 366
   },
   "4b74bf45fe2d": {
    "absent": 0,
@@ -3356,7 +3369,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "512e55e9c0d3": {
    "absent": 0,
@@ -3382,7 +3395,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "575e8b4b6fb6": {
    "absent": 0,
@@ -3408,7 +3421,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "581585538938": {
    "absent": 0,
@@ -3434,7 +3447,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "5f163a86a2d3": {
    "absent": 0,
@@ -3460,7 +3473,7 @@
     }
    },
    "shown": true,
-   "streak": 86
+   "streak": 87
   },
   "64e8b12d562e": {
    "absent": 0,
@@ -3486,7 +3499,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "7f4fdd434367": {
    "absent": 0,
@@ -3512,7 +3525,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "86044d32e8d1": {
    "absent": 0,
@@ -3521,7 +3534,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798033562.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8763；最老已等 172 分钟",
+    "evidence": "卡住 1 件：板行 8763；最老已等 174 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3538,7 +3551,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "8a22d4b3668f": {
    "absent": 0,
@@ -3547,7 +3560,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798015400.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 475 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 477 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -3564,7 +3577,7 @@
     }
    },
    "shown": true,
-   "streak": 86
+   "streak": 87
   },
   "aa9f8ee044fe": {
    "absent": 0,
@@ -3590,7 +3603,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "b384a861b487": {
    "absent": 0,
@@ -3616,36 +3629,26 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "bb57a20cdd5a": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#438 认领后先留接审、审当前头",
+    "assignee": "bai1",
+    "claimed_row": 8840,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1798043733.0,
     "cycle": "",
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 8840，owner=bai1），已撤池",
     "excluded": [
      "bai5"
     ],
-    "expand_at": 1798045533,
     "head_pushed_at": 1798043718.0,
     "head_sha": "753de291921cdc1d7225170333229868aa557f17",
     "id": "bb57a20cdd5a",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/438",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai3",
-     "bai7",
-     "bai9",
-     "bai10",
-     "bai12",
-     "bai14"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -3655,10 +3658,10 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "bbc0c2e50046": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
@@ -3707,7 +3710,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "e5131bebb701": {
    "absent": 0,
@@ -3733,7 +3736,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "e51c3f2ba191": {
    "absent": 0,
@@ -3759,7 +3762,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "efe80a3d9635": {
    "absent": 0,
@@ -3785,7 +3788,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "f49d25b65bbe": {
    "absent": 0,
@@ -3811,7 +3814,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "f5093080394f": {
    "absent": 0,
@@ -3837,7 +3840,7 @@
     }
    },
    "shown": true,
-   "streak": 633
+   "streak": 634
   },
   "f870ef9c3c30": {
    "absent": 0,
@@ -3863,7 +3866,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "fda5f4a99f87": {
    "absent": 0,
@@ -3889,7 +3892,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   }
  },
  "facts": {
@@ -19925,7 +19928,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[调研] SW2.5 游玩表面与数据库连接可行性：空间/网页/Discord 三表面评估（承接 ops#886、ops#882）",
-    "updated_at": "2026-12-23T15:56:31Z",
+    "updated_at": "2026-12-23T16:39:33Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/894"
    },
    {
@@ -64948,23 +64951,23 @@
     ],
     "checks": [
      {
-      "at": "2026-12-23T16:39:03Z",
-      "conclusion": "",
+      "at": "2026-12-23T16:39:39Z",
+      "conclusion": "failure",
       "head_sha": "753de291921cdc1d7225170333229868aa557f17",
       "id": 158761471717,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51384169218/job/158761471717"
      },
      {
-      "at": "2026-12-23T16:38:09Z",
-      "conclusion": "",
+      "at": "2026-12-23T16:39:32Z",
+      "conclusion": "success",
       "head_sha": "753de291921cdc1d7225170333229868aa557f17",
       "id": 158760813837,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51383983382/job/158760813837"
      },
      {
@@ -65015,7 +65018,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "gitmonitor: 单一正本装机包入仓（by940528-sudo/muse-ops#926）",
-    "updated_at": "2026-12-23T16:38:50Z",
+    "updated_at": "2026-12-23T16:39:08Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/438",
     "verdicts": []
    },
@@ -84212,12 +84215,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798043934,
+  "as_of": 1798044022,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798043934,
- "generated_at_iso": "2026-12-23T16:38:54Z",
+ "generated_at": 1798044022,
+ "generated_at_iso": "2026-12-23T16:40:22Z",
  "heartbeats": {
   "bai0": {
    "at": 1798043819,
@@ -84319,11 +84322,11 @@
    "used_pct": 69
   },
   "bai3": {
-   "at": 1798043088,
+   "at": 1798043971,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4999,
+   "quota_rem": 4881,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -84374,11 +84377,11 @@
    "used_pct": 73
   },
   "bai8": {
-   "at": 1798043190,
+   "at": 1798043989,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4993,
+   "quota_rem": 4877,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -84419,21 +84422,21 @@
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 28477,
+  "elapsed_ms": 20936,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798043934#cc28c521e75f",
+ "snapshot_id": "world@1798044022#e5dfccc71bb7",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-23T16:35:41Z",
+  "by940528-sudo/muse-ops": "2026-12-23T16:39:33Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-23T15:30:05Z",
   "by940528-sudo/sword-world-2-5": "2026-12-23T16:19:30Z"
