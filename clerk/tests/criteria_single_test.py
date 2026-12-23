@@ -82,6 +82,7 @@ SINGLE_POINTS = {
     "offline_diff": "boardactivity.py",  # 离线差集五类判读
     "expected_wait": "boardactivity.py",  # 预期等待双件判据
     "other_wait_registration": "boardactivity.py",  # 他人行等待补登记判据
+    "covered_by_expected_wait": "boardactivity.py",  # 跨 ref 预期等待覆盖判据
     "fix_inflight_suppression": "boardactivity.py",  # 归因修复在办抑制判据
     "personal_owner": "teamlib.py",  # 个人机绑定行判据
     "chain_active": "reconciler/hygiene.py",  # 自派链推进判据

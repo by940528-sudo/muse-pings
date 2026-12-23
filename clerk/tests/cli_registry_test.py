@@ -54,8 +54,8 @@ class RegistryShapeTest(unittest.TestCase):
 
     def test_help_generated_from_registry_length_and_content(self):
         text = team.COMMANDS.help_text()
-        # 长度断言沿用：注册表化前后帮助面同宽（实测 2653 字节级）
-        self.assertLess(len(text.encode("utf-8")), 2800)
+        # 长度断言沿用：注册表化前后帮助面同宽（--covers-ref 入 add/note 后实测 2880 字节级，板行 8928）
+        self.assertLess(len(text.encode("utf-8")), 2950)
         lines = text.splitlines()
         self.assertEqual(len(lines),
                          3 + len(team.COMMANDS.public_names()))
