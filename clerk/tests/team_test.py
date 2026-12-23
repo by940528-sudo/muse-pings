@@ -2744,6 +2744,24 @@ class AddWaitTest(unittest.TestCase):
         self.assertEqual(rows[0]["blocked_by"], [8671])
 
 
+    def test_user_acceptance_title_without_expression_refused(self):
+        with self.assertRaises(team.BusinessError) as cm:
+            self._add("[收口待验收] 用户面板实测事项：实测后定关单",
+                      owner="bai0")
+        self.assertIn("--wait-until", str(cm.exception))
+
+    def test_user_acceptance_title_with_wait_allowed(self):
+        rc, rows, _ = self._add(
+            "[收口待验收] 用户面板实测事项：实测后定关单",
+            owner="bai0", wait_until=str(T + 86400),
+            wait_evidence="https://example/ops917")
+        self.assertEqual(rc, 0)
+
+    def test_plain_user_test_mention_unaffected(self):
+        rc, rows, _ = self._add("修工具：用户实测发现的标题渲染问题",
+                                owner="pool")
+        self.assertEqual(rc, 0)
+
 class CorrectMetaTest(unittest.TestCase):
     """板行 2816 裁定 A：team correct-meta 存量引用型 meta 订正护栏。
 

@@ -41,7 +41,7 @@
 """
 import re
 
-import teamlib
+import boardactivity, teamlib
 
 LOOP_ROUNDS = 3
 LOOP_OPEN = 2
@@ -868,16 +868,11 @@ def merge_attribution_hit(board_dir, row, key, finding, now):
     _write_board_row(board_dir, row)
     return True
 
-
 def attribution_handle(board_dir, rows, live_checks, key, finding,
-                       now, merged_host_ids):
-    """归因类命中落行前处置：同键活行并入计数；同签名已登记 gap_category
-    的活归因行（同类修复在办）并入不重复落行；同一巡查轮次内同签名同
-    ref 的后续命中并入本轮首落行（批量拆分同批静默是可判定同类面，首行
-    未被认领归因前逐行落行只会争认领容量、再繁殖二代归因行）。跨轮次未
-    归因同签名仍不并入（同类与否归因前不可知），不同 ref 同轮不并入——
-    唯一例外 bai0-queue-silent：队列卡点在 owner 级而非 ref 级，同轮跨
-    ref 并入首落行。返回动作 dict 或 None（None＝照常落新行）。"""
+                       now, merged_host_ids, archive_rows=()):
+    """归因类命中落行前处置（出处见 rules.registry）：同键活行/
+    已并入键/同签名已登记活行/同轮同 ref 并入，同键 done
+    归因行抑制窗内不重复派生；返回动作或 None（照常落行）。"""
     if key in live_checks:
         row0 = live_checks[key]
         merged = merge_attribution_hit(board_dir, row0, key,
@@ -897,6 +892,11 @@ def attribution_handle(board_dir, rows, live_checks, key, finding,
         merged_host_ids.add(merged_host["id"])
         return {"action": "merged", "ref": key,
                 "row_id": merged_host["id"]}
+    prev = boardactivity.fix_inflight_suppression(
+        rows, archive_rows, key, finding, now)
+    if prev is not None:
+        return {"action": "suppressed_fix_inflight", "ref": key,
+                "row_id": prev}
     sig = stale_signature(finding)
 
     def _host_rank(r):

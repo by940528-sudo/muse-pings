@@ -669,7 +669,7 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
         if key in seen_keys:
             continue
         seen_keys.add(key)
-        handled = stuckloop.attribution_handle(board_dir, rows, live_checks, key, f, now, merged_host_ids) if spec.get("attribution") else ({"action": "exists", "ref": key, "row_id": live_checks[key]["id"]} if key in live_checks else None)
+        handled = stuckloop.attribution_handle(board_dir, rows, live_checks, key, f, now, merged_host_ids, archive_rows) if spec.get("attribution") else ({"action": "exists", "ref": key, "row_id": live_checks[key]["id"]} if key in live_checks else None)
         if handled:
             actions.append(handled)
             continue
