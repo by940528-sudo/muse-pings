@@ -184,19 +184,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai0/bai0-20261223-0906",
    "id": 8571,
    "kind": "",
-   "lease_until": 0,
+   "lease_until": 1797988164,
    "meta": "created_at=1797981870;idem=e1ed92948c960af1;origin=ops%23908",
    "next": "",
    "owner": "bai0",
    "ref": "ops#908",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[收口] pings#425 已合入 main(merge 1ca8c2d4,头e3b93afd,verdict issuecomment-7971669387)：请宿主拉取+重启gitmonitor timers+多轮读回code_stale=false/faults清空后关 by940528-sudo/muse-ops#908",
-   "updated": 1797981870,
+   "updated": 1797984564,
    "wo": ""
   }
  ],
@@ -1876,7 +1876,7 @@
    "wo": ""
   }
  ],
- "content_hash": "20844db245349520537bfb9c2f2ca26d9ac670028779ce5075eacbb139a13db8",
+ "content_hash": "cf17d92fee93ac205a76fbbad731d15bc5765d187f32f0e7506173fb71590030",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -1980,7 +1980,7 @@
     },
     {
      "ref": "#8571",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -2015,7 +2015,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "4ad1401cc3ce5a1db0e8d1f31f768eb9a19882d6c1387377655ac9048411f46a",
+ "derive_hash": "c83fef833bcdd78a48f0e7ceaea86807312a288229e6833337cda007f341dcc1",
  "derive_state": {
   "2f784372e5a8": {
    "absent": 0,
@@ -2024,7 +2024,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 8347、板行 7939；最老已等 267 分钟",
+    "evidence": "卡住 2 件：板行 8347、板行 7939；最老已等 274 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2041,7 +2041,7 @@
     }
    },
    "shown": true,
-   "streak": 110
+   "streak": 111
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2067,7 +2067,7 @@
     }
    },
    "shown": true,
-   "streak": 123
+   "streak": 124
   },
   "6255180130a9": {
    "absent": 0,
@@ -2076,7 +2076,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797981990.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8378；最老已等 39 分钟",
+    "evidence": "卡住 1 件：板行 8378；最老已等 45 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2093,7 +2093,7 @@
     }
    },
    "shown": true,
-   "streak": 49
+   "streak": 50
   },
   "764980698e97": {
    "absent": 0,
@@ -2119,7 +2119,7 @@
     }
    },
    "shown": true,
-   "streak": 356
+   "streak": 357
   },
   "c41ebfe8f1c7": {
    "absent": 0,
@@ -2145,7 +2145,33 @@
     }
    },
    "shown": true,
-   "streak": 37
+   "streak": 38
+  },
+  "cc588abc73ad": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai0",
+    "command": "在办行续做",
+    "created_at": 1797984564.0,
+    "cycle": "",
+    "evidence": "[收口] pings#425 已合入 main(merge 1ca8c2d4,头e3b93afd,verdict issuecomment-7971669387)：请宿主拉取+重启gitmonitor timers+多轮读回code_stale=false/faults清空后关 by940528-sudo/muse-ops#908",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "cc588abc73ad",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8571",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "de8db56a0ee2": {
    "absent": 0,
@@ -2171,7 +2197,7 @@
     }
    },
    "shown": true,
-   "streak": 167
+   "streak": 168
   },
   "e5b4fa17084e": {
    "absent": 0,
@@ -2197,7 +2223,7 @@
     }
    },
    "shown": true,
-   "streak": 133
+   "streak": 134
   },
   "f5093080394f": {
    "absent": 0,
@@ -2223,7 +2249,7 @@
     }
    },
    "shown": true,
-   "streak": 391
+   "streak": 392
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2232,7 +2258,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 438 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 445 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2249,7 +2275,7 @@
     }
    },
    "shown": true,
-   "streak": 123
+   "streak": 124
   }
  },
  "facts": {
@@ -81010,41 +81036,41 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1797984331,
+  "as_of": 1797984746,
   "source": "world",
   "stale": false
  },
- "generated_at": 1797984331,
- "generated_at_iso": "2026-12-23T00:05:31Z",
+ "generated_at": 1797984746,
+ "generated_at_iso": "2026-12-23T00:12:26Z",
  "heartbeats": {
   "bai0": {
-   "at": 1797981753,
+   "at": 1797984424,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4963,
+   "quota_rem": 4712,
    "reason": "",
    "reset_at": 1798218480,
    "team_ver": "v121",
    "used_pct": 87
   },
   "bai1": {
-   "at": 1797983640,
+   "at": 1797984549,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4856,
+   "quota_rem": 4710,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
    "used_pct": 63
   },
   "bai10": {
-   "at": 1797983849,
+   "at": 1797984751,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4805,
+   "quota_rem": 4673,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v121",
@@ -81073,11 +81099,11 @@
    "used_pct": 3
   },
   "bai13": {
-   "at": 1797983451,
+   "at": 1797984379,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4843,
+   "quota_rem": 4715,
    "reason": "",
    "reset_at": 1798221240,
    "team_ver": "v121",
@@ -81095,11 +81121,11 @@
    "used_pct": 57
   },
   "bai15": {
-   "at": 1797983487,
+   "at": 1797984389,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4841,
+   "quota_rem": 4714,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
@@ -81117,11 +81143,11 @@
    "used_pct": 64
   },
   "bai3": {
-   "at": 1797983657,
+   "at": 1797984556,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4836,
+   "quota_rem": 4708,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -81139,22 +81165,22 @@
    "used_pct": 59
   },
   "bai5": {
-   "at": 1797983729,
+   "at": 1797984631,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4854,
+   "quota_rem": 4764,
    "reason": "",
    "reset_at": 1798461600,
    "team_ver": "v121",
    "used_pct": 29
   },
   "bai6": {
-   "at": 1797983794,
+   "at": 1797984690,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4851,
+   "quota_rem": 4762,
    "reason": "",
    "reset_at": 1798002660,
    "team_ver": "v121",
@@ -81172,11 +81198,11 @@
    "used_pct": 68
   },
   "bai8": {
-   "at": 1797983693,
+   "at": 1797984593,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4834,
+   "quota_rem": 4768,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -81216,14 +81242,14 @@
    "404": 6
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 18897,
+  "elapsed_ms": 13764,
   "errors": 0,
   "total": 49
  },
- "snapshot_id": "world@1797984331#20844db24534",
+ "snapshot_id": "world@1797984746#cf17d92fee93",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
