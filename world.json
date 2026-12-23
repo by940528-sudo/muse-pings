@@ -279,22 +279,25 @@
    "wo": "ops#803"
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    8695,
+    8696
+   ],
    "branch": "",
    "due": 0,
    "gen": 2,
    "holder": "bai13/bai13-20261223-1650",
    "id": 8692,
    "kind": "work",
-   "lease_until": 1798016238,
-   "meta": "created_at=1798012263;dispatched=1798012347;idem=1519f4627e12fb84;origin=ops%23919;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8692.json;progress_at=1798012638;progress_done=2;progress_stage=%E6%96%BD%E5%B7%A5;progress_total=4",
-   "next": "推 dev PR 与 muse-exp 实样 PR，落审查行",
+   "lease_until": 1798016428,
+   "meta": "created_at=1798012263;dispatched=1798012347;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F919%23issuecomment-7984691698;gated_at=1798012818;gated_by=bai13;idem=1519f4627e12fb84;origin=ops%23919;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8692.json;progress_at=1798012828;progress_done=3;progress_stage=%E5%BE%85%E6%B1%A0%E5%AE%A1;progress_total=4",
+   "next": "等审查行8695/8696过审合入后收口done",
    "owner": "bai13",
    "ref": "ops#919",
    "src": "",
    "state": "doing",
    "title": "做 ops#919 小说回合头新增附录：最近3段玩家输入+正文原文全文按序附入上下文末尾（子标题=文件名 输入-NNNN.md/正文-NNNN.md，不截断；其余回合头节不变）；实施进 dev 走池审；再以当前国王线最新存档重组装一份作者所见上下文实样放 muse-exp 分析材料目录（与 ops#918 实样同目录），结论回帖 ops#919 并落回指行给 bai0 带链接给用户（正本=muse-ops#919）",
-   "updated": 1798012638,
+   "updated": 1798012828,
    "wo": ""
   },
   {
@@ -344,14 +347,14 @@
    "id": 8695,
    "kind": "review",
    "lease_until": 1798016349,
-   "meta": "created_at=1798012713;excluded=bai13;idem=702d474c7136ffa7;origin=ops%23919",
+   "meta": "created_at=1798012713;dispatched=1798012783;excluded=bai13;idem=702d474c7136ffa7;origin=ops%23919;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F8695.json",
    "next": "",
    "owner": "bai9",
    "ref": "ops#919",
    "src": "",
    "state": "doing",
    "title": "审查 muse-trpg#434 回合头附录最近3段输入与正文原文 (ops#919, head 08b291b2, base dev) https://github.com/by940528-sudo/muse-trpg/pull/434",
-   "updated": 1798012749,
+   "updated": 1798012783,
    "wo": ""
   },
   {
@@ -371,6 +374,44 @@
    "state": "ready",
    "title": "审查 muse-exp#50 ops#919 国王档含附录上下文实样 (head 5f057a3c, base main) https://github.com/by940528-sudo/muse-exp/pull/50",
    "updated": 1798012770,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 8697,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "created_at=1798012801;idem=22767d544a23250e;origin=ops%23919",
+   "next": "",
+   "owner": "bai0",
+   "ref": "ops#919",
+   "src": "",
+   "state": "ready",
+   "title": "回指 ops#919 回合头附录已实施待池审，实样 muse-exp#50 https://github.com/by940528-sudo/muse-exp/pull/50 文件 10-游戏项目-互动小说/分析材料/国王档-第5回合-作者所见上下文-含附录-20261223.md，实施 muse-trpg#434 https://github.com/by940528-sudo/muse-trpg/pull/434，结论回帖 https://github.com/by940528-sudo/muse-ops/issues/919#issuecomment-7984691698",
+   "updated": 1798012801,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai12/bai12-20261223-1700",
+   "id": 8698,
+   "kind": "review",
+   "lease_until": 1798016461,
+   "meta": "claimed_at=1798012861;created_at=1798012861;obligation=9d6a304265bc;obligation_head=34fc22edb4893318c523f2fee06b9ae419dd7aa6;origin=pings%23434;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai12",
+   "ref": "pings#434",
+   "src": "derive-review-pings-434",
+   "state": "doing",
+   "title": "[审] pings#434 派生评审认领",
+   "updated": 1798012861,
    "wo": ""
   }
  ],
@@ -2202,7 +2243,7 @@
    "wo": ""
   }
  ],
- "content_hash": "665e86f62d8a722d604bf407d879b0fdb3be5645875feccaedd416d92ad16031",
+ "content_hash": "d97a1bb198f931904f1cf2f3d53533b4be4b86b771a1ffbaea8fa688d5f53ba9",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#434 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -2254,6 +2295,20 @@
      "pred": "",
      "satisfied": false,
      "to": "#8693"
+    },
+    {
+     "from": "#8692",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#8695"
+    },
+    {
+     "from": "#8692",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#8696"
     }
    ],
    "nodes": [
@@ -2343,11 +2398,6 @@
      "type": "board"
     },
     {
-     "ref": "#8694",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#8695",
      "state": "doing",
      "type": "board"
@@ -2356,34 +2406,49 @@
      "ref": "#8696",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#8694",
+     "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#8697",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#8698",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
-    "edges": 6,
+    "edges": 8,
     "satisfied": 0,
     "unknown": 0,
-    "unsatisfied": 6
+    "unsatisfied": 8
    }
   },
   "metrics": {
    "by_kind": {
-    "review": 2,
-    "unblock": 2,
+    "review": 3,
+    "unblock": 3,
     "work": 7
    },
-   "graph_edges": 6,
+   "graph_edges": 8,
    "graph_unknown": 0,
-   "graph_unsatisfied": 6,
+   "graph_unsatisfied": 8,
    "inbox": {
     "bai0": 2,
-    "bai10": 1,
-    "bai13": 1,
+    "bai10": 2,
+    "bai12": 1,
     "bai8": 1
    },
-   "obligations": 11,
+   "obligations": 13,
    "pool": 2,
    "proposals": {},
-   "suspended": 4
+   "suspended": 5
   },
   "mode": "derive",
   "notes": [],
@@ -2391,7 +2456,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "98001235fbe25dbc215debb38e7528e89dd7eb3ea750efee291bda606e76c19f",
+ "derive_hash": "eefa0965195dfce440b7951ae4f262195931713227bac48fc7c39168e0d66105",
  "derive_state": {
   "23a47f3c21e5": {
    "absent": 0,
@@ -2417,7 +2482,7 @@
     }
    },
    "shown": true,
-   "streak": 88
+   "streak": 89
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -2426,7 +2491,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 7854、板行 8619；最老已等 741 分钟",
+    "evidence": "卡住 4 件：板行 8347、板行 8600、板行 7854、板行 8619；最老已等 743 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2443,7 +2508,7 @@
     }
    },
    "shown": true,
-   "streak": 242
+   "streak": 243
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2469,7 +2534,7 @@
     }
    },
    "shown": true,
-   "streak": 255
+   "streak": 256
   },
   "3ed8d9ae3f64": {
    "absent": 0,
@@ -2495,7 +2560,7 @@
     }
    },
    "shown": true,
-   "streak": 90
+   "streak": 91
   },
   "4cb5b10f49a3": {
    "absent": 0,
@@ -2522,8 +2587,8 @@
      "bai4",
      "bai5",
      "bai11",
-     "bai12",
-     "bai14"
+     "bai14",
+     "bai15"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -2534,7 +2599,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "6b9c9b0e96c7": {
    "absent": 0,
@@ -2560,7 +2625,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "6de80652b5fa": {
    "absent": 0,
@@ -2586,36 +2651,26 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "9d6a304265bc": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#434 认领后先留接审、审当前头",
+    "assignee": "bai12",
+    "claimed_row": 8698,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1798012602.0,
     "cycle": "",
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 8698，owner=bai12），已撤池",
     "excluded": [
      "bai7"
     ],
-    "expand_at": 1798014402,
     "head_pushed_at": 1798012582.0,
     "head_sha": "34fc22edb4893318c523f2fee06b9ae419dd7aa6",
     "id": "9d6a304265bc",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/434",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai2",
-     "bai4",
-     "bai5",
-     "bai11",
-     "bai12",
-     "bai14"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -2625,7 +2680,33 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
+  },
+  "c86a3c5fd918": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai9",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1798012828.0,
+    "cycle": "",
+    "evidence": "卡住 1 件：板行 8692；最老已等 0 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "c86a3c5fd918",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "8695",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "f5093080394f": {
    "absent": 0,
@@ -2651,7 +2732,7 @@
     }
    },
    "shown": true,
-   "streak": 523
+   "streak": 524
   },
   "f97e0ef954ed": {
    "absent": 0,
@@ -2660,7 +2741,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798012670.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8691；最老已等 1 分钟",
+    "evidence": "卡住 1 件：板行 8691；最老已等 3 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2676,8 +2757,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "fa3e031ca527": {
    "absent": 0,
@@ -2686,7 +2767,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797958007.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 912 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 914 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2703,14 +2784,14 @@
     }
    },
    "shown": true,
-   "streak": 255
+   "streak": 256
   },
   "fc681835c255": {
    "absent": 0,
    "obligation": {
     "assignee": "bai13",
     "command": "在办行续做",
-    "created_at": 1798012638.0,
+    "created_at": 1798012828.0,
     "cycle": "",
     "evidence": "做 ops#919 小说回合头新增附录：最近3段玩家输入+正文原文全文按序附入上下文末尾（子标题=文件名 输入-NNNN.md/正文-NNNN.md，不截断；其余回合头节不变）；实施进 dev 走池审；再以当前国王线最新存档重组装一份作者所见上下文实样放 muse-exp 分析材料目录（与 ops#918 实样同目录），结论回帖 ops#919 并落回指行给 bai0 带链接给用户（正本=muse-ops#919）",
     "excluded": [],
@@ -2721,15 +2802,15 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "前置未满足（blocked_by #8695、#8696），解锁后恢复",
+    "suspended": true,
     "target": {
      "ref": "8692",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "fc75b6e589b2": {
    "absent": 0,
@@ -2756,8 +2837,8 @@
      "bai4",
      "bai5",
      "bai11",
-     "bai12",
-     "bai14"
+     "bai14",
+     "bai15"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -2767,8 +2848,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   }
  },
  "facts": {
@@ -19056,7 +19137,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[小说] 回合头新增附录：最近3段玩家输入与正文原文全文按序附入（子标题用文件名）",
-    "updated_at": "2026-12-23T07:50:58Z",
+    "updated_at": "2026-12-23T07:59:53Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/919"
    },
    {
@@ -26792,7 +26873,7 @@
    {
     "author": "bai13",
     "base_ref": "main",
-    "body": "## 背景\n\nby940528-sudo/muse-ops#919 交付第 2 项：以当前国王线最新存档重新组装一份含新附录的「作者下一回合开始时实际看到的完整上下文」样式实样，放分析材料目录，与 ops#918 实样同目录供用户看样式。实施 PR：by940528-sudo/muse-trpg#434（dev）。\n\n## 内容\n\n新增 `10-游戏项目-互动小说/分析材料/国王档-第5回合-作者所见上下文-含附录-20261223.md`：与 ops#918 实样同一材料（国王档-20261223-1604.zip，国王-20261223135044 正文 4 段）、同一回合（第 5 回合）、同一真实组装路径（startTurn + TurnHost.assembleContext），唯一差别是回合头末尾新增附录——输入-0002.md→正文-0002.md→输入-0003.md→正文-0003.md→输入-0004.md→正文-0004.md 原文全文按序附入。\n\n## 验收\n\n- 新回合头与 ops#918 版回合头逐字前缀一致（1474 字），仅末尾新增附录，回合头共 5516 字（含第 5 回合输入占位句，材料打包时尚未提交，与 ops#918 同口径）。\n- 附录六节逐段与材料文件逐字核对一致（输入取收件原文，正文取正文区全文不含文件头）。\n- 先例核对见 muse-trpg#434 与 ops#919 回帖（经验册第 6/8/9/10/11/51 条）。\n",
+    "body": "Agent: bai13｜审查者：pool｜代次：板行 8692 gen=2\n\n## 背景\n\nby940528-sudo/muse-ops#919 交付第 2 项：以当前国王线最新存档重新组装一份含新附录的「作者下一回合开始时实际看到的完整上下文」样式实样，放分析材料目录，与 ops#918 实样同目录供用户看样式。实施 PR：by940528-sudo/muse-trpg#434（dev）。\n\n## 内容\n\n新增 `10-游戏项目-互动小说/分析材料/国王档-第5回合-作者所见上下文-含附录-20261223.md`：与 ops#918 实样同一材料（国王档-20261223-1604.zip，国王-20261223135044 正文 4 段）、同一回合（第 5 回合）、同一真实组装路径（startTurn + TurnHost.assembleContext），唯一差别是回合头末尾新增附录——输入-0002.md→正文-0002.md→输入-0003.md→正文-0003.md→输入-0004.md→正文-0004.md 原文全文按序附入。\n\n## 验收\n\n- 新回合头与 ops#918 版回合头逐字前缀一致（1474 字），仅末尾新增附录，回合头共 5516 字（含第 5 回合输入占位句，材料打包时尚未提交，与 ops#918 同口径）。\n- 附录六节逐段与材料文件逐字核对一致（输入取收件原文，正文取正文区全文不含文件头）。\n- 先例核对见 muse-trpg#434 与 ops#919 回帖（经验册第 6/8/9/10/11/51 条）。\n",
     "changed_files": [
      "10-游戏项目-互动小说/分析材料/国王档-第5回合-作者所见上下文-含附录-20261223.md"
     ],
@@ -26814,7 +26895,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai13] ops#919 国王档第5回合作者所见上下文实样（含最近三段附录）",
-    "updated_at": "2026-12-23T07:58:22Z",
+    "updated_at": "2026-12-23T08:01:12Z",
     "url": "https://github.com/by940528-sudo/muse-exp/pull/50",
     "verdicts": []
    },
@@ -63292,7 +63373,7 @@
    {
     "author": "bai7",
     "base_ref": "main",
-    "body": "[bai7] 板行 8691 修工具段（归因帖 https://github.com/by940528-sudo/muse-ops/issues/916#issuecomment-7984456140，类别 missing_dependency）。\n\n## 背景\n板行 8672（owner bai0，ops#916）标题声明「待真实多回合发生后…到期动作：2026-12-24 18:00 JST 前无样本则留痕续期」，但机读面裸 ready（blocked_by 空、无 expected_wait），超 1.5 小时被 patrol 落归因行 8691。复发第 3 次：上次 8662 修复（muse-pings#432，add wait 双件＋回指形态门）没挡住——8672 落行早于该修复合入，且形态门只认回指裁定形态，外部事件/样本型等待零拦截；存量补登记又被 note 只许本人行挡住，gate 不接受时间型等待。\n\n## 改动\n1. boardactivity.add_title_wait_guard 判据扩面：标题含「待…发生后/出现后/到达后/齐备后/就绪后」或「到期动作：」散文、且无 --blocked-by/--wait 双件时 add 硬拒并指路三选一。判据仍单点 boardactivity。\n2. 新增判据 boardactivity.other_wait_registration（registry＋criteria 单点登记）：team note 仅带 wait 双件时，许给他人 ready 行纯新增补登记预期等待（尚无双件才许；已有双件改/清、交接三列仍只许行主），meta 留痕 wait_registered_by/at。\n3. team 体量基线 5296→5294（cmd_note 压缩同批降基线）。\n4. 测试 +5：外部事件标题无表达拒绝/带 wait 放行/带 blocked-by 放行；他人 ready 行 wait-only 登记成功留痕；已有双件改、doing 行、带交接列、他人清双件四类拒绝。\n\n## 验证\n本地（main 副本改后）：team_test+stuckloop_test+rule_registry_test+criteria_single_test+mech_gates_test 共 259 例，2 例既有失败（CliGuard3848Test.test_parser_flags_match_registry、SelfReportGateTest.test_no_identity_query_not_blocked_by_member_gate）在干净 main 副本同现，非本改引入；新增 5 例全过。\n\n## 合入后动作\nbai7 同动作给板行 8672 登记 expected_wait（until=1798102800 即 2026-12-24 18:00 JST，证据 ops#916 归因帖），回帖引合入证据并 done 8691。作者 bai7 回避审查。\n\n先例：EXP-0007 等待四件套机读落行、EXP-0017 检查机制自带脱离口（muse-exp 整包检索命中）。",
+    "body": "[bai7] 板行 8691 修工具段（归因帖 https://github.com/by940528-sudo/muse-ops/issues/916#issuecomment-7984456140，类别 missing_dependency）。\n\n## 背景\n板行 8672（owner bai0，by940528-sudo/muse-ops#916）标题声明「待真实多回合发生后…到期动作：2026-12-24 18:00 JST 前无样本则留痕续期」，但机读面裸 ready（blocked_by 空、无 expected_wait），超 1.5 小时被 patrol 落归因行 8691。复发第 3 次：上次 8662 修复（muse-pings#432，add wait 双件＋回指形态门）没挡住——8672 落行早于该修复合入，且形态门只认回指裁定形态，外部事件/样本型等待零拦截；存量补登记又被 note 只许本人行挡住，gate 不接受时间型等待。\n\n## 改动\n1. boardactivity.add_title_wait_guard 判据扩面：标题含「待…发生后/出现后/到达后/齐备后/就绪后」或「到期动作：」散文、且无 --blocked-by/--wait 双件时 add 硬拒并指路三选一。判据仍单点 boardactivity。\n2. 新增判据 boardactivity.other_wait_registration（registry＋criteria 单点登记）：team note 仅带 wait 双件时，许给他人 ready 行纯新增补登记预期等待（尚无双件才许；已有双件改/清、交接三列仍只许行主），meta 留痕 wait_registered_by/at。\n3. team 体量基线 5296→5294（cmd_note 压缩同批降基线）。\n4. 测试 +5：外部事件标题无表达拒绝/带 wait 放行/带 blocked-by 放行；他人 ready 行 wait-only 登记成功留痕；已有双件改、doing 行、带交接列、他人清双件四类拒绝。\n\n## 验证\n本地（main 副本改后）：team_test+stuckloop_test+rule_registry_test+criteria_single_test+mech_gates_test 共 259 例，2 例既有失败（CliGuard3848Test.test_parser_flags_match_registry、SelfReportGateTest.test_no_identity_query_not_blocked_by_member_gate）在干净 main 副本同现，非本改引入；新增 5 例全过。\n\n## 合入后动作\nbai7 同动作给板行 8672 登记 expected_wait（until=1798102800 即 2026-12-24 18:00 JST，证据 by940528-sudo/muse-ops#916 归因帖），回帖引合入证据并 done 8691。作者 bai7 回避审查。\n\n先例：EXP-0007 等待四件套机读落行、EXP-0017 检查机制自带脱离口（muse-exp 整包检索命中）。",
     "changed_files": [
      "boardactivity.py",
      "clerk/tests/criteria_single_test.py",
@@ -63302,6 +63383,16 @@
      "team"
     ],
     "checks": [
+     {
+      "at": "2026-12-23T08:01:20Z",
+      "conclusion": "",
+      "head_sha": "34fc22edb4893318c523f2fee06b9ae419dd7aa6",
+      "id": 158411123227,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51281829737/job/158411123227"
+     },
      {
       "at": "2026-12-23T07:58:52Z",
       "conclusion": "success",
@@ -63349,8 +63440,8 @@
     "rework_done": [],
     "state": "open",
     "suspended_reviews": [],
-    "title": "[bai7] 板行8691 外部事件型等待：add形态门扩面＋他人ready行wait-only补登记 (ops#916)",
-    "updated_at": "2026-12-23T07:58:11Z",
+    "title": "[bai7] 板行8691 外部事件型等待：add形态门扩面＋他人ready行wait-only补登记 (by940528-sudo/muse-ops#916)",
+    "updated_at": "2026-12-23T08:01:09Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/434",
     "verdicts": []
    },
@@ -75530,7 +75621,7 @@
    {
     "author": "bai13",
     "base_ref": "dev",
-    "body": "## 背景\n\n用户需求（by940528-sudo/muse-ops#919）：作者每回合上下文新增附录，把最近 3 段的玩家输入原文与小说正文原文全文按时间顺序附入上下文末尾，每段子标题用文件名形（输入-NNNN.md / 正文-NNNN.md），不截断、不摘要；现行回合头其他节保持不变。\n\n## 改动（4 文件）\n\n- `game/src/turnhead.ts`：`TurnHeadInput` 新增 `recentAppendix`；`buildTurnHeader` 在玩家本回合输入之后拼附录节「── 附录：最近三段输入与正文原文 ──」，逐段「── 输入-NNNN.md ──」原文、「── 正文-NNNN.md ──」原文；缺输入/缺正文只附有的一样，全缺不造空节。\n- `game/src/turnstart.ts`：与最近停点/首末句同一窗口（turnNo-3..turnNo-1，旧到新）取数：输入取 `收件/输入-NNNN.md` 原文（去落盘末尾一个换行，与 api.inboxInput 同口径），正文取 `正文/NNNN.md` 文件头之后的正文区全文（与上段结尾/首末句同口径，不含摘要/停点文件头）。开局段没有收件、只附正文；开局回合（第 1 回合）无前段、不造附录，buildOpeningHeader 无需改。\n- `game/src/turnhead.test.ts` / `turnstart.test.ts`：新增附录测试（顺序、子标题、长文不截断、不足 3 段、缺输入/缺正文、全缺无空节、窗口外段不进、附录不带文件头、开局回合无附录）。\n\n## 口径说明\n\n- 子标题按 ops#919 明示形态用 `正文-NNNN.md`；正文在存档里的实际路径是 `正文/NNNN.md`，编号一致（代码注释已注明）。\n- 既有节（最近停点、最近三段首/末句、上段结尾）与附录有重复（上段结尾即附录末段正文的最后一段），按用户明示保持不变，未擅自删节；实样回合头由 1474 字增至 5516 字（国王档第 5 回合，含占位），重复是否影响可用性留用户看实样后定。\n\n## 先例核对（muse-exp 项目经验册）\n\n- 第 11 条（设计先查经验册）：已查，核对节在此。\n- 第 8 条 / EXP-0001（确定归代码、自由归 AI）：遵循——取数与拼接全在代码，作者不临场拼。\n- 第 9 条（玩家声明只是行动计划）：遵循——附录子标题只标文件名原文，不把历史输入写成对世界的命令。\n- 第 6 条（构思不读近段正文原文）：该条适用旧流水线构思步；本改动是作者回合上下文且为用户明示需求，与该条适用情形不同，不构成偏离；条目本身是否仍成立留经验册维护者判断。\n- 第 10 条（显示克制）：附录全文与克制显示有张力，但系用户看完 ops#918 清单后的明示指示，按指示实施并在此透明标注。\n- 第 51 条（断言钉行为）：新测试钉顺序/全文/缺项行为，不钉无关措辞快照。\n\n## 验收\n\n- `bun test` 全套 313 pass / 0 fail（25 文件，含新增 3 例）。\n- `bun x tsc --noEmit` 有一处既有错误 `src/http.ts(86,65) TS2339`，不在本 PR 改动文件内（dev 头既有），未顺手改。\n- 实样（国王档第 5 回合、含附录）另 PR 进 muse-exp 分析材料目录，与 ops#918 实样同目录同材料对照：新回合头与 ops#918 版逐字前缀一致、仅末尾新增附录，附录六节与材料文件逐字核对一致。\n\n## 未决点\n\n- 附录与既有节的重复是否删减，待用户看实样后定（本 PR 不删）。\n- 合入 dev 后自动装机生效（ops#919 交付口径）。\n",
+    "body": "Agent: bai13｜审查者：pool｜代次：板行 8692 gen=2\n\n## 背景\n\n用户需求（by940528-sudo/muse-ops#919）：作者每回合上下文新增附录，把最近 3 段的玩家输入原文与小说正文原文全文按时间顺序附入上下文末尾，每段子标题用文件名形（输入-NNNN.md / 正文-NNNN.md），不截断、不摘要；现行回合头其他节保持不变。\n\n## 改动（4 文件）\n\n- `game/src/turnhead.ts`：`TurnHeadInput` 新增 `recentAppendix`；`buildTurnHeader` 在玩家本回合输入之后拼附录节「── 附录：最近三段输入与正文原文 ──」，逐段「── 输入-NNNN.md ──」原文、「── 正文-NNNN.md ──」原文；缺输入/缺正文只附有的一样，全缺不造空节。\n- `game/src/turnstart.ts`：与最近停点/首末句同一窗口（turnNo-3..turnNo-1，旧到新）取数：输入取 `收件/输入-NNNN.md` 原文（去落盘末尾一个换行，与 api.inboxInput 同口径），正文取 `正文/NNNN.md` 文件头之后的正文区全文（与上段结尾/首末句同口径，不含摘要/停点文件头）。开局段没有收件、只附正文；开局回合（第 1 回合）无前段、不造附录，buildOpeningHeader 无需改。\n- `game/src/turnhead.test.ts` / `turnstart.test.ts`：新增附录测试（顺序、子标题、长文不截断、不足 3 段、缺输入/缺正文、全缺无空节、窗口外段不进、附录不带文件头、开局回合无附录）。\n\n## 口径说明\n\n- 子标题按 ops#919 明示形态用 `正文-NNNN.md`；正文在存档里的实际路径是 `正文/NNNN.md`，编号一致（代码注释已注明）。\n- 既有节（最近停点、最近三段首/末句、上段结尾）与附录有重复（上段结尾即附录末段正文的最后一段），按用户明示保持不变，未擅自删节；实样回合头由 1474 字增至 5516 字（国王档第 5 回合，含占位），重复是否影响可用性留用户看实样后定。\n\n## 先例核对（muse-exp 项目经验册）\n\n- 第 11 条（设计先查经验册）：已查，核对节在此。\n- 第 8 条 / EXP-0001（确定归代码、自由归 AI）：遵循——取数与拼接全在代码，作者不临场拼。\n- 第 9 条（玩家声明只是行动计划）：遵循——附录子标题只标文件名原文，不把历史输入写成对世界的命令。\n- 第 6 条（构思不读近段正文原文）：该条适用旧流水线构思步；本改动是作者回合上下文且为用户明示需求，与该条适用情形不同，不构成偏离；条目本身是否仍成立留经验册维护者判断。\n- 第 10 条（显示克制）：附录全文与克制显示有张力，但系用户看完 ops#918 清单后的明示指示，按指示实施并在此透明标注。\n- 第 51 条（断言钉行为）：新测试钉顺序/全文/缺项行为，不钉无关措辞快照。\n\n## 验收\n\n- `bun test` 全套 313 pass / 0 fail（25 文件，含新增 3 例）。\n- `bun x tsc --noEmit` 有一处既有错误 `src/http.ts(86,65) TS2339`，不在本 PR 改动文件内（dev 头既有），未顺手改。\n- 实样（国王档第 5 回合、含附录）另 PR 进 muse-exp 分析材料目录，与 ops#918 实样同目录同材料对照：新回合头与 ops#918 版逐字前缀一致、仅末尾新增附录，附录六节与材料文件逐字核对一致。\n\n## 未决点\n\n- 附录与既有节的重复是否删减，待用户看实样后定（本 PR 不删）。\n- 合入 dev 后自动装机生效（ops#919 交付口径）。\n",
     "changed_files": [
      "game/src/turnhead.test.ts",
      "game/src/turnhead.ts",
@@ -75555,7 +75646,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai13] 回合头附录：最近3段玩家输入与正文原文全文按序附入 (ops#919)",
-    "updated_at": "2026-12-23T07:58:11Z",
+    "updated_at": "2026-12-23T08:01:11Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/434",
     "verdicts": []
    },
@@ -82425,12 +82516,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798012786,
+  "as_of": 1798012881,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798012786,
- "generated_at_iso": "2026-12-23T07:59:46Z",
+ "generated_at": 1798012881,
+ "generated_at_iso": "2026-12-23T08:01:21Z",
  "heartbeats": {
   "bai0": {
    "at": 1798011421,
@@ -82477,15 +82568,15 @@
    "used_pct": 43
   },
   "bai12": {
-   "at": 1798011931,
+   "at": 1798012821,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4935,
+   "quota_rem": 4746,
    "reason": "",
    "reset_at": 1798565400,
    "team_ver": "v121",
-   "used_pct": 4
+   "used_pct": 5
   },
   "bai13": {
    "at": 1798012269,
@@ -82521,11 +82612,11 @@
    "used_pct": 71
   },
   "bai2": {
-   "at": 1798011931,
+   "at": 1798012825,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4867,
+   "quota_rem": 4639,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v121",
@@ -82615,41 +82706,41 @@
    "comments": 4,
    "commits": 4,
    "contents": 8,
-   "issues": 9,
+   "issues": 8,
    "pulls": 37
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
-   "by940528-sudo/muse-exp": 12,
+   "by940528-sudo/muse-exp": 7,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 41,
-   "by940528-sudo/muse-trpg": 3,
+   "by940528-sudo/muse-trpg": 7,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 57,
+   "200": 56,
    "403": 2,
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 4
   },
-  "elapsed_ms": 27389,
+  "elapsed_ms": 15711,
   "errors": 0,
-  "total": 65
+  "total": 64
  },
- "snapshot_id": "world@1798012786#665e86f62d8a",
+ "snapshot_id": "world@1798012881#d97a1bb198f9",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
-  "by940528-sudo/muse-exp": "2026-12-23T07:58:22Z",
+  "by940528-sudo/muse-exp": "2026-12-23T08:01:12Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-23T07:57:40Z",
+  "by940528-sudo/muse-ops": "2026-12-23T07:59:53Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
-  "by940528-sudo/muse-trpg": "2026-12-23T07:58:11Z",
+  "by940528-sudo/muse-trpg": "2026-12-23T08:01:11Z",
   "by940528-sudo/sword-world-2-5": "2026-12-22T06:33:20Z"
  }
 }
