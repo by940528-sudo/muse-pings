@@ -27,7 +27,7 @@ from rules.predicates import (  # noqa: E402
 )
 from .close import _close_command_actions  # noqa: E402
 from .common import needs_human, noop  # noqa: E402
-from .review import reconcile_round, reconcile_verdict  # noqa: E402
+from .review import reconcile_round, verdict_actions  # noqa: E402
 
 
 def _build_ask(cmd, verdict, rows, now):
@@ -218,7 +218,7 @@ def command_actions(cmd, rows, now, stamps=None):
     if name in _BUILDERS:
         return _BUILDERS[name](cmd, verdict, rows, now)
     if name == "verdict":
-        return reconcile_verdict(cmd, verdict, rows, now, stamps)
+        return verdict_actions(cmd, verdict, rows, now, stamps)
     if name == "round":
         return reconcile_round(cmd, verdict, rows, now, stamps)
     if name == "close":
