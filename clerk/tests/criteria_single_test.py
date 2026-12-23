@@ -41,6 +41,12 @@ SINGLE_POINTS = {
     "maintainer_classification": "rules/mergeboard.py",  # 维护人型分类单点
     "merge_ready_routing": "rules/mergeboard.py",  # 终审合入义务路由
     "pr_ready_verdict": "teamlib.py",        # PR 就绪判据（ready/merge 共用唯一判据）
+    "current_verdict": "derive.py",         # 当前头有效 verdict 判读
+    "data_flow_verdict": "teamlib.py",       # 存活数据流双判（doctor）
+    "template_verdict": "teamlib.py",        # 本机正文/薄壳版本一致性判据
+    "hooks_verdict": "teamlib.py",           # 钩子在位判据（doctor）
+    "degraded_verdict": "teamlib.py",        # degraded 判读（能力降级/心跳过期）
+    "rate_limit_verdict": "teamlib.py",      # GitHub 配额一句话判据
     "presentation_allows": "teamlib.py",     # 定向呈现范围
     "confirm_review_block": "teamlib.py",    # 确认复核身份约束
     "claimable_pool": "teamlib.py",          # 池可认领判据（R6 归位）
@@ -102,6 +108,71 @@ SINGLE_POINTS = {
 }
 
 
+# *_verdict 命名枚举豁免基线（EXP-0014：集合比对、只缩不增）。
+# 每名钉住唯一定义文件并写明非判据理由；新增册外 *_verdict、
+# 基线名被登记/删除/搬家/复制后未同批删基线，均红。基线只许
+# 随处置变小，新增条目须在 PR 正文单独说明理由并经审查。
+VERDICT_EXEMPT_BASELINE = {
+    "_guard_verdict": (
+        "rules/command.py",
+        "私有子判读：guard_command（已登记）按命令名分发的"
+        "/verdict 分支，非独立公开判据，登记 guard_command 即"
+        "钉住入口单点；本基线另钉其定义文件防复制/搬家"),
+    "reconcile_verdict": (
+        "reconciler/__init__.py",
+        "包级入口包装：只把事件归一后转 command_actions，判读"
+        "在 guard_command（已登记）、动作组装在 "
+        "reconciler.review.verdict_actions，非判据本身；"
+        "原 review.py 同名动作组装已改名 verdict_actions "
+        "消除双定义，本基线钉住余下唯一定义文件"),
+}
+
+
+def _verdict_definitions():
+    """生产代码全部 *_verdict 函数定义 {名: [相对路径]}。
+
+    含私有名前缀与 async/嵌套定义：改名加下划线或嵌套不得
+    绕过枚举（存量 _guard_verdict 即由此纳入处置）。
+    """
+    found = {}
+    for rel in _production_files():
+        with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+            tree = ast.parse(f.read(), rel)
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef,
+                                 ast.AsyncFunctionDef)) \
+                    and node.name.endswith("_verdict"):
+                found.setdefault(node.name, []).append(rel)
+    return found
+
+
+def _verdict_enumeration_errors(found, single_points, baseline):
+    """枚举守卫纯判读：册外/陈尸基线/基线漂移逐条报错。"""
+    errors = []
+    for name, files in sorted(found.items()):
+        if name in single_points:
+            continue  # 定义位置由 SinglePointDefinitionTest 钉
+        if name not in baseline:
+            errors.append(
+                f"{name}（{files}）未登记 SINGLE_POINTS 亦不在"
+                "豁免基线：新 *_verdict 判据须同批登记清单与 "
+                "rules/registry.py criterion 条目，或进带理由的"
+                "豁免基线（基线只缩不增，新增须单独说明）")
+    for name, (want_file, reason) in sorted(baseline.items()):
+        if not str(reason).strip():
+            errors.append(f"豁免基线 {name} 理由为空")
+        if name in single_points:
+            errors.append(
+                f"豁免基线 {name} 已登记 SINGLE_POINTS，"
+                "须同批删基线（已处置未删基线即红）")
+        elif found.get(name) != [want_file]:
+            errors.append(
+                f"豁免基线 {name} 应只在 {want_file} 定义，实得 "
+                f"{found.get(name, [])}：已删除/搬家/复制后须"
+                "同批删或改基线并说明，不得留陈尸基线")
+    return errors
+
+
 def _production_files():
     out = []
     for base, dirs, files in os.walk(ROOT):
@@ -133,6 +204,51 @@ class SinglePointDefinitionTest(unittest.TestCase):
                 f"{name} 应只在登记单点 {want} 定义，实得 "
                 f"{found[name]}（同种判据复制一份即漂移，"
                 "ops#611 R3）")
+
+
+
+class VerdictEnumerationGuardTest(unittest.TestCase):
+    """*_verdict 命名枚举：册外判据不再靠纪律防漏登记。
+
+    覆盖口径此前以 SINGLE_POINTS 为枚举源，册外判据天然不在
+    枚举内（pr_ready_verdict 漏登记实证）；本守卫反向枚举生产
+    代码定义面，每名须登记或进豁免基线。is_*（多为形状谓词）
+    与 *_block（多为呈现拼装）枚举面过宽，本件不纳入，扩面
+    判据见交件 PR 正文。
+    """
+
+    def test_every_verdict_definition_registered_or_exempt(self):
+        self.assertEqual(
+            _verdict_enumeration_errors(
+                _verdict_definitions(), SINGLE_POINTS,
+                VERDICT_EXEMPT_BASELINE), [])
+
+    def test_new_unregistered_verdict_is_red(self):
+        errors = _verdict_enumeration_errors(
+            {"brand_new_verdict": ["teamlib.py"]},
+            SINGLE_POINTS, {})
+        self.assertEqual(len(errors), 1)
+        self.assertIn("brand_new_verdict", errors[0])
+
+    def test_stale_baseline_is_red(self):
+        base = {"x_verdict": ("a.py", "非判据理由")}
+        # 已处置（登记）未删基线
+        self.assertTrue(_verdict_enumeration_errors(
+            {"x_verdict": ["a.py"]}, {"x_verdict": "a.py"}, base))
+        # 定义已删未删基线
+        self.assertTrue(_verdict_enumeration_errors({}, {}, base))
+        # 搬家/复制未同批处置基线
+        self.assertTrue(_verdict_enumeration_errors(
+            {"x_verdict": ["b.py"]}, {}, base))
+        self.assertTrue(_verdict_enumeration_errors(
+            {"x_verdict": ["a.py", "b.py"]}, {}, base))
+        # 理由为空
+        self.assertTrue(_verdict_enumeration_errors(
+            {"x_verdict": ["a.py"]}, {},
+            {"x_verdict": ("a.py", " ")}))
+        # 基线命中且位置未漂移不红
+        self.assertEqual(_verdict_enumeration_errors(
+            {"x_verdict": ["a.py"]}, {}, base), [])
 
 
 class PrReadyVerdictRegistrationTest(unittest.TestCase):

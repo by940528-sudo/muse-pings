@@ -163,7 +163,7 @@ def reconcile_round(cmd, verdict, rows, now, stamps=None):
     return _tag_round_group(actions, cmd)
 
 
-def reconcile_verdict(cmd, verdict, rows, now, stamps=None):
+def verdict_actions(cmd, verdict, rows, now, stamps=None):
     """`/verdict approve[@头sha]｜理由` 动作组装：一审制、派生
     单轨（verdict 只作事实，认领行收口 done，下一步义务由 derive
     派生）。门禁（格式/PR 线程/署名=审查者/终审阶段/stale 绑头/

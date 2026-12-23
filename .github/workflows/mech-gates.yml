@@ -21,6 +21,7 @@ on:
             ".github/scripts/*.py", ".github/workflows/*.yml",
             ".github/workflows/*.yaml",
             "clerk/tests/reconcile_workflow_test.py",
+            "clerk/tests/criteria_single_test.py",
             "clerk/tests/workflow_contexts_test.py"]
   push:
     branches: [main]
@@ -29,6 +30,7 @@ on:
             ".github/scripts/*.py", ".github/workflows/*.yml",
             ".github/workflows/*.yaml",
             "clerk/tests/reconcile_workflow_test.py",
+            "clerk/tests/criteria_single_test.py",
             "clerk/tests/workflow_contexts_test.py"]
 
 permissions:
@@ -62,9 +64,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: 规则注册表覆盖断言
+      - name: 规则注册表覆盖断言 + 判据单点/命名枚举守卫
         run: |
           python3 clerk/tests/rule_registry_test.py
+          python3 clerk/tests/criteria_single_test.py
   flags:
     runs-on: ubuntu-latest
     steps:
