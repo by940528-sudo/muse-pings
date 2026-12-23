@@ -7,5 +7,6 @@ After=network-online.target
 Type=oneshot
 WorkingDirectory=@CLONE@
 Environment=HOME=@HOME@
+Environment=GITMONITOR_CONFIG=@CONFIG@
 SuccessExitStatus=2 3
 ExecStart=/usr/bin/python3 -m gitmonitor.guard --config @CONFIG@

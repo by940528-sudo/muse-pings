@@ -42,6 +42,41 @@ EXAMPLE = {
 }
 
 
+def derive_home(clone=None):
+    """Deployment home from the clone location, or None.
+
+    The clone lives at <home>/workspace/<name> by layout, so when
+    its parent dir is named workspace the grandparent is the home
+    -- even when that home itself sits under some other workspace
+    (a nested fixture). Deeper checkouts (workspace/worktrees/<id>)
+    fall back to the prefix before the first /workspace/ segment.
+    This must not consult the caller's HOME: a sudo reinstall
+    carries HOME=/root, and validating ~/... config paths against
+    /root either refuses the real config or blesses an empty
+    deployment under /root. install.sh passes --home explicitly;
+    this is the same derivation for direct invocations.
+    """
+    if clone is None:
+        clone = os.path.dirname(os.path.dirname(
+            os.path.dirname(os.path.abspath(__file__))))
+    parent = os.path.dirname(clone)
+    if os.path.basename(parent) == "workspace":
+        home = os.path.dirname(parent)
+        if home:
+            return home
+    marker = "/workspace/"
+    idx = clone.find(marker)
+    if idx > 0:
+        return clone[:idx]
+    return None
+
+
+def _expand(path, home):
+    if home and (path == "~" or path.startswith("~/")):
+        return home + path[1:]
+    return os.path.expanduser(path)
+
+
 def main(argv=None, home=None):
     import argparse
     parser = argparse.ArgumentParser(
@@ -52,7 +87,14 @@ def main(argv=None, home=None):
     parser.add_argument("--cutover-epoch", type=int, default=0)
     parser.add_argument("--force", action="store_true",
                         help="--write: overwrite an existing config")
+    parser.add_argument(
+        "--home", metavar="DIR",
+        help="deployment home the config paths resolve against "
+             "(default: derived from the clone location, never "
+             "the caller's HOME)")
     args = parser.parse_args(argv)
+    if home is None:
+        home = args.home or derive_home()
     try:
         if args.write:
             cfg = dict(EXAMPLE)
@@ -71,7 +113,7 @@ def main(argv=None, home=None):
                 f.write("\n")
             print(f"wrote {args.write} (home-directory defaults)")
         else:
-            with open(os.path.expanduser(args.check),
+            with open(_expand(args.check, home),
                       encoding="utf-8") as f:
                 cfg = json.load(f)
             resolved = validate_config(cfg, home=home)

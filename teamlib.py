@@ -479,37 +479,27 @@ def _title_ref_re():
 
 
 def title_ref_mentions(title):
-    """标题内显式仓引用 [(仓短名或 None, 号, 原文)]：全称/仓名/
-    短名（ops#517）与裸 PR #N（短名 None）四种写法，识别正则
-    单点 _title_ref_re；审查行 ref 一致性守卫与跨 ref 等待承接
-    判读（boardactivity.cross_ref_wait_rows）共用，不各写一份。"""
+    """标题内显式仓引用 [(仓短名或 None, 号, 原文)]，正则单点 _title_ref_re。"""
     found = []
     for m in _title_ref_re().finditer(title or ""):
-        if m.group(2):
-            short = schema.repo_token_map().get(m.group(2).lower())
-            if m.group(1) and REPO_OWNER[REPO_FULL[short]].lower() \
-                    != m.group(1).lower():
-                continue
+        if not m.group(2):
+            found.append((None, int(m.group(4)), m.group(0))); continue
+        short = schema.repo_token_map().get(m.group(2).lower())
+        if not (m.group(1) and REPO_OWNER[REPO_FULL[short]].lower()
+                != m.group(1).lower()):
             found.append((short, int(m.group(3)), m.group(0)))
-        else:
-            found.append((None, int(m.group(4)), m.group(0)))
     return found
 
 
 def review_ref_title_mismatch(kind, ref, title):
-    """审查行 ref 与标题内 PR 号不一致 -> 拒绝理由；一致/无从
-    比对 -> None。"""
-    if not is_review_row({"kind": kind or "", "title": title or ""}):
-        return None
+    """审查行 ref 与标题内 PR 号不一致 -> 拒绝理由；一致/无从比对 -> None。"""
     parsed = parse_ref(ref)
-    if parsed is None:
+    if parsed is None or not is_review_row(
+            {"kind": kind or "", "title": title or ""}):
         return None
     want_short, want_num = parsed
-    # owner 与仓 token 须配对，异 owner 全称不认作该仓引用
-    # （title_ref_mentions 内同口径过滤）
-    found = title_ref_mentions(title)
-    if not found:
-        return None
+    found = title_ref_mentions(title)  # owner/仓 token 配对过滤在内
+    if not found: return None
     for short, num, _raw in found:
         if num == want_num and short in (None, want_short):
             return None
