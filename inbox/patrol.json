@@ -1,103 +1,40 @@
 {
  "schema": 1,
- "generated_at": 1798037536,
- "generated_jst": "2026-12-23 23:52",
+ "generated_at": 1798040810,
+ "generated_jst": "2026-12-24 00:46",
  "wake": true,
  "reasons": [
-  "卡住 3 项（stale_entity×3）",
-  "GitHub 侧 1 处读不到（unknown 不当干净）"
+  "卡住 2 项（blocker_idle×1、progress_stalled×1）"
  ],
- "hash": "4599ef9c78d98da8",
- "count": 3,
+ "hash": "b6d777eb1df8c5f1",
+ "count": 2,
  "findings": [
   {
-   "category": "stale_entity",
-   "row_id": 8686,
-   "row_ids": [
-    8663,
-    8668,
-    8685,
-    8686
-   ],
-   "owner": "pool",
-   "ref": "ops#917",
-   "entity_kind": "issue",
-   "entity_updated_at": 1798021569,
-   "board_activity_at": 1798008322,
-   "entity_title": "[Git监控] 阻塞依赖处的单子标题与普通列表不一致（如 #894 铺全文），统一渲染口径",
-   "waiting_on": "ops#917（单）非阻塞静默超 1.5 小时（起算=1798021569，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[Git监控] 阻塞依赖处的单子标题与普通列表不一致（如 #894 铺全文），统」，静默可行动行 #8686",
-   "since": 1798021569,
-   "stale_row_ids": [
-    8686
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
+   "category": "progress_stalled",
+   "row_id": 8762,
+   "owner": "bai5",
+   "ref": "ops#922",
+   "waiting_on": "#8762（owner bai5）进度停滞：最后进度 1798037559（epoch）、阶段「等待合入」、已完成 4/5，指针 /home/hatch/workspace/team-next/progress/8762.json",
+   "since": 1798037559,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/8762.json",
+   "progress_at": 1798037559,
+   "progress_stage": "等待合入",
+   "progress_done": 4,
+   "progress_total": 5
   },
   {
-   "category": "stale_entity",
-   "row_id": 8672,
-   "row_ids": [
-    8655,
-    8656,
-    8658,
-    8659,
-    8666,
-    8671,
-    8672,
-    8674,
-    8675,
-    8691,
-    8693,
-    8707,
-    8711
-   ],
-   "owner": "pool",
-   "ref": "ops#916",
-   "entity_kind": "issue",
-   "entity_updated_at": 1798021571,
-   "board_activity_at": 1798004797,
-   "entity_title": "[代查·回指bai0] 游戏 dev 并行操作实测：间隔几秒发 2 档看作者是否并行写（日志/时间推断），不行则定位修复",
-   "waiting_on": "ops#916（单）非阻塞静默超 1.5 小时（起算=1798021571，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[代查·回指bai0] 游戏 dev 并行操作实测：间隔几秒发 2 档看作者是否」，静默可行动行 #8672",
-   "since": 1798021571,
-   "stale_row_ids": [
-    8672
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
-  },
-  {
-   "category": "stale_entity",
-   "row_id": 8681,
-   "row_ids": [
-    8608,
-    8611,
-    8640,
-    8651,
-    8654,
-    8677,
-    8681,
-    8700,
-    8702,
-    8703,
-    8704,
-    8712,
-    8715,
-    8716,
-    8724,
-    8727,
-    8728,
-    8734
-   ],
-   "owner": "pool",
-   "ref": "ops#914",
-   "entity_kind": "issue",
-   "entity_updated_at": 1798021576,
-   "board_activity_at": 1798006766,
-   "entity_title": "[计数模型改版] 组织仓数退出计数、clerk/成员并为单池、world 计数查重（用户 2026-12-23 裁定）",
-   "waiting_on": "ops#914（单）非阻塞静默超 1.5 小时（起算=1798021576，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[计数模型改版] 组织仓数退出计数、clerk/成员并为单池、world 计数查」，静默可行动行 #8681",
-   "since": 1798021576,
-   "stale_row_ids": [
-    8681
-   ],
-   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
+   "category": "blocker_idle",
+   "row_id": 8347,
+   "owner": "bai0",
+   "waiting_on": "#8347（owner bai0）等 #8445（owner bai0，ready）已 1208 分钟，#8445 自 updated 起静默 83 分钟；下游共 3 行受影响（#7854、#8347、#8600）",
+   "since": 1797968300,
+   "action": "催 bai0 推进或收口 #8445（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    7854,
+    8347,
+    8600
+   ]
   }
  ],
  "expected_waiting": [],
@@ -108,19 +45,15 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 32.1,
-  "gh_unknown_detail": {
-   "tssl#115": "issues/115 HTTP 404: TSSL-ISI/sword-world-2-5-1#115 不在组织仓状态发布面（generated_at=1798037076）"
-  },
-  "gh_unknown_refs": 1
+  "elapsed_sec": 27.7
  },
  "error": null,
  "rest": {
-  "delta": 9,
-  "used_before": 506,
-  "used_after": 515,
-  "remaining_after": 4485,
-  "reset": 1798039456
+  "delta": 3,
+  "used_before": 229,
+  "used_after": 232,
+  "remaining_after": 4768,
+  "reset": 1798043069
  },
  "whole_skip": {
   "members": {},
