@@ -31,7 +31,12 @@ from __future__ import annotations
 import json
 import sys
 
-from .snapshot import block_depths, block_graph, check_block_graph
+from .snapshot import (
+    block_depths,
+    block_graph,
+    check_block_graph,
+    check_title_consistency,
+)
 
 PAGE_POOLS = ("account",)  # single pool (ops#914); org never counted
 LEGACY_PAGE_POOLS = ("members", "clerk")  # pre-913 payloads only
@@ -247,6 +252,8 @@ def _check_snapshot(payload, problems):
                     f"(closed or unknown blocker must not block)")
     for v in check_block_graph(items):
         problems.append(f"snapshot block graph: {v.detail}")
+    for problem in check_title_consistency(items):
+        problems.append(f"snapshot title consistency: {problem}")
     depths = block_depths(block_graph(items))
     for x in items:
         if x["kind"] in ("issue", "pull"):

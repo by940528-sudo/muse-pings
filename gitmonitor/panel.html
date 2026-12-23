@@ -29,6 +29,17 @@
            text-align: left; }
   .badge { border: 1px solid #999; border-radius: 1rem;
            padding: 0 .4rem; font-size: .8rem; }
+  /* One title, one rendering: plain list entries and nested
+     blocker sub-items share this class -- a single line with
+     the same truncation, never a full-text card. The title
+     text itself is the snapshot's one published title for the
+     item (board rows publish their ref issue's title), so the
+     two places cannot disagree. */
+  .item-title { display: block; max-width: 42rem;
+    white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; }
+  .blockers { margin: .15rem 0 0; padding-left: 1rem;
+    color: #555; font-size: .9rem; }
 </style>
 </head>
 <body>
@@ -239,12 +250,24 @@ function render() {
      ["久未更新", snap.items.filter(staleNow).length],
      ["点名 bai0", snap.counts.bai0_mentions]]
     .map(([k, n]) => `<div><b>${n ?? 0}</b>${k}</div>`).join("");
-  document.getElementById("list").innerHTML = snap.items.map(it =>
-    `<tr><td><a href="${esc(it.url)}">${esc(it.ref || it.id)}</a></td><td>${esc(it.title)}</td>` +
-    `<td>${it.blocked ? '<span class="badge">阻塞</span>' : ""}` +
-    `${staleNow(it) ? '<span class="badge">久未更新</span>' : ""}` +
-    `${it.mentions_bai0 ? '<span class="badge">点名 bai0</span>' : ""}` +
-    `</td></tr>`).join("");
+  const byId = new Map(snap.items.map(it => [it.id, it]));
+  const titleLine = it =>
+    `<span class="item-title" title="${esc(it.title)}">${esc(it.title)}</span>`;
+  document.getElementById("list").innerHTML = snap.items.map(it => {
+    const blockers = (it.blocked_by || [])
+      .map(bid => byId.get(bid)).filter(Boolean);
+    const nested = blockers.length
+      ? `<ul class="blockers">` + blockers.map(b =>
+          `<li>阻塞依赖 <a href="${esc(b.url)}">${esc(b.ref || b.id)}</a> ` +
+          titleLine(b) + `</li>`).join("") + `</ul>`
+      : "";
+    return `<tr><td><a href="${esc(it.url)}">${esc(it.ref || it.id)}</a></td>` +
+      `<td>${titleLine(it)}${nested}</td>` +
+      `<td>${it.blocked ? '<span class="badge">阻塞</span>' : ""}` +
+      `${staleNow(it) ? '<span class="badge">久未更新</span>' : ""}` +
+      `${it.mentions_bai0 ? '<span class="badge">点名 bai0</span>' : ""}` +
+      `</td></tr>`;
+  }).join("");
 }
 document.querySelectorAll("input[type=radio]")
   .forEach(el => el.addEventListener("change", render));

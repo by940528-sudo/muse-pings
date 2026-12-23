@@ -21,6 +21,7 @@ from .snapshot import (
     board_items_from_tsvs,
     build_snapshot,
     check_block_graph,
+    check_title_consistency,
     direct_blockers,
     fetch_all_github_items,
     fetch_github_items,
@@ -96,6 +97,53 @@ class Derivation(unittest.TestCase):
         self.assertEqual(violations, [])
         self.assertEqual(snap["items"], [])
         self.assertEqual(sum(snap["counts"].values()), 0)
+
+
+class TitleConsistency(unittest.TestCase):
+    """One issue, one title: a board row publishes its ref
+    issue's title verbatim (its own instruction text moves to
+    row_title), so a blocker sub-item nested under another issue
+    and the plain list entry for the issue read the same title
+    instead of the row's full instruction paragraph."""
+
+    def _items(self):
+        long_row = "[管理员配置] bai0 指名：整段参数……" * 20
+        return [
+            item("by940528-sudo/muse-ops#894", number=894,
+                 title="[调研] 游玩表面评估", ref="ops#894"),
+            item("by940528-sudo/muse-ops#850", number=850,
+                 title="C10 收尾", ref="ops#850"),
+            item("board:8445", kind="board", number=894,
+                 ref="ops#894", title=long_row, owner="bai0"),
+            item("board:9001", kind="board", repo="", number=None,
+                 ref="ops#850", title="C10 行指令全文",
+                 blocked_by=["board:8445"]),
+            item("board:9002", kind="board", repo="", number=None,
+                 ref="", title="无 ref 行"),
+        ]
+
+    def test_board_row_publishes_ref_issue_title_verbatim(self):
+        snap, violations = build_snapshot(self._items(), NOW)
+        self.assertEqual(violations, [])
+        by_id = {x["id"]: x for x in snap["items"]}
+        issue_title = by_id["by940528-sudo/muse-ops#894"]["title"]
+        blocker = by_id[by_id["board:9001"]["blocked_by"][0]]
+        self.assertEqual(blocker["id"], "board:8445")
+        self.assertEqual(blocker["title"], issue_title)
+        self.assertIn("整段参数", blocker["row_title"])
+        self.assertEqual(by_id["board:9001"]["title"], "C10 收尾")
+        self.assertEqual(by_id["board:9002"]["title"], "无 ref 行")
+        self.assertEqual(by_id["board:9002"]["row_title"], "无 ref 行")
+        self.assertEqual(check_title_consistency(snap["items"]), [])
+
+    def test_tampered_board_title_is_caught(self):
+        snap, _ = build_snapshot(self._items(), NOW)
+        for x in snap["items"]:
+            if x["id"] == "board:8445":
+                x["title"] = x["row_title"]
+        problems = check_title_consistency(snap["items"])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("board:8445", problems[0])
 
 
 class Metrics(unittest.TestCase):
