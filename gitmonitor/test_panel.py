@@ -202,6 +202,22 @@ class PanelAlignment(unittest.TestCase):
         self.assertEqual(v["list_counts"]["bai0_mentions"], 1)
         self.assertEqual(len(v["list"]), 2)  # closed item not listed
 
+    def test_board_title_mismatch_is_caught(self):
+        # A board row publishing its own instruction text instead
+        # of its ref issue's title makes the nested blocker
+        # rendering disagree with the plain list entry.
+        payload = copy.deepcopy(self.payload)
+        items = payload["snapshot"]["items"]
+        issue = next(x for x in items if x["kind"] == "issue")
+        board = next(x for x in items if x["kind"] == "board")
+        board.update(repo=issue["repo"], number=issue["number"],
+                     ref=issue["ref"], row_title=board["title"],
+                     title="整段行指令全文")
+        problems = check_alignment(payload)
+        self.assertTrue(
+            any("title consistency" in p for p in problems),
+            problems)
+
     def test_blocked_cycle_in_snapshot_is_caught(self):
         # Two board rows gating each other in a loop: the derived
         # item-level graph cycles and the alignment gate names it

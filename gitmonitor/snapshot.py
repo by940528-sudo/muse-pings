@@ -54,6 +54,20 @@ disagree -- panel.check_alignment re-verifies the equivalence
 on the published payload as a gate check (ops#858: the label
 said blocked from same-issue row gates while the depth was 0).
 
+One title per issue, everywhere it appears: a board row's own
+title is the row's work instruction (often a whole paragraph),
+while the issue it points at carries the one-line issue title.
+Publishing the row text as the item title made the same issue
+render as a one-line title in the plain list and as a full-text
+card wherever the row appeared nested (a blocker sub-item under
+another issue). So a board row whose ref resolves to an open
+issue/PR in the same snapshot publishes that issue's title
+verbatim as ``title`` -- the one title every rendering of that
+issue reads -- and keeps its own instruction text in
+``row_title``. A row with no resolvable ref issue keeps its own
+title in both fields. check_title_consistency() re-verifies the
+published list so the two renderings cannot drift apart again.
+
 Input items are normalized dicts: id (unique str, e.g.
 "by940528-sudo/muse-ops#810" or "board:6713"), kind
 ("issue"/"pull"/"board"), repo, number, title, state
@@ -494,6 +508,66 @@ def check_block_graph(items, graph=None):
     return violations
 
 
+def _issue_titles(items):
+    """(repo, number) and canonical ref -> title for open
+    issue/PR items: the one title a board row under that ref
+    publishes (see module docstring)."""
+    by_key, by_ref = {}, {}
+    for it in items:
+        if it.get("kind") not in ("issue", "pull"):
+            continue
+        if it.get("state") != "open":
+            continue
+        title = it.get("title") or ""
+        if it.get("repo") and isinstance(it.get("number"), int):
+            by_key[(it["repo"], it["number"])] = title
+        by_ref[_canonical_ref(it)] = title
+    return by_key, by_ref
+
+
+def _published_title(item, issue_titles):
+    """(title, row_title) for one published item. Board rows
+    resolving to an open issue/PR publish that issue's title
+    verbatim; their own instruction text rides in row_title.
+    Every other item publishes its own title, row_title empty
+    (board rows without a resolvable ref: both fields own)."""
+    own = item.get("title") or ""
+    if item.get("kind") != "board":
+        return own, ""
+    by_key, by_ref = issue_titles
+    resolved = None
+    if item.get("repo") and isinstance(item.get("number"), int):
+        resolved = by_key.get((item["repo"], item["number"]))
+    if resolved is None:
+        resolved = by_ref.get(_canonical_ref(item))
+    if resolved is None:
+        return own, own
+    return resolved, own
+
+
+def check_title_consistency(items):
+    """Published-list invariant: every board row resolving to an
+    open issue/PR in the same list carries that issue's title
+    verbatim, so a nested rendering (blocker sub-item) and the
+    plain list entry for the issue cannot disagree. Returns
+    problem strings; empty means consistent."""
+    issue_titles = _issue_titles(items)
+    problems = []
+    for it in items:
+        if it.get("kind") != "board":
+            continue
+        title, _ = _published_title(
+            {**it, "title": it.get("row_title") or it.get("title")},
+            issue_titles)
+        if (it.get("title") or "") != title:
+            problems.append(
+                f"{it.get('id')} title {it.get('title')!r} != "
+                f"ref issue title {title!r} (nested and plain "
+                f"renderings of one issue must agree verbatim)")
+    return problems
+
+
+
 def build_snapshot(items, generated_at):
     """(snapshot, violations); snapshot is None when violations exist.
 
@@ -526,6 +600,7 @@ def build_snapshot(items, generated_at):
     # reads it, so the label and the page's dot can never diverge
     # again (ops#858).
     graph = block_graph(items)
+    issue_titles = _issue_titles(items)
     out = []
     for it in items:
         if it["state"] != "open":
@@ -542,6 +617,7 @@ def build_snapshot(items, generated_at):
             work_status, work_owners = _work_status(
                 rows_by_ref.get(item_ref, []),
                 graph.get(it["id"], ()))
+        title, row_title = _published_title(it, issue_titles)
         out.append({
             "id": it["id"],
             "ref": it.get("ref") or item_ref,
@@ -549,7 +625,8 @@ def build_snapshot(items, generated_at):
             "repo": it.get("repo") or "",
             "repo_short": repo_short_name(it.get("repo") or ""),
             "number": it.get("number"),
-            "title": it.get("title") or "",
+            "title": title,
+            "row_title": row_title,
             "state": "open",
             "owner": it.get("owner") or "",
             "created_at": it.get("created_at"),
