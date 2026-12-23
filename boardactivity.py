@@ -382,12 +382,18 @@ def fix_inflight_suppression(rows, archive_rows, key, finding, now):
                                      "[久未更新归因]"))):
             continue
         meta = teamlib.parse_meta(r.get("meta") or "")
+        # 标题认读须带数字边界：子串兜底会把超串异行
+        # 误认同键，静默误抑制真静默行。
+        if str(key).isdigit():
+            title_hit = re.search(
+                r"板行\s*#?" + str(key) + r"(?!\d)", title)
+        else:
+            title_hit = re.search(
+                re.escape(str(key)) + r"(?!\d)", title)
         if key not in (meta.get("stale_row_id"),
                        meta.get("stale_ref")) \
                 and not src.endswith(":" + str(key)) \
-                and not (str(key).isdigit() and re.search(
-                    r"板行\s*#?" + str(key) + r"(?!\d)", title)) \
-                and str(key) not in title:
+                and not title_hit:
             continue
         prev_seg = str(meta.get("entity_updated_at")
                        or meta.get("since") or "")

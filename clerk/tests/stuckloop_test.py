@@ -462,6 +462,26 @@ class AttributionLoopTest(unittest.TestCase):
                 board, [], {}, "8500", finding2, T, set(),
                 [patrol_prev])
         self.assertIsNone(act)
+        # 超串标题不抑制：标题认读带数字边界，异行
+        # 板行18681 不认 key 8681、ops#914 不认 ops#91，
+        # 窗内也不得静默误抑制。
+        super_row = dict(
+            prev, id=8701,
+            title="[行级久未动归因] 板行18681（owner bai0）")
+        with tempfile.TemporaryDirectory() as board:
+            act = stuckloop.attribution_handle(
+                board, [], {}, "8681", finding, T, set(),
+                [super_row])
+        self.assertIsNone(act)
+        super_ref = dict(
+            prev, id=8702,
+            title="[久未更新归因] by940528-sudo/muse-ops#914")
+        finding3 = dict(finding, ref="ops#91")
+        with tempfile.TemporaryDirectory() as board:
+            act = stuckloop.attribution_handle(
+                board, [], {}, "ops#91", finding3, T, set(),
+                [super_ref])
+        self.assertIsNone(act)
 
     def test_note_gap_validation(self):
         for cat, ev in (("missing_state", ""),
