@@ -394,7 +394,7 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 9674,
    "kind": "ask",
@@ -404,9 +404,9 @@
    "owner": "bai16",
    "ref": "pings#471",
    "src": "needs-human:cross-ref:pings#471",
-   "state": "ready",
+   "state": "done",
    "title": "[问] 跨仓引用误链提示：「`ops#974`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1798151271,
+   "updated": 1798151833,
    "wo": ""
   }
  ],
@@ -1058,7 +1058,7 @@
    "wo": ""
   }
  ],
- "content_hash": "8024e1ba1eb1de85c544e9e24445e25de5311367b8a2c377240fb65d435ed8a2",
+ "content_hash": "a28b2502b7bbaee82eb425ad4606a2d2495c3503715838a4e0fdfd810911298e",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -1188,11 +1188,6 @@
      "ref": "#9663",
      "state": "ready",
      "type": "board"
-    },
-    {
-     "ref": "#9674",
-     "state": "ready",
-     "type": "board"
     }
    ],
    "summary": {
@@ -1205,7 +1200,7 @@
   "metrics": {
    "by_kind": {
     "unblock": 2,
-    "work": 5
+    "work": 4
    },
    "graph_edges": 7,
    "graph_unknown": 0,
@@ -1214,7 +1209,7 @@
     "bai0": 2,
     "bai6": 1
    },
-   "obligations": 7,
+   "obligations": 6,
    "pool": 0,
    "proposals": {},
    "suspended": 3
@@ -1225,7 +1220,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "59f6d94422e937ba0a80cc8833f94b1ff77efda9d4fedd71559faa52e48a1223",
+ "derive_hash": "1d07515211e40f9dd03cd6d6021a35225677d81898d9b7e0a96bb957e3ef7838",
  "derive_state": {
   "021db39d3be0": {
    "absent": 0,
@@ -1251,7 +1246,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "16240254d164": {
    "absent": 0,
@@ -1279,33 +1274,7 @@
     }
    },
    "shown": true,
-   "streak": 63
-  },
-  "72bb6ea8a76e": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai6",
-    "command": "在办行续做",
-    "created_at": 1798151261.0,
-    "cycle": "",
-    "evidence": "[久未更新归因] ops#974（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1798142165，静默可行动行 #9392；board_activity_at=1798128064 为各行活动最大值、仅披露不作判据）「[SW2.5] 规则数据超1000行修正（tssl#162）部署与同类上限通查」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "72bb6ea8a76e",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9666",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 13
+   "streak": 64
   },
   "8b783c551cc3": {
    "absent": 0,
@@ -1314,7 +1283,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798133676.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9571；最老已等 300 分钟",
+    "evidence": "卡住 1 件：板行 9571；最老已等 303 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1331,7 +1300,7 @@
     }
    },
    "shown": true,
-   "streak": 77
+   "streak": 78
   },
   "bb48b7808a79": {
    "absent": 0,
@@ -1340,7 +1309,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798137383.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9625；最老已等 238 分钟",
+    "evidence": "卡住 1 件：板行 9625；最老已等 241 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1357,7 +1326,7 @@
     }
    },
    "shown": true,
-   "streak": 63
+   "streak": 64
   },
   "d721ece65352": {
    "absent": 0,
@@ -1385,7 +1354,7 @@
     }
    },
    "shown": true,
-   "streak": 79
+   "streak": 80
   },
   "f47cbb21f2e3": {
    "absent": 0,
@@ -1411,7 +1380,7 @@
     }
    },
    "shown": true,
-   "streak": 87
+   "streak": 88
   }
  },
  "facts": {
@@ -66210,7 +66179,7 @@
     "state": "closed",
     "suspended_reviews": [],
     "title": "[bai6] stale_entity认owner额度耗尽抑制（板行9666，by940528-sudo/muse-ops#974）",
-    "updated_at": "2026-12-24T22:27:01Z",
+    "updated_at": "2026-12-24T22:37:06Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/471",
     "verdicts": [
      {
@@ -85529,12 +85498,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798151710,
+  "as_of": 1798151876,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798151710,
- "generated_at_iso": "2026-12-24T22:35:10Z",
+ "generated_at": 1798151876,
+ "generated_at_iso": "2026-12-24T22:37:56Z",
  "heartbeats": {
   "bai0": {
    "at": 1798149889,
@@ -85614,11 +85583,11 @@
    "used_pct": 73
   },
   "bai15": {
-   "at": 1798150914,
+   "at": 1798151844,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4728,
+   "quota_rem": 4972,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
@@ -85737,34 +85706,34 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 1,
-   "commits": 1,
+   "comments": 2,
+   "commits": 2,
    "contents": 8,
    "issues": 8,
-   "pulls": 31
+   "pulls": 33
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 36,
+   "by940528-sudo/muse-pings": 40,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 43,
+   "200": 47,
    "404": 6
   },
   "changed": {
-   "issues": 1,
-   "prs": 1
+   "issues": 0,
+   "prs": 2
   },
-  "elapsed_ms": 15317,
+  "elapsed_ms": 18743,
   "errors": 0,
-  "total": 49
+  "total": 53
  },
- "snapshot_id": "world@1798151710#8024e1ba1eb1",
+ "snapshot_id": "world@1798151876#a28b2502b7bb",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
