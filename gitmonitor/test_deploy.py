@@ -357,6 +357,75 @@ class CallerHomeIgnored(unittest.TestCase):
         self.assertNotIn("/root", proc.stdout)
 
 
+
+class TildeConfigPaths(unittest.TestCase):
+    """ops#1008: install.py writes ~/... config paths by default;
+    every reader (config values and env overrides alike) must
+    expand them. The unexpanded clone in space_aux_build fell
+    through to the guard shallow clone and space-sync quota_errored
+    on a fresh install."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = self.tmp.name
+        self.repo_root = os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__)))
+        # team-next shallow clone present too: an unexpanded
+        # ~/... clone must not fall through to it (ops#1008).
+        for rel in ("workspace/muse-pings",
+                    "workspace/team-next/muse-pings",
+                    "data", "space", ".config/gitmonitor"):
+            os.makedirs(os.path.join(self.home, rel))
+        cfg = {"clone": "~/workspace/muse-pings",
+               "data_dir": "~/data", "space_dir": "~/space"}
+        with open(os.path.join(
+                self.home, ".config/gitmonitor/config.json"),
+                "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_import(self, module, expr, extra_env=None):
+        env = {"PATH": os.environ["PATH"], "HOME": self.home,
+               "GITMONITOR_CONFIG":
+                   "~/.config/gitmonitor/config.json"}
+        env.update(extra_env or {})
+        proc = subprocess.run(
+            ["python3", "-c",
+             f"from gitmonitor.deploy import {module} as m; "
+             f"print({expr})"],
+            cwd=self.repo_root, env=env,
+            capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return proc.stdout.strip()
+
+    def test_space_aux_expands_config_tilde_paths(self):
+        out = self.run_import(
+            "space_aux_build", "m.CLONE, m.HOST_DATA, m.SPACE")
+        self.assertEqual(
+            out, " ".join((self.home + "/workspace/muse-pings",
+                           self.home + "/data",
+                           self.home + "/space")))
+
+    def test_space_aux_expands_env_tilde_paths(self):
+        out = self.run_import(
+            "space_aux_build", "m.HOST_DATA, m.SPACE",
+            {"GITMONITOR_DATA_DIR": "~/env-data",
+             "GITMONITOR_SPACE_DIR": "~/env-space"})
+        self.assertEqual(
+            out, " ".join((self.home + "/env-data",
+                           self.home + "/env-space")))
+
+    def test_stale_series_expands_tilde_paths(self):
+        out = self.run_import("stale_series", "m.HOST_DATA")
+        self.assertEqual(out, self.home + "/data")
+        out = self.run_import(
+            "stale_series", "m.HOST_DATA",
+            {"GITMONITOR_DATA_DIR": "~/env-data"})
+        self.assertEqual(out, self.home + "/env-data")
+
+
 class SyncCloneFailLoud(unittest.TestCase):
     """ops#928 supplement (comment 8008274172): sync-clone.sh must
     never swallow a sync failure as exit 0 with no log line. Every
@@ -448,6 +517,12 @@ class SyncCloneFailLoud(unittest.TestCase):
         proc = self.run_sync()
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("diverged", proc.stderr)
+
+    def test_tilde_clone_env_expands(self):
+        # GITMONITOR_CLONE in ~/... form (ops#1008 class): HOME is
+        # the tmp root, clone sits at $HOME/clone.
+        proc = self.run_sync(clone="~/clone")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
 
     def test_missing_clone_fails_loud(self):
         proc = self.run_sync(

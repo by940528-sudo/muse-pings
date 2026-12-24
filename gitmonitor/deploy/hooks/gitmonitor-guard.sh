@@ -4,16 +4,26 @@
 # 都自己修，拉取失败才唤醒。刷新源为 muse-pings world 分支
 # metrics/gitmonitor.json，写入空间直读路径
 # gitmonitor-host/data/payload.json，空间下一次读取即新数据。
-# GITMONITOR_GUARD_VERSION=5
+# GITMONITOR_GUARD_VERSION=6
 set -uo pipefail
 source "$HATCH_HOOK_RUNTIME"
-CLONE="${GITMONITOR_CLONE:-$HOME/workspace/team-next/muse-pings}"
-HOST_DATA="${GITMONITOR_HOST_DATA:-$HOME/workspace/gitmonitor-host/data}"
+
+# Expand a leading ~/ in an env-supplied path (ops#1008 class:
+# config/env paths written in ~/... form must not fall through).
+expand_tilde() {
+  case "$1" in
+    "~") printf '%s' "$HOME" ;;
+    "~/"*) printf '%s/%s' "$HOME" "${1#\~/}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+CLONE="$(expand_tilde "${GITMONITOR_CLONE:-$HOME/workspace/team-next/muse-pings}")"
+HOST_DATA="$(expand_tilde "${GITMONITOR_HOST_DATA:-$HOME/workspace/gitmonitor-host/data}")"
 PAYLOAD="$HOST_DATA/payload.json"
-PKG_PAYLOAD="${GITMONITOR_PKG_PAYLOAD:-$HOME/workspace/team-next/gitmonitor-package/payload.json}"
+PKG_PAYLOAD="$(expand_tilde "${GITMONITOR_PKG_PAYLOAD:-$HOME/workspace/team-next/gitmonitor-package/payload.json}")"
 # 空间沙箱读不到 host 目录，实际读空间根目录 payload.json（2026-12-24 最后一公里）
-SPACE_PAYLOAD="${GITMONITOR_SPACE_PAYLOAD:-$HOME/workspace/ts-spaces/git-jian-kong/payload.json}"
-DEF="${GITMONITOR_DEF:-$HOME/hooks/definitions/gitmonitor-guard.json}"
+SPACE_PAYLOAD="$(expand_tilde "${GITMONITOR_SPACE_PAYLOAD:-$HOME/workspace/ts-spaces/git-jian-kong/payload.json}")"
+DEF="$(expand_tilde "${GITMONITOR_DEF:-$HOME/hooks/definitions/gitmonitor-guard.json}")"
 MAX_AGE="${GITMONITOR_MAX_AGE:-900}"
 REPO_URL="${GITMONITOR_REPO_URL:-https://github.com/by940528-sudo/muse-pings.git}"
 
@@ -35,7 +45,7 @@ if [ ! -f "$DEF" ] || ! grep -q '"enabled": true' "$DEF" 2>/dev/null; then
 JSON
 fi
 chmod +x "$0" 2>/dev/null || true
-STATE="${GITMONITOR_STATE:-$HOME/hooks/state/gitmonitor-guard.json}"
+STATE="$(expand_tilde "${GITMONITOR_STATE:-$HOME/hooks/state/gitmonitor-guard.json}")"
 mkdir -p "$(dirname "$STATE")"
 exec 9>"$STATE.lock"
 if ! flock -n 9; then silent "guard_locked" "{}"; exit 0; fi

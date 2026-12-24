@@ -19,6 +19,10 @@
 set -uo pipefail
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLONE="${GITMONITOR_CLONE:-$(cd "$DEPLOY_DIR/../.." && pwd)}"
+case "$CLONE" in
+  "~") CLONE="$HOME" ;;
+  "~/"*) CLONE="$HOME/${CLONE#\~/}" ;;
+esac
 
 fail() {
   echo "sync-clone: $*" >&2

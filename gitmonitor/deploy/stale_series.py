@@ -34,9 +34,12 @@ except ModuleNotFoundError:  # 封装包独立运行无仓根 flags：环境变�
             return os.environ.get(name)
 
 def _data_dir():
+    # Expand ~/... from env and config alike (ops#1008 class).
     data_dir = flags.get("GITMONITOR_DATA_DIR")
-    if data_dir: return data_dir
-    cfg_path = flags.get("GITMONITOR_CONFIG") or os.path.expanduser("~/.config/gitmonitor/config.json")
+    if data_dir: return os.path.expanduser(data_dir)
+    cfg_path = os.path.expanduser(
+        flags.get("GITMONITOR_CONFIG")
+        or "~/.config/gitmonitor/config.json")
     try:
         with open(cfg_path) as f: return os.path.expanduser(json.load(f).get("data_dir") or "~/workspace/gitmonitor-host/data")
     except Exception:

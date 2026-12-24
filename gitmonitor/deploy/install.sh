@@ -30,7 +30,12 @@ CLONE="$(cd "$DEPLOY_DIR/../.." && pwd)"
 # caller's HOME never decides.
 resolve_home_dir() {
   if [[ -n "${GITMONITOR_HOME:-}" ]]; then
-    printf '%s' "$GITMONITOR_HOME"; return 0
+    case "$GITMONITOR_HOME" in
+      "~") printf '%s' "$HOME" ;;
+      "~/"*) printf '%s/%s' "$HOME" "${GITMONITOR_HOME#\~/}" ;;
+      *) printf '%s' "$GITMONITOR_HOME" ;;
+    esac
+    return 0
   fi
   local candidate="" parent="${CLONE%/*}"
   if [[ "${parent##*/}" == workspace ]]; then

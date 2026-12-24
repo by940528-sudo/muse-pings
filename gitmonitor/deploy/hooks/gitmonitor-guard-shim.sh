@@ -5,9 +5,19 @@
 # 快照 402 分钟未更新根因），故注册薄壳、逻辑走克隆。
 set -uo pipefail
 source "$HATCH_HOOK_RUNTIME"
-CLONE="${GITMONITOR_CLONE:-$HOME/workspace/team-next/muse-pings}"
-LOGIC="${GITMONITOR_LOGIC:-$CLONE/gitmonitor/deploy/hooks/gitmonitor-guard.sh}"
-PKG_LOGIC="${GITMONITOR_PKG_LOGIC:-$HOME/workspace/team-next/gitmonitor-package/hooks/gitmonitor-guard.sh}"
+
+# Expand a leading ~/ in an env-supplied path (ops#1008 class:
+# config/env paths written in ~/... form must not fall through).
+expand_tilde() {
+  case "$1" in
+    "~") printf '%s' "$HOME" ;;
+    "~/"*) printf '%s/%s' "$HOME" "${1#\~/}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+CLONE="$(expand_tilde "${GITMONITOR_CLONE:-$HOME/workspace/team-next/muse-pings}")"
+LOGIC="$(expand_tilde "${GITMONITOR_LOGIC:-$CLONE/gitmonitor/deploy/hooks/gitmonitor-guard.sh}")"
+PKG_LOGIC="$(expand_tilde "${GITMONITOR_PKG_LOGIC:-$HOME/workspace/team-next/gitmonitor-package/hooks/gitmonitor-guard.sh}")"
 REPO_URL="${GITMONITOR_REPO_URL:-https://github.com/by940528-sudo/muse-pings.git}"
 # 逻辑完整性：非空、语法过、含末尾 wake 哨兵（截断/损坏不算有逻辑）
 logic_ok() { [ -s "$1" ] && bash -n "$1" 2>/dev/null && grep -q 'gitmonitor self-heal failed' "$1"; }
