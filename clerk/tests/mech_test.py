@@ -120,17 +120,15 @@ class StatusBlockSituationTest(unittest.TestCase):
         self.assertIn("> 板况：已 done ｜ 板行 1187", out3)
         self.assertEqual(out3.count("板况"), 1)
 
-    def test_situation_shows_wait_progress_next(self):
-        # 预期等待/进度/next 只落板行不回写单据时页面静默
+    def test_situation_shows_progress_next(self):
+        # 进度/next 只落板行不回写单据时页面静默
         r = row(5020, owner="bai12")
-        r["meta"] = ("expected_wait_until=1797847500;"
-                     "progress_stage=第三步门控观察;progress_done=4;"
+        r["meta"] = ("progress_stage=第三步门控观察;progress_done=4;"
                      "progress_total=5;holder=secret")
         r["next"] = "等观察期满后实施第三步"
         out = bookkeep.splice_status_block("正文\n", [5020], None,
                                            rows=[r])
-        self.assertIn("bai12 doing（预期等待至 12-21 19:05 JST；"
-                      "进度 第三步门控观察 4/5）"
+        self.assertIn("bai12 doing（进度 第三步门控观察 4/5）"
                       "·下一步：等观察期满后实施第三步", out)
         self.assertIsNone(bookkeep.splice_status_block(
             out, [5020], None, rows=[r]))
@@ -141,26 +139,23 @@ class StatusBlockSituationTest(unittest.TestCase):
         # planner 快照只带呈现所需 meta 子集，不带整段 meta
         act = clerk_mod.status_block_action("muse-ops", 685, "正文\n", [r])
         snap = act["patch_body"]["rows"][0]
-        self.assertIn("expected_wait_until=1797847500", snap["meta"])
+        self.assertIn("progress_stage=", snap["meta"])
         self.assertNotIn("holder", snap["meta"])
         self.assertEqual(snap["next"], "等观察期满后实施第三步")
         self.assertEqual(snap["blocked_by"], [])
         r3 = dict(r, blocked_by=[6068])
         out3 = bookkeep.splice_status_block("正文\n", [5020], None,
                                             rows=[r3])
-        self.assertIn("bai12 doing·等#6068（预期等待至 12-21 19:05 JST；"
-                      "进度 第三步门控观察 4/5）"
+        self.assertIn("bai12 doing·等#6068（进度 第三步门控观察 4/5）"
                       "·下一步：等观察期满后实施第三步", out3)
         # 坏值 fail-closed：超大 epoch 不崩溃、不呈现；非数字进度不拼入
         r_bad = row(5021, owner="bai12")
-        r_bad["meta"] = ("expected_wait_until=99999999999999999;"
-                         "progress_stage=观察;progress_done=1〕evil;"
+        r_bad["meta"] = ("progress_stage=观察;progress_done=1〕evil;"
                          "progress_total=x")
         out_bad = bookkeep.splice_status_block(
             "正文\n", [5021], None, rows=[r_bad])
         self.assertIn("bai12 doing（进度 观察）", out_bad)
         self.assertNotIn("evil", out_bad)
-        self.assertNotIn("预期等待至", out_bad)
 
     def test_situation_shows_blocked_by_and_next(self):
         # ops#799 复盘（板行 6134）：blocked 的 pool ready 与可认领行

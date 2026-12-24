@@ -242,8 +242,7 @@ def _reap_ready_doing(ctx):
     branch_pushed = ctx["branch_pushed"]
     skipped = 0
     for r in rows:
-        if teamlib.is_held(r) or \
-                boardactivity.expected_wait_active(r, t):
+        if teamlib.is_held(r):
             continue
         # 个人机绑定行存量恢复（出处见 rules.registry）：带
         # personal_owner 标记的 ready 行若 owner 已被误改派给
@@ -397,8 +396,7 @@ def _reap_sla(ctx):
         if (r["state"] != "ready" or r["blocked_by"]
                 or r["owner"] == "pool"
                 or not teamlib.is_check_row(r)
-                or teamlib.is_held(r)
-                or boardactivity.expected_wait_active(r, t)):
+                or teamlib.is_held(r)):
             continue
         if (t - r["updated"]) <= 2 * T1:
             continue
@@ -418,8 +416,7 @@ def _reap_sla(ctx):
         if (r["state"] != "ready" or r["blocked_by"]
                 or r["owner"] in ("pool", "bai0")
                 or teamlib.is_personal_row(r)
-                or teamlib.is_held(r)
-                or boardactivity.expected_wait_active(r, t)):
+                or teamlib.is_held(r)):
             continue
         if teamlib.is_check_row(r):
             continue

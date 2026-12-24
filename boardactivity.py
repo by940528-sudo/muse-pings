@@ -171,11 +171,9 @@ def gate_resume_at(row, by_id=None, archived_ids=(), now=None):
 
 def activity_finding(row, now, by_id, archived_ids, dispatch_cap):
     """doing 行施工活动检出类别（出处见 rules.registry）：
-    门控等待与裁定背书预期等待（expected_wait 未到期，含 hold 的 dispatch_stale 缺口）期间 dispatch_stale/lease_expired 全停；解锁后
+    门控等待期间 dispatch_stale/lease_expired 全停；解锁后
     派单上限自 max(dispatched, 解锁) 计、租约检出须满解锁
     +T1 宽限。返回 (类别, since) 或 None。"""
-    if expected_wait_active(row, now):
-        return None
     resume = gate_resume_at(row, by_id, archived_ids, now=now)
     if resume is None:
         return None
@@ -193,12 +191,10 @@ def progress_stall(row, now, by_id=None, archived_ids=()):
     """进度停滞判读（teamlib.progress_stall 转调本单点）：
     doing＋派单标记＋进度指针，基准 max(dispatched,
     progress_at, 解锁时刻) 超阈值返回停滞 dict，否则 None。
-    held、门控等待与预期等待未到期（expected_wait_active，
-    双件登记不依赖 hold）豁免；派单超
+    held、门控等待豁免；派单超
     保护期由 dispatch_stale 承接不双报。"""
     row = row or {}
-    if row.get("state") != "doing" or teamlib.is_held(row) \
-            or expected_wait_active(row, now):
+    if row.get("state") != "doing" or teamlib.is_held(row):
         return None
     resume = gate_resume_at(row, by_id, archived_ids, now=now)
     if resume is None:
@@ -217,174 +213,9 @@ def progress_stall(row, now, by_id=None, archived_ids=()):
             "done": prog["done"], "total": prog["total"]}
 
 
-def expected_wait(row):
-    """裁定背书预期等待机读呈现（出处见 PR 正文）：行 meta
-    expected_wait_until（到期 epoch）＋
-    expected_wait_evidence（裁定证据 http(s) 链接）双齐
-    才成立，返回 (until, evidence)；缺一/坏值返回 None
-    （不抑制、照常检出，防无出处等待掩盖停滞）。不要求
-    hold（出处见 rules.registry）：双件本身含到期与裁定证据，
-    note 登记不写 hold，旧 held 前置使已登记行仍被巡查
-    逐轮报停滞；hold+双件存量行行为不变。登记入口
-    team note --wait-until/--wait-evidence。"""
-    meta = teamlib.parse_meta((row or {}).get("meta") or "")
-    until = str(meta.get("expected_wait_until") or "").strip()
-    ev = str(meta.get("expected_wait_evidence") or "").strip()
-    if not until.isdigit() or int(until) <= 0:
-        return None
-    if not ev.startswith(("http://", "https://")):
-        return None
-    return int(until), ev
-
-
-# 跨 ref 预期等待承接（出处见 rules.registry）：等待行挂他单 ref、
-# 双件齐全且题内/证据写明到期处置本单时，本单无同 ref 实质行不是
-# 裸挂，不报无实质行久未更新。强信号任一命中：题内显式仓引用与
-# 本单一致（teamlib.title_ref_mentions 单点）、双件证据链接指向
-# 本单、裸号带关闭/处置语境且裸号与等待行自身 ref 号不同。
-# 前置门取严防掩盖真静默：只认活实质行（排除巡查/文员机制行）、
-# 双件齐全（缺一不认，到期由 expected_wait_expired 落 decide）、
-# ref 与本单不同；普通提及他单号、异仓同号引用不认。裸「关」
-# 不进处置词表窗口匹配（关注/关于/相关等普通提及不认），只认
-# 「关」紧贴裸号的动词形态，前置排除相关/有关/无关/开关，
-# 后置要求「关」后不接汉字复合词。
-_CROSS_WAIT_DISPOSITION = "关闭|关单|关掉|处置|收口|核销"
-
-
-def cross_ref_wait_rows(rows, ref):
-    """跨 ref 预期等待承接行清单（判据见上注，出处见
-    rules.registry）：ref 不同于本单、双件齐全、强信号指向
-    本单的活实质行；自有可行动行静默时调用方照报。"""
-    parsed = teamlib.parse_ref(ref or "")
-    if not parsed:
-        return []
-    short, num = parsed
-    bare = r"(?<![A-Za-z0-9_-])#" + str(num) + r"(?!\d)"
-    bare_re = re.compile(
-        r"(?:" + _CROSS_WAIT_DISPOSITION + r")[^#\d，。；;]{0,6}"
-        + bare
-        + r"|" + bare
-        + r"[^，。；;]{0,8}(?:" + _CROSS_WAIT_DISPOSITION + r")"
-        # 裸「关」只认紧贴裸号形态，见上注。
-        + r"|(?<![相有无开])关\s*" + bare
-        + r"|" + bare + r"\s*关(?:(?=可否|了)|(?![\u4e00-\u9fff]))")
-    out = []
-    for r in rows or ():
-        if r.get("virtual") or teamlib.dependency_terminal(r):
-            continue
-        if teamlib.is_patrol_row(r) or is_clerk_check_row(r):
-            continue
-        own = teamlib.parse_ref(r.get("ref") or "")
-        if own == parsed:
-            continue
-        ew = expected_wait(r)
-        if not ew:
-            continue
-        title = r.get("title") or ""
-        if any(s == short and n == num
-               for s, n, _raw in teamlib.title_ref_mentions(title)):
-            out.append(r)
-            continue
-        if teamlib.parse_ref(ew[1]) == parsed:
-            out.append(r)
-            continue
-        if own and own[1] != num and bare_re.search(title):
-            out.append(r)
-    return out
-
-
-def expected_wait_active(row, now):
-    """预期等待未到期（now < until）：活动检出/回收抑制
-    （progress_stalled/owner_silent/dispatch_stale/
-    lease_expired/stale_unblocked/blocker_idle/租约回收/
-    SLA；blocker_idle 认 blocker 行或等待行任一端双件）。"""
-    ew = expected_wait(row)
-    return bool(ew and now < ew[0])
-
-
-def covers_refs(row):
-    """行 meta covers_refs 机读覆盖的其它 ref 列表（归一去重）。
-
-    一行只有一个 ref 列：正本单的预期等待行同时覆盖同件重复单
-    时，覆盖关系此前只能写进标题散文，stale_entity 逐 ref 派生
-    看不见、把已被等待覆盖的重复单误报久未更新。登记入口
-    team add/note
-    --covers-ref，判据消费见 covered_by_expected_wait。坏值
-    （认不出的 ref）不认、不换豁免。"""
-    meta = teamlib.parse_meta((row or {}).get("meta") or "")
-    out = []
-    for part in str(meta.get("covers_refs") or "").split(","):
-        ref = teamlib.normalize_ref(part.strip())
-        if ref and teamlib.parse_ref(ref) and ref not in out:
-            out.append(ref)
-    return out
-
-
-def note_covers_refs(meta, value, error):
-    """team add/note --covers-ref 登记校验＋落 meta：逗号分隔
-    ref 逐个归一校验，空串清除，None 不动。"""
-    if value is None:
-        return meta
-    refs = []
-    for part in str(value).split(","):
-        part = part.strip()
-        if not part:
-            continue
-        ref = teamlib.normalize_ref(part)
-        if not ref or not teamlib.parse_ref(ref):
-            raise error(f"--covers-ref 非法：{part!r}（须为 ref，"
-                        "如 sw#101，多值逗号分隔；空串清除）")
-        if ref not in refs:
-            refs.append(ref)
-    if refs:
-        meta["covers_refs"] = ",".join(refs)
-    else:
-        meta.pop("covers_refs", None)
-    return meta
-
-
-def covered_by_expected_wait(rows, ref):
-    """ref 是否被某活行的预期等待跨 ref 覆盖：活行（非终结、
-    非 virtual）expected_wait 双件齐全且 covers_refs 含 ref。
-    双件齐全即抑制 stale_entity（同 _row_blocked 口径：到期由
-    expected_wait_expired decide 承接，不双报）；双件缺一/
-    坏值或覆盖行已终结照常检出，不让散文覆盖换豁免。"""
-    want = teamlib.normalize_ref(ref or "")
-    if not want:
-        return False
-    for r in rows or ():
-        if r.get("virtual") or teamlib.dependency_terminal(r):
-            continue
-        if expected_wait(r) and want in covers_refs(r):
-            return True
-    return False
-
-
-def other_covers_registration(row, me, covers_only):
-    """他人行 covers_refs 补登记判据：仅带 --covers-ref、行
-    ready、尚无 covers_refs、且非本人行时许纯新增登记（同
-    other_wait_registration 口径）；已有覆盖的改/清仍只许行主。"""
-    if not covers_only or (row or {}).get("owner") == me:
-        return False
-    if row.get("state") != "ready":
-        return False
-    return not covers_refs(row)
-
-
-def expected_wait_expired(row, now):
-    """到期未终结返回 (until, evidence)，否则 None；
-    teamgraph 据此报 expected_wait_expired、patrol 落
-    pool decide 再裁（不逐轮派生停滞检查行催 owner）。"""
-    if (row or {}).get("state") == "done":
-        return None
-    ew = expected_wait(row)
-    return ew if ew and now >= ew[0] else None
-
-
 # 外部等待标题形态（出处见 rules.registry）：标题自带等外部
 # 裁定/事件/样本/空间宿主处置义务却无行号可挂 blocked_by，
-# 落行时不机读表达预期等待，行以裸 ready 存在、patrol 按
-# 久未动误检并繁殖归因行。形态取窄：回指标记/带回主聊天
+# 行以裸 ready 存在、patrol 按久未动误检并繁殖归因行。形态取窄：回指标记/带回主聊天
 # 请用户定/经bai0转达/空间宿主处置，或「待…发生后」一类
 # 未来条件、或「到期动作：」散文声明；普通提及等待或空间
 # 宿主的工具活不触发。回指义务按职能认不按括号认：标题以
@@ -393,9 +224,8 @@ def expected_wait_expired(row, now):
 # 依赖则解锁事件无从派生给行主、静默钟自落行起算。bai0
 # 名下行标题自述「待池审/待合入/合入后收口」同理：bai0 行
 # 是转达/裁定面不是实施面，自述待审查即声明前置未完，须挂
-# blocked_by 或登记预期等待（实施行标题述及待池审不受此限）。
-# 判据与 expected_wait 同住本模块（预期等待单点），
-# stuckloop 已达体量上限不进。
+# blocked_by（实施行标题述及待池审不受此限）。
+# 等待不合法：不许用时间挂活。stuckloop 已达体量上限不进。
 _EXTERNAL_WAIT_TITLE_RE = re.compile(
     r"^\s*\[?\s*回指|\[回指\s*bai0[^\]]*\]"
     r"|带回主聊天请用户定|请bai0带回主聊天"
@@ -404,34 +234,30 @@ _EXTERNAL_WAIT_TITLE_RE = re.compile(
     r"|到期动作\s*[：:]"
     r"|(?:待|等)用户[^，。；]{0,16}(?:验收|实测|确认)"
     r"|用户[^，。；]{0,8}实测(?:事项|验收|后)"
-    r"|expected_wait(_until)?\s*(?:至|到|=|：|:)"
     r"|预期等待\s*(?:至|到|：|:)"
     r"|升级(?:主聊天|bai0)[^，。；]{0,8}定[^，。；]{0,8}(?:路径|执行)")
 _BAI0_PENDING_REVIEW_RE = re.compile(
     r"待池审|待合入|合入后(?:收口|回指|关单)")
 
-
-def add_title_wait_guard(title, blocked_by, wait_until, owner=""):
+def add_title_wait_guard(title, blocked_by, owner=""):
     """team add 外部等待形态门（出处见 rules.registry）：
     标题声明等外部裁定/事件/处置却无机读依赖表达
-    （blocked_by 或预期等待双件）时返回拒绝文案，否则
-    None。与 stuckloop 的 note_next_wait_guard 同口径：
-    散文等待巡查看不见。"""
+    （blocked_by）时返回拒绝文案，否则 None。等待不合法：
+    不许登记时间等待，受阻挂具体前置行或改写可行动步。
+    与 stuckloop 的 note_next_wait_guard 同口径。"""
     if not title:
         return None
     if not _EXTERNAL_WAIT_TITLE_RE.search(title) and not (
             owner == "bai0"
             and _BAI0_PENDING_REVIEW_RE.search(title)):
         return None
-    if blocked_by or wait_until:
+    if blocked_by:
         return None
     return ("标题呈外部等待形态（回指/经bai0转达/空间宿主处置/"
-            "待事件发生/bai0名下待池审待合入/到期动作散文/"
-            "expected_wait字面散文）"
-            "但无机读依赖表达：请三选一——"
-            "add 同给 --wait-until <epoch> --wait-evidence <证据链接> "
-            "登记预期等待（等谁/等什么/到期动作写进标题或证据帖）、"
-            "--blocked-by 挂前置行、或改标题写清现在能独立办的动作；"
+            "待事件发生/bai0名下待池审待合入/到期动作散文）"
+            "但无机读依赖表达：等待不合法，不许用时间挂活——"
+            "请二选一：--blocked-by 挂具体前置行（等谁写清）、"
+            "或改标题写清现在能独立办的动作；"
             "裸 ready 等待行会被 patrol 按久未动误检并繁殖归因行")
 
 
@@ -510,8 +336,8 @@ def add_bai0_reason_guard(me, owner, bai0_reason, error,
             "落 pool decide（--owner pool --kind decide "
             "--parties <当事人>）由非当事人裁，能自办的自办，"
             "合入收口/check 默认审查者自收或落 pool、不回作者/"
-            "开单人，余项是外部等待的挂既有 expected_wait 行"
-            "（--blocked-by <等待行>）不另派平行收口行"
+            "开单人，余项受阻的挂具体前置行"
+            "（--blocked-by <前置行>）不另派平行收口行"
             "（by940528-sudo/muse-ops#878、#961 板行 9308）")
     return reason
 
@@ -524,79 +350,6 @@ def escape_close_hint(tid):
             f"{tid} --mode close --reason <证据链接> 提议、"
             "另一成员 --confirm 生效，不等 owner/回收"
             "（板行 9386 missing_exit）")
-
-
-def other_wait_registration(row, me, wait_only):
-    """他人行预期等待补登记判据（出处见 rules.registry）：
-    仅带 wait 双件、行 ready、尚无双件、且非本人行时许
-    纯新增登记；已有双件的改/清与交接三列仍只许行主。"""
-    if not wait_only or (row or {}).get("owner") == me:
-        return False
-    if row.get("state") != "ready":
-        return False
-    meta = teamlib.parse_meta(row.get("meta") or "")
-    return not meta.get("expected_wait_until") and \
-        not meta.get("expected_wait_evidence")
-
-
-def same_ref_wait_disposal_rows(rows, wait_row):
-    """预期等待承接行落下/登记时，同 ref 存量未挂钩行清单
-    （出处见 rules.registry）：wait_row 双件齐全时，同 ref
-    其它实质 ready 行若既无 blocked_by、又无 expected_wait
-    双件，等待关系只在承接行上机读表达、本行仍以裸 ready
-    存在，stale_unblocked 只认行自身双件、照常误报久未动
-    （出处见 rules.registry）。本判据只派生处置清单、
-    不抑制 stale_unblocked：同 ref 兄弟等待不证明本行
-    不可办（可独立办的转达/再部署行靠兄弟等待抑制会
-    掩盖真静默），处置与否由落行者在回执当场
-    逐行三选一。已 gate（blocked_by 非空，含 supersedes
-    rewired 改挂承接行）、已有双件、终结/doing、异 ref、
-    巡查/文员机制行（自有行级生命周期，非实质处置对象，
-    同 cross_ref_wait_rows 口径）不入清单、不重复提示。"""
-    wait_row = wait_row or {}
-    ref = teamlib.normalize_ref(wait_row.get("ref") or "")
-    if not ref or not expected_wait(wait_row):
-        return []
-    out = []
-    for r in rows or ():
-        if r.get("id") == wait_row.get("id") or r.get("virtual"):
-            continue
-        if r.get("state") != "ready" or r.get("blocked_by"):
-            continue
-        if teamlib.normalize_ref(r.get("ref") or "") != ref:
-            continue
-        if teamlib.is_patrol_row(r) or is_clerk_check_row(r):
-            continue
-        if expected_wait(r):
-            continue
-        out.append(r)
-    return sorted(out, key=lambda r: r.get("id") or 0)
-
-
-def same_ref_wait_disposal_warnings(rows, wait_row):
-    """同 ref 存量未挂钩行逐行处置回执文案（判据
-    same_ref_wait_disposal_rows 单点）：每行一行，写明
-    gate 挂承接行/登记 wait 双件/判 superseded 销行三选一，
-    未处置不得静默；现在可独立办的行明示不挂钩照常办，
-    不靠兄弟等待掩盖（出处见 rules.registry）。"""
-    warns = []
-    for r in same_ref_wait_disposal_rows(rows, wait_row):
-        warns.append(
-            f"same-ref-wait-disposal: 板行 #{r['id']}"
-            f"（owner {r.get('owner') or ''}，"
-            f"ref {teamlib.normalize_ref(r.get('ref') or '')}）"
-            "无 blocked_by/expected_wait 双件，与本预期等待行 "
-            f"#{wait_row.get('id')} 同 ref 未挂钩——落行者须"
-            "逐行三选一处置、未处置不得静默："
-            f"① team gate {r['id']} --blocked-by "
-            f"{wait_row.get('id')} --reason <出处>；"
-            f"② team note {r['id']} --wait-until <epoch> "
-            "--wait-evidence <证据链接> 登记双件；"
-            "③ 判 superseded 销行（承接行 add --supersedes "
-            f"{r['id']} 或 cancel 并留痕）。"
-            "若该行现在可独立办，明示不挂钩理由并照常办理，"
-            "勿靠兄弟行等待掩盖其静默")
-    return warns
 
 
 def add_row_warnings(rows, row, title, blocked_by, kind,
@@ -622,10 +375,7 @@ def add_row_warnings(rows, row, title, blocked_by, kind,
         kind, teamlib.clean_field(title))
     if sr:
         warns = warns + [sr]
-    # 预期等待承接行落下（row 双件齐全）同批派生同 ref
-    # 存量未挂钩行处置清单，supersedes 已终结/rewired
-    # 改挂的存量行不在清单内（判据同上单点）。
-    return warns + same_ref_wait_disposal_warnings(rows, row)
+    return warns
 
 
 def offline_diff(old_rows, new_rows, me, archived_ids=()):

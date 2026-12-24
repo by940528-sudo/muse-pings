@@ -369,13 +369,13 @@ def status_block_action(repo, number, body, rows_for_ref, used=None):
     if not ids:
         return None  # 板上无行则指针无所指，不编造（建行归其他机制）
     # blocked_by/next 与呈现所需 meta 子集一并入快照：板况段要显
-    # 等谁、预期等待、进度与下一步，apply 重拼只吃快照，漏带则单面
+    # 等谁、进度与下一步，apply 重拼只吃快照，漏带则单面
     # 永远只有 owner/state；不带整段 meta。
     rows_snap = []
     for r in rows_for_ref:
         meta = teamlib.parse_meta(r.get("meta") or "")
         slim = {k: meta[k] for k in (
-            "expected_wait_until", "progress_stage", "progress_done",
+            "progress_stage", "progress_done",
             "progress_total") if meta.get(k)}
         rows_snap.append({"id": r["id"], "owner": r.get("owner"),
                           "state": r.get("state"),

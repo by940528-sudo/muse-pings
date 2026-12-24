@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mech_gates — 三道机械门禁（出处见 rules.registry）。
+"""mech_gates — 四道机械门禁（出处见 rules.registry）。
 
 ① board schema lint：board/*.tsv 列数/枚举/文件名＝id，仓根散落
    *.tsv（行文件放错位置）一并报红。
@@ -24,6 +24,10 @@ clerk/*.py、rules/*.py、reconciler/*.py、.github/scripts/*.py、gates/*.py �
 入口），注释出处门另加 gh/*.py；clerk/tests 不在门禁范围
 （门禁对象是运行时代码）；board-archive 不在 schema lint 范围（存量旧列数行，单据范围
 为 board/**）。
+④ 等待功能禁令门：等待不合法、不许用时间挂活，预期等待
+   功能已删且禁止复活——生产代码与模板出现其标记即红，
+   仅 team 内已删除拒绝桩行与参数登记行豁免（拒绝入口
+   本身不是功能）。受阻只认 blocked_by 指具体承接行。
 检测放本工具与测试，生产代码不为此加判断。
 """
 import ast
@@ -360,6 +364,49 @@ def dump_comment_baseline(data):
     return "\n".join(lines) + "\n"
 
 
+
+# 等待功能标记（拼接构造，避免本文件自命中）：功能已删，
+# 任何一处重新出现即复活，门禁直接红、无灰名单。
+_WAIT_TOKENS = ("expected_" + "wait", "--wait-" + "until",
+                "--wait-" + "evidence", "--covers-" + "ref",
+                "covers_" + "refs", "wait_" + "until",
+                "wait_" + "evidence")
+
+
+def check_no_wait_feature(root):
+    """等待功能禁令门（出处见 rules.registry）：扫生产代码
+    与模板文本，标记出现即红；team 的已删除拒绝桩行与
+    value_flags 参数登记行豁免（拒绝入口不是功能）。"""
+    errs = []
+    pats = ("*.py", "clerk/*.py", "rules/*.py",
+            "reconciler/*.py", "gates/*.py", "gh/*.py",
+            "gitmonitor/*.py", "team-next-body.md", "team")
+    seen = set()
+    for pat in pats:
+        for path in sorted(glob.glob(os.path.join(root, pat))):
+            rel = os.path.relpath(path, root)
+            if rel in seen or rel.startswith("clerk/tests"):
+                continue
+            if rel.startswith("gitmonitor/test"):
+                continue
+            seen.add(rel)
+            with open(path, encoding="utf-8",
+                      errors="replace") as fh:
+                for i, line in enumerate(fh, 1):
+                    if not any(t in line for t in _WAIT_TOKENS):
+                        continue
+                    if rel == "team" and ("已删除" in line
+                                          or "value_flags" in line):
+                        continue
+                    if rel == "gates/mech_gates.py":
+                        continue
+                    errs.append(
+                        f"等待功能禁令：{rel}:{i} 出现已删等待"
+                        "功能标记，等待不合法、不许复活"
+                        "（受阻挂 blocked_by 指具体承接行）")
+    return errs
+
+
 def load_baseline(path):
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)
@@ -404,6 +451,7 @@ def main(argv):
         measure_comment_refs(root),
         load_baseline(os.path.join(root, COMMENT_BASELINE_NAME)),
         base_comment_baseline)
+    errs += check_no_wait_feature(root)
     for e in errs:
         print(e)
     print(f"mech_gates: {'红 ' + str(len(errs)) + ' 项' if errs else '绿'}")

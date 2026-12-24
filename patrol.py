@@ -81,7 +81,7 @@ MODES = ("script", "off")
 SRC = "patrol-stuck"
 # 已按对象/行自动落 pool 检查行的 finding 类别（ops#537）：
 # 聚合巡查行排除、main 逐类落行，单一登记防漏接新类。
-ROW_CATEGORIES = ("stale_entity", "closed_issue_open_rows", "stale_unblocked", "held_only_issue", "progress_stalled", "expected_wait_expired")
+ROW_CATEGORIES = ("stale_entity", "closed_issue_open_rows", "stale_unblocked", "held_only_issue", "progress_stalled")
 ROW_TITLE = teamlib.with_advance_duty(
     "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 "
     "inbox/patrol.md（git show origin/world:inbox/patrol.md）"
@@ -147,16 +147,12 @@ def aggregate_wake(payload):
 
 def findings_inputs(payload, whole_skip=None):
     """巡查结论指纹的判据输入集（定版，ops#592 §3-D③）：findings
-    关键字段＋expected_waiting＋unknown 计数＋整跳逐人计数；
+    关键字段＋unknown 计数＋整跳逐人计数；
     generated_at/rest 等每轮必变量不入集，防指纹抖动。"""
     items = sorted(
         [f.get("category") or "", f.get("row_id"), f.get("owner") or "",
          f.get("ref") or "", f.get("waiting_on") or ""]
         for f in payload.get("findings") or ())
-    exp_items = sorted(
-        [f.get("row_id"), f.get("kind") or "",
-         f.get("affected_row_ids") or []]
-        for f in payload.get("expected_waiting") or ())
     ws = whole_skip or {}
     ws_items = sorted(
         [m, v.get("count_24h")] for m, v in
@@ -168,7 +164,7 @@ def findings_inputs(payload, whole_skip=None):
         [str(k), str(v)] for k, v in
         list((disc.get("xrepo_errors") or {}).items())
         + list((disc.get("gh_unknown_detail") or {}).items()))
-    return {"findings": items, "expected_waiting": exp_items,
+    return {"findings": items,
             "unknown": unknown_count(payload.get("disclosures")),
             "unknown_errors": err_items,
             "whole_skip": ws_items,
@@ -248,17 +244,6 @@ def render_md(inbox):
             if f.get("action"):
                 lines.append(f"  - 建议：{f['action']}")
     lines += stuckloop.attribution_count_lines(findings)
-    exp = inbox.get("expected_waiting") or []
-    if exp:
-        lines += ["", f"## 预期等待 {len(exp)} 项（不计卡住数）", ""]
-        for f in exp:
-            affected = f.get("affected_row_ids") or []
-            lines.append(
-                f"- [expected_waiting] 板行 {f.get('row_id')} "
-                f"{f.get('waiting_on') or ''}，下游 "
-                f"{'、'.join('#' + str(x) for x in affected) or '无'}"
-                f"（owner {f.get('owner') or '?'}）")
-            lines.append(f"  - 建议：{f.get('action') or ''}")
     d = inbox.get("disclosures") or {}
     notes = []
     if d.get("gh_unknown_refs"):
@@ -305,7 +290,6 @@ def build_inbox(payload, wake, reasons, now, rest=None,
         "hash": findings_hash(payload, whole_skip),
         "count": int(payload.get("count") or 0),
         "findings": payload.get("findings") or [],
-        "expected_waiting": payload.get("expected_waiting") or [],
         "disclosures": payload.get("disclosures") or {},
         "error": payload.get("error"),
         "rest": rest or {"delta": None, "unknown": "未测"},
@@ -630,7 +614,6 @@ def _finding_row_specs():
             # 行级板侧判据：同 stale_unblocked，只 payload
             # error 轮不收尾。
             "close_reason": "progress_resumed", "close_ok": lambda payload: not payload.get("error")},
-        "expected_wait_expired": {"prefix": teamlib.EXPECTED_WAIT_SRC_PREFIX, "key": lambda f: str(f["row_id"]) if f.get("row_id") is not None else None, "build": stuckloop.expected_wait_decide_build, "kind": "decide", "due_sec": 24 * 3600, "close_reason": "expected_wait_resolved", "close_ok": lambda payload: not payload.get("error")},
     }
 
 
@@ -680,8 +663,6 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
         # stale_entity 静默段以板面活动分段（ops#650 板行 4698）：活动后
         # 新一段与活动前已核销段指纹须不同；无活动不入集，存量指纹不变。
         if f.get("board_activity_at"): fp_inputs["board_activity_at"] = f["board_activity_at"]
-        # 预期等待以 until 分段：续期再到期指纹须不同，防二次到期被 suppressed_fp 吞（5362 返工）
-        if f.get("expected_wait_until"): fp_inputs["expected_wait_until"] = f["expected_wait_until"]
         fp, canon = teamlib.conclusion_fingerprint(
             f"patrol-{category}", fp_inputs)
         prev = verified.get(prefix + key)
@@ -970,7 +951,7 @@ def main(argv=None):
                         "patrol_closed_issue"),
                        ("stale_unblocked", "patrol_stale_row"),
                        ("held_only_issue", "patrol_held_only"),
-                       ("progress_stalled", "patrol_progress_stalled"), ("expected_wait_expired", "patrol_expected_wait")):
+                       ("progress_stalled", "patrol_progress_stalled")):
         acts = row_actions[cat]
         print("%s added=%s exists=%s closed=%s refs=%s" % (
             label,

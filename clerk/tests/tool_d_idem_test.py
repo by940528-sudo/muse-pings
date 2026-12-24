@@ -271,7 +271,7 @@ class PatrolFingerprintTest(unittest.TestCase):
         return {"count": 1, "findings": [{
             "category": "stale_unblocked", "row_id": 9,
             "owner": "bai5", "ref": ref, "waiting_on": "等处置"}],
-            "expected_waiting": [], "disclosures": {}}
+            "disclosures": {}}
 
     def test_same_fp_suppressed_changed_redrops_with_diff(self):
         p1 = self.payload()

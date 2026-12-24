@@ -1177,58 +1177,6 @@ class NoteTest(unittest.TestCase):
         with self.assertRaises(team.BusinessError):
             team.cmd_note("bai6", 5, wo="随便写写")  # wo 须为工单 ref
 
-    def test_note_wait_only_on_other_ready_row(self):
-        # 存量裸等待行：发现者 wait-only 纯新增补登记＋留痕
-        row = mkrow(id=5, owner="bai0", state="ready")
-        rc, out = self.run_cmd(
-            lambda: team.cmd_note(
-                "bai7", 5, wait_until=str(T + 86400),
-                wait_evidence="https://example/ops916"),
-            [row])
-        self.assertEqual(rc, 0)
-        meta = team.teamlib.parse_meta(row["meta"])
-        self.assertEqual(meta["expected_wait_until"], str(T + 86400))
-        self.assertEqual(meta["expected_wait_evidence"],
-                         "https://example/ops916")
-        self.assertEqual(meta["wait_registered_by"], "bai7")
-        self.assertEqual(meta["wait_registered_at"], str(T))
-        self.assertEqual(row["owner"], "bai0")  # 不夺行
-        self.assertEqual(row["state"], "ready")
-
-    def test_note_wait_only_other_row_refused_cases(self):
-        # 已有双件：他人改登记拒（改/清只许行主）
-        have = mkrow(id=5, owner="bai0", state="ready",
-                     meta=team.teamlib.fmt_meta(
-                         {"expected_wait_until": str(T + 3600),
-                          "expected_wait_evidence":
-                              "https://example/old"}))
-        with self.assertRaises(team.BusinessError):
-            self.run_cmd(
-                lambda: team.cmd_note(
-                    "bai7", 5, wait_until=str(T + 86400),
-                    wait_evidence="https://example/new"), [have])
-        # doing 行：他人登记拒
-        doing = mkrow(id=5, owner="bai0", state="doing")
-        with self.assertRaises(team.BusinessError):
-            self.run_cmd(
-                lambda: team.cmd_note(
-                    "bai7", 5, wait_until=str(T + 86400),
-                    wait_evidence="https://example/ops916"), [doing])
-        # wait 带交接列：仍拒（交接三列只许本人）
-        ready = mkrow(id=5, owner="bai0", state="ready")
-        with self.assertRaises(team.BusinessError):
-            self.run_cmd(
-                lambda: team.cmd_note(
-                    "bai7", 5, branch="work/bai7/x",
-                    wait_until=str(T + 86400),
-                    wait_evidence="https://example/ops916"), [ready])
-        # 他人清双件（空串）：拒
-        with self.assertRaises(team.BusinessError):
-            self.run_cmd(
-                lambda: team.cmd_note(
-                    "bai7", 5, wait_until="", wait_evidence=""),
-                [have])
-
     def test_fmt_row_shows_note_columns(self):
         row = mkrow(id=5, owner="bai6", state="doing",
                     branch="work/bai6/x", next="等复审", wo="ops#261")
@@ -1953,7 +1901,7 @@ class SelfReportGateTest(unittest.TestCase):
                                  "ops#961", [], **kw)
                 self.assertIn("非 bai0 不可类别", str(cm.exception))
                 self.assertIn("pool decide", str(cm.exception))
-                self.assertIn("expected_wait", str(cm.exception))
+                self.assertIn("blocked-by", str(cm.exception))
             self.assertEqual(rows, [])  # 拒落未进板
             import contextlib, io
             out = io.StringIO()
@@ -2023,10 +1971,8 @@ class SelfReportGateTest(unittest.TestCase):
                 self.assertEqual(team.cmd_add(
                     "bai1", "bai0",
                     "[收口待验收] 请用户实测后转达结果",
-                    "ops#934", [], kind="check",
-                    bai0_reason="relay",
-                    wait_until=str(T + 86400),
-                    wait_evidence="https://example/ops933"), 0)
+                    "ops#934", [1], kind="check",
+                    bai0_reason="relay"), 0)
             _n = len(rows)
             with self.assertRaises(team.BusinessError) as cm:
                 team.cmd_add(
@@ -2859,9 +2805,8 @@ class GateTest(unittest.TestCase):
 
 
 class AddWaitTest(unittest.TestCase):
-    """板行 8662（ops#915 板行 8633 归因）：回指外部裁定行落行
-    时无机读等待表达、裸 ready 被 patrol 久未动误检。add 补
-    --wait-until/--wait-evidence 同动作登记，回指形态无表达拒绝。"""
+    """等待不合法：回指外部裁定行无 blocked_by 机读依赖
+    表达时 add 硬拒，受阻只能挂具体前置行。"""
 
     def _add(self, title, owner="bai0", **kw):
         # 板行 9308 点名门：owner=bai0 须带类别，本类测等待表达
@@ -2884,40 +2829,10 @@ class AddWaitTest(unittest.TestCase):
         finally:
             team.begin, team.transact_rows = orig
 
-    def test_add_wait_pair_stored_in_meta(self):
-        rc, rows, out = self._add(
-            "[回指bai0] 请bai0带回主聊天请用户定整批/分批",
-            wait_until=str(T + 86400),
-            wait_evidence="https://example/ops915")
-        self.assertEqual(rc, 0)
-        meta = team.teamlib.parse_meta(rows[0]["meta"])
-        self.assertEqual(meta["expected_wait_until"], str(T + 86400))
-        self.assertEqual(meta["expected_wait_evidence"],
-                         "https://example/ops915")
-        self.assertIn("expected-wait:", out)
-
-    def test_add_covers_ref_stored_and_invalid_refused(self):
-        # 等待行跨 ref 覆盖重复单，covers_refs 机读落 meta
-        rc, rows, out = self._add(
-            "[等待外部确认] 正本等待覆盖重复单处置",
-            owner="bai15", wait_until=str(T + 86400),
-            wait_evidence="https://example/tssl119",
-            covers_ref="sw#101, ops#803,sw#101")
-        self.assertEqual(rc, 0)
-        meta = team.teamlib.parse_meta(rows[0]["meta"])
-        self.assertEqual(meta["covers_refs"], "sw#101,ops#803")
-        self.assertIn("covers-refs:", out)
-        with self.assertRaises(team.BusinessError):
-            self._add("普通件", covers_ref="bogus")
-
-    def test_add_wait_single_piece_refused(self):
-        with self.assertRaises(team.BusinessError):
-            self._add("普通件", wait_until=str(T + 86400))
-
     def test_referral_title_without_expression_refused(self):
         with self.assertRaises(team.BusinessError) as cm:
             self._add("[回指bai0] 请bai0带回主聊天请用户定三项")
-        self.assertIn("--wait-until", str(cm.exception))
+        self.assertIn("等待不合法", str(cm.exception))
 
     def test_referral_title_with_blocked_by_allowed(self):
         rc, rows, _ = self._add(
@@ -2929,8 +2844,7 @@ class AddWaitTest(unittest.TestCase):
     def test_plain_title_unaffected(self):
         rc, rows, _ = self._add("修工具：回指行等待表达", owner="pool")
         self.assertEqual(rc, 0)
-        self.assertNotIn("expected_wait_until",
-                         team.teamlib.parse_meta(rows[0]["meta"]))
+        self.assertEqual(rows[0]["blocked_by"], [])
 
     def test_external_event_title_without_expression_refused(self):
         # 待外部样本发生＋到期动作散文：同回指形态一样硬拒
@@ -2938,17 +2852,7 @@ class AddWaitTest(unittest.TestCase):
             self._add("核生产日志：待真实多回合发生后以时间线核并行；"
                       "到期动作：明日18:00前无样本则留痕续期",
                       owner="bai0")
-        self.assertIn("--wait-until", str(cm.exception))
-
-    def test_external_event_title_with_wait_allowed(self):
-        rc, rows, out = self._add(
-            "核生产日志：待真实多回合发生后以时间线核并行；"
-            "到期动作：明日18:00前无样本则留痕续期",
-            owner="bai0", wait_until=str(T + 86400),
-            wait_evidence="https://example/ops916")
-        self.assertEqual(rc, 0)
-        meta = team.teamlib.parse_meta(rows[0]["meta"])
-        self.assertEqual(meta["expected_wait_until"], str(T + 86400))
+        self.assertIn("等待不合法", str(cm.exception))
 
     def test_external_event_title_with_blocked_by_allowed(self):
         rc, rows, _ = self._add(
@@ -2962,14 +2866,7 @@ class AddWaitTest(unittest.TestCase):
         # 队列、无到期提醒，add 形态门须同回指形态拦截。
         with self.assertRaises(team.BusinessError) as cm:
             self._add("ops#914 空间宿主侧残项（经bai0转达/空间宿主处置）")
-        self.assertIn("--wait-until", str(cm.exception))
-
-    def test_space_host_title_with_wait_allowed(self):
-        rc, rows, _ = self._add(
-            "空间宿主侧残项（空间宿主处置）",
-            wait_until=str(T + 86400),
-            wait_evidence="https://example/ops914")
-        self.assertEqual(rc, 0)
+        self.assertIn("等待不合法", str(cm.exception))
 
     def test_plain_space_host_mention_unaffected(self):
         rc, rows, _ = self._add("修工具：空间宿主等待表达形态门",
@@ -2981,27 +2878,7 @@ class AddWaitTest(unittest.TestCase):
         with self.assertRaises(team.BusinessError) as cm:
             self._add("[收口待验收] 用户面板实测事项：实测后定关单",
                       owner="bai0")
-        self.assertIn("--wait-until", str(cm.exception))
-
-    def test_user_acceptance_title_with_wait_allowed(self):
-        rc, rows, _ = self._add(
-            "[收口待验收] 用户面板实测事项：实测后定关单",
-            owner="bai0", wait_until=str(T + 86400),
-            wait_evidence="https://example/ops917")
-        self.assertEqual(rc, 0)
-
-    def test_expected_wait_prose_title_without_expression_refused(self):
-        # 板行 8838：标题字面写 expected_wait 至某时却无机读
-        # 双件，与散文等待同形，add 形态门须拦截指路双件。
-        with self.assertRaises(team.BusinessError) as cm:
-            self._add("管理员配置残余：expected_wait至明日09:00不变，"
-                      "到期未执行升级主聊天定路径", owner="bai0")
-        self.assertIn("--wait-until", str(cm.exception))
-        rc, rows, _ = self._add(
-            "管理员配置残余：expected_wait至明日09:00不变",
-            owner="bai0", wait_until=str(T + 86400),
-            wait_evidence="https://example/ops894")
-        self.assertEqual(rc, 0)
+        self.assertIn("等待不合法", str(cm.exception))
 
     def test_plain_user_test_mention_unaffected(self):
         rc, rows, _ = self._add("修工具：用户实测发现的标题渲染问题",
@@ -3032,98 +2909,6 @@ class AddWaitTest(unittest.TestCase):
         rc, rows, _ = self._add("做某功能，实施进 dev 待池审",
                                 owner="pool")
         self.assertEqual(rc, 0)
-
-    def test_same_ref_stock_row_disposal_prompted(self):
-        # 板行 9271 正例（9072/9255 形态）：等待承接行落下时
-        # 同 ref 存量裸 ready 行未挂钩，回执逐行列三选一，
-        # 不得静默；异 ref/doing/已有双件行不入清单。
-        seed = [mkrow(id=9072, owner="bai0", ref="ops#915",
-                      title="合入后请收口，数据侧填值仍待"),
-                mkrow(id=9073, owner="bai0", ref="ops#999",
-                      title="异 ref 存量行"),
-                mkrow(id=9074, owner="bai8", ref="ops#915",
-                      state="doing", title="同 ref 在办行"),
-                mkrow(id=9075, owner="bai8", ref="ops#915",
-                      title="同 ref 已有双件行",
-                      meta=teamlib.fmt_meta(
-                          {"expected_wait_until": str(T + 86400),
-                           "expected_wait_evidence":
-                               "https://example/ops927"}))]
-        rc, rows, out = self._add(
-            "等数据侧投入同步开发库，到期复查收口",
-            owner="bai8", seed=seed,
-            wait_until=str(T + 86400),
-            wait_evidence="https://example/ops927")
-        self.assertEqual(rc, 0)
-        self.assertIn("same-ref-wait-disposal: 板行 #9072", out)
-        self.assertIn("team gate 9072 --blocked-by", out)
-        self.assertIn("team note 9072 --wait-until", out)
-        self.assertIn("superseded", out)
-        for rid in (9073, 9074, 9075):
-            self.assertNotIn(f"same-ref-wait-disposal: 板行 #{rid}",
-                             out)
-
-    def test_same_ref_actionable_row_not_suppressed(self):
-        # 板行 9271 反例（9099/9230 形态）：同 ref 可独立办
-        # 行不被兄弟等待掩盖——落行回执照样逐行提示处置/
-        # 明示不挂钩，且 stale_unblocked 照常检出该行，
-        # 兄弟行双件不抑制行级静默。
-        import teamgraph
-        seed = [mkrow(id=9099, owner="bai0", ref="ops#915",
-                      title="请转达组织侧确认口径",
-                      updated=T - 2 * 3600)]
-        rc, rows, out = self._add(
-            "等组织侧投入，到期复查", owner="bai6", seed=seed,
-            wait_until=str(T + 86400),
-            wait_evidence="https://example/ops927")
-        self.assertEqual(rc, 0)
-        self.assertIn("same-ref-wait-disposal: 板行 #9099", out)
-        self.assertIn("现在可独立办", out)
-        wait_row = rows[-1]
-        wait_row["updated"] = T
-        f = teamgraph.board_findings(
-            teamgraph.build_index(rows), rows, {"bai0": T}, T)
-        stale = {x["row_id"] for x in f
-                 if x["category"] == "stale_unblocked"}
-        self.assertIn(9099, stale)
-        self.assertNotIn(wait_row["id"], stale)
-
-    def test_same_ref_gated_row_not_prompted_again(self):
-        # 已 gate 存量行（9072 人工 gate blocked_by 9255 后
-        # 形态）：等待承接行再落下不重复提示处置。
-        seed = [mkrow(id=9072, owner="bai0", ref="ops#915",
-                      blocked_by=[9255],
-                      title="合入后请收口，数据侧填值仍待")]
-        rc, rows, out = self._add(
-            "等数据侧投入同步开发库，到期复查收口",
-            owner="bai8", seed=seed,
-            wait_until=str(T + 86400),
-            wait_evidence="https://example/ops927")
-        self.assertEqual(rc, 0)
-        self.assertNotIn("same-ref-wait-disposal", out)
-
-    def test_note_wait_registration_prompts_same_ref_stock(self):
-        # note 登记双件是同一形态的另一入口：承接行已存量
-        # 存在、经 note 补登记等待时同样派生处置清单。
-        rows = [mkrow(id=9255, owner="bai8", ref="ops#915",
-                      title="等数据侧投入"),
-                mkrow(id=9072, owner="bai0", ref="ops#915",
-                      title="合入后请收口，数据侧填值仍待")]
-        orig = (team.begin, team.transact_rows)
-        team.begin = lambda me, write_stamp=False: T
-        team.transact_rows = lambda fn, msg: (
-            fn(rows, {}, {})[1], rows, {})
-        try:
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                rc = team.cmd_note(
-                    "bai8", 9255, wait_until=str(T + 86400),
-                    wait_evidence="https://example/ops927")
-        finally:
-            team.begin, team.transact_rows = orig
-        self.assertEqual(rc, 0)
-        self.assertIn("same-ref-wait-disposal: 板行 #9072",
-                      out.getvalue())
 
 class CorrectMetaTest(unittest.TestCase):
     """板行 2816 裁定 A：team correct-meta 存量引用型 meta 订正护栏。
