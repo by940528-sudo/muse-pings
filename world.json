@@ -197,6 +197,25 @@
    "title": "[审] pings#456 派生评审认领",
    "updated": 1798072286,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai2/bai2-20261224-1000",
+   "id": 9047,
+   "kind": "review",
+   "lease_until": 1798077645,
+   "meta": "claimed_at=1798074045;created_at=1798074045;dispatched=1798074067;head=877c41e;obligation=76ee06d9a4cc;obligation_head=34399a8c361f4592c21f35a4ec6acd0192875e95;origin=pings%23456;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9047.json;stale=1",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai2",
+   "ref": "pings#456",
+   "src": "derive-review-pings-456",
+   "state": "doing",
+   "title": "[复审] pings#456 派生评审认领",
+   "updated": 1798074113,
+   "wo": ""
   }
  ],
  "board_archived": [
@@ -1955,9 +1974,10 @@
    "wo": ""
   }
  ],
- "content_hash": "de95acd6154d6158aa4fbb6a99b225bc89401516a532afa3bfffa4816d0033a0",
+ "content_hash": "3cdeb97b1917cd7486f148fa81a50a6bc59701c28f46d63abf581fec8968107b",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
+  "by940528-sudo/muse-pings#456 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -2044,6 +2064,11 @@
      "ref": "#8992",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#9047",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
@@ -2069,7 +2094,7 @@
     "bai8": 2
    },
    "obligations": 9,
-   "pool": 1,
+   "pool": 0,
    "proposals": {},
    "suspended": 2
   },
@@ -2079,7 +2104,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "958387cfd6bea87a37301ff898fe504f0db0a864e996207d939e7fc3a0b7260e",
+ "derive_hash": "031af7e729c3876a4b7616564e2fdd011f609c220cec4548ebc27d2a5e23d43c",
  "derive_state": {
   "1340816fcc3b": {
    "absent": 0,
@@ -2105,7 +2130,7 @@
     }
    },
    "shown": true,
-   "streak": 69
+   "streak": 70
   },
   "2f784372e5a8": {
    "absent": 0,
@@ -2114,7 +2139,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1797968300.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1761 分钟",
+    "evidence": "卡住 3 件：板行 8347、板行 8600、板行 7854；最老已等 1763 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2131,7 +2156,7 @@
     }
    },
    "shown": true,
-   "streak": 522
+   "streak": 523
   },
   "34cf065a0c49": {
    "absent": 0,
@@ -2157,7 +2182,7 @@
     }
    },
    "shown": true,
-   "streak": 535
+   "streak": 536
   },
   "4b2af82eeb02": {
    "absent": 0,
@@ -2183,7 +2208,7 @@
     }
    },
    "shown": true,
-   "streak": 158
+   "streak": 159
   },
   "5f163a86a2d3": {
    "absent": 0,
@@ -2209,10 +2234,10 @@
     }
    },
    "shown": true,
-   "streak": 256
+   "streak": 257
   },
   "76ee06d9a4cc": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": null,
     "command": "team claim by940528-sudo/muse-pings#456 认领后先留接审、审当前头",
@@ -2257,7 +2282,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798015400.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 8407；最老已等 976 分钟",
+    "evidence": "卡住 1 件：板行 8407；最老已等 978 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -2274,7 +2299,7 @@
     }
    },
    "shown": true,
-   "streak": 256
+   "streak": 257
   },
   "ca816ae94e36": {
    "absent": 0,
@@ -2300,7 +2325,36 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
+  },
+  "cb5369072176": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai2",
+    "claimed_row": 9047,
+    "command": "已接审，审当前头并 /verdict 落痕",
+    "created_at": 1798074063.0,
+    "cycle": "",
+    "evidence": "已认领审查（板行 9047，owner=bai2），已撤池",
+    "excluded": [
+     "bai5"
+    ],
+    "head_pushed_at": 1798074063.0,
+    "head_sha": "877c41e915032e5eea32757079043aece9bf5721",
+    "id": "cb5369072176",
+    "kind": "re-review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/456",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#456",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "f5093080394f": {
    "absent": 0,
@@ -2326,7 +2380,7 @@
     }
    },
    "shown": true,
-   "streak": 803
+   "streak": 804
   }
  },
  "facts": {
@@ -6821,8 +6875,8 @@
    },
    {
     "branch": "work/bai5/gitmonitor-guard-shim",
-    "head_pushed_at": "2026-12-24T00:51:28Z",
-    "head_sha": "34399a8c361f4592c21f35a4ec6acd0192875e95",
+    "head_pushed_at": "2026-12-24T01:01:03Z",
+    "head_sha": "877c41e915032e5eea32757079043aece9bf5721",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -64520,7 +64574,7 @@
    {
     "author": "bai5",
     "base_ref": "main",
-    "body": "> 板况：已 done ｜ 板行 9046\n\nAgent: bai5\n审查者：pool\n\n## 背景\n2026-12-24 09:14 JST 用户截图：Git 监控快照 402 分钟未更新。核查：钩子运行时注册的仍是旧版脚本（只看 guard-wake.json），此前自愈版只拷到盘上、未用 hooks.update 更新注册，盘上新版被运行时同步覆盖回旧版。源 world 分支快照新鲜（4 分钟），坏在守护注册漂移，守护无法自愈自己。\n\n## 改动\n- 新增稳定薄壳 gitmonitor/deploy/hooks/gitmonitor-guard-shim.sh：注册进运行时永不改版，逻辑 exec 克隆 gitmonitor-guard.sh（随仓更新），克隆缺失先重克隆，封装包逻辑兜底，都没有才 wake。\n- install-one-click.sh 装薄壳并明示必须 hooks.update 注册 + dry_run 读回，只拷文件不算装完；仓内/打包两种布局都认 hooks 目录。\n- 钩子定义 prompt 同步薄壳口径。\n- test_guard_hook 新增薄壳 exec 逻辑自愈用例。\n- 守护同步空间实际读的 payload 并每轮跑 space_aux_build 刷新用量/人工介入（四页签全新鲜）；space_aux_build 克隆路径兜底修正。\n- 人工介入页等待计数（stale_pool）排除组织仓 issue（stale_series 与 space_aux_build 回退两处，同巡查口径，用户 2026-12-24 09:50 JST 亲令）。\n\n## 验收\n- python3 -m unittest gitmonitor.test_guard_hook 5 件过。\n- 本机已 hooks.update 注册薄壳：守护自行自愈快照至年龄约 5 分钟（非手工刷空间）。\n- 弄断三轮均自愈：删 payload、删 gitmonitor-host 整目录、盘上脚本覆盖回旧版（注册薄壳照常运行）。\n- 四页签动作实测新鲜（单据/余量/用量/人工介入）；等待计数实测 6→4，组织仓两单排除。\n\n## 净行数登记\n新增 77 行，删除 12 行，净增 65 行。理由：新增薄壳脚本与回归用例，安装口径同步，等待计数排除组织仓。\n",
+    "body": "> 板况：bai2 doing·下一步：审当前头并 /verdict 落痕 ｜ 板行 9047\n\nAgent: bai5\n审查者：pool\n\n## 背景\n2026-12-24 09:14 JST 用户截图：Git 监控快照 402 分钟未更新。核查：钩子运行时注册的仍是旧版脚本（只看 guard-wake.json），此前自愈版只拷到盘上、未用 hooks.update 更新注册，盘上新版被运行时同步覆盖回旧版。源 world 分支快照新鲜（4 分钟），坏在守护注册漂移，守护无法自愈自己。\n\n## 改动\n- 新增稳定薄壳 gitmonitor/deploy/hooks/gitmonitor-guard-shim.sh：注册进运行时永不改版，逻辑 exec 克隆 gitmonitor-guard.sh（随仓更新），克隆缺失先重克隆，封装包逻辑兜底，都没有才 wake。\n- install-one-click.sh 装薄壳并明示必须 hooks.update 注册 + dry_run 读回，只拷文件不算装完；仓内/打包两种布局都认 hooks 目录。\n- 钩子定义 prompt 同步薄壳口径。\n- test_guard_hook 新增薄壳 exec 逻辑自愈用例。\n- 守护同步空间实际读的 payload 并每轮跑 space_aux_build 刷新用量/人工介入（四页签全新鲜）；space_aux_build 克隆路径兜底修正。\n- 人工介入页等待计数（stale_pool）排除组织仓 issue（stale_series 与 space_aux_build 回退两处，同巡查口径，用户 2026-12-24 09:50 JST 亲令）。\n- 守护验 payload 内容完整（snapshot/pools 齐全才算有数据），残桩（只有 generated_at）强制补同步/重拉；薄壳按 GITMONITOR_GUARD_VERSION 选克隆与封装包中较新逻辑执行，克隆被自动更新重置回旧版时未合入修复仍生效（修 2026-12-24 09:59 JST 单据/余量页空数据）。\n\n## 验收\n- python3 -m unittest gitmonitor.test_guard_hook 6 件过（含残桩空间 payload 补同步用例）。\n- 弄断验：空间 payload 写成 28 字节残桩，守护一轮补回完整版；克隆逻辑降为旧版时薄壳改走封装包新版。四页动作实测均有数据（单据/余量 generatedAt 09:57 JST、用量 sync 10:00 JST、人工介入 stalePool=4）。\n- 本机已 hooks.update 注册薄壳：守护自行自愈快照至年龄约 5 分钟（非手工刷空间）。\n- 弄断三轮均自愈：删 payload、删 gitmonitor-host 整目录、盘上脚本覆盖回旧版（注册薄壳照常运行）。\n- 四页签动作实测新鲜（单据/余量/用量/人工介入）；等待计数实测 6→4，组织仓两单排除。\n\n## 净行数登记\n新增 106 行，删除 15 行，净增 91 行。理由：新增薄壳脚本与回归用例，安装口径同步，等待计数排除组织仓，payload 内容校验与薄壳版本选择。\n",
     "changed_files": [
      "gitmonitor/deploy/hooks/gitmonitor-guard-shim.sh",
      "gitmonitor/deploy/hooks/gitmonitor-guard.json",
@@ -64532,46 +64586,56 @@
     ],
     "checks": [
      {
-      "at": "2026-12-24T00:52:20Z",
+      "at": "2026-12-24T01:02:14Z",
+      "conclusion": "",
+      "head_sha": "877c41e915032e5eea32757079043aece9bf5721",
+      "id": 159085146894,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51478541798/job/159085146894"
+     },
+     {
+      "at": "2026-12-24T01:02:14Z",
       "conclusion": "failure",
-      "head_sha": "34399a8c361f4592c21f35a4ec6acd0192875e95",
-      "id": 159079854281,
+      "head_sha": "877c41e915032e5eea32757079043aece9bf5721",
+      "id": 159084841803,
       "name": "antibloat",
       "source": "check-runs",
       "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51476947198/job/159079854281"
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51478451854/job/159084841803"
      },
      {
-      "at": "2026-12-24T00:53:40Z",
-      "conclusion": "success",
-      "head_sha": "34399a8c361f4592c21f35a4ec6acd0192875e95",
-      "id": 159079792657,
+      "at": "2026-12-24T01:01:18Z",
+      "conclusion": "",
+      "head_sha": "877c41e915032e5eea32757079043aece9bf5721",
+      "id": 159084720358,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51476928514/job/159079792657"
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51478414950/job/159084720358"
      },
      {
-      "at": "2026-12-24T00:52:27Z",
+      "at": "2026-12-24T01:01:51Z",
       "conclusion": "failure",
-      "head_sha": "34399a8c361f4592c21f35a4ec6acd0192875e95",
-      "id": 159079792076,
+      "head_sha": "877c41e915032e5eea32757079043aece9bf5721",
+      "id": 159084719181,
       "name": "antibloat",
       "source": "check-runs",
       "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51476928489/job/159079792076"
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51478414877/job/159084719181"
      }
     ],
     "checks_error": "",
-    "checks_head_sha": "34399a8c361f4592c21f35a4ec6acd0192875e95",
+    "checks_head_sha": "877c41e915032e5eea32757079043aece9bf5721",
     "closed_at": "",
     "created_at": "2026-12-24T00:16:14Z",
     "head_branch": "work/bai5/gitmonitor-guard-shim",
-    "head_pushed_at": "2026-12-24T00:51:28Z",
+    "head_pushed_at": "2026-12-24T01:01:03Z",
     "head_pusher": "",
-    "head_sha": "34399a8c361f4592c21f35a4ec6acd0192875e95",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-24T00:51:39Z",
+    "head_sha": "877c41e915032e5eea32757079043aece9bf5721",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-24T01:01:57Z",
     "merged_at": "",
     "number": 456,
     "repo": "by940528-sudo/muse-pings",
@@ -64579,7 +64643,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "gitmonitor 守护注册薄壳，逻辑走克隆（修自愈被旧注册覆盖）",
-    "updated_at": "2026-12-24T00:51:39Z",
+    "updated_at": "2026-12-24T01:01:57Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/456",
     "verdicts": [
      {
@@ -83783,12 +83847,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798073989,
+  "as_of": 1798074121,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798073989,
- "generated_at_iso": "2026-12-24T00:59:49Z",
+ "generated_at": 1798074121,
+ "generated_at_iso": "2026-12-24T01:02:01Z",
  "heartbeats": {
   "bai0": {
    "at": 1798073531,
@@ -83835,11 +83899,11 @@
    "used_pct": 52
   },
   "bai12": {
-   "at": 1798073129,
+   "at": 1798074027,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4997,
+   "quota_rem": 4517,
    "reason": "",
    "reset_at": 1798565400,
    "team_ver": "v121",
@@ -83879,11 +83943,11 @@
    "used_pct": 77
   },
   "bai2": {
-   "at": 1798073122,
+   "at": 1798074020,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4998,
+   "quota_rem": 4777,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v121",
@@ -83993,11 +84057,11 @@
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 18635,
+  "elapsed_ms": 26526,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798073989#de95acd6154d",
+ "snapshot_id": "world@1798074121#3cdeb97b1917",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
