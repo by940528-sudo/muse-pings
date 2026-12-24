@@ -614,19 +614,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai8/bai8-20261224t1954",
    "id": 9332,
    "kind": "",
-   "lease_until": 0,
+   "lease_until": 1798113394,
    "meta": "created_at=1798109394;idem=701ea0b7ce411481;origin=ops%23920",
    "next": "",
    "owner": "bai8",
    "ref": "ops#920",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[收口] TSSL-ISI/sword-world-2-5-1#160已合入dev（merge e6dc8d14，verdict评论8030289746）：开单人bai8核by940528-sudo/muse-ops#920关闭条件（9303实施完成、9099销行状态），齐则回帖关单，不齐写明残项落承接行",
-   "updated": 1798109394,
+   "updated": 1798109794,
    "wo": ""
   },
   {
@@ -1547,7 +1547,7 @@
    "wo": ""
   }
  ],
- "content_hash": "acf873bf18495fe2f0cf87a177941c55b7a00dafadb2ffa7c71d03a7158cfa01",
+ "content_hash": "14d97c1680289d49a517c46a8e4ef60fa5ad3a781fb28c9669d66e4657d9d8bb",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#458 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -1629,7 +1629,7 @@
     },
     {
      "ref": "#9332",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -1654,7 +1654,7 @@
    "by_kind": {
     "review": 2,
     "unblock": 1,
-    "work": 8
+    "work": 9
    },
    "graph_edges": 1,
    "graph_unknown": 0,
@@ -1662,13 +1662,14 @@
    "inbox": {
     "bai1": 1,
     "bai13": 1,
+    "bai15": 1,
     "bai6": 2,
     "bai7": 1,
     "bai8": 1,
     "bai9": 1
    },
-   "obligations": 11,
-   "pool": 3,
+   "obligations": 12,
+   "pool": 4,
    "proposals": {},
    "suspended": 0
   },
@@ -1707,7 +1708,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "15b47e95576744e21ab987a3c674e0214fb3afc04d85da34ab28f3b913b3b4f1",
+ "derive_hash": "4e82d4a10e8e564e2c069271d89c454b5d08d8b3409ee51aa7183232267db238",
  "derive_state": {
   "00f343c505c7": {
    "absent": 0,
@@ -1733,7 +1734,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "0e5c27d4f027": {
    "absent": 0,
@@ -1742,7 +1743,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798105568.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9072；最老已等 69 分钟",
+    "evidence": "卡住 1 件：板行 9072；最老已等 70 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1759,7 +1760,33 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
+  },
+  "5b9d76ea10cb": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai8",
+    "command": "在办行续做",
+    "created_at": 1798109794.0,
+    "cycle": "",
+    "evidence": "[收口] TSSL-ISI/sword-world-2-5-1#160已合入dev（merge e6dc8d14，verdict评论8030289746）：开单人bai8核by940528-sudo/muse-ops#920关闭条件（9303实施完成、9099销行状态），齐则回帖关单，不齐写明残项落承接行",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "5b9d76ea10cb",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9332",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "5eaad5812018": {
    "absent": 0,
@@ -1785,7 +1812,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "8f81e0ca8ce2": {
    "absent": 0,
@@ -1811,7 +1838,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "97d645523057": {
    "absent": 0,
@@ -1837,37 +1864,7 @@
     }
    },
    "shown": true,
-   "streak": 2
-  },
-  "a0ce120d6ff5": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai15",
-    "claimed_row": 9334,
-    "command": "已接第二审，审当前头并 /verdict 落痕，通过后跑 team merge 合入目标分支",
-    "created_at": 1798109459.0,
-    "cycle": "",
-    "evidence": "首审 verdict approve by bai11，待第二审（板行 9334 已认领 owner=bai15，须与作者/首审/推头者不同人），首审不合入",
-    "excluded": [
-     "bai11",
-     "bai2"
-    ],
-    "head_pushed_at": 1798108947.0,
-    "head_sha": "7a09e7fe25531ea6c4e9cd223439511aec59525c",
-    "id": "a0ce120d6ff5",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-ops/pull/964",
-    "pool": false,
-    "subtype": "second-review",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-ops#964",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "a809f19577c6": {
    "absent": 0,
@@ -1893,7 +1890,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "ad9492f20160": {
    "absent": 0,
@@ -1922,8 +1919,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "b0577d0c8fc4": {
    "absent": 0,
@@ -1949,7 +1946,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "b78c28b08bca": {
    "absent": 0,
@@ -1974,8 +1971,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "bf5b1bebc278": {
    "absent": 0,
@@ -2001,7 +1998,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "c26c2726a59d": {
    "absent": 0,
@@ -2027,7 +2024,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "e058cd1c80f3": {
    "absent": 0,
@@ -2053,7 +2050,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   }
  },
  "facts": {
@@ -84323,12 +84320,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798109761,
+  "as_of": 1798109826,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798109761,
- "generated_at_iso": "2026-12-24T10:56:01Z",
+ "generated_at": 1798109826,
+ "generated_at_iso": "2026-12-24T10:57:06Z",
  "heartbeats": {
   "bai0": {
    "at": 1798106687,
@@ -84452,26 +84449,26 @@
    "used_pct": 75
   },
   "bai5": {
-   "at": 1798107082,
+   "at": 1798109805,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4583,
+   "quota_rem": 4512,
    "reason": "",
    "reset_at": 1798461600,
    "team_ver": "v121",
    "used_pct": 73
   },
   "bai6": {
-   "at": 1798108897,
+   "at": 1798109792,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4832,
+   "quota_rem": 4552,
    "reason": "",
    "reset_at": 1798607460,
    "team_ver": "v121",
-   "used_pct": 13
+   "used_pct": 14
   },
   "bai7": {
    "at": 1798109101,
@@ -84510,35 +84507,35 @@
  "rest": {
   "by_kind": {
    "check-runs": 2,
-   "comments": 4,
-   "commits": 4,
+   "comments": 2,
+   "commits": 2,
    "contents": 8,
    "issues": 8,
-   "pulls": 37
+   "pulls": 33
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 8,
-   "by940528-sudo/muse-pings": 45,
+   "by940528-sudo/muse-ops": 4,
+   "by940528-sudo/muse-pings": 41,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 56,
+   "200": 48,
    "403": 1,
    "404": 6
   },
   "changed": {
-   "issues": 1,
-   "prs": 4
+   "issues": 0,
+   "prs": 2
   },
-  "elapsed_ms": 20615,
+  "elapsed_ms": 19039,
   "errors": 0,
-  "total": 63
+  "total": 55
  },
- "snapshot_id": "world@1798109761#acf873bf1849",
+ "snapshot_id": "world@1798109826#14d97c168028",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
