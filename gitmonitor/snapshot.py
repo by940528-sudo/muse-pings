@@ -209,8 +209,11 @@ def _work_status(rows, direct_blockers=()):
                     if r.get("board_state") == "doing" and r.get("owner")})
     if doing:
         return "doing", doing
+    ready_owners = sorted({r.get("owner") for r in live
+                           if r.get("board_state") == "ready"
+                           and r.get("owner") and r.get("owner") != "pool"})
     if any(r.get("board_state") == "ready" for r in live):
-        return "ready", []
+        return "ready", ready_owners
     if live and all(r.get("board_state") == "done" for r in live):
         return "awaiting_close", []
     return "no_row", []

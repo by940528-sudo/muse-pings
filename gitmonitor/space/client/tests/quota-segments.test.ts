@@ -9,7 +9,7 @@
 //     总和（含未归因）；未归因恒为独立切片、永不并入「其他」，
 //     为 0 时也保留数据项。
 // 五、状态标签：workStatusLabel 把发布方的 work_status 映射成
-//     编号下的黄字（doing＝人名、ready＝待接、blocked＝被阻塞、
+//     编号下的黄字（doing＝人名、ready＝行主/待接、blocked＝被阻塞、
 //     awaiting_close/no_row＝待关、未知＝不编造）。
 // 六、横坐标读数：crosshairEntries 全窗都列、按窗起始升序，段内
 //     插值，段间缺口与晚于末点为 null（无数据），顶满后读真值。
@@ -243,8 +243,14 @@ check(
     ) === "白十、白十一",
 );
 check(
-  "(f) ready＝待接、blocked＝被阻塞",
+  "(f) ready 无行主＝待接、有行主＝人名、blocked＝被阻塞",
   workStatusLabel(snapItem({ workStatus: "ready" })) === "待接" &&
+    workStatusLabel(
+      snapItem({ workStatus: "ready", workOwners: ["bai0"] }),
+    ) === "白零" &&
+    workStatusLabel(
+      snapItem({ workStatus: "ready", workOwners: ["bai1"] }),
+    ) === "白一" &&
     workStatusLabel(snapItem({ workStatus: "blocked" })) === "被阻塞",
 );
 check(

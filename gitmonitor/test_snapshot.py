@@ -669,7 +669,7 @@ class BoardWiring(unittest.TestCase):
             self._board(2, "ready", owner="bai8",
                         blocked_by=["board:1"]),
         ])
-        self.assertEqual((ws, wo), ("ready", []))
+        self.assertEqual((ws, wo), ("ready", ["bai0", "bai8"]))
 
     def test_cross_issue_gate_outranks_doing(self):
         # ops#866 shape: a doing row carrying an unresolved
