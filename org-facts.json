@@ -1,6 +1,6 @@
 {
- "generated_at": 1798112056,
- "generated_by": "bai11",
+ "generated_at": 1798112705,
+ "generated_by": "bai7",
  "refs": {
   "tssl#119": {
    "author": "Ravath",
@@ -9,7 +9,7 @@
    "closed_at": "2026-12-24T06:21:01Z",
    "created_at": "2026-12-23T16:38:57Z",
    "draft": false,
-   "fetched_at": 1798112056,
+   "fetched_at": 1798112705,
    "head_branch": "",
    "head_sha": "",
    "is_pr": false,
@@ -21,26 +21,6 @@
    "title": "Notion DB 不完全",
    "updated_at": "2026-12-24T06:21:01Z",
    "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/issues/119"
-  },
-  "tssl#152": {
-   "author": "by940528-sudo",
-   "base_ref": "dev",
-   "body": "Agent: bai0｜审查者：pool｜代次：板行 9262 gen=2｜关联：by940528-sudo/muse-ops#933\n\n## 概要\n\n開発 DB（sword-world-2-5-dev）で実施済みの3件を、再 seed・再移行で消えないよう倉側へ同期する PR です。本番 DB には触っていません。\n\n### 1. 項目定義の整列（collections）\n\n開発 DB の全 entries（3,131 件）の props 実キーと collections 項目定義を突き合わせ、定義側だけを直しました（entries は変更していません）。\n\n- 補定義：races「実頁」(number)、characters 22 項目（text、実値は全て文字列）、owned_items 3 項目、owned_skills「レベル」、learned_feats「習得レベル」、learned_languages「会話／読文」、pages「_template_for」\n- 削除：spells「Date」「Lieu」（Notion 由来の残留）、birth_tables「種族」「キャラクター」「技能（入力用）」（未使用の relation、実際に使う「初期所有技能」は保持）、power_table「2」（原書の値は「*」で数値化できない）、exp_table_legacy「合計」（formula、実データに保存されない）\n- 保持（確認のうえ残置）：combat_feats「自動習得」（データ側の投入待ち）、deities「教義」、sources「備考」\n- pages の残りのキーは _template_for が指す先の集合の項目をテンプレート行が写したもので、pages 自身の定義には入れていません\n\n`tools/notion-import/collections.json` と `supabase/seed/collections.sql` に同じ内容を反映済みです。\n\n### 2. book_pages 廃止（migration 20261224163000）\n\n頁図は作らない裁定のため、開発 DB へ適用済みです。同 migration で book_stats() を再定義しています（pages は books.total_pages 由来に変更、pages_with_image 列は廃止）。開発 DB で book_stats の応答（DX 441 頁／ML 253 頁）を確認済みです。\n\n### 3. entity_images 新設（migration 20261224163100）\n\n素材図入库用に開発 DB へ適用済みです。entity_images テーブル（entry_id は entries への外部キー、storage_path は一意）と非公開バケット entity-images（member 読取／editor 書込、storage ポリシー4件＋テーブルポリシー4件）を作成しました。\n\n## 確認\n\n- 開発 DB 読回：book_pages は存在しない（PostgREST 404）、entity_images は読取可（0 件）、book_stats は新定義で応答\n- 項目定義の再突合：未定義のまま使われている項目は pages のテンプレート写し分のみ、未使用定義は保持と明記した3件のみ\n",
-   "closed_at": "2026-12-24T11:27:29Z",
-   "created_at": "2026-12-24T07:21:46Z",
-   "draft": false,
-   "fetched_at": 1798112056,
-   "head_branch": "bai0/ops936-940-935-db-align",
-   "head_sha": "50338b85f2f52cf6fa6a19cd2d5d02c2ab6af0dd",
-   "is_pr": true,
-   "merged": true,
-   "merged_at": "2026-12-24T11:27:28Z",
-   "number": 152,
-   "repo": "TSSL-ISI/sword-world-2-5-1",
-   "state": "closed",
-   "title": "項目定義の整列・book_pages 廃止・entity_images 新設（開発DB実施済みの同期）",
-   "updated_at": "2026-12-24T11:27:31Z",
-   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/152"
   }
  },
  "version": 1
