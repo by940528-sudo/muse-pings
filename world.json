@@ -578,15 +578,15 @@
    "holder": "bai5/bai5-20261225-0026",
    "id": 9465,
    "kind": "work",
-   "lease_until": 1798129835,
-   "meta": "created_at=1798125564;dispatched=1798126257;idem=e227c80a7495464e;origin=ops%23996;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9465.json",
-   "next": "",
+   "lease_until": 1798130270,
+   "meta": "created_at=1798125564;dispatched=1798126257;idem=e227c80a7495464e;origin=ops%23996;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9465.json;progress_at=1798126667;progress_done=3;progress_stage=%E5%86%B2%E7%AA%81%E5%B7%B2%E8%A7%A3%E6%9C%BA%E6%A3%80%E8%BF%87;progress_total=5",
+   "next": "整树推新头并读回",
    "owner": "bai5",
    "ref": "ops#996",
    "src": "",
    "state": "doing",
    "title": "[ops#996] PR 与 main 冲突的解冲突与新头送审承接（作者 bai5，00时轮巡扫板行9449命中：mergeable dirty、无审查结论、无承接行；ops#995 余项）",
-   "updated": 1798126257,
+   "updated": 1798126670,
    "wo": ""
   },
   {
@@ -768,15 +768,15 @@
    "holder": "bai11/bai11-20261225-0034",
    "id": 9476,
    "kind": "review",
-   "lease_until": 1798130193,
-   "meta": "claimed_at=1798126490;created_at=1798126305;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fpull%2F1002;dispatched=1798126520;excluded=bai9%2Cbai6;idem=ad7f6e24477e975b;obligation=8207873a61f7;obligation_head=004d456336491e15d3c2e3bdf8b23c0fd18e0bb9;origin=ops%231002;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9476.json;progress_at=1798126593;progress_done=0;progress_stage=%E6%8E%A5%E5%AE%A1;progress_total=5",
-   "next": "读PR全文与一审verdict",
+   "lease_until": 1798130319,
+   "meta": "claimed_at=1798126490;created_at=1798126305;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fpull%2F1002;dispatched=1798126520;excluded=bai9%2Cbai6;idem=ad7f6e24477e975b;obligation=8207873a61f7;obligation_head=004d456336491e15d3c2e3bdf8b23c0fd18e0bb9;origin=ops%231002;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9476.json;progress_at=1798126719;progress_done=3;progress_stage=%E5%A4%8D%E6%A0%B8%E9%80%9A%E8%BF%87%E5%BE%85%E5%90%88%E5%85%A5;progress_total=5",
+   "next": "team merge正门合入并收口",
    "owner": "bai11",
    "ref": "ops#1002",
    "src": "",
    "state": "doing",
    "title": "[复核] ops#1002 规范变更二审（头 004d4563，一审 bai9 通过，复核通过后 team merge 合入）",
-   "updated": 1798126593,
+   "updated": 1798126719,
    "wo": ""
   },
   {
@@ -1010,7 +1010,7 @@
    "wo": ""
   }
  ],
- "content_hash": "e0a72fb28b5d9f4941c7a141bc067f27828c86524b8b95832b0654c31a4e8085",
+ "content_hash": "9ac93c6fc14cdd3bca1b151eda363614d2f46f8c48738f94ea21b2e3424391f2",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#463 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -1292,26 +1292,26 @@
   "metrics": {
    "by_kind": {
     "conflict": 1,
-    "review": 3,
-    "rework": 2,
+    "re-review": 1,
+    "review": 4,
+    "rework": 1,
     "unblock": 1,
-    "work": 6
+    "work": 7
    },
    "graph_edges": 15,
    "graph_unknown": 0,
    "graph_unsatisfied": 11,
    "inbox": {
     "bai0": 1,
-    "bai11": 1,
     "bai17": 1,
-    "bai5": 5,
+    "bai5": 4,
     "bai6": 1,
     "bai7": 1
    },
-   "obligations": 13,
-   "pool": 0,
+   "obligations": 15,
+   "pool": 3,
    "proposals": {},
-   "suspended": 2
+   "suspended": 1
   },
   "mode": "derive",
   "notes": [
@@ -1351,7 +1351,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "db87dadf6b799d316b6e696cf280270a3b65eb2b37e5ef9d34b17d3ff07db465",
+ "derive_hash": "501716880b3a5a16d43dd72b4bf60a25fc254feb5f81fa1f3640b76b73e739ee",
  "derive_state": {
   "17f8cd6444dd": {
    "absent": 0,
@@ -1360,7 +1360,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798124817.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9458；最老已等 30 分钟",
+    "evidence": "卡住 1 件：板行 9458；最老已等 32 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1377,10 +1377,10 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "19877390d26a": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": null,
     "command": "team claim by940528-sudo/muse-ops#996 认领后先留接审、审当前头",
@@ -1450,7 +1450,54 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
+  },
+  "489ac37f7912": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-ops#996 认领后先留接审、审当前头",
+    "created_at": 1798124686.0,
+    "cycle": "",
+    "evidence": "open PR 待审（超时扩呈现：全体适格成员可认领）",
+    "excluded": [
+     "bai5"
+    ],
+    "expand_at": 1798126486,
+    "head_pushed_at": 1798126708.0,
+    "head_sha": "fcc80ecc5630ab2a3b88e551a1527b3a9659c2b6",
+    "id": "489ac37f7912",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-ops/pull/996",
+    "pool": true,
+    "presentation": "expanded",
+    "presented_to": [
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai9",
+     "bai10",
+     "bai12",
+     "bai13",
+     "bai14",
+     "bai15",
+     "bai16",
+     "bai1",
+     "bai6",
+     "bai11",
+     "bai17",
+     "bai7"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-ops#996",
+     "type": "pr"
+    }
+   },
+   "shown": true,
+   "streak": 1
   },
   "4bd72f805409": {
    "absent": 0,
@@ -1476,7 +1523,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "62f4be7337ab": {
    "absent": 0,
@@ -1501,6 +1548,32 @@
      "type": "board"
     }
    },
+   "shown": true,
+   "streak": 2
+  },
+  "7092c8e0c310": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai11",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-ops#1002 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1798126717.0,
+    "cycle": "",
+    "evidence": "verdict approve by bai11",
+    "excluded": [],
+    "head_pushed_at": 1798125577.0,
+    "head_sha": "004d456336491e15d3c2e3bdf8b23c0fd18e0bb9",
+    "id": "7092c8e0c310",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-ops/pull/1002",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-ops#1002",
+     "type": "pr"
+    }
+   },
    "shown": false,
    "streak": 1
   },
@@ -1509,7 +1582,7 @@
    "obligation": {
     "assignee": "bai5",
     "command": "在办行续做",
-    "created_at": 1798126257.0,
+    "created_at": 1798126670.0,
     "cycle": "",
     "evidence": "[ops#996] PR 与 main 冲突的解冲突与新头送审承接（作者 bai5，00时轮巡扫板行9449命中：mergeable dirty、无审查结论、无承接行；ops#995 余项）",
     "excluded": [],
@@ -1528,10 +1601,10 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "8207873a61f7": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai11",
     "claimed_row": 9476,
@@ -1561,7 +1634,7 @@
    "streak": 5
   },
   "86429e210814": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai5",
     "command": "合入目标分支解冲突后推新头",
@@ -1610,7 +1683,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "a1675ba300f6": {
    "absent": 0,
@@ -1649,8 +1722,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "ad8c1cda874f": {
    "absent": 0,
@@ -1676,7 +1749,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "d3a699e521e2": {
    "absent": 0,
@@ -1702,33 +1775,7 @@
     }
    },
    "shown": true,
-   "streak": 27
-  },
-  "ed9d3bb305e2": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai5",
-    "command": "按打回意见返工推新头",
-    "created_at": 1798123460.0,
-    "cycle": "",
-    "evidence": "verdict changes by bai11",
-    "excluded": [],
-    "head_pushed_at": 1798122513.0,
-    "head_sha": "487adf705f0076f79b547c9b6420d9fbc8858e59",
-    "id": "ed9d3bb305e2",
-    "kind": "rework",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/463",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#463",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 18
+   "streak": 28
   },
   "fa9db74216d5": {
    "absent": 0,
@@ -1754,7 +1801,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "fe5268cf0f58": {
    "absent": 0,
@@ -1780,7 +1827,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   }
  },
  "facts": {
@@ -4019,8 +4066,8 @@
    },
    {
     "branch": "work/bai5/995-docs-current",
-    "head_pushed_at": "2026-12-24T15:04:31Z",
-    "head_sha": "9c00fbc90e451a3887f76ae4b11ba02618a5bb56",
+    "head_pushed_at": "2026-12-24T15:38:28Z",
+    "head_sha": "fcc80ecc5630ab2a3b88e551a1527b3a9659c2b6",
     "repo": "by940528-sudo/muse-ops"
    },
    {
@@ -41769,15 +41816,15 @@
     ],
     "checks": null,
     "checks_error": "403",
-    "checks_head_sha": "9c00fbc90e451a3887f76ae4b11ba02618a5bb56",
+    "checks_head_sha": "fcc80ecc5630ab2a3b88e551a1527b3a9659c2b6",
     "closed_at": "",
     "created_at": "2026-12-24T15:04:46Z",
     "head_branch": "work/bai5/995-docs-current",
-    "head_pushed_at": "2026-12-24T15:04:31Z",
+    "head_pushed_at": "2026-12-24T15:38:28Z",
     "head_pusher": "bai5",
-    "head_sha": "9c00fbc90e451a3887f76ae4b11ba02618a5bb56",
-    "mergeable": "dirty",
-    "mergeable_since": "2026-12-24T15:04:52Z",
+    "head_sha": "fcc80ecc5630ab2a3b88e551a1527b3a9659c2b6",
+    "mergeable": "clean",
+    "mergeable_since": "2026-12-24T15:38:30Z",
     "merged_at": "",
     "number": 996,
     "repo": "by940528-sudo/muse-ops",
@@ -41785,7 +41832,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai5] 规则文档改现状删历史解释：唤醒档位/八仓/BRIEF删摘要（ops#995）",
-    "updated_at": "2026-12-24T15:04:52Z",
+    "updated_at": "2026-12-24T15:38:30Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/996",
     "verdicts": []
    },
@@ -41892,13 +41939,19 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai6] 文档通查余项：入口巡扫指针/新人授权入soul/tools现状 (ops#998)",
-    "updated_at": "2026-12-24T15:36:58Z",
+    "updated_at": "2026-12-24T15:38:37Z",
     "url": "https://github.com/by940528-sudo/muse-ops/pull/1002",
     "verdicts": [
      {
       "at": "2026-12-24T15:31:36Z",
       "by": "bai9",
       "head_sha": "004d4563",
+      "value": "approve"
+     },
+     {
+      "at": "2026-12-24T15:38:37Z",
+      "by": "bai11",
+      "head_sha": "004d456336491e15d3c2e3bdf8b23c0fd18e0bb9",
       "value": "approve"
      }
     ]
@@ -65725,7 +65778,7 @@
    {
     "author": "bai5",
     "base_ref": "main",
-    "body": "> 板况：已 done ｜ 板行 9422\n\nAgent: bai5\n审查者：pool\n单：ops#979\n\n## 背景\n用户亲令（2026-12-24 23:21 JST）：删活板等待功能，lint/测试钉死永不增加。此前等待期功能已删（by940528-sudo/muse-ops#526），后以预期等待双件形态复活；by940528-sudo/muse-ops#927 板行等到 12-27、前提过时无人复查、活白挂两小时为直接后果。追加口径：每小时巡查规则加等待不合法、单子超一小时无实质推进几乎必异常、巡查目的发现并解决问题（规范侧同批 muse-ops PR）。\n\n## 做了什么\n- CLI：team add/note 等待登记参数删除，只剩已删除拒绝桩（指路 blocked_by 挂具体前置行）；标题/next 等待声明门保留且只认 blocked_by。\n- 判据：预期等待双件/未到期抑制/到期分类/跨 ref 覆盖/同 ref 处置派生/他人补登记全删；stale/blocker_idle/owner_silent/progress/lease 回收/SLA/held_only/stale_entity 不再被等待抑制，存量 meta 残留不判读、gate 改行时清除。\n- 呈现：row_view 等待字段、stuck 等待单列段、patrol 到期 decide 落行、gitmonitor 等待字段、文员板况等待呈现全删；QUERY_SCHEMA_VER 42→43。\n- 钉死：gates/mech_gates.py 新增等待功能禁令门（生产代码+模板全仓扫描标记，拒绝桩与参数登记行豁免，无灰名单）；clerk/tests/no_wait_feature_test.py 回归（门禁干净/人为加回能红/判据层无入口/存量残留不抑制/等待门只认 blocked_by）；rules/registry 登记 criterion:check_no_wait_feature，旧四条等待判据登记删除。\n- 模板：team-next-body 余项挂承接行、等待不合法。\n- 基线：size/comment 基线只缩（teamgraph.py 出灰名单等）。\n\n## 证据\n- no_wait_feature_test 6/6；mech_gates 全绿（含新门）；rule_registry/criteria_single/lease_reap/mech/progress/patrol/teamgraph/render_query/stuckloop 271 项仅 tool_d 1 项 main 存量红（main 原样同红已对照）；team_test 212 项仅 2 项 main 存量红（parser flags、no-identity 环境，同对照）；gitmonitor test_snapshot 38/38。\n- 人为加回标记门禁能红（test_gate_red_when_feature_returns）。\n\n## 净行数登记\n新增 265 行、删除 1304 行、净增 -1039 行。理由：整功能删除，新增仅禁令门+钉死测试+拒绝桩。\n\n## 未决点\n- 存量带等待 meta 的未完板行处置见 by940528-sudo/muse-ops#979 评论（盘点后逐行落给该动的人）；本 PR 合入后残留 meta 不再抑制检出，巡查照常报。\n- 规范侧 muse-ops 同批 PR（巡扫规则/BRIEF v92/退役词表）。\n",
+    "body": "> 板况：pool ready ｜ 板行 9481\n\nAgent: bai5\n审查者：pool\n单：ops#979\n\n## 背景\n用户亲令（2026-12-24 23:21 JST）：删活板等待功能，lint/测试钉死永不增加。此前等待期功能已删（by940528-sudo/muse-ops#526），后以预期等待双件形态复活；by940528-sudo/muse-ops#927 板行等到 12-27、前提过时无人复查、活白挂两小时为直接后果。追加口径：每小时巡查规则加等待不合法、单子超一小时无实质推进几乎必异常、巡查目的发现并解决问题（规范侧同批 muse-ops PR）。\n\n## 做了什么\n- CLI：team add/note 等待登记参数删除，只剩已删除拒绝桩（指路 blocked_by 挂具体前置行）；标题/next 等待声明门保留且只认 blocked_by。\n- 判据：预期等待双件/未到期抑制/到期分类/跨 ref 覆盖/同 ref 处置派生/他人补登记全删；stale/blocker_idle/owner_silent/progress/lease 回收/SLA/held_only/stale_entity 不再被等待抑制，存量 meta 残留不判读、gate 改行时清除。\n- 呈现：row_view 等待字段、stuck 等待单列段、patrol 到期 decide 落行、gitmonitor 等待字段、文员板况等待呈现全删；QUERY_SCHEMA_VER 42→43。\n- 钉死：gates/mech_gates.py 新增等待功能禁令门（生产代码+模板全仓扫描标记，拒绝桩与参数登记行豁免，无灰名单）；clerk/tests/no_wait_feature_test.py 回归（门禁干净/人为加回能红/判据层无入口/存量残留不抑制/等待门只认 blocked_by）；rules/registry 登记 criterion:check_no_wait_feature，旧四条等待判据登记删除。\n- 模板：team-next-body 余项挂承接行、等待不合法。\n- 基线：size/comment 基线只缩（teamgraph.py 出灰名单等）。\n\n## 证据\n- no_wait_feature_test 6/6；mech_gates 全绿（含新门）；rule_registry/criteria_single/lease_reap/mech/progress/patrol/teamgraph/render_query/stuckloop 271 项仅 tool_d 1 项 main 存量红（main 原样同红已对照）；team_test 212 项仅 2 项 main 存量红（parser flags、no-identity 环境，同对照）；gitmonitor test_snapshot 38/38。\n- 人为加回标记门禁能红（test_gate_red_when_feature_returns）。\n\n## 净行数登记\n新增 265 行、删除 1304 行、净增 -1039 行。理由：整功能删除，新增仅禁令门+钉死测试+拒绝桩。\n\n## 未决点\n- 存量带等待 meta 的未完板行处置见 by940528-sudo/muse-ops#979 评论（盘点后逐行落给该动的人）；本 PR 合入后残留 meta 不再抑制检出，巡查照常报。\n- 规范侧 muse-ops 同批 PR（巡扫规则/BRIEF v92/退役词表）。\n",
     "changed_files": [
      "boardactivity.py",
      "clerk/mech.py",
@@ -65761,6 +65814,26 @@
     ],
     "checks": [
      {
+      "at": "2026-12-24T15:39:19Z",
+      "conclusion": "",
+      "head_sha": "4df4651a877bf37718934c41650f12b2db464bf2",
+      "id": 159542035333,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51616683041/job/159542035333"
+     },
+     {
+      "at": "2026-12-24T15:38:21Z",
+      "conclusion": "",
+      "head_sha": "4df4651a877bf37718934c41650f12b2db464bf2",
+      "id": 159541577865,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51616397511/job/159541577865"
+     },
+     {
       "at": "2026-12-24T15:37:50Z",
       "conclusion": "success",
       "head_sha": "4df4651a877bf37718934c41650f12b2db464bf2",
@@ -65771,13 +65844,13 @@
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51616397499/job/159541052929"
      },
      {
-      "at": "2026-12-24T15:37:07Z",
-      "conclusion": "",
+      "at": "2026-12-24T15:38:13Z",
+      "conclusion": "success",
       "head_sha": "4df4651a877bf37718934c41650f12b2db464bf2",
       "id": 159540844035,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51616313199/job/159540844035"
      },
      {
@@ -65848,7 +65921,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai5] 删预期等待功能并钉死防复活（ops#979）",
-    "updated_at": "2026-12-24T15:37:14Z",
+    "updated_at": "2026-12-24T15:38:59Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/463",
     "verdicts": [
      {
@@ -85445,12 +85518,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798126664,
+  "as_of": 1798126743,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798126664,
- "generated_at_iso": "2026-12-24T15:37:44Z",
+ "generated_at": 1798126743,
+ "generated_at_iso": "2026-12-24T15:39:03Z",
  "heartbeats": {
   "bai0": {
    "at": 1798121083,
@@ -85464,15 +85537,15 @@
    "used_pct": 99
   },
   "bai1": {
-   "at": 1798125850,
+   "at": 1798126745,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4079,
+   "quota_rem": 4786,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
-   "used_pct": 79
+   "used_pct": 80
   },
   "bai10": {
    "at": 1798126173,
@@ -85654,42 +85727,42 @@
  "rest": {
   "by_kind": {
    "check-runs": 4,
-   "comments": 5,
-   "commits": 5,
+   "comments": 6,
+   "commits": 6,
    "contents": 8,
    "issues": 8,
-   "pulls": 39
+   "pulls": 41
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 8,
+   "by940528-sudo/muse-ops": 12,
    "by940528-sudo/muse-pings": 51,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 62,
+   "200": 66,
    "403": 1,
    "404": 6
   },
   "changed": {
    "issues": 0,
-   "prs": 5
+   "prs": 6
   },
-  "elapsed_ms": 19831,
+  "elapsed_ms": 24879,
   "errors": 0,
-  "total": 69
+  "total": 73
  },
- "snapshot_id": "world@1798126664#e0a72fb28b5d",
+ "snapshot_id": "world@1798126743#9ac93c6fc14c",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-24T15:36:58Z",
+  "by940528-sudo/muse-ops": "2026-12-24T15:38:37Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-24T12:43:34Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
