@@ -18,6 +18,20 @@ SCAN_CYCLE_SEC = 30 * 60
 # 配额周期（天）。
 QUOTA_PERIOD_DAYS = 7
 
+# 周用量硬耗尽线（百分比）：owner 戳 used_pct 达此线且
+# reset_at 未到时，其 ready 行静默不派生 stale_unblocked
+# 归因行（池认领者不能替 owner 本人/用户面依赖推进，
+# 繁殖归因行只烧轮次）；重置后静默钟照旧起算、满阈值
+# 照报。未达线/额度未知照常检出，不复活时间等待。
+QUOTA_EXHAUSTED_PCT = 95
+
+# 周用量硬耗尽线（百分比）：owner 戳 used_pct 达此线且
+# reset_at 未到时，其 ready 行静默不派生 stale_unblocked
+# 归因行（池认领者不能替 owner 本人/用户面依赖推进，
+# 繁殖归因行只烧轮次）；重置后静默钟照旧起算、满阈值
+# 照报。未达线/额度未知照常检出，不复活时间等待。
+QUOTA_EXHAUSTED_PCT = 95
+
 # 静默检出阈值单一正本（R7 收口，1.5 小时）：行级
 # stale_unblocked、单/PR 级 stale_entity、held_only_issue、
 # hold 豁免上限、巡查再触发冷却全部引用本值；显示文案走
