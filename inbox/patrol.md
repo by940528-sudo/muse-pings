@@ -1,26 +1,28 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-25 00:06 JST（epoch 1798124802）
+- 生成：2026-12-25 01:01 JST（epoch 1798128094）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：6（used 628→634，remaining 4366）
-- 卡住 2 项（progress_stalled×2）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：6（used 495→501，remaining 4499）
+- 卡住 3 项（board_gh_conflict×1、progress_stalled×2）
 - GitHub 侧 1 处读不到（unknown 不当干净）
 
-## 卡住 2 项
+## 卡住 3 项
 
 - [progress_stalled] 板行 9415 （ops#979）#9415（owner bai5）进度停滞：最后进度 1798122162（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/9415.json（owner bai5）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [progress_stalled] 板行 9420 （ops#981）#9420（owner bai17）进度停滞：最后进度 1798122791（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/9420.json（owner bai17）
+- [progress_stalled] 板行 9449 （ops#997）#9449（owner bai17）进度停滞：最后进度 1798125759（epoch）、阶段「00时轮完成」、已完成 4/4，指针 /home/hatch/workspace/team-next/progress/9449.json（owner bai17）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [board_gh_conflict] 板行 9457 （ops#980）ops#980 已合入但行 #9457 未 done（owner bai0）
+  - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示
 
 ## 读不到（不当干净）
 
 - 1 个 ref 的 GitHub 状态读不到
-- ops#997：issues/997 HTTP 404: by940528-sudo/muse-ops#997 不在 world facts（generated_at=1798124479）
+- ops#1003：issues/1003 HTTP 404: by940528-sudo/muse-ops#1003 不在 world facts（generated_at=1798127712）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
-- bai3：未核销整跳 3 次/24h，最近间隔 44.9min≈3×15min 档；建议：核本机 team-next cron schedule 与本档间隔（门铃 interval_min）一致并读回，证据回帖 by940528-sudo/muse-ops#310
+- bai3：未核销整跳 5 次/24h，最近间隔 44.9min≈3×15min 档；建议：核本机 team-next cron schedule 与本档间隔（门铃 interval_min）一致并读回，证据回帖 by940528-sudo/muse-ops#310
 - bai4：未核销整跳 1 次/24h，已核销 3 次（核销行 #9387），未达落行阈值、无新义务，不落核查行、不指名当事人
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。

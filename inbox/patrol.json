@@ -1,14 +1,14 @@
 {
  "schema": 1,
- "generated_at": 1798124802,
- "generated_jst": "2026-12-25 00:06",
+ "generated_at": 1798128094,
+ "generated_jst": "2026-12-25 01:01",
  "wake": true,
  "reasons": [
-  "卡住 2 项（progress_stalled×2）",
+  "卡住 3 项（board_gh_conflict×1、progress_stalled×2）",
   "GitHub 侧 1 处读不到（unknown 不当干净）"
  ],
- "hash": "9650dab092627127",
- "count": 2,
+ "hash": "558a0fcd7fb10512",
+ "count": 3,
  "findings": [
   {
    "category": "progress_stalled",
@@ -26,20 +26,29 @@
   },
   {
    "category": "progress_stalled",
-   "row_id": 9420,
+   "row_id": 9449,
    "owner": "bai17",
-   "ref": "ops#981",
-   "waiting_on": "#9420（owner bai17）进度停滞：最后进度 1798122791（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/9420.json",
-   "since": 1798122791,
+   "ref": "ops#997",
+   "waiting_on": "#9449（owner bai17）进度停滞：最后进度 1798125759（epoch）、阶段「00时轮完成」、已完成 4/4，指针 /home/hatch/workspace/team-next/progress/9449.json",
+   "since": 1798125759,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/9420.json",
-   "progress_at": 1798122791,
-   "progress_stage": "",
-   "progress_done": null,
-   "progress_total": null
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/9449.json",
+   "progress_at": 1798125759,
+   "progress_stage": "00时轮完成",
+   "progress_done": 4,
+   "progress_total": 4
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 9457,
+   "owner": "bai0",
+   "ref": "ops#980",
+   "closed_at_unknown": false,
+   "waiting_on": "ops#980 已合入但行 #9457 未 done",
+   "since": 1798124834,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
   }
  ],
- "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
@@ -47,27 +56,27 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 28.0,
+  "elapsed_sec": 38.7,
   "gh_unknown_detail": {
-   "ops#997": "issues/997 HTTP 404: by940528-sudo/muse-ops#997 不在 world facts（generated_at=1798124479）"
+   "ops#1003": "issues/1003 HTTP 404: by940528-sudo/muse-ops#1003 不在 world facts（generated_at=1798127712）"
   },
   "gh_unknown_refs": 1
  },
  "error": null,
  "rest": {
   "delta": 6,
-  "used_before": 628,
-  "used_after": 634,
-  "remaining_after": 4366,
-  "reset": 1798126145
+  "used_before": 495,
+  "used_after": 501,
+  "remaining_after": 4499,
+  "reset": 1798129750
  },
  "whole_skip": {
   "members": {
    "bai3": {
-    "count_24h": 3,
-    "detected_24h": 3,
+    "count_24h": 5,
+    "detected_24h": 5,
     "verified_24h": 0,
-    "last_epoch": 1798122256,
+    "last_epoch": 1798127665,
     "last_gap_min": 44.9,
     "last_multiple": 3,
     "last_interval_min": 15,
