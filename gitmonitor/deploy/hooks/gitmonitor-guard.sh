@@ -4,7 +4,7 @@
 # 都自己修，拉取失败才唤醒。刷新源为 muse-pings world 分支
 # metrics/gitmonitor.json，写入空间直读路径
 # gitmonitor-host/data/payload.json，空间下一次读取即新数据。
-# GITMONITOR_GUARD_VERSION=3
+# GITMONITOR_GUARD_VERSION=4
 set -uo pipefail
 source "$HATCH_HOOK_RUNTIME"
 CLONE="${GITMONITOR_CLONE:-$HOME/workspace/team-next/muse-pings}"
@@ -41,9 +41,28 @@ exec 9>"$STATE.lock"
 if ! flock -n 9; then silent "guard_locked" "{}"; exit 0; fi
 mkdir -p "$HOST_DATA" "$(dirname "$PKG_PAYLOAD")" "$(dirname "$SPACE_PAYLOAD")"
 
-run_aux() { # 用量/人工介入页签辅助数据随守护刷新（四页签全新鲜）
-  local aux="$CLONE/gitmonitor/deploy/space_aux_build.py"
-  [ -f "$aux" ] && python3 "$aux" >/dev/null 2>&1 || true
+SPACE_DIR="$(dirname "$SPACE_PAYLOAD")"
+aux_ok() { # 四页文件齐全且新鲜才算好：空间 payload 有效、人工介入
+  # generated_at 不落后 host 超 MAX_AGE、用量 sync_ts 在 MAX_AGE 内
+  valid_payload "$SPACE_PAYLOAD" || return 1
+  local igen qsync
+  igen=$(gen_of "$SPACE_DIR/intervention-series.json")
+  case "$igen" in ''|*[!0-9]*) return 1;; esac
+  [ $(( NOW - igen )) -le $(( MAX_AGE + 120 )) ] || return 1
+  qsync=$(jq -s -r 'map(.sync_ts // 0) | max // 0' "$SPACE_DIR/team-quota-data.jsonl" 2>/dev/null || echo 0)
+  case "$qsync" in ''|*[!0-9]*) return 1;; esac
+  [ "$qsync" -gt 0 ] && [ $(( NOW - qsync )) -le $(( MAX_AGE + 120 )) ]
+}
+run_aux() { # 用量/人工介入随守护刷新；克隆 aux 被重置回旧版/失败时
+  # 封装包 aux 兜底，跑完验四页文件，不验不算自愈（2026-12-24 教训）
+  local aux
+  for aux in "$CLONE/gitmonitor/deploy/space_aux_build.py" \
+             "$HOME/workspace/team-next/gitmonitor-package/gitmonitor/deploy/space_aux_build.py"; do
+    [ -f "$aux" ] || continue
+    python3 "$aux" >/dev/null 2>&1 || true
+    aux_ok && return 0
+  done
+  aux_ok
 }
 gen_of() { jq -r '.generated_at // 0' "$1" 2>/dev/null || echo 0; }
 # 残桩（只有 generated_at、无 snapshot/pools）不算数据：单据/余量页会空，
@@ -61,8 +80,8 @@ if [ "$GEN" -gt 0 ] && [ "$AGE" -le "$MAX_AGE" ]; then
     DST_GEN=0; [ -f "$DST" ] && DST_GEN=$(gen_of "$DST")
     if [ "$DST_GEN" != "$GEN" ] || ! valid_payload "$DST"; then cp "$PAYLOAD" "$DST" 2>/dev/null || true; fi
   done
-  run_aux
-  silent "snapshot fresh" "{\"age_min\":$AGE_MIN}"
+  AUX=false; run_aux && AUX=true
+  silent "snapshot fresh" "{\"age_min\":$AGE_MIN,\"aux_ok\":$AUX}"
   exit 0
 fi
 
@@ -86,8 +105,8 @@ if git -C "$CLONE" fetch -q origin world:refs/remotes/origin/world 2>/dev/null \
     cp "$PAYLOAD" "$PKG_PAYLOAD" 2>/dev/null || true
     cp "$PAYLOAD" "$SPACE_PAYLOAD" 2>/dev/null || true
     rm -f "$STATE"
-    run_aux
-    silent "snapshot self-healed" "{\"age_min\":$(( (NOW-SRCGEN)/60 )),\"generated_at\":$SRCGEN}"
+    AUX=false; run_aux && AUX=true
+    silent "snapshot self-healed" "{\"age_min\":$(( (NOW-SRCGEN)/60 )),\"generated_at\":$SRCGEN,\"aux_ok\":$AUX}"
     exit 0
   fi
   FAIL_FAULT=source_stale

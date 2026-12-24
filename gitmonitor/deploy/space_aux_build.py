@@ -10,7 +10,13 @@ the gitmonitor data dir.
 import json, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))  # 仓根
-import flags  # noqa: E402 开关统一登记入口
+try:
+    import flags  # noqa: E402 开关统一登记入口
+except ModuleNotFoundError:  # 封装包独立运行无仓根 flags：环境变量兜底
+    class flags:  # noqa: N801
+        @staticmethod
+        def get(name):
+            return os.environ.get(name)
 from datetime import datetime, timezone, timedelta
 
 def _config():
@@ -105,7 +111,9 @@ def build_intervention(payload, state):
                                      "stale_pool_kind": "stock_open_issues_stale_gt_2h",
                                      "buckets": []})
     gen = int(payload.get("generated_at") or 0)
-    if gen <= int(state.get("last_payload_gen") or 0):
+    # 文件被删（弄断/轮换）时状态短路会让第4页永远空：缺失必重建
+    if gen <= int(state.get("last_payload_gen") or 0) \
+            and int(series.get("generated_at") or 0) >= gen:
         return False
     snap = payload.get("snapshot") or {}
     items = snap.get("items") or []
