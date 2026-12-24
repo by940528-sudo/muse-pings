@@ -1,43 +1,16 @@
 {
  "schema": 1,
- "generated_at": 1798130842,
- "generated_jst": "2026-12-25 01:47",
+ "generated_at": 1798133189,
+ "generated_jst": "2026-12-25 02:26",
  "wake": true,
  "reasons": [
-  "卡住 5 项（closed_issue_open_rows×1、owner_silent×2、progress_stalled×2）"
+  "卡住 2 项（owner_silent×2）",
+  "GitHub 侧 4 处读不到（unknown 不当干净）"
  ],
- "hash": "1148fc50903d5177",
- "count": 5,
+ "hash": "ef6a1950a1510eb3",
+ "count": 2,
  "findings": [
   {
-   "category": "progress_stalled",
-   "row_id": 9466,
-   "owner": "bai5",
-   "ref": "ops#1000",
-   "waiting_on": "#9466（owner bai5）进度停滞：最后进度 1798126599（epoch）、阶段「现状已回单待首验」、已完成 2/3，指针 /home/hatch/workspace/team-next/progress/9466.json",
-   "since": 1798126599,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/9466.json",
-   "progress_at": 1798126599,
-   "progress_stage": "现状已回单待首验",
-   "progress_done": 2,
-   "progress_total": 3
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 9491,
-   "owner": "bai5",
-   "ref": "ops#1003",
-   "waiting_on": "#9491（owner bai5）进度停滞：最后进度 1798128161（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/9491.json",
-   "since": 1798128161,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/9491.json",
-   "progress_at": 1798128161,
-   "progress_stage": "",
-   "progress_done": null,
-   "progress_total": null
-  },
-  {
    "category": "owner_silent",
    "row_id": 9466,
    "owner": "bai5",
@@ -54,36 +27,30 @@
    "waiting_on": "bai5",
    "since": 1798125995,
    "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
-  },
-  {
-   "category": "closed_issue_open_rows",
-   "row_id": 9466,
-   "row_ids": [
-    9466
-   ],
-   "owner": "pool",
-   "ref": "ops#1000",
-   "entity_title": "[事故复盘] 用户核查时先给摘要不给红绿具体：根因与机制落点",
-   "closed_at": 1798128109,
-   "closed_at_unknown": false,
-   "waiting_on": "ops#1000 已 closed 但名下仍有 1 行 open（#9466）「[事故复盘] 用户核查时先给摘要不给红绿具体：根因与机制落点」",
-   "since": 1798128109,
-   "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
   }
  ],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [],
+  "unknown_segments": [
+   "local:ages"
+  ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.7
+  "elapsed_sec": 32.3,
+  "gh_unknown_detail": {
+   "ops#1010": "issues/1010 HTTP 404: by940528-sudo/muse-ops#1010 不在 world facts（generated_at=1798133032）",
+   "ops#1011": "issues/1011 HTTP 404: by940528-sudo/muse-ops#1011 不在 world facts（generated_at=1798133032）",
+   "ops#1012": "issues/1012 HTTP 404: by940528-sudo/muse-ops#1012 不在 world facts（generated_at=1798133032）",
+   "ops#1013": "issues/1013 HTTP 404: by940528-sudo/muse-ops#1013 不在 world facts（generated_at=1798133032）"
+  },
+  "gh_unknown_refs": 4
  },
  "error": null,
  "rest": {
-  "delta": 4,
-  "used_before": 167,
-  "used_after": 171,
-  "remaining_after": 4829,
+  "delta": 8,
+  "used_before": 766,
+  "used_after": 774,
+  "remaining_after": 4226,
   "reset": 1798133353
  },
  "whole_skip": {
