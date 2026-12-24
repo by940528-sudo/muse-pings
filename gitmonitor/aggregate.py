@@ -292,7 +292,8 @@ def _drop_bad_windows(windows_by_pool, data_dir, generated_at):
 
 
 def build_payload(windows_by_pool, generated_at, warnings=(),
-                  last_reading_by_pool=None, collector_code=None):
+                  last_reading_by_pool=None, collector_code=None,
+                  host_id=None):
     """Assemble the publish payload from aggregated windows.
 
     One derivation per fact (DESIGN.md section 6): each window entry
@@ -345,6 +346,12 @@ def build_payload(windows_by_pool, generated_at, warnings=(),
             "severity": v.severity,
         } for v in warnings],
     }
+    if host_id:
+        # Which host published this payload (primary/standby,
+        # ops#1008). Absent on legacy payloads; a standby host
+        # treats a fresh host_id-less mirror as the legacy
+        # primary still running.
+        payload["host_id"] = host_id
     if collector_code is not None:
         # Which code produced this payload, and what the newest
         # merged code was at collection time. A host that never
@@ -396,7 +403,7 @@ def _atomic_write_json(path, payload):
 def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
             window_tolerance=DEFAULT_WINDOW_TOLERANCE,
             snapshot_items=None,
-            collector_code=None):
+            collector_code=None, host_id=None):
     """Aggregate the store, gate it, and always publish.
 
     The gate grades violations but never refuses the panel payload
@@ -456,7 +463,7 @@ def publish(data_dir, out_path, *, generated_at=None, cutover_epoch=0,
     payload = build_payload(
         windows_by_pool, generated_at, warnings=violations,
         last_reading_by_pool=last_reading_by_pool,
-        collector_code=collector_code)
+        collector_code=collector_code, host_id=host_id)
     if snapshot is not None:
         payload["snapshot"] = snapshot
     _atomic_write_json(out_path, payload)

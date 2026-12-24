@@ -59,6 +59,24 @@ and collection wedged with no recovery path.)
    Acceptance is a real timer-triggered round read back, not a
    manual run (EXP-0009).
 
+## Primary/standby hosts (ops#1008)
+
+Two hosts collecting at once alternately overwrite the world
+mirror. Config carries `host_id` (this host's member code, filled
+in at install time; empty = legacy always-publish) and
+`primary_host` (default `bai0`). Only the primary publishes while
+its world mirror (`metrics/gitmonitor.json`, payload `host_id` +
+`generated_at`) is fresh (15 minutes = two 5-minute cycles plus
+slack, the guard's publish-staleness bound). A standby host still
+collects and ingests every round (hot spare), writes the primary
+mirror payload into `out_path` so space-sync and the guard see the
+primary's payload, and reports `standby` in the round result and
+guard heartbeat `role`. A stale/missing/unparseable mirror means
+takeover: the standby publishes with its own `host_id`, and stands
+down again when the primary's fresh mirror reappears. A fresh
+mirror with no `host_id` is the legacy primary still running, so
+upgrading the standby first stops the overwrite immediately.
+
 ## Guard design (ops#864 items 1-2)
 
 Publish-health checking moved from the hook to the
