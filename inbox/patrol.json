@@ -1,38 +1,12 @@
 {
  "schema": 1,
- "generated_at": 1798111864,
- "generated_jst": "2026-12-24 20:31",
- "wake": true,
- "reasons": [
-  "卡住 2 项（progress_stalled×1、ready_unclaimed×1）"
- ],
- "hash": "aa830b26adbb39b1",
- "count": 2,
- "findings": [
-  {
-   "category": "progress_stalled",
-   "row_id": 9333,
-   "owner": "bai13",
-   "ref": "ops#958",
-   "waiting_on": "#9333（owner bai13）进度停滞：最后进度 1798109598（epoch）、阶段「施工」、已完成 0/5，指针 /home/hatch/workspace/team-next/progress/9333.json",
-   "since": 1798109598,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/9333.json",
-   "progress_at": 1798109598,
-   "progress_stage": "施工",
-   "progress_done": 0,
-   "progress_total": 5
-  },
-  {
-   "category": "ready_unclaimed",
-   "row_id": 9350,
-   "owner": "pool",
-   "ref": "ops#961",
-   "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai2、bai3、bai5、bai6、bai8、bai10、bai11、bai12、bai13、bai15）",
-   "since": 1798111869,
-   "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕"
-  }
- ],
+ "generated_at": 1798114478,
+ "generated_jst": "2026-12-24 21:14",
+ "wake": false,
+ "reasons": [],
+ "hash": "3d6c336ddfbf80ef",
+ "count": 0,
+ "findings": [],
  "expected_waiting": [],
  "disclosures": {
   "bad_board_files": 0,
@@ -41,14 +15,14 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 39.4
+  "elapsed_sec": 27.8
  },
  "error": null,
  "rest": {
-  "delta": 2,
-  "used_before": 24,
-  "used_after": 26,
-  "remaining_after": 4974,
+  "delta": 5,
+  "used_before": 327,
+  "used_after": 332,
+  "remaining_after": 4668,
   "reset": 1798115335
  },
  "whole_skip": {
