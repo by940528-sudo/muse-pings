@@ -73,6 +73,14 @@ class NoWaitFeatureTest(unittest.TestCase):
             self.assertIsNone(
                 boardactivity.add_title_wait_guard(
                     title, [7], owner=owner), title)
+        # 「需…令牌/凭据」只对 bai0 名下拒落：实施标题述及
+        # 令牌/凭据校验是可独立办的活，不误伤（PR #468 审查）。
+        for title, owner in (
+                ("实现需令牌校验的登录门", "pool"),
+                ("修复需凭据字段校验", "bai9")):
+            self.assertIsNone(
+                boardactivity.add_title_wait_guard(
+                    title, [], owner=owner), title)
 
     def test_stale_suppressed_only_when_owner_quota_exhausted(self):
         row = {"id": 1, "owner": "bai0", "state": "ready",
@@ -83,6 +91,16 @@ class NoWaitFeatureTest(unittest.TestCase):
                               "reset_at": str(NOW + 86400)}}
         self.assertFalse(teamgraph._stale_unblocked(
             row, NOW, {1: row}, (), stamp_meta=exhausted))
+        # 真实戳 reset_at 形状为 JST 字符串（NOW 为
+        # 2026-12-24 22:46 JST）：未来抑制、已过照报。
+        self.assertFalse(teamgraph._stale_unblocked(
+            row, NOW, {1: row}, (), stamp_meta={"bai0": {
+                "used_pct": "99",
+                "reset_at": "2026-12-25 22:46 JST"}}))
+        self.assertTrue(teamgraph._stale_unblocked(
+            row, NOW, {1: row}, (), stamp_meta={"bai0": {
+                "used_pct": "99",
+                "reset_at": "2026-12-24 22:45 JST"}}))
         # 重置已过/未达线/额度未知：照常检出。
         for meta in ({"used_pct": "99",
                       "reset_at": str(NOW - 60)},
