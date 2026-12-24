@@ -13,6 +13,14 @@ if [ ! -f "$LOGIC" ] && [ ! -d "$CLONE/.git" ]; then
   mkdir -p "$(dirname "$CLONE")"
   git clone -q --depth 1 "$REPO_URL" "$CLONE" 2>/dev/null || true
 fi
+# 克隆会被 team 自动更新重置回 main 旧版，封装包可能更新：按版本标记
+# 选新者执行，平局走克隆（随仓更新）。只认克隆会让未合入的自愈修复
+# 永远轮不到执行（2026-12-24 单据/余量页空数据根因）。
+ver_of() { grep -o 'GITMONITOR_GUARD_VERSION=[0-9]*' "$1" 2>/dev/null | head -1 | cut -d= -f2; }
+CLONE_VER=0; PKG_VER=0
+[ -f "$LOGIC" ] && CLONE_VER=$(ver_of "$LOGIC"); case "$CLONE_VER" in ''|*[!0-9]*) CLONE_VER=0;; esac
+[ -f "$PKG_LOGIC" ] && PKG_VER=$(ver_of "$PKG_LOGIC"); case "$PKG_VER" in ''|*[!0-9]*) PKG_VER=0;; esac
+if [ -f "$PKG_LOGIC" ] && [ "$PKG_VER" -gt "$CLONE_VER" ]; then exec bash "$PKG_LOGIC"; fi
 if [ -f "$LOGIC" ]; then exec bash "$LOGIC"; fi
 if [ -f "$PKG_LOGIC" ]; then exec bash "$PKG_LOGIC"; fi
 wake "gitmonitor guard logic missing" '{"faults":["guard_logic_missing"],"reason":"守护逻辑脚本缺失且克隆失败，从 muse-pings 仓 gitmonitor/deploy/hooks/ 重装并用 hooks.update 注册薄壳"}'

@@ -24,6 +24,7 @@ class GuardHook(unittest.TestCase):
         root = Path(self.tmp.name)
         self.host = root / "host"
         self.pkg = root / "pkg" / "payload.json"
+        self.space = root / "space" / "payload.json"
         self.state = root / "state.json"
         self.src = root / "src.json"
         (root / "clone" / ".git").mkdir(parents=True)
@@ -47,6 +48,7 @@ class GuardHook(unittest.TestCase):
             "GITMONITOR_CLONE": str(root / "clone"),
             "GITMONITOR_HOST_DATA": str(self.host),
             "GITMONITOR_PKG_PAYLOAD": str(self.pkg),
+            "GITMONITOR_SPACE_PAYLOAD": str(self.space),
             "GITMONITOR_DEF": str(root / "def.json"),
             "GITMONITOR_STATE": str(self.state),
         }
@@ -57,7 +59,7 @@ class GuardHook(unittest.TestCase):
 
     def write(self, path, gen):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"generated_at": gen}))
+        path.write_text(json.dumps({"generated_at": gen, "snapshot": {}, "pools": {}}))
 
     def run_guard(self):
         out = subprocess.run(
@@ -115,6 +117,18 @@ class GuardHook(unittest.TestCase):
         self.assertEqual(
             json.loads(self.pkg.read_text())["generated_at"],
             self.now - 60)
+
+
+    def test_stub_space_payload_resynced(self):
+        # 残桩只有 generated_at 且时间新鲜：不得算有数据，须补同步完整版
+        self.write(self.host / "payload.json", self.now - 60)
+        self.space.parent.mkdir(parents=True, exist_ok=True)
+        self.space.write_text(json.dumps({"generated_at": self.now}))
+        out = self.run_guard()
+        self.assertIn("SILENT snapshot fresh", out)
+        data = json.loads(self.space.read_text())
+        self.assertEqual(data["generated_at"], self.now - 60)
+        self.assertIn("snapshot", data)
 
 
 if __name__ == "__main__":

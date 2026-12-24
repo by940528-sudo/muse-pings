@@ -4,6 +4,7 @@
 # 都自己修，拉取失败才唤醒。刷新源为 muse-pings world 分支
 # metrics/gitmonitor.json，写入空间直读路径
 # gitmonitor-host/data/payload.json，空间下一次读取即新数据。
+# GITMONITOR_GUARD_VERSION=3
 set -uo pipefail
 source "$HATCH_HOOK_RUNTIME"
 CLONE="${GITMONITOR_CLONE:-$HOME/workspace/team-next/muse-pings}"
@@ -45,8 +46,11 @@ run_aux() { # 用量/人工介入页签辅助数据随守护刷新（四页签�
   [ -f "$aux" ] && python3 "$aux" >/dev/null 2>&1 || true
 }
 gen_of() { jq -r '.generated_at // 0' "$1" 2>/dev/null || echo 0; }
+# 残桩（只有 generated_at、无 snapshot/pools）不算数据：单据/余量页会空，
+# 新鲜度判据必须验内容完整，不能只看时间戳（2026-12-24 残桩事故）
+valid_payload() { jq -e '(.generated_at|type=="number") and (.snapshot|type=="object") and (.pools|type=="object" or type=="array")' "$1" >/dev/null 2>&1; }
 NOW=$(date +%s)
-GEN=0; [ -f "$PAYLOAD" ] && GEN=$(gen_of "$PAYLOAD")
+GEN=0; [ -f "$PAYLOAD" ] && valid_payload "$PAYLOAD" && GEN=$(gen_of "$PAYLOAD")
 case "$GEN" in ''|*[!0-9]*) GEN=0;; esac
 AGE=$(( NOW - GEN ))
 if [ "$GEN" -gt 0 ]; then AGE_MIN=$((AGE/60)); LOCAL_FAULT=payload_stale
@@ -55,7 +59,7 @@ if [ "$GEN" -gt 0 ] && [ "$AGE" -le "$MAX_AGE" ]; then
   # host 新鲜也核封装包：缺失/过期/与 host 不一致就补同步
   for DST in "$PKG_PAYLOAD" "$SPACE_PAYLOAD"; do
     DST_GEN=0; [ -f "$DST" ] && DST_GEN=$(gen_of "$DST")
-    if [ "$DST_GEN" != "$GEN" ]; then cp "$PAYLOAD" "$DST" 2>/dev/null || true; fi
+    if [ "$DST_GEN" != "$GEN" ] || ! valid_payload "$DST"; then cp "$PAYLOAD" "$DST" 2>/dev/null || true; fi
   done
   run_aux
   silent "snapshot fresh" "{\"age_min\":$AGE_MIN}"
@@ -72,7 +76,7 @@ fi
 FAIL_FAULT=self_heal_failed; SRC_AGE_MIN=null
 if git -C "$CLONE" fetch -q origin world:refs/remotes/origin/world 2>/dev/null \
    && git -C "$CLONE" show origin/world:metrics/gitmonitor.json > "$PAYLOAD.tmp" 2>/dev/null \
-   && jq -e '.generated_at' "$PAYLOAD.tmp" >/dev/null 2>&1; then
+   && valid_payload "$PAYLOAD.tmp"; then
   SRCGEN=$(gen_of "$PAYLOAD.tmp")
   case "$SRCGEN" in ''|*[!0-9]*) SRCGEN=0;; esac
   # 源快照本身过期（采集/发布冻结）不得覆盖、不得报自愈成功：
