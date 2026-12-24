@@ -462,6 +462,43 @@ class AttributionLoopTest(unittest.TestCase):
                 board, [], {}, "ops#91", finding3, T, set(),
                 [super_ref])
         self.assertIsNone(act)
+        # 并入键同享抑制（板行 9635 回放 9615→9513）：
+        # 宿主自有键 9392、9513 为 merged_keys 并入命中，
+        # 宿主 done 窗内同段再命中不重落；异段/窗外照落。
+        host = mkrow(
+            id=9615, owner="bai1", state="done", ref="ops#974",
+            src="patrol-stale-row:9392", updated=T - 1324,
+            title="[行级久未动归因] 板行 #9392（owner bai0）",
+            meta=teamlib.fmt_meta({
+                "stale_row_id": "9392",
+                "stale_signature":
+                    "stale_unblocked:bai0-queue-silent",
+                "since": str(T - 20000),
+                "merged_keys": "9513",
+                "merged_hits": f"9513@{T - 9000}",
+                "hit_count": "2"}))
+        merged_finding = {"category": "stale_unblocked",
+                          "row_id": 9513, "owner": "bai0",
+                          "ref": "ops#1003", "since": T - 9000}
+        with tempfile.TemporaryDirectory() as board:
+            act = stuckloop.attribution_handle(
+                board, [], {}, "9513", merged_finding, T,
+                set(), [host])
+        self.assertEqual(act, {"action": "suppressed_fix_inflight",
+                               "ref": "9513", "row_id": 9615})
+        # 异段：9513 已有新静默段，不抑制
+        with tempfile.TemporaryDirectory() as board:
+            act = stuckloop.attribution_handle(
+                board, [], {}, "9513",
+                dict(merged_finding, since=T - 3000), T,
+                set(), [host])
+        self.assertIsNone(act)
+        # 窗外：宿主 done 超抑制窗，同段照常复发落行
+        with tempfile.TemporaryDirectory() as board:
+            act = stuckloop.attribution_handle(
+                board, [], {}, "9513", merged_finding, T,
+                set(), [dict(host, updated=T - 5 * H)])
+        self.assertIsNone(act)
 
     def test_note_gap_validation(self):
         for cat, ev in (("missing_state", ""),
