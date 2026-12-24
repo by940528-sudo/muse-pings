@@ -16,6 +16,10 @@ except ModuleNotFoundError:  # 封装包独立运行无仓根 flags：环境变�
     class flags:  # noqa: N801
         @staticmethod
         def get(name):
+            # 只放行本文件已登记开关的字面白名单，不做动态名
+            # 透传；新增开关须先登记并在此补名，未登记响亮失败。
+            if name not in ("GITMONITOR_CONFIG", "GITMONITOR_DATA_DIR", "GITMONITOR_SPACE_DIR"):
+                raise KeyError(name)
             return os.environ.get(name)
 from datetime import datetime, timezone, timedelta
 
