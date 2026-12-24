@@ -56,7 +56,7 @@ def fixture_payload():
          "mentions_bai0": True, "url": "https://example.invalid/810"},
         {"id": "board:6714", "kind": "board", "repo": "", "number": 6714,
          "title": "panel", "state": "open", "updated_at": GEN - 100,
-         "blocked_by": ["by940528-sudo/muse-ops#810"], "owner": "bai10",
+         "blocked_by": ["by940528-sudo/muse-ops#810"], "owner": "bai0",
          "mentions_bai0": False, "url": ""},
         {"id": "by940528-sudo/muse-ops#1", "kind": "issue",
          "repo": "by940528-sudo/muse-ops", "number": 1, "title": "old",

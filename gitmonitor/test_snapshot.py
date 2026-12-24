@@ -154,20 +154,23 @@ class Metrics(unittest.TestCase):
                     blocked_by=blocked_by or [],
                     board_state=board_state, **kw)
 
-    def test_bai0_mentions_from_flag_and_board_owner(self):
+    def test_bai0_named_board_owner_only(self):
+        # True naming only (2026-12-24): an issue whose body mentions
+        # bai0 does not count; only an open board row owned by bai0.
         items = [
             item("r#1", number=1, mentions_bai0=True),
             item("board:10", kind="board", repo="", number=10,
                  owner="bai0"),
             item("board:11", kind="board", repo="", number=11,
-                 owner="bai10"),
+                 owner="bai10", mentions_bai0=True),
+            item("board:12", kind="board", repo="", number=12,
+                 owner="bai0", state="closed"),
             item("r#2", number=2, state="closed", mentions_bai0=True),
         ]
         snap, violations = build_snapshot(items, NOW)
         self.assertEqual(violations, [])
-        self.assertEqual(sorted(snap["bai0_mention_ids"]),
-                         ["board:10", "r#1"])
-        self.assertEqual(snap["counts"]["bai0_mentions"], 2)
+        self.assertEqual(snap["bai0_mention_ids"], ["board:10"])
+        self.assertEqual(snap["counts"]["bai0_mentions"], 1)
 
     def test_mentions_bai0_text_forms(self):
         self.assertTrue(mentions_bai0("请 @bai0 转达"))

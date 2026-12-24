@@ -20,9 +20,11 @@ Single-derivation rules (requirement 7):
 
 One extra metric (requirement 9) is a flag on the same items,
 counted by filtering the same list:
-- bai0 mentions: open items that name bai0 (title/body mention as
-  derived by the fetcher, or a board row owned by bai0, which is a
-  named row by construction).
+- bai0 named: open board rows owned by bai0 only. An issue/PR whose
+  title/body merely mentions bai0 (e.g. a conditional "需建表点名
+  bai0" in every sub-issue) is not a naming -- obligations exist
+  only as board rows, so counting mentions inflated the metric
+  (user ruling 2026-12-24: count true namings only).
 
 The stale-issues metric no longer lives here (retired 2026-12-23):
 its board-row exclusion machinery let one expected-wait row silence
@@ -607,8 +609,10 @@ def build_snapshot(items, generated_at):
             continue  # closed items resolve blockers, never publish
         open_blockers = [bid for bid in it.get("blocked_by") or []
                          if by_id[bid]["state"] == "open"]
-        named_bai0 = bool(it.get("mentions_bai0")) or (
-            it["kind"] == "board" and it.get("owner") == "bai0")
+        # True naming only: a board row owned by bai0. Title/body
+        # mentions on issues/PRs/rows do not count (see module doc).
+        named_bai0 = (it["kind"] == "board"
+                      and it.get("owner") == "bai0")
         item_ref = (repo_ref(it["repo"], it["number"])
                     if it.get("repo") and isinstance(
                         it.get("number"), int) else it["id"])

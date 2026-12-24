@@ -131,20 +131,19 @@ def build_intervention(payload, state):
         expected_stale = stale_fallback
     cur_bucket = next((b for b in series.get("buckets") or []
                        if b.get("start") == cur_hour0), None)
+    # bai0_named is a stock like stale_pool: open board rows owned
+    # by bai0 right now (snapshot bai0_mention_ids). The old
+    # first-seen cumulative flow never fell when rows closed and
+    # counted body mentions, inflating the page (2026-12-24).
+    mention_ids = snap.get("bai0_mention_ids") or []
+    named_stock = len(mention_ids)
     if gen <= int(state.get("last_payload_gen") or 0) \
             and int(series.get("generated_at") or 0) >= gen \
             and cur_bucket is not None \
-            and cur_bucket.get("stale_pool") == expected_stale:
+            and cur_bucket.get("stale_pool") == expected_stale \
+            and cur_bucket.get("bai0_named") == named_stock:
         return False
-    mention_ids = snap.get("bai0_mention_ids") or []
-    seen = state.setdefault("seen_mentions", {})
     cur_hour = hour_start(gen)
-    for mid in mention_ids:
-        if mid not in seen:
-            seen[mid] = cur_hour
-    named_by_hour = {}
-    for h in seen.values():
-        named_by_hour[h] = named_by_hour.get(h, 0) + 1
     buckets = {b["start"]: b for b in series.get("buckets") or []}
     if buckets:
         first_missing = max(buckets) + 3600
@@ -157,7 +156,7 @@ def build_intervention(payload, state):
         h += 3600
     cur_stale = _stale_at(stale_entries, cur_hour)
     buckets[cur_hour] = {"start": cur_hour,
-                         "bai0_named": named_by_hour.get(cur_hour, 0),
+                         "bai0_named": named_stock,
                          "stale_pool": stale_fallback
                          if cur_stale is None else cur_stale}
     ordered = [buckets[k] for k in sorted(buckets)][-48:]
@@ -166,7 +165,9 @@ def build_intervention(payload, state):
     for b in ordered:
         if b["stale_pool"] is not None:
             latest_stale = b["stale_pool"]
-    series["totals"] = {"bai0_named": sum(b["bai0_named"] for b in ordered),
+    # Total is the current stock (latest bucket), not a 48h sum.
+    series["totals"] = {"bai0_named": ordered[-1]["bai0_named"]
+                        if ordered else 0,
                         "stale_pool": latest_stale}
     series["generated_at"] = gen
     save_json_atomic(series_path, series)
