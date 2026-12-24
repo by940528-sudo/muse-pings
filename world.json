@@ -841,7 +841,7 @@
    "wo": ""
   }
  ],
- "content_hash": "931f05fd7f9c2ae3f3fce79dba1f37610accdc05508a9868cb08f1cc44dd5ed4",
+ "content_hash": "b362fca3e687740d935ef612717cb5ca3d21179992e0366f2893025d9bc91621",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#458 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -910,7 +910,7 @@
     "review": 1,
     "rework": 1,
     "unblock": 1,
-    "work": 3
+    "work": 4
    },
    "graph_edges": 1,
    "graph_unknown": 0,
@@ -922,8 +922,8 @@
     "bai7": 1,
     "bai8": 1
    },
-   "obligations": 6,
-   "pool": 1,
+   "obligations": 7,
+   "pool": 2,
    "proposals": {},
    "suspended": 0
   },
@@ -975,7 +975,7 @@
   ],
   "version": 1
  },
- "derive_hash": "8b35cfde6203d5755c2432427a861b24006a58ed429ea12babfa1869cf57e455",
+ "derive_hash": "958d36b8d2643c8ca466484c6e7994358c0776523553a94aeb851ac8941a3c2f",
  "derive_state": {
   "0e5c27d4f027": {
    "absent": 0,
@@ -984,7 +984,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798105568.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9072；最老已等 163 分钟",
+    "evidence": "卡住 1 件：板行 9072；最老已等 164 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1001,7 +1001,7 @@
     }
    },
    "shown": true,
-   "streak": 38
+   "streak": 39
   },
   "7079b8501cd2": {
    "absent": 0,
@@ -1027,7 +1027,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "7e4830bc266f": {
    "absent": 0,
@@ -1066,7 +1066,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "97d645523057": {
    "absent": 0,
@@ -1092,7 +1092,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "ab186e7e43e3": {
    "absent": 0,
@@ -1117,8 +1117,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "bd0419c5af65": {
    "absent": 0,
@@ -1144,7 +1144,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "e058cd1c80f3": {
    "absent": 0,
@@ -1170,7 +1170,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   }
  },
  "facts": {
@@ -64206,7 +64206,7 @@
    {
     "author": "bai5",
     "base_ref": "main",
-    "body": "> 板况：已 done ｜ 板行 9368\n\nAgent: bai5\n审查者：pool\n单：by940528-sudo/muse-ops#969\n代次：板行 9366 gen=2\n\n## 背景\n\nTSSL-ISI/sword-world-2-5-1#161 板行 9333 租约 20:53 JST 到期，bai1 三次 `team claim 9333 --takeover` 被拒（ops#958 评论 8032527687）。用户 2026-12-24 21:23 JST 亲令查修、别光回答。\n\n## 根因\n\n三处口径不一致：`--takeover` 只接管本人异会话，他人 doing 行无条件拒且不看租约；回收有派单标记 6 小时保护（9333 20:52 重新派单，保护至 02:52，bai13 21:22 续报 3/5 证明保护有理）；progress_stalled/dispatch_stale 检查文案却 instruct「claim 接管」，照做必拒，拒绝信息也不说保护至何时。\n\n## 改动\n\n- `team cmd_claim`：他人 doing 行调 `rules.lease.lease_verdict` 单函数判读，stale 才 `--takeover` 换手（gen+1 fencing、清派单/进度标记、meta `takeover_from`）；非 stale 拒绝写明判读理由与派单保护/有效租约到期时刻；未带 `--takeover` 拒绝说明 stale 后可用。\n- `patrol.py`/`teamgraph.py` 检查文案对齐：保护期内催 progress/落指名行，stale 后才 takeover。\n- 不改 6 小时派单保护阈值，防抢写在办子 agent 分支。\n\n## 验证\n\n- ClaimGateTest 13/13（含新增 stale 接管成功、派单保护拒且报到期、未带 takeover 说明）\n- lease_degraded 26/26、lease_reap_single 7/7、teamgraph 36/36\n- 先例：muse-exp 搜「租约 接管 takeover 派单保护」无命中\n\n## 净行数登记\n\nteam +51/-5、patrol.py +2/-2、teamgraph.py +2/-2、clerk/tests/team_test.py +35/-0，净 +81。\n\n## 未决点\n\n声明分支的行 lease_verdict 记 unknown（成员机零 REST 取不到分支推送事实），takeover 仍拒并说明，等 Actions 回收判读；与既有回收口径一致。\n",
+    "body": "> 板况：pool ready ｜ 板行 9369\n\nAgent: bai5\n审查者：pool\n单：by940528-sudo/muse-ops#969\n代次：板行 9366 gen=2\n\n## 背景\n\nTSSL-ISI/sword-world-2-5-1#161 板行 9333 租约 20:53 JST 到期，bai1 三次 `team claim 9333 --takeover` 被拒（ops#958 评论 8032527687）。用户 2026-12-24 21:23 JST 亲令查修、别光回答。\n\n## 根因\n\n三处口径不一致：`--takeover` 只接管本人异会话，他人 doing 行无条件拒且不看租约；回收有派单标记 6 小时保护（9333 20:52 重新派单，保护至 02:52，bai13 21:22 续报 3/5 证明保护有理）；progress_stalled/dispatch_stale 检查文案却 instruct「claim 接管」，照做必拒，拒绝信息也不说保护至何时。\n\n## 改动\n\n- `team cmd_claim`：他人 doing 行调 `rules.lease.lease_verdict` 单函数判读，stale 才 `--takeover` 换手（gen+1 fencing、清派单/进度标记、meta `takeover_from`）；非 stale 拒绝写明判读理由与派单保护/有效租约到期时刻；未带 `--takeover` 拒绝说明 stale 后可用。\n- `patrol.py`/`teamgraph.py` 检查文案对齐：保护期内催 progress/落指名行，stale 后才 takeover。\n- 不改 6 小时派单保护阈值，防抢写在办子 agent 分支。\n\n## 验证\n\n- ClaimGateTest 13/13（含新增 stale 接管成功、派单保护拒且报到期、未带 takeover 说明）\n- lease_degraded 26/26、lease_reap_single 7/7、teamgraph 36/36\n- 先例：muse-exp 搜「租约 接管 takeover 派单保护」无命中\n\n## 净行数登记\n\nteam +51/-5、patrol.py +2/-2、teamgraph.py +2/-2、clerk/tests/team_test.py +35/-0，净 +81。\n\n## 未决点\n\n声明分支的行 lease_verdict 记 unknown（成员机零 REST 取不到分支推送事实），takeover 仍拒并说明，等 Actions 回收判读；与既有回收口径一致。\n",
     "changed_files": [
      "clerk/tests/team_test.py",
      "patrol.py",
@@ -64215,23 +64215,43 @@
     ],
     "checks": [
      {
-      "at": "2026-12-24T12:29:43Z",
+      "at": "2026-12-24T12:31:00Z",
       "conclusion": "",
+      "head_sha": "95bdb54f0ea40688fb10189db2723da686560f11",
+      "id": 159437524788,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51585430732/job/159437524788"
+     },
+     {
+      "at": "2026-12-24T12:30:14Z",
+      "conclusion": "",
+      "head_sha": "95bdb54f0ea40688fb10189db2723da686560f11",
+      "id": 159437169917,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51585230717/job/159437169917"
+     },
+     {
+      "at": "2026-12-24T12:30:13Z",
+      "conclusion": "failure",
       "head_sha": "95bdb54f0ea40688fb10189db2723da686560f11",
       "id": 159436890982,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51585230771/job/159436890982"
      },
      {
-      "at": "2026-12-24T12:29:06Z",
-      "conclusion": "",
+      "at": "2026-12-24T12:30:07Z",
+      "conclusion": "success",
       "head_sha": "95bdb54f0ea40688fb10189db2723da686560f11",
       "id": 159436566917,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51585134105/job/159436566917"
      },
      {
@@ -64322,7 +64342,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[team] claim --takeover 他人 doing 行按租约判读接管 (ops#969)",
-    "updated_at": "2026-12-24T12:29:34Z",
+    "updated_at": "2026-12-24T12:30:42Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/459",
     "verdicts": []
    },
@@ -83586,12 +83606,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798115378,
+  "as_of": 1798115445,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798115378,
- "generated_at_iso": "2026-12-24T12:29:38Z",
+ "generated_at": 1798115445,
+ "generated_at_iso": "2026-12-24T12:30:45Z",
  "heartbeats": {
   "bai0": {
    "at": 1798113910,
@@ -83638,11 +83658,11 @@
    "used_pct": 59
   },
   "bai12": {
-   "at": 1798114516,
+   "at": 1798115420,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4486,
+   "quota_rem": 4973,
    "reason": "",
    "reset_at": 1798565400,
    "team_ver": "v121",
@@ -83682,11 +83702,11 @@
    "used_pct": 82
   },
   "bai2": {
-   "at": 1798114553,
+   "at": 1798115418,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4663,
+   "quota_rem": 4087,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v121",
@@ -83737,11 +83757,11 @@
    "used_pct": 14
   },
   "bai7": {
-   "at": 1798114843,
+   "at": 1798115417,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4615,
+   "quota_rem": 4976,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v121",
@@ -83773,34 +83793,34 @@
  "rest": {
   "by_kind": {
    "check-runs": 2,
-   "comments": 4,
-   "commits": 4,
+   "comments": 3,
+   "commits": 3,
    "contents": 8,
    "issues": 8,
-   "pulls": 37
+   "pulls": 35
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 7,
+   "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 46,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 57,
+   "200": 53,
    "404": 6
   },
   "changed": {
-   "issues": 1,
-   "prs": 4
+   "issues": 0,
+   "prs": 3
   },
-  "elapsed_ms": 21270,
+  "elapsed_ms": 22196,
   "errors": 0,
-  "total": 63
+  "total": 59
  },
- "snapshot_id": "world@1798115378#931f05fd7f9c",
+ "snapshot_id": "world@1798115445#b362fca3e687",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
