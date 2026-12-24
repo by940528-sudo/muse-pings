@@ -674,6 +674,15 @@ _TITLE_GATE_WEAK_RE = re.compile(
 _TITLE_GATE_WEAK_TAG_RE = re.compile(
     r"^(?:\[[^\]]*\]\s*)*?\[(?:押后|触发[^\]]*)\]")
 _TITLE_GATE_TAG_RE = re.compile(r"^(?:\[[^\]]*\]\s*)+")
+# 等外部事件声明（板行 9646/9595 实证）：标题自身属性形态
+# （剥标签后以「等…外部事件/等下一次…场合·核查」起头）是
+# 等待声明，外部事件无对应板行可挂 blocked_by，裸 ready
+# 出生必被 stale_unblocked 当静默派生归因行；不分 kind
+# （9595 即 kind=check 承接行，弱触发 check 豁免不覆盖），
+# 须 blocked_by 或 --hold 机读表达。描述性中段提及不触发。
+_TITLE_GATE_EXTERNAL_RE = re.compile(
+    r"^等[^，。；]{0,40}?外部事件"
+    r"|^等下一次[^，。；]{0,40}?(?:场合|核查)")
 
 
 def title_gate_errors(rows, title, blocked_by=(), kind="", meta="",
@@ -725,10 +734,13 @@ def title_gate_errors(rows, title, blocked_by=(), kind="", meta="",
         # 判读；中段描述性提及（含方括号标签）不触发。
         weak = bool(_TITLE_GATE_WEAK_TAG_RE.search(text.lstrip())
                     or _TITLE_GATE_WEAK_RE.search(own))
-    if (strong or weak) and not blocked \
+    external = bool(not broadcast and _TITLE_GATE_EXTERNAL_RE.search(
+        _TITLE_GATE_TAG_RE.sub("", text.lstrip())))
+    if (strong or weak or external) and not blocked \
             and not (meta_d.get("hold") or "").strip():
         errors.append(
-            "触发型标题（未触发不认领/押后/触发=）须带机读门控："
+            "触发型标题（未触发不认领/押后/触发=/等外部事件）"
+            "须带机读门控："
             "blocked_by 挂触发条件对应行（无对应行先落触发行再"
             "挂），或 --hold 写明恢复责任人代号兜底；只有标题"
             "声明的行呈现为可认领（by940528-sudo/muse-ops#379 "

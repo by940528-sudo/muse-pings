@@ -141,6 +141,29 @@ class TitleGateErrorsTest(unittest.TestCase):
             self.rows, "[全队] 未触发不认领份额", [])), 1)
 
 
+    def test_external_event_wait_needs_machine_gate(self):
+        # 板行 9595 实证形态：check 承接行等外部事件裸 ready
+        title = ("[ops#1000首验承接] 等下一次用户核查场合外部事件："
+                 "事件发生后bai5回帖逐项对关闭条件并关单")
+        for kind in ("check", "work", ""):
+            errs = teamlib.title_gate_errors(
+                self.rows, title, [], kind=kind)
+            self.assertEqual(len(errs), 1, kind)
+            self.assertIn("等外部事件", errs[0])
+        self.assertEqual(teamlib.title_gate_errors(
+            self.rows, title, [1503], kind="check"), [])
+        self.assertEqual(teamlib.title_gate_errors(
+            self.rows, title, [], kind="check",
+            meta="hold=bai5 等用户核查场合首验后恢复"), [])
+        # 描述性中段提及/引号转述不触发
+        self.assertEqual(teamlib.title_gate_errors(
+            self.rows, "核等外部事件行现状并回帖", [],
+            kind="check"), [])
+        self.assertEqual(teamlib.title_gate_errors(
+            self.rows, "转述「等下一次核查场合」是否属实", [],
+            kind="check"), [])
+
+
 class GateFinalStateTest(unittest.TestCase):
     def test_gate_remove_prereq_refused_rows_untouched(self):
         rows = [row(id=1503, owner="bai1", state="doing"),
