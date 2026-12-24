@@ -4849,7 +4849,7 @@ def _run_add(ctx):
                       if x.strip()]; i += 2
         elif rest[i] in ("--wait-until", "--wait-evidence", "--covers-ref"):  # 已删除拒绝桩（出处见 rules.registry）
             print(f"add refused: {rest[i]} 已删除——等待不合法，"
-                  "不许用时间挂活（by940528-sudo/muse-出处见 rules.registry）；"
+                  "不许用时间挂活（出处见 rules.registry）；"
                   "受阻用 --blocked-by 挂具体前置行",
                   file=sys.stderr)
             return 2
@@ -4996,7 +4996,7 @@ def _run_note(ctx):
         return 2
     if any(a in ("--wait-until", "--wait-evidence", "--covers-ref") for a in rest):  # 已删除拒绝桩（出处见 rules.registry）
         print("note refused: 等待登记参数已删除——等待不合法，"
-              "不许用时间挂活（by940528-sudo/muse-出处见 rules.registry）；"
+              "不许用时间挂活（出处见 rules.registry）；"
               "受阻用 team gate 挂 blocked_by 指具体前置行",
               file=sys.stderr)
         return 2
