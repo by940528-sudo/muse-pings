@@ -276,11 +276,17 @@ def _unblocked(r, by_id, arch):
     return not bb or teamlib.blocked_resolved(
         bb, by_id, arch)
 
-def _stale_unblocked(r, now, by_id, arch):
+def _stale_unblocked(r, now, by_id, arch, stamp_meta=None):
     # 无阻塞超阈值未更新即异常（用户亲令，阈值现 1.5h）。只判
     # ready（doing 有 lease/dispatch 覆盖）；广播行 ready_unclaimed
     # 出声不双报，held/decide 裁决窗不算静默，meta 残留不豁免。
     if r["state"] != "ready" or not _unblocked(r, by_id, arch):
+        return False
+    # owner 周用量硬耗尽（判据 rules.quota.quota_exhausted）：
+    # 池认领者不能替 owner 本人/用户面依赖推进，派生归因
+    # 行只繁殖；重置后静默钟照旧起算、满阈值照报。
+    if teamlib.quota_exhausted(
+            (stamp_meta or {}).get(r.get("owner") or ""), now):
         return False
     if teamlib.is_broadcast(r) or teamlib.is_held(r):
         return False
@@ -306,7 +312,7 @@ def _stale_unblocked(r, now, by_id, arch):
         else False
 
 
-def board_findings(index, rows, stamp_epochs, now, ages=None,
+def board_findings(index, rows, stamp_epochs, now, ages=None, stamp_meta=None,
                    ready_unclaimed_sec=READY_UNCLAIMED_SEC,
                    dispatch_cap=DISPATCH_CAP_SEC,
                    blocker_idle_sec=BLOCKER_IDLE_SEC):
@@ -368,7 +374,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     add("owner_silent", r, r["owner"], ep,
                         "owner 戳已过期：先敲 owner 确认存活；确认掉线按"
                         "改派流程接手（活的恢复与人解耦）")
-        stale = _stale_unblocked(r, now, by_id, index.get("archived_ids") or ())
+        stale = _stale_unblocked(r, now, by_id, index.get("archived_ids") or (), stamp_meta=stamp_meta)
         if stale:
             add("stale_unblocked", r,
                 f"#{r['id']}（owner {r['owner']}）无未满足前置，"
@@ -869,6 +875,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
 
 
 def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
+                   stamp_meta=None,
                    xrepo=None, gh_by_ref=None, gh_errors=None):
     """stuck 全部判读单点（ops#613 R5）：板侧 board_findings＋GitHub 侧反向僵尸/held
     滞留/久未更新/board_gh_conflict，含去重与巡查冷却过滤。snap 形状由调用方备好，
@@ -876,7 +883,8 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
     （gh_unknown_refs/gh_unknown_detail/stale_entity_unknown_updated），呈现披露
     （xrepo 错误段/预算段）由呈现层按输入形状组装，不在此判读。"""
     snap = {"rows": rows, "all_rows": all_rows, "stamp_epochs": stamp_epochs}
-    findings = board_findings(index, rows, stamp_epochs, now, ages)
+    findings = board_findings(index, rows, stamp_epochs, now, ages,
+                              stamp_meta=stamp_meta)
     # 反向僵尸先算（ops#537）：同单 open 行的 board_gh_conflict 逐行报与
     # stale_unblocked/ready_unclaimed 行级报都由按单收尾行承接，不双报叠行。
     closed_findings = _closed_issue_findings(snap, now, xrepo, gh_by_ref, ages=ages)

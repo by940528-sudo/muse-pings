@@ -362,7 +362,8 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
     index = _index(snap)
     findings, judged = teamgraph.stuck_findings(
         index, snap["rows"], snap["all_rows"], snap["stamp_epochs"],
-        now, ages=ages, xrepo=xrepo, gh_by_ref=gh_by_ref,
+        now, ages=ages, stamp_meta=snap.get("stamp_meta"),
+        xrepo=xrepo, gh_by_ref=gh_by_ref,
         gh_errors=gh_errors)
     out = _base("stuck", snap, now)
     if xrepo is not None:

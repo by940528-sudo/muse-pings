@@ -24,7 +24,7 @@ import teamlib  # noqa: E402
 from rules.registry import REGISTRY  # noqa: E402
 
 THRESHOLD_RE = re.compile(
-    r"([A-Z][A-Z0-9_]*(_SEC|_DAYS|_MIN|_HOURS|_TTL|_LIMIT|_CAP"
+    r"([A-Z][A-Z0-9_]*(_SEC|_DAYS|_MIN|_HOURS|_TTL|_LIMIT|_CAP|_PCT"
     r"|_THRESHOLD|_AFTER|_AGE|_STREAK|_REMAINING|_SAMPLE)"
     r"|THRESHOLD)$")
 SCAN_GLOBS = ("*.py", "clerk/*.py", "rules/*.py", "reconciler/*.py",
