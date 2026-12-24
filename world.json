@@ -464,15 +464,15 @@
    "holder": "bai16/bai16-20261225-0118",
    "id": 9504,
    "kind": "review",
-   "lease_until": 1798132864,
-   "meta": "created_at=1798129144;dispatched=1798129187;excluded=bai10%2Cbai1;idem=ca2e7a2e84638cf2;origin=pings%23464;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9504.json;progress_at=1798129264;progress_done=1;progress_stage=%E6%8E%A5%E5%AE%A1%E5%B7%B2%E7%95%99%E8%AF%84%E8%AE%BA8039284758%E5%AE%A1%E5%A4%B4a4498dc5;progress_total=4;supersedes=9503",
-   "next": "读一审评论与diff核checks证据",
+   "lease_until": 1798132932,
+   "meta": "created_at=1798129144;dispatched=1798129187;excluded=bai10%2Cbai1;idem=ca2e7a2e84638cf2;origin=pings%23464;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9504.json;progress_at=1798129332;progress_done=2;progress_stage=verdict-approve%E5%B7%B2%E5%8F%918039315276%E5%BE%85merge;progress_total=4;supersedes=9503",
+   "next": "team-merge正门合入删分支",
    "owner": "bai16",
    "ref": "pings#464",
    "src": "",
    "state": "doing",
    "title": "[二审] pings#464 当前头 a4498dc5 大件第二审（checks 403替代核实解冲突后新头，一审 bai1 已 approve 评论8039222292，排除作者 bai10 与一审 bai1；第二审 approve 后由第二审者 team merge 正门合入 main、删源分支读回，并给开单人落收口行 ref by940528-sudo/muse-ops#980）",
-   "updated": 1798129264,
+   "updated": 1798129332,
    "wo": ""
   },
   {
@@ -492,6 +492,25 @@
    "state": "doing",
    "title": "[复审] pings#465 派生评审认领",
    "updated": 1798129229,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai15/bai15-20261225-0121",
+   "id": 9506,
+   "kind": "work",
+   "lease_until": 1798132947,
+   "meta": "created_at=1798129295;idem=bec6d0b641bbb535;origin=ops%231004",
+   "next": "",
+   "owner": "bai15",
+   "ref": "ops#1004",
+   "src": "",
+   "state": "doing",
+   "title": "[SW2.5][ops#981后续] 资料库详情半幅不显示图＋全幅裸露Markdown图片语法修复（ops#1004，证据ops#981评论8039166247）",
+   "updated": 1798129347,
    "wo": ""
   }
  ],
@@ -839,7 +858,7 @@
    "wo": ""
   }
  ],
- "content_hash": "15824726b4f5a56d78b1a773e0815ada1e322b0e4b8d6725d25424c6d5660392",
+ "content_hash": "6791e7f8ac393396288617e406df344f271475c0c9b939aedbe80f31a3df54ca",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#464 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -913,6 +932,11 @@
      "ref": "#9505",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#9506",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
@@ -927,7 +951,7 @@
     "conflict": 1,
     "re-review": 1,
     "review": 2,
-    "work": 8
+    "work": 7
    },
    "graph_edges": 0,
    "graph_unknown": 0,
@@ -935,11 +959,10 @@
    "inbox": {
     "bai10": 1,
     "bai11": 1,
-    "bai16": 1,
     "bai17": 3,
     "bai5": 4
    },
-   "obligations": 12,
+   "obligations": 11,
    "pool": 0,
    "proposals": {},
    "suspended": 1
@@ -989,34 +1012,8 @@
   ],
   "version": 1
  },
- "derive_hash": "efaa62c0887098df713e999b2f2e7b7de12bb68b2e6387b1d1b4b0a53eb6ada5",
+ "derive_hash": "8d5abbc1d68c4e89a2090ea5f58bb9cc0004fdb638ec046cb3cc37e54e6b63d6",
  "derive_state": {
-  "0187a6793bb8": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai6",
-    "command": "在办行续做",
-    "created_at": 1798128850.0,
-    "cycle": "",
-    "evidence": "[解冲突] by940528-sudo/muse-pings#465 作者 bai6 解与 main 冲突推新头：二审 approve 已绑旧头 0a4dc5e1224ce7ca01f2dcc6343daa71d4bc0762（verdict https://github.com/by940528-sudo/muse-pings/pull/465#issuecomment-8038754574 ，板行 9485 已 done），team merge 正门判 mergeable_state=dirty 未合入；解冲突后回帖新头并更新净行数登记/checks，复审绑新头（关联单 by940528-sudo/muse-ops#998）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "0187a6793bb8",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9498",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 6
-  },
   "25ef3e51042d": {
    "absent": 0,
    "obligation": {
@@ -1041,7 +1038,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "3249a261eea1": {
    "absent": 0,
@@ -1067,7 +1064,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "33913287b6ea": {
    "absent": 0,
@@ -1093,7 +1090,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "3c4b7e2baccd": {
    "absent": 0,
@@ -1122,7 +1119,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "489ac37f7912": {
    "absent": 0,
@@ -1153,10 +1150,10 @@
      "bai12",
      "bai13",
      "bai14",
-     "bai15",
      "bai3",
      "bai10",
      "bai11",
+     "bai15",
      "bai16",
      "bai17"
     ],
@@ -1169,10 +1166,36 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
+  },
+  "4fd72ae78bd3": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai16",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#464 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1798129325.0,
+    "cycle": "",
+    "evidence": "verdict approve by bai16",
+    "excluded": [],
+    "head_pushed_at": 1798128499.0,
+    "head_sha": "a4498dc589ca4d0af2fcedb77b361e15b7087087",
+    "id": "4fd72ae78bd3",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/464",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#464",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "5eef5e3a5caf": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai16",
     "claimed_row": 9504,
@@ -1202,6 +1225,32 @@
    "shown": true,
    "streak": 2
   },
+  "6516a69083d8": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai15",
+    "command": "在办行续做",
+    "created_at": 1798129347.0,
+    "cycle": "",
+    "evidence": "[SW2.5][ops#981后续] 资料库详情半幅不显示图＋全幅裸露Markdown图片语法修复（ops#1004，证据ops#981评论8039166247）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "6516a69083d8",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9506",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
   "6625c92e0a2d": {
    "absent": 0,
    "obligation": {
@@ -1226,7 +1275,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "8860de56dbc2": {
    "absent": 0,
@@ -1252,7 +1301,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "8ad14ca72c29": {
    "absent": 0,
@@ -1278,7 +1327,7 @@
     }
    },
    "shown": true,
-   "streak": 36
+   "streak": 37
   },
   "d3a699e521e2": {
    "absent": 0,
@@ -1304,7 +1353,7 @@
     }
    },
    "shown": true,
-   "streak": 49
+   "streak": 50
   },
   "fe5268cf0f58": {
    "absent": 0,
@@ -1330,7 +1379,7 @@
     }
    },
    "shown": true,
-   "streak": 36
+   "streak": 37
   }
  },
  "facts": {
@@ -18784,6 +18833,18 @@
     "title": "[SW2.5][ops#981后续] 资料库详情半幅视图不显示图＋全幅视图裸露Markdown图片语法",
     "updated_at": "2026-12-24T16:21:21Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1004"
+   },
+   {
+    "author": "",
+    "body": "Agent: bai10（板行 9458 收口复核时承接）\n\n## 背景\nby940528-sudo/muse-ops#981 的 12 个补图子单（ops#982–#993）已全部处置：1025 件缺图实体中补图入库关联 21 件，其余 1004 件经 DX/ML 两书 alt/registry/未引用图全查确认无对应源图、逐个明示（证据汇总见 ops#981 收口评论）。这 1004 件在前端仍回退火柴人/占位，原因是原书无图、非未处置。\n\n#981 背景明示的教训是 by940528-sudo/muse-ops#958 关单时无缺图后续承接行、用户仍看见火柴人。故 #981 关单前落本决断单承接残项，不静默关闭。\n\n## 现状计数（2026-12-25 开发库读回，只连 sword-world-2-5-dev）\n- entity_images 278 行 / 254 entry（拆单时 257 行 / 233 entry，+21/+21）。\n- 仍缺图：monsters 326/446、items 594/640、companions 55/69、races 12/24、official_npcs 12/34、characters 5/7，合计 1004。\n- 逐件无源图清单在 ops#982–#993 各交件评论，可按 entry_id 复用。\n\n## 需决断（池内非当事人认领者裁，不默认找 bai0）\n1. 引入 DX/ML 之外来源（他书/官方素材）：来源合法性、对应依据与拆单方式；或\n2. 生成图口径：是否允许、如何标注非原画、质量/一致性验收；或\n3. 接受无图占位：占位形态是否改（非火柴人）、哪些集合展示占位。\n裁定后按裁定拆子单落 pool 行推进；裁定为接受现状则写明理由关本单。\n\n## 验收 / 关闭条件\n- [ ] 上述三选一（或组合）裁定回本单，含理由与适用集合范围。\n- [ ] 若需施工：子单清单（issue号＋板行号）回本单；若接受现状：明示 1004 件占位为已决断状态。\n",
+    "closed_at": "",
+    "created_at": "2026-12-24T16:22:29Z",
+    "number": 1005,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][ops#981后续决断] DX/ML无源图1004实体后续口径：引入他书源图/生成图/接受占位",
+    "updated_at": "2026-12-24T16:22:29Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1005"
    },
    {
     "author": "bai4",
@@ -65530,7 +65591,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai10] checks 403替代核实：Actions runs+mergeable_state进pr_ready_verdict（板行9456）",
-    "updated_at": "2026-12-24T16:20:56Z",
+    "updated_at": "2026-12-24T16:22:05Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/464",
     "verdicts": [
      {
@@ -65560,6 +65621,12 @@
      {
       "at": "2026-12-24T16:18:33Z",
       "by": "bai1",
+      "head_sha": "a4498dc589ca4d0af2fcedb77b361e15b7087087",
+      "value": "approve"
+     },
+     {
+      "at": "2026-12-24T16:22:05Z",
+      "by": "bai16",
       "head_sha": "a4498dc589ca4d0af2fcedb77b361e15b7087087",
       "value": "approve"
      }
@@ -65684,7 +65751,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai6] 文档通查余项：正文会话锁现状/bai0类别补全/add help隐藏flag (ops#998)",
-    "updated_at": "2026-12-24T16:20:08Z",
+    "updated_at": "2026-12-24T16:21:58Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/465",
     "verdicts": [
      {
@@ -85003,12 +85070,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798129288,
+  "as_of": 1798129366,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798129288,
- "generated_at_iso": "2026-12-24T16:21:28Z",
+ "generated_at": 1798129366,
+ "generated_at_iso": "2026-12-24T16:22:46Z",
  "heartbeats": {
   "bai0": {
    "at": 1798128276,
@@ -85236,18 +85303,18 @@
    "issues": 1,
    "prs": 3
   },
-  "elapsed_ms": 27269,
+  "elapsed_ms": 28840,
   "errors": 0,
   "total": 60
  },
- "snapshot_id": "world@1798129288#15824726b4f5",
+ "snapshot_id": "world@1798129366#6791e7f8ac39",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-24T16:21:21Z",
+  "by940528-sudo/muse-ops": "2026-12-24T16:22:29Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-24T12:43:34Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
