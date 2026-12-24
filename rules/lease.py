@@ -77,3 +77,95 @@ def lease_verdict(row, now, branch_pushed_at=None,
     out["stale"] = True
     out["reason"] = "租约过期且分支无新推送（双条件）"
     return out
+
+
+def takeover_claim(row, now, takeover, fmt, by_id=None,
+                   archived_ids=()):
+    """他人 doing 行接管判读（出处见 rules.registry）。
+
+    返回 (takeover_from, error)：判读 stale 且带 takeover 时
+    takeover_from 为原 owner、error 为空；未带 takeover 或
+    判读非 stale 时 error 写明理由与到期时刻——派单保护期
+    内子 agent 可能长施工，抢写同分支比等 owner 更糟。
+    fmt 为 epoch 到人读时刻的格式化函数（调用方注入）。
+    认领门（额度/bai0 硬拦）不在本判读内，由调用方同走
+    池行认领门，接管不绕门。"""
+    verdict = lease_verdict(row, now, by_id=by_id,
+                            archived_ids=archived_ids)
+    lease_s = (fmt(row["lease_until"])
+               if row.get("lease_until") else "无")
+    tid = row.get("id")
+    if not takeover:
+        return "", (
+            f"#{tid} state=doing（owner {row['owner']}，"
+            f"gen {row['gen']}，租约至 {lease_s} JST），未认领；"
+            "租约判读 stale 后可用 "
+            f"team claim --takeover {tid} 接管"
+            + (f"；当前判读：{verdict['reason']}"
+               if verdict["reason"] else ""))
+    if not verdict["stale"]:
+        dts = teamlib.dispatched_ts(row)
+        until = ""
+        if dts and now - dts < policy.DISPATCH_PROTECT_SEC:
+            until = ("，派单保护至 "
+                     + fmt(dts + policy.DISPATCH_PROTECT_SEC)
+                     + " JST")
+        elif verdict["effective_until"] > now:
+            until = ("，有效租约至 "
+                     + fmt(verdict["effective_until"]) + " JST")
+        return "", (
+            f"#{tid} 接管被拒：owner {row['owner']} doing，"
+            f"租约至 {lease_s} JST，判读非 stale"
+            f"（{verdict['reason'] or '租约未过期'}）{until}；"
+            "保护期内催 owner progress/落指名行，"
+            "判读 stale 后再 --takeover 或等回收送池")
+    return row["owner"], ""
+
+
+def claim_transition(row, me, now, lease_until, holder, was_pool,
+                     takeover_from, contract_decider, gate_msg):
+    """认领落行转换（出处见 rules.registry）：owner/state/
+    租约/gen fencing/holder 与 meta 清理单点，池行新认领与
+    接管换手同走；返回更新后的 gate_msg。调用方须先过认领
+    门，本函数只做转换不判资格。"""
+    row["owner"] = me
+    row["state"] = "doing"
+    row["lease_until"] = lease_until
+    row["gen"] += 1
+    row["updated"] = now
+    row["holder"] = holder
+    if row["blocked_by"]:  # 已全解：同动作清板落 unblocked_at
+        row["blocked_by"], _ = [], boardactivity.stamp_unblocked(
+            row, now)
+    meta = teamlib.parse_meta(row.get("meta") or "")
+    dirty = "dispatched" in meta
+    if contract_decider and not meta.get("decider"):
+        meta["decider"] = contract_decider  # 物化标识自愈
+        meta["no_default"] = "1"
+        dirty = True
+    if was_pool or takeover_from:
+        # 池行新认领/接管换手：上一手进度指针属其本机，清掉
+        # （出处见 rules.registry）；本人 ready 行指针保留。
+        dirty = any(k in meta for k in
+                    teamlib.PROGRESS_META_KEYS) or dirty
+        teamlib.clear_progress_meta(meta)
+    if takeover_from:
+        meta["takeover_from"] = takeover_from
+        dirty = True
+        gate_msg = (f"接管：#{row['id']} 由 {takeover_from} 换手"
+                    f"（租约判读 stale，gen {row['gen']}）"
+                    + (f"；{gate_msg}" if gate_msg else ""))
+    if meta.get("obligation") and (was_pool or takeover_from
+                                   or not meta.get("claimed_at")):
+        # 同头去重排序键落痕（出处见 rules.registry）：带义务
+        # id 的行新认领记 claimed_at（池行覆盖上一手残留），
+        # 落盘后复读按先落痕者得判正审。
+        meta["claimed_at"] = str(now)
+        dirty = True
+    if dirty:  # 新认领起算，清上一手的残留派单标记
+        meta.pop("dispatched", None)
+    for key in ("hold", "hold_by", "hold_at", "hold_ref"):
+        dirty = meta.pop(key, None) is not None or dirty
+    if dirty:  # claim＝恢复，清派单标记与 /hold
+        row["meta"] = teamlib.fmt_meta(meta)
+    return gate_msg
