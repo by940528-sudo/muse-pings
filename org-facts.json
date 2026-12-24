@@ -1,6 +1,6 @@
 {
- "generated_at": 1798093819,
- "generated_by": "bai12",
+ "generated_at": 1798094523,
+ "generated_by": "bai6",
  "refs": {
   "tssl#119": {
    "author": "Ravath",
@@ -9,7 +9,7 @@
    "closed_at": "2026-12-24T06:21:01Z",
    "created_at": "2026-12-23T16:38:57Z",
    "draft": false,
-   "fetched_at": 1798093819,
+   "fetched_at": 1798094523,
    "head_branch": "",
    "head_sha": "",
    "is_pr": false,
@@ -29,7 +29,7 @@
    "closed_at": "2026-12-24T06:16:35Z",
    "created_at": "2026-12-23T16:44:55Z",
    "draft": false,
-   "fetched_at": 1798093819,
+   "fetched_at": 1798094523,
    "head_branch": "",
    "head_sha": "",
    "is_pr": false,
@@ -41,46 +41,6 @@
    "title": "Notion DB",
    "updated_at": "2026-12-24T06:16:35Z",
    "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/issues/120"
-  },
-  "tssl#142": {
-   "author": "by940528-sudo",
-   "base_ref": "dev",
-   "body": "Agent: bai12｜审查者：pool｜代次：板行 9058 gen=2\n\n## 背景\n\n`docs/muse/questions.md` Q27 回答 (3)・Q41②で確定した構造化データ3件のうち、②戦闘特技の前提を実施しました。現行は `combat_feats` props「前提/条件」が文字列のため機械判定できず、画面表示で GM・PL が確認する暫定形でした（接続点は `character-aggregate.ts` のコメント箇所）。\n\n## 変更内容\n\n- **データ投入（全121件）**：開発 DB `sword-world-2-5-dev` の `combat_feats` 全121件の「前提/条件」を解析し（解析成功121/121、技能名・特技名の不一致0）、次の4項目を props へ投入済みです。読み戻しで121件すべて一致を確認しました。「前提/条件」の原文は表示用に残しています。\n  - `前提技能`: [{技能id, レベル}]（AND。50件）\n  - `前提冒険者レベル`: number | null（30件）\n  - `前提特技`: [特技id]（AND。32件）\n  - `前提拡張`: 上の3項目で保義できない前提（17件）。or選択（技能選択）・技能系統（「魔法使い系技能（2系統）6レベル以上」「任意の魔法使い系技能9レベル以上」等）・特技選択（「任意の《武器習熟S／＊＊》」等）・同カテゴリ特技・特技原文の5種別で、原文も併記します。\n  - 前提なし26件にも空配列／null を明示し、「未投入」と区別します。\n  - `collections` の項目定義にも4項目を追加しました（開発 DB へ適用済み）。\n- **マイグレーション**：`supabase/migrations/20261224150000_combat_feat_prerequisites.sql` に同じ投入内容を残しました。id＋title 照合で、データの入った DB で121件そろわなければ全体を止めます（空 DB では何もしないので、ローカル／テストの初期構築は壊れません）。**本番（マスター）へは未適用です。** 開発 DB だけに入れると次の同期で消えるため、本番適用が残作業です（`docs/rulebook-progress.md` §3 に明記）。\n- **decide 接続**：`character.learnFeat` で構造化項目を照合します（`checkFeatPrerequisites`）。前提技能・冒険者レベル（習得技能レベルの最大）・前提特技・前提拡張のすべてを判定し、満たさなければ `RULE_VIOLATION`（`character.featPrerequisite`）。4項目とも無い特技は未投入として判定せず従来の暫定形を保ち、一部でも入っていて形が壊れていれば `VALIDATION_FAILED` で止めます。同カテゴリ指定は可変特技の variant 一致で判定します（習得側 variant が無いときはカテゴリ不問）。\n- **文書**：`questions.md` Q41 の回答欄へ②の実施内容を記載、`rulebook-progress.md` §3 へ投入記録と本番適用の残作業を追記、`tools/notion-import/collections.json` の項目定義へ4項目（型 `json`／`number`）を追加しました。\n\n## 要確認・未決点\n\n1. ガーディアンⅠ「《かばう》」は略記疑い（実在するのは かばうⅠ／Ⅱ）。原文を `前提拡張`（種別 `特技原文`）に保留し、候補＝かばうⅠ の習得で判定しています。正式な前提が かばうⅠ でよいか確認をお願いします。\n2. 魔法拡大すべて「任意の《魔法拡大／＊＊》」は通配のため、具体6件（魔法拡大／威力確実化・数・時間・確実化・範囲・距離）の選択肢へ展開しました。\n3. 本番（マスター）DB へのマイグレーション適用は未実施です（生産 DB には接触していません）。適用担当と時期の確認をお願いします。適用までは本番側の前提判定は未投入扱い（表示のみ）で、開発 DB とは差があります。\n4. 構造化3件の①初期所有技能・③items 能力値修正は本 PR の対象外で、別途投入します。\n\n## 検証\n\n- 解析：121/121 成功、解析不能0、技能名不一致0（開発 DB 現行値から生成）。\n- 開発 DB 投入：121件一括投入後、読み戻しで4項目＋原文の一致121/121、不一致0。\n- テスト：前提判定の新規テスト1件追加（前提技能／冒険者レベル／前提特技、or選択、技能系統2系統、同カテゴリ variant、壊れた項目）。`packages/rules-sw25` 142件通過、`supabase/tests` 31件通過（マイグレーションの空 DB 経路を含む）。全体は811件通過・31件スキップで、残り2ファイルの失敗はマイグレーション修正前の実行分で、修正後に単独実行して通過を確認済みです。\n- `npm run typecheck` 通過、変更ファイルの ESLint・Prettier 通過。\n",
-   "closed_at": "2026-12-24T06:24:02Z",
-   "created_at": "2026-12-24T06:12:03Z",
-   "draft": false,
-   "fetched_at": 1798093819,
-   "head_branch": "bai12/combat-feat-prereqs-9058",
-   "head_sha": "68adc136d6d39b3372ee4008fe73fe1e230b6412",
-   "is_pr": true,
-   "merged": true,
-   "merged_at": "2026-12-24T06:24:01Z",
-   "number": 142,
-   "repo": "TSSL-ISI/sword-world-2-5-1",
-   "state": "closed",
-   "title": "戦闘特技の前提を構造化し、decide の前提判定へ接続する（Q27(3)・Q41②、combat_feats 121件）",
-   "updated_at": "2026-12-24T06:24:04Z",
-   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/142"
-  },
-  "tssl#143": {
-   "author": "by940528-sudo",
-   "base_ref": "dev",
-   "body": "## 背景\n\n部品と画面の見た目を、用途で名付けた意味トークンだけに依存させるための第一段階です。テーマを替える場合は `theme.css` のこの層の値だけを替えれば全体に行き渡る形にします。部品の見た目の作り直しと画面側の移行は後続の段階で行い、この PR では土台だけを入れます。\n\n## 変更\n\n- `apps/web/src/shared/ui/theme.css`：意味トークン層を新設し、初期値を夜墨にそろえました。\n  - 色：`--bg` / `--surface` / `--surface-alt` / `--text` / `--dim` / `--border` / `--accent` / `--accent-soft` / `--on-accent` / `--gold` / `--gold-text` / `--ok` / `--danger` / `--info` / `--overlay`。`--ok` / `--danger` / `--info` / `--gold-text` は暗い地の上で読み取れる値に定め直しました。`color-scheme: dark` とし、全体で一つの配色だけを使います。\n  - 文字：`--font-heading` / `--font-body` / `--font-prose` / `--font-mono` と `--text-xs`〜`--text-xl` / `--text-num` / `--leading-*`。見出しと読み物は端末の明朝体（Hiragino Mincho ProN、Yu Mincho、Noto Serif JP）を使い、外部フォントは読み込みません。入力欄の `--text-md` は 16px のままです。\n  - 形と密度：`--radius` 10px、`--radius-pill`、`--space-*`、`--hit` 44px（押せる範囲）、`--control-h` 32px（見た目の高さ）、`--header-h` / `--tabbar-h` / `--rail-w`、`--shadow-card` / `--shadow-sheet`、`--z-*`、`--dur-*`。\n  - 旧名（`--paper` / `--paper-dark` / `--ink` / `--ink-muted` / `--paper-texture` / `--shadow-paper`）は移行用別名として新しい変数を指します。紙の質感は無くしました。別名と旧い名前の残りは収束段階で削除します。\n- `apps/web/src/main.tsx` と依存関係：使わなくなった外部フォント（Klee One）の読み込みと `@fontsource/klee-one` 依存を削除しました。\n- `apps/web/src/shared/ui/theme.test.ts`：初期値、移行用別名、文字色のコントラストを確かめる形に書き替えました。通常の文字色は `--bg` / `--surface` / `--surface-alt` のいずれの上でも 4.5:1 以上、`--on-accent` は `--accent` と `--danger` の上でも 4.5:1 以上です。`--gold` は段位・貨幣・項目名のラベルと飾りだけに使い、通常の文字には `--gold-text` を使います。\n- `tools/style-lint/`：直書きの見張りを広げました。画面側は色・フォント名・文字の大きさ・余白、部品側 CSS（`shared/ui`）は色とフォント名の直書きを見ます。部品側は基線に入れず、直書きがあればそのまま失敗します。`theme.css` の変数定義は定義の置き場所なので数えません。\n\n## 確認\n\n- `npx vitest run apps/web/src/shared/ui/theme.test.ts tools/style-lint/tests/detect.test.ts`：26 件合格\n- `npm run lint:styles`：画面側の存量 0 件、部品側の色・フォント名の直書き 0 件\n- `npm run typecheck` / `npm run lint` / `npm run format`：合格\n- `npm test`：108 ファイル、844 件合格\n- `npm run build`：合格（外部フォントのファイルが成果物から消えたことも確認）\n\n## 先例の確認\n\n- EXP-0011（検査の断言は振る舞いに留める）：従いました。コントラストの断言は「地の色の上で 4.5:1 以上」という振る舞いの約束に留め、初期値の表はテーマ層そのものの契約として別に固定しています。\n- EXP-0014（存量の違反は基線集合で見る）：従いました。画面側の存量は従来どおり基線集合で照合し、存量が 0 件の部品側は基線を作らずそのまま失敗にします。\n- EXP-0016（交付前に自分の基準で成果物を確かめる）：従いました。意味トークンの一覧とコントラストの基準を、変更後の `theme.css` と直書き検出そのものに当てて確かめています。\n\n## 未対応（後続の段階）\n\n- 部品の見た目を新しいトークンに合わせて作り直すこと\n- 画面側の CSS を新しいトークンへ移すこと\n- 旧名の別名と残りの削除、設計書の更新、画面の撮影による確認\n",
-   "closed_at": "",
-   "created_at": "2026-12-24T06:20:30Z",
-   "draft": false,
-   "fetched_at": 1798093819,
-   "head_branch": "feat/theme-semantic-tokens",
-   "head_sha": "b69ce726b6626ba09895e01c35dd52795e40779b",
-   "is_pr": true,
-   "merged": false,
-   "merged_at": "",
-   "number": 143,
-   "repo": "TSSL-ISI/sword-world-2-5-1",
-   "state": "open",
-   "title": "テーマ層に夜墨の意味トークンを導入する",
-   "updated_at": "2026-12-24T06:29:36Z",
-   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/143"
   }
  },
  "version": 1
