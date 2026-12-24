@@ -253,6 +253,95 @@ QUARANTINE_ERROR = ("clerk: label 'actions-token' category "
                     "'repo_write' quarantined x2")
 
 
+
+class PrimaryStandby(unittest.TestCase):
+    """ops#1008: only the primary host publishes while its mirror
+    is fresh; standby collects, takes over on a stale mirror, and
+    stands down again when the primary returns."""
+
+    CFG = {"host_id": "bai6", "primary_host": "bai0"}
+
+    def test_primary_fresh_standby_skips(self):
+        mirror = {"host_id": "bai0", "generated_at": RESET - 300}
+        self.assertEqual(run.decide_role(self.CFG, mirror, RESET),
+                         ("standby", "primary_mirror_fresh"))
+
+    def test_primary_stale_takeover(self):
+        mirror = {"host_id": "bai0",
+                  "generated_at": RESET - run.PRIMARY_FRESH_SECONDS - 1}
+        self.assertEqual(run.decide_role(self.CFG, mirror, RESET)[0],
+                         "primary")
+
+    def test_legacy_no_host_id_fresh_skips(self):
+        # bai0 not yet upgraded: fresh host_id-less mirror is the
+        # legacy primary; bai6 upgrading first stops the overwrite.
+        mirror = {"generated_at": RESET - 60}
+        self.assertEqual(run.decide_role(self.CFG, mirror, RESET)[0],
+                         "standby")
+
+    def test_legacy_no_host_id_stale_takeover(self):
+        mirror = {"generated_at": RESET - 3600}
+        self.assertEqual(run.decide_role(self.CFG, mirror, RESET)[0],
+                         "primary")
+        self.assertEqual(run.decide_role(self.CFG, None, RESET)[0],
+                         "primary")
+
+    def test_primary_returns_standby_stands_down(self):
+        # Took over earlier (own fresh mirror: keep publishing),
+        # then the primary's fresh mirror reappears: stand down.
+        own = {"host_id": "bai6", "generated_at": RESET - 300}
+        self.assertEqual(run.decide_role(self.CFG, own, RESET)[0],
+                         "primary")
+        back = {"host_id": "bai0", "generated_at": RESET - 60}
+        self.assertEqual(run.decide_role(self.CFG, back, RESET)[0],
+                         "standby")
+
+    def test_configured_primary_and_legacy_always_publish(self):
+        fresh = {"host_id": "bai6", "generated_at": RESET}
+        self.assertEqual(run.decide_role(
+            {"host_id": "bai0", "primary_host": "bai0"},
+            fresh, RESET)[0], "primary")
+        self.assertEqual(run.decide_role({}, fresh, RESET)[0],
+                         "primary")
+
+    def test_standby_round_writes_mirror_and_exits_zero(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = os.path.join(tmp.name, "payload.json")
+        mirror = {"host_id": "bai0", "generated_at": RESET - 120,
+                  "schema": 2, "pools": {}}
+        mirror_text = json.dumps(mirror)
+
+        def fake_git(clone, *args):
+            return types.SimpleNamespace(returncode=0, stdout="")
+
+        class FakeCollector:
+            def __init__(self, store, cutover_epoch=0):
+                pass
+
+            def collect(self, fetcher, now=None, pools=(), **kw):
+                return types.SimpleNamespace(run_id="t", errors=[])
+
+        cfg = {"data_dir": tmp.name, "out_path": out,
+               "clone": tmp.name, "repos": [], "org_repos": [],
+               "mirror": True, "host_id": "bai6",
+               "primary_host": "bai0"}
+        with mock.patch.object(run, "validate_config",
+                               lambda c: c), \
+                mock.patch.object(run, "_git", fake_git), \
+                mock.patch.object(run, "_show",
+                                  lambda c, r: mirror_text), \
+                mock.patch.object(run, "Collector", FakeCollector):
+            result = run.run_round(cfg, now=RESET)
+        self.assertTrue(result["standby"], result)
+        self.assertFalse(result["published"])
+        self.assertFalse(result["mirrored"])
+        self.assertEqual(result["mirror_host_id"], "bai0")
+        self.assertEqual(run.exit_code(result), 0)
+        with open(out, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), mirror)
+
+
 class ExitCodeSeparation(unittest.TestCase):
     """by940528-sudo/muse-ops#866 (merged from main): a by-design
     quarantine of the unregistered actions-token bucket must not

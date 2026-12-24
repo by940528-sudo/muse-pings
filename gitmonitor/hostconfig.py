@@ -79,6 +79,16 @@ def validate_config(cfg, home=None):
     out.setdefault("data_dir", DEFAULT_DATA_DIR)
     out.setdefault("out_path", DEFAULT_OUT_PATH)
     out.setdefault("clone", DEFAULT_CLONE)
+    # Host identity for primary/standby (ops#1008): primary_host
+    # defaults to bai0; host_id empty means a legacy config that
+    # predates host identity and keeps publishing as primary.
+    out.setdefault("host_id", "")
+    out.setdefault("primary_host", "bai0")
+    for key in ("host_id", "primary_host"):
+        if not isinstance(out[key], str):
+            raise ValueError(f"{key} must be a string")
+    if not out["primary_host"]:
+        raise ValueError("primary_host must be non-empty")
     for key in PATH_KEYS:
         out[key] = validate_host_path(out[key], home=home, label=key)
     return out

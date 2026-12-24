@@ -167,7 +167,9 @@ def check_payload(payload_path, now,
         # commits, which is steady state, not a fault.
         faults.append("collector_code_stale")
     return {"faults": faults, "age_min": age / 60.0,
-            "generated_at": generated_at}
+            "generated_at": generated_at,
+            "host_id": payload.get("host_id")
+            if isinstance(payload, dict) else None}
 
 
 def check_heartbeat(heartbeat_path, now,
@@ -314,7 +316,7 @@ def consume_wake(wake_path):
 
 
 def run_guard(*, payload_path=None, heartbeat_path=None,
-              state_path, wake_path=None, now=None,
+              state_path, wake_path=None, now=None, role=None,
               max_age_seconds=DEFAULT_MAX_AGE_SECONDS,
               heartbeat_max_age_seconds=
               DEFAULT_HEARTBEAT_MAX_AGE_SECONDS,
@@ -348,14 +350,14 @@ def run_guard(*, payload_path=None, heartbeat_path=None,
     _atomic_write_json(state_path, state)
     result = {"at": now, "faults": sorted(set(faults)),
               "wake": wake, "reason": reason, "detail": detail,
-              "source": source}
+              "source": source, "role": role}
     if wake:
         result["wake_id"] = "%s:%d:%s" % (
             source, now, fault_key(result["faults"]))
     if write_heartbeat and heartbeat_path and payload_path:
         _atomic_write_json(heartbeat_path, {
             "last_run": now, "faults": result["faults"],
-            "wake": wake, "reason": reason})
+            "wake": wake, "reason": reason, "role": role})
     if wake_path:
         if wake:
             _merge_wake(wake_path, {
@@ -405,6 +407,13 @@ def main(argv=None, home=None):
         except (OSError, ValueError) as e:
             print(f"guard refused: {e}", file=sys.stderr)
             return 1
+    # Primary/standby role (ops#1008): a standby host's out_path
+    # carries the primary mirror payload, so freshness checks pass
+    # without this host publishing; the heartbeat records the role
+    # so a standby round is never mistaken for a dead publisher.
+    host_id = cfg.get("host_id") or ""
+    role = "standby" if host_id and host_id != (
+        cfg.get("primary_host") or "bai0") else "primary"
     data_dir = cfg.get("data_dir") or "."
     # CLI overrides may carry the ~/... form too (ops#1008 class);
     # cfg values are already resolved by validate_config.
@@ -429,12 +438,12 @@ def main(argv=None, home=None):
             heartbeat_path=heartbeat,
             state_path=os.path.join(data_dir,
                                     "guard-hook-state.json"),
-            wake_path=wake_file, write_heartbeat=False)
+            wake_path=wake_file, write_heartbeat=False, role=role)
     else:
         result = run_guard(
             payload_path=payload, heartbeat_path=heartbeat,
             state_path=state, wake_path=wake_file,
-            max_age_seconds=args.max_age_seconds)
+            max_age_seconds=args.max_age_seconds, role=role)
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))
     if result["wake"]:
         return 3

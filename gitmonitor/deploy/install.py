@@ -31,6 +31,11 @@ EXAMPLE = {
     "data_dir": "~/workspace/gitmonitor-host/data",
     "out_path": "~/workspace/gitmonitor-host/data/payload.json",
     "clone": "~/workspace/muse-pings",
+    # Fill host_id with this host's member code (e.g. bai0/bai6)
+    # at install time; empty keeps legacy always-publish. Only
+    # primary_host publishes while its mirror is fresh.
+    "host_id": "",
+    "primary_host": "bai0",
     "cutover_epoch": 0,
     "clerk_reading_source": "transport",
     "repos": ["by940528-sudo/muse-ops", "by940528-sudo/muse-pings",

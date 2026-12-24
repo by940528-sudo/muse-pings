@@ -4,8 +4,12 @@ Single host (main-chat systemd surface): fetch stamps branch +
 rest-clerk doc, ingest gm transport, direct-read members (and clerk
 when clerk_reading_source=direct; transport otherwise, never both),
 snapshot, aggregate, gate, atomic publish, mirror the same bytes to
-world branch metrics/gitmonitor.json. Config JSON keys: data_dir,
-out_path, clone, cutover_epoch, clerk_reading_source
+world branch metrics/gitmonitor.json. Primary/standby (ops#1008):
+only primary_host publishes while its world mirror is fresh; a
+standby host keeps collecting locally, mirrors the primary payload
+into out_path for space-sync, and takes over when the mirror goes
+stale. Config JSON keys: data_dir, out_path, clone, host_id,
+primary_host, cutover_epoch, clerk_reading_source
 (transport|direct), repos, org_repos (optional; default
 snapshot.ORG_REPOS, [] disables the org channel), mirror (bool).
 Credential values never appear here: members via
@@ -134,6 +138,66 @@ def _show(clone, ref_path):
     return r.stdout if r.returncode == 0 else None
 
 
+# Standby freshness: collection runs every 5 minutes, so a mirror
+# younger than two cycles plus slack (15 min, same bound the guard
+# uses for publish staleness) means the primary is alive.
+PRIMARY_FRESH_SECONDS = 15 * 60
+
+
+def decide_role(cfg, mirror, now):
+    """(role, reason) for this round: "primary" publishes,
+    "standby" only collects. Pure; mirror is the parsed world
+    metrics/gitmonitor.json payload or None.
+
+    A host with no host_id (legacy config) or host_id ==
+    primary_host always publishes. A standby host stands down
+    while the mirror is fresh and was not published by itself --
+    including a fresh mirror with no host_id, which is the legacy
+    primary still running, so upgrading the standby first stops
+    the alternating overwrite without waiting for the primary to
+    gain a host_id. A stale/missing/unparseable mirror, or a fresh
+    mirror this host itself published (it already took over),
+    publishes: takeover, and automatic stand-down again once the
+    primary's fresh mirror reappears."""
+    host_id = cfg.get("host_id") or ""
+    primary = cfg.get("primary_host") or "bai0"
+    if not host_id or host_id == primary:
+        return "primary", "configured_primary"
+    if isinstance(mirror, dict):
+        generated = mirror.get("generated_at")
+        if isinstance(generated, (int, float)) \
+                and -120 <= now - generated \
+                <= PRIMARY_FRESH_SECONDS \
+                and mirror.get("host_id") != host_id:
+            return "standby", "primary_mirror_fresh"
+    return "primary", "mirror_stale_takeover"
+
+
+def _mirror_payload(clone):
+    """(text, parsed) of the world mirror, (None, None) if absent
+    or unparseable. Fetches world first so the standby decision
+    reads the newest mirror, not the round-start snapshot."""
+    _git(clone, "fetch", "--quiet", "origin", "world")
+    text = _show(clone, "origin/world:metrics/gitmonitor.json")
+    if not text:
+        return None, None
+    try:
+        return text, json.loads(text)
+    except ValueError:
+        return None, None
+
+
+def _write_text_atomic(path, text):
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    tmp = os.path.join(directory, f".{os.path.basename(path)}.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
 def _parse_stamp(text):
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
     if not lines or not lines[0].isdigit():
@@ -195,6 +259,8 @@ def exit_code(out):
     Publish failure, violations, snapshot failure, mirror failure,
     rest-clerk parse failure and pool read failures are in
     out["failures"] (or published/violations) and exit 1."""
+    if out.get("standby") and not out.get("failures"):
+        return 0
     if out.get("published") and not any(
             v.get("severity", "error") != "warning"
             for v in out.get("violations") or []) \
@@ -405,9 +471,37 @@ def run_round(cfg, now=None):
             f"{collector_code['code_changed_count']} code "
             f"path(s) {sample}; update the host clone and "
             "restart the timer")
+    # Primary/standby (ops#1008): a standby host has collected and
+    # ingested above (hot spare), but while the primary mirror is
+    # fresh it must not publish or mirror -- two hosts alternating
+    # the world mirror is the defect. It writes the primary
+    # payload into out_path instead, so space-sync and the guard
+    # see the primary's fresh payload, not a thin local one.
+    mirror_text, mirror_payload = (None, None)
+    if (cfg.get("host_id") or "") and \
+            cfg.get("host_id") != (cfg.get("primary_host")
+                                   or "bai0"):
+        mirror_text, mirror_payload = _mirror_payload(clone)
+    role, role_reason = decide_role(cfg, mirror_payload, now)
+    if role == "standby":
+        _write_text_atomic(cfg["out_path"], mirror_text)
+        return {"generated_at": now, "published": False,
+                "standby": True, "role": role,
+                "role_reason": role_reason,
+                "host_id": cfg.get("host_id") or None,
+                "primary_host": cfg.get("primary_host") or "bai0",
+                "mirror_generated_at":
+                    mirror_payload.get("generated_at"),
+                "mirror_host_id": mirror_payload.get("host_id"),
+                "windows": {}, "mirrored": False,
+                "clerk_reading_source": source,
+                "collector_code": collector_code,
+                "rebuild": rebuild_info, "violations": [],
+                "errors": errors, "failures": failures}
     pub = publish(cfg["data_dir"], cfg["out_path"], generated_at=now,
                   cutover_epoch=cutover, snapshot_items=items,
-                  collector_code=collector_code)
+                  collector_code=collector_code,
+                  host_id=cfg.get("host_id") or None)
     mirrored = False
     if pub.published and cfg.get("mirror"):
         mirrored = _mirror(cfg, pub)
@@ -415,6 +509,10 @@ def run_round(cfg, now=None):
             errors.append("world mirror write failed")
             failures.append("world mirror write failed")
     return {"generated_at": now, "published": pub.published,
+            "standby": False, "role": role,
+            "role_reason": role_reason,
+            "host_id": cfg.get("host_id") or None,
+            "primary_host": cfg.get("primary_host") or "bai0",
             "windows": pub.windows, "mirrored": mirrored,
             "clerk_reading_source": source,
             "collector_code": collector_code,
