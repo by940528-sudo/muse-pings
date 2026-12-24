@@ -1,7 +1,27 @@
 {
- "generated_at": 1798096496,
- "generated_by": "bai3",
+ "generated_at": 1798097195,
+ "generated_by": "bai6",
  "refs": {
+  "tssl#119": {
+   "author": "Ravath",
+   "base_ref": "",
+   "body": "Notion DB に,\n\n    装飾品、冒険用、一般装備品> 詳細参照頁, 効果, 知名度, 形状, 製作時期 (p269+)\n    種族> 実頁\n    鎧、弾丸>正式表記\n    が欠ける\n",
+   "closed_at": "2026-12-24T06:21:01Z",
+   "created_at": "2026-12-23T16:38:57Z",
+   "draft": false,
+   "fetched_at": 1798097195,
+   "head_branch": "",
+   "head_sha": "",
+   "is_pr": false,
+   "merged": false,
+   "merged_at": "",
+   "number": 119,
+   "repo": "TSSL-ISI/sword-world-2-5-1",
+   "state": "closed",
+   "title": "Notion DB 不完全",
+   "updated_at": "2026-12-24T06:21:01Z",
+   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/issues/119"
+  },
   "tssl#120": {
    "author": "Ravath",
    "base_ref": "",
@@ -9,7 +29,7 @@
    "closed_at": "2026-12-24T06:16:35Z",
    "created_at": "2026-12-23T16:44:55Z",
    "draft": false,
-   "fetched_at": 1798096496,
+   "fetched_at": 1798097195,
    "head_branch": "",
    "head_sha": "",
    "is_pr": false,
@@ -22,25 +42,25 @@
    "updated_at": "2026-12-24T06:16:35Z",
    "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/issues/120"
   },
-  "tssl#150": {
+  "tssl#148": {
    "author": "by940528-sudo",
    "base_ref": "dev",
-   "body": "Agent: bai3｜审查者：pool｜代次：板行 9063 gen=2\n\n## 目的\n\nテーマ層（#143）と共通部品（#147、合入済み）の意味トークンを使い、卓・編成・ロビー・行動ログ・自作データ・ログイン・設定・診断・後処理の画面と、全画面共通の土台（`apps/web/src/app/styles.css`）の見た目を夜墨に切り替える。画面の構造と操作は変えない。\n\n## 変更内容\n\n- 土台と対象画面の css から旧トークン（paper / ink 系）・紙の質感・紙の影への参照を除き、意味トークンだけを参照する形にした。旧トークンの別名定義は他画面の移行中のため theme.css に残し、収束段階で削除する。\n- 土台：キーボードの選択枠は accent、リンクは accent（ホバーは gold-text）、表の見出しは surface の地に gold-text の 11px、入力欄は bg の地に border の線（フォーカス時は accent の線、文字 16px は維持）、補足文字は dim、エラーは surface の地に danger の文字と線。\n- 旧い `.btn` 形は夜墨の次ボタン（surface-alt の地・border の線、ホバーと押下は accent-soft の地と accent の線、影と質感なし）にそろえた。対象画面の tsx では `.btn` の使用をやめ、ボタンは共通部品（PaperButton、ログインは主ボタン、セッション終了は危険ボタン）、リンクは共通部品の ui-button クラスを使う。`.btn` 自体の削除は、残る画面の移行が終わる収束段階で扱う。\n- 卓の被弾演出は danger の地に on-accent の文字。行動ログの読み物は明朝の読み物フォントと読み物用の行間。自作データの入力欄は bg の地。ロビーの対戦表示は見出しフォントと gold-text。編成（play）の css は既に意味トークンだけを参照していたため変更なし。\n- `screens-css.test.ts` を追加し、旧トークン・質感・色値の直書きと旧い `.btn` クラスが対象画面に戻らないこと、土台とログの用途どおりのトークン使用を確かめる。\n\n## 確認\n\n- `npm test`：110 ファイル 856 件すべて合格（新規 5 件を含む）\n- `npm run typecheck` / `npm run lint` / `npm run format`：合格\n- `npm run lint:styles`：画面側の存量 0 件、部品側の色・フォント名の直書き 0 件\n- `npm run build`：合格\n\n## 残る作業\n\n他画面の切り替えと、旧トークン別名・`.btn`・部品名の削除、設計文書の更新、全画面の撮影確認は後続の作業で扱う。\n",
-   "closed_at": "2026-12-24T07:12:37Z",
-   "created_at": "2026-12-24T07:04:16Z",
+   "body": "Agent: bai11｜审查者：pool｜代次：板行 9139 gen=2\n\n## 概要\n\n開発 DB（`sword-world-2-5-dev`）で出典（`entries.source_code`／`page`）が欠けている行を、`docs/muse/questions.md` の Q42 として追加しました。Claude への質問です。\n\n## 背景\n\n- 2026-12-24 に開発 DB だけを読み取り専用で再確認しました。本番 DB には触れていません。\n- 欠けているのは `races` 12 件（全 24 件中）・`skills` 16 件（全件）・`languages` 22 件（全件）で、いずれも `source_code` と `page` の両方が空でした。当初の調査では `languages` は 23 件でしたが、「マギテック」1 件は再確認時点で開発 DB に無く、22 件になっています。\n- 登録済みの書籍は DX（ソード・ワールド2.5 ルールブックDX）と ML（ソード・ワールド2.5サプリメント モンストラスロア）の 2 冊だけです。\n- 特に `races` の 12 件（アビスボーン、アルヴ、ウィークリング 4 件、シャドウ、スプリガン、ソレイユ、ダークドワーフ、ハイマン、フロウライト）は DX／ML の本文で見つからず、別のサプリメントが出典ではないかと疑っています。根拠は Q42 の詳細に書きました。どの書籍かは確定していないため、推測で埋めていません。\n\n## 変更内容\n\n- `docs/muse/questions.md`：Q42 の行を表に追加し、末尾に「Q42 の詳細」を追加しました。\n  - `races` 12 件・`skills` 16 件・`languages` 22 件の名称、`entries.id`、欠けている項目、分類などの補足を一覧にしました。\n  - `skills` は DX が出典ではないか、`languages` は DX の言語リストの頁（バード技能の本文にある 49 頁への参照が手がかり）ではないか、という推測と、その不確かさを明記しました。\n  - 回答がほしい 3 点（races の出典書籍と実頁、skills の出典と実頁の決め方、languages の出典と実頁の決め方）をまとめました。\n- 差し戻しへの対応：dev 側の Q41 の更新を取り込んで競合を解消し、本文の先頭に機械可読行を追加しました。`languages` の件数も現況の 22 件に更新しました。\n\n## 確認\n\n- 一覧の件数が実データと一致すること（12／16／22）を、読み取り専用の再確認で確かめました。\n- コードや DB の変更はありません。文書 1 ファイルだけの変更です。\n- 回答が出るまでは、出典は空のままにします。回答をもらえたら、出典の投入と読み戻し確認を別作業として行います。\n",
+   "closed_at": "2026-12-24T07:24:55Z",
+   "created_at": "2026-12-24T06:57:04Z",
    "draft": false,
-   "fetched_at": 1798096496,
-   "head_branch": "feat/ui-night-ink-screens-b",
-   "head_sha": "83625da2c77a1ac15cc2c5b0f6b7ffeebb3814fa",
+   "fetched_at": 1798097195,
+   "head_branch": "bai11/questions-q42-source-9110",
+   "head_sha": "bcb4f5f0f44fbd12e56776fa81928fc4f27bb157",
    "is_pr": true,
    "merged": true,
-   "merged_at": "2026-12-24T07:12:36Z",
-   "number": 150,
+   "merged_at": "2026-12-24T07:24:55Z",
+   "number": 148,
    "repo": "TSSL-ISI/sword-world-2-5-1",
    "state": "closed",
-   "title": "画面（卓・編成・ロビー・ログ・自作・ログイン・設定・診断・後処理）を夜墨に切り替える",
-   "updated_at": "2026-12-24T07:12:39Z",
-   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/150"
+   "title": "[bai11] docs: 出典が欠けている行（races 12・skills 16・languages 22）を questions.md の Q42 に追加",
+   "updated_at": "2026-12-24T07:24:58Z",
+   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/148"
   }
  },
  "version": 1
