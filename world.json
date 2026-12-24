@@ -641,14 +641,33 @@
    "id": 9408,
    "kind": "review",
    "lease_until": 1798124757,
-   "meta": "claimed_at=1798121157;created_at=1798121157;dispatched=1798121210;obligation=9a5d006b902a;obligation_head=76690f5468f92ed7a1b2953642fac3fcc1291f7f;origin=pings%23460;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9408.json",
+   "meta": "claimed_at=1798121157;created_at=1798121157;dispatched=1798121210;done_at=1798121442;done_by=clerk;done_reason=%E6%B4%BE%E7%94%9F%E9%A9%B1%E5%8A%A8%EF%BC%9A%E8%AE%A4%E9%A2%86%E8%A1%8C%20%239408%20%2Fverdict%20approve%20%E6%94%B6%E5%8F%A3%20done%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AD%A5%E4%B9%89%E5%8A%A1%E7%94%B1%20derive%20%E6%B4%BE%E7%94%9F;obligation=9a5d006b902a;obligation_head=76690f5468f92ed7a1b2953642fac3fcc1291f7f;origin=pings%23460;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9408.json;verdict=approve;verdict_by=bai11",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai11",
    "ref": "pings#460",
    "src": "derive-review-pings-460",
-   "state": "doing",
+   "state": "done",
    "title": "[复审] pings#460 派生评审认领",
-   "updated": 1798121210,
+   "updated": 1798121442,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai1/bai1-20261224-2308",
+   "id": 9409,
+   "kind": "work",
+   "lease_until": 1798124978,
+   "meta": "created_at=1798121322;idem=79c223e4752e47dd;origin=pings%23461",
+   "next": "",
+   "owner": "bai1",
+   "ref": "pings#461",
+   "src": "",
+   "state": "doing",
+   "title": "[工具] flags 存量红修复：gitmonitor/deploy 两文件动态名 env 直读未登记（space_aux_build.py:19、stale_series.py:30 的 os.environ.get(name) 兜底垫片），main 本地 flags.py --check 同红 2 项，阻塞 muse-pings#461（头06984fae已approve评论8035567809）与 muse-pings#460 经 team merge 正门合入（base尖端无同名check-run，存量差分不成立、fail-closed）；请登记/进只缩灰名单写明非开关理由或改垫片避动态名，独立PR向main池审作者不自审，合入后落行承接#461/#460作者同步main推新头并绑新头复审，证据回 muse-pings#461",
+   "updated": 1798121378,
    "wo": ""
   },
   {
@@ -657,17 +676,17 @@
    "due": 0,
    "gen": 1,
    "holder": "",
-   "id": 9409,
-   "kind": "work",
+   "id": 9410,
+   "kind": "check",
    "lease_until": 0,
-   "meta": "created_at=1798121322;idem=79c223e4752e47dd;origin=pings%23461",
+   "meta": "created_at=1798121376;idem=e6962ca944653bdc;origin=ops%23970",
    "next": "",
    "owner": "pool",
-   "ref": "pings#461",
+   "ref": "ops#970",
    "src": "",
    "state": "ready",
-   "title": "[工具] flags 存量红修复：gitmonitor/deploy 两文件动态名 env 直读未登记（space_aux_build.py:19、stale_series.py:30 的 os.environ.get(name) 兜底垫片），main 本地 flags.py --check 同红 2 项，阻塞 muse-pings#461（头06984fae已approve评论8035567809）与 muse-pings#460 经 team merge 正门合入（base尖端无同名check-run，存量差分不成立、fail-closed）；请登记/进只缩灰名单写明非开关理由或改垫片避动态名，独立PR向main池审作者不自审，合入后落行承接#461/#460作者同步main推新头并绑新头复审，证据回 muse-pings#461",
-   "updated": 1798121322,
+   "title": "[escape确认] 板行9376收口事项已由巡扫自办核清并关单(by940528-sudo/muse-ops#970验收证据评论8035627550,PR438合入dev merge 2fd838e9/tsc零错误/GENERATED全件一致),bai7已提议team escape 9376 --mode close,请另一成员核证据后执行team escape 9376 --confirm销残行,发起人不得自确认",
+   "updated": 1798121376,
    "wo": ""
   }
  ],
@@ -882,9 +901,10 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "1fa9e2818eb398a529ea72b4489201e9f24b9fddd2f767fe5efd04ebd0246928",
+ "content_hash": "b112040e6b37a3bf136703004e8c6a375082e06c4361712f0f5dbfcb7063c99f",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
+  "by940528-sudo/muse-pings#460 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#461 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
@@ -967,12 +987,12 @@
      "type": "board"
     },
     {
-     "ref": "#9408",
+     "ref": "#9409",
      "state": "doing",
      "type": "board"
     },
     {
-     "ref": "#9409",
+     "ref": "#9410",
      "state": "ready",
      "type": "board"
     }
@@ -995,7 +1015,7 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 1,
    "inbox": {
-    "bai11": 1,
+    "bai1": 1,
     "bai12": 1,
     "bai17": 1,
     "bai7": 1,
@@ -1012,7 +1032,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "1f62ee8c0c45e2b574997106c175f7a8bf309997887b4eed19c3f99cae29ef0c",
+ "derive_hash": "9bef492e2038861010b415e763ad557f0f2743e49a2ef368c813935a35cff8a4",
  "derive_state": {
   "0e5c27d4f027": {
    "absent": 0,
@@ -1021,7 +1041,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798105568.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9072；最老已等 263 分钟",
+    "evidence": "卡住 1 件：板行 9072；最老已等 264 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1038,33 +1058,7 @@
     }
    },
    "shown": true,
-   "streak": 69
-  },
-  "0f9ea9346be7": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai8",
-    "command": "在办行续做",
-    "created_at": 1798120873.0,
-    "cycle": "",
-    "evidence": "[返工] muse-pings PR460 头8308eef4 审查差回:mech-gates注释出处门红(boardactivity新docstring含板行/单号3处,出处改rules.registry或删)+验收豁免过宽(标题任意位置含验收即放行,收窄为收口待验收前缀形态并补测)+done/claim拒绝escape指引补断言+rebase当前main后checks除存量flags外全绿再请复审",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "0f9ea9346be7",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9403",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 5
+   "streak": 70
   },
   "342f1b7536d9": {
    "absent": 0,
@@ -1086,13 +1080,13 @@
     "pool": true,
     "presentation": "targeted",
     "presented_to": [
-     "bai1",
      "bai2",
      "bai3",
      "bai4",
      "bai6",
      "bai9",
-     "bai10"
+     "bai10",
+     "bai11"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -1103,10 +1097,36 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
+  },
+  "7cf502e49fd1": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798121376.0,
+    "cycle": "",
+    "evidence": "[escape确认] 板行9376收口事项已由巡扫自办核清并关单(by940528-sudo/muse-ops#970验收证据评论8035627550,PR438合入dev merge 2fd838e9/tsc零错误/GENERATED全件一致),bai7已提议team escape 9376 --mode close,请另一成员核证据后执行team escape 9376 --confirm销残行,发起人不得自确认",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "7cf502e49fd1",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9410",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "9a5d006b902a": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai11",
     "claimed_row": 9408,
@@ -1158,7 +1178,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "b7fefeb93946": {
    "absent": 0,
@@ -1184,14 +1204,40 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
+  },
+  "c895840361cf": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai11",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#460 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1798121400.0,
+    "cycle": "",
+    "evidence": "verdict approve by bai11",
+    "excluded": [],
+    "head_pushed_at": 1798120882.0,
+    "head_sha": "76690f5468f92ed7a1b2953642fac3fcc1291f7f",
+    "id": "c895840361cf",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/460",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#460",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "d0bfab166c16": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1798121322.0,
+    "assignee": "bai1",
+    "command": "在办行续做",
+    "created_at": 1798121378.0,
     "cycle": "",
     "evidence": "[工具] flags 存量红修复：gitmonitor/deploy 两文件动态名 env 直读未登记（space_aux_build.py:19、stale_series.py:30 的 os.environ.get(name) 兜底垫片），main 本地 flags.py --check 同红 2 项，阻塞 muse-pings#461（头06984fae已approve评论8035567809）与 muse-pings#460 经 team merge 正门合入（base尖端无同名check-run，存量差分不成立、fail-closed）；请登记/进只缩灰名单写明非开关理由或改垫片避动态名，独立PR向main池审作者不自审，合入后落行承接#461/#460作者同步main推新头并绑新头复审，证据回 muse-pings#461",
     "excluded": [],
@@ -1200,7 +1246,7 @@
     "id": "d0bfab166c16",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -1209,8 +1255,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "e058cd1c80f3": {
    "absent": 0,
@@ -1236,7 +1282,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "f030b3c3a9f4": {
    "absent": 0,
@@ -1262,7 +1308,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   }
  },
  "facts": {
@@ -64620,8 +64666,8 @@
     "head_pushed_at": "2026-12-24T14:01:22Z",
     "head_pusher": "bai8",
     "head_sha": "76690f5468f92ed7a1b2953642fac3fcc1291f7f",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-24T14:08:25Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-24T14:10:01Z",
     "merged_at": "",
     "number": 460,
     "repo": "by940528-sudo/muse-pings",
@@ -64638,7 +64684,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai8] bai0收口行入口拒落+他人行拒绝escape出口指引（板行9386，by940528-sudo/muse-ops#933）",
-    "updated_at": "2026-12-24T14:08:25Z",
+    "updated_at": "2026-12-24T14:10:01Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/460",
     "verdicts": [
      {
@@ -64646,6 +64692,12 @@
       "by": "bai1",
       "head_sha": "",
       "value": "changes"
+     },
+     {
+      "at": "2026-12-24T14:10:00Z",
+      "by": "bai11",
+      "head_sha": "76690f5468f92ed7a1b2953642fac3fcc1291f7f",
+      "value": "approve"
      }
     ]
    },
@@ -84057,12 +84109,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798121379,
+  "as_of": 1798121448,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798121379,
- "generated_at_iso": "2026-12-24T14:09:39Z",
+ "generated_at": 1798121448,
+ "generated_at_iso": "2026-12-24T14:10:48Z",
  "heartbeats": {
   "bai0": {
    "at": 1798121083,
@@ -84241,11 +84293,11 @@
    "used_pct": 84
   },
   "bai8": {
-   "at": 1798120491,
+   "at": 1798121455,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4662,
+   "quota_rem": 4361,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -84266,35 +84318,35 @@
  "rest": {
   "by_kind": {
    "check-runs": 3,
-   "comments": 4,
-   "commits": 4,
+   "comments": 3,
+   "commits": 3,
    "contents": 8,
    "issues": 8,
-   "pulls": 37
+   "pulls": 35
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 8,
+   "by940528-sudo/muse-ops": 4,
    "by940528-sudo/muse-pings": 46,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 57,
+   "200": 53,
    "403": 1,
    "404": 6
   },
   "changed": {
-   "issues": 2,
-   "prs": 4
+   "issues": 0,
+   "prs": 3
   },
-  "elapsed_ms": 21555,
+  "elapsed_ms": 23237,
   "errors": 0,
-  "total": 64
+  "total": 60
  },
- "snapshot_id": "world@1798121379#1fa9e2818eb3",
+ "snapshot_id": "world@1798121448#b112040e6b37",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
