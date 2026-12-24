@@ -988,8 +988,11 @@ class CancelRetypeTest(unittest.TestCase):
 
     def test_cancel_named_row_refused_untouched(self):
         row = mkrow(id=5, owner="bai4", state="doing", gen=2)
-        with self.assertRaises(team.BusinessError):
+        with self.assertRaises(team.BusinessError) as cm:
             self.run_cmd(lambda: team.cmd_cancel("bai5", 5), [row])
+        # 板行 9386：拒绝须指向 escape close 出口，不等回收
+        self.assertIn("team escape 5 --mode close",
+                      str(cm.exception))
         self.assertEqual((row["owner"], row["state"], row["gen"]),
                          ("bai4", "doing", 2))
 
@@ -1905,6 +1908,29 @@ class SelfReportGateTest(unittest.TestCase):
                     [], bai0_reason="self-channel"), 0)
             self.assertIn("bai0_reason=self-channel",
                           rows[-1]["meta"])
+            # 板行 9386：收口形态行落 bai0 带类别亦拒（9352
+            # 实证 self-channel 可绕过提示）；user-direct 放行；
+            # 同标题落 pool 放行
+            _n = len(rows)
+            for kw in ({"bai0_reason": "self-channel"},
+                       {"bai0_reason": "relay"}, {}):
+                with self.assertRaises(team.BusinessError) as cm:
+                    team.cmd_add(
+                        "bai1", "bai0",
+                        "[收口] tssl#152 已合入 dev，请核关联单可否关",
+                        "ops#933", [], kind="check", **kw)
+                self.assertIn("不落 bai0", str(cm.exception))
+            self.assertEqual(len(rows), _n)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(team.cmd_add(
+                    "bai1", "bai0",
+                    "[收口] 用户亲裁转交 bai0 核关闭条件（出处 ops#933）",
+                    "ops#933", [], kind="check",
+                    bai0_reason="user-direct"), 0)
+                self.assertEqual(team.cmd_add(
+                    "bai1", "pool",
+                    "[收口] tssl#152 已合入 dev，请核关联单可否关",
+                    "ops#933", [], kind="check"), 0)
         finally:
             team.begin, team.transact_rows = orig
 

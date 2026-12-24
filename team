@@ -1869,7 +1869,7 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
         raise BusinessError(
             f"add refused: owner {owner!r} 不是合法 owner"
             "（pool 或 bai+数字代号），未落行")
-    bai0_reason = boardactivity.add_bai0_reason_guard(me, owner, bai0_reason, BusinessError)
+    bai0_reason = boardactivity.add_bai0_reason_guard(me, owner, bai0_reason, BusinessError, title=title, kind=kind)
     if broadcast and owner != "pool":
         raise BusinessError("add refused: 广播行只许落 pool（按设计不认领、等全队"
                             "回帖后关行），指名行不是广播行，未落行")
@@ -2410,7 +2410,7 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
         if row_blocked(r, {x["id"]: x for x in rows}):
             raise BusinessError(f"#{tid} blocked by {blockers_text(r, {x['id']: x for x in rows})}")
         if r["owner"] not in (me, "pool"):
-            raise ContentionError(f"#{tid} 已是 {r['owner']} 的行（在岗 owner；死 owner 由回收处理），未认领")
+            raise ContentionError(f"#{tid} 已是 {r['owner']} 的行（在岗 owner；死 owner 由回收处理），未认领；" + boardactivity.escape_close_hint(tid))
         if conflict and not takeover:
             raise ContentionError(
                 f"#{tid} 由你另一会话持有（holder={conflict}），确认其已死用 "
@@ -2958,7 +2958,7 @@ def cmd_done(me, tid, takeover=False):
         if r["owner"] != me:
             raise BusinessError(
                 f"#{tid} 是 {r['owner']} 的行、不是 {me} 的；"
-                f"本人行才可 done（池行用 team cancel {tid}）")
+                f"本人行才可 done（池行用 team cancel {tid}）；" + boardactivity.escape_close_hint(tid))
         # 硬依赖解锁校验（ops#415 裁定第 3 条）：审查行有下游挂靠时
         # PR 未合入拒 done（防打回/关闭未合入误解锁下游），先改挂
         # 承接行；merged 状态读不到只提示不拒。状态缓存防 commit 重试重复读。
@@ -3282,7 +3282,7 @@ def cmd_cancel(me, tid, reason=""):
         if r["owner"] != "pool" or r["state"] != "ready":
             raise BusinessError(
                 f"#{tid} owner={r['owner']} state={r['state']}：cancel 只销 "
-                f"pool 的 ready 行；名下行用 done，他人行等改派/回收")
+                "pool 的 ready 行；名下行用 done，他人行" + boardactivity.escape_close_hint(tid))
         # 广播行防 cancel 绕过份额门（板行 3831）：名册未齐
         # 销行须带 --reason 说明链接留痕（误建/重复行正当
         # 销行路径保留），无出处硬拒列缺席。

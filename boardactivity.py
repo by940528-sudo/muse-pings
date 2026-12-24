@@ -453,10 +453,39 @@ BAI0_REASONS = {
 }
 
 
-def add_bai0_reason_guard(me, owner, bai0_reason, error):
+_BAI0_CLOSURE_TITLE_RE = re.compile(
+    r"^\s*\[(?:合入)?收口\]")
+
+
+def is_bai0_closure_row(title, kind):
+    """合入收口核查形态：[收口]/[合入收口] 前缀，或 kind=check
+    且标题含收口。此类核查谁都能做、非 bai0 不可不成立
+    （板行 9386 归因 missing_exit，证据 ops#933 评论
+    8034543144：9352 收口行落 bai0 后无人能销）。"""
+    title = title or ""
+    if "验收" in title:
+        return False  # [收口待验收] 用户实测是 bai0 转达面
+    return bool(_BAI0_CLOSURE_TITLE_RE.search(title)) or (
+        kind == "check" and "收口" in title)
+
+
+def add_bai0_reason_guard(me, owner, bai0_reason, error,
+                          title="", kind=""):
     """team add 点名 bai0 类别门：校验 --bai0-reason 并返回归一
-    类别（无类别返回空串）；非法抛 error、未落行。"""
+    类别（无类别返回空串）；非法抛 error、未落行。收口形态
+    行落 bai0 除 user-direct（用户亲裁转交）外一律拒落，
+    类别写得再全也不放行——收口核查默认审查者自收或落
+    pool、不回作者/开单人（板行 9386）。"""
     reason = (bai0_reason or "").strip()
+    if owner == "bai0" and reason != "user-direct" \
+            and is_bai0_closure_row(title, kind):
+        raise error(
+            "add refused: 合入收口/check 行不落 bai0（收口核查"
+            "谁都能做、非 bai0 不可不成立，带 --bai0-reason "
+            "类别亦不放行）：审查者自收或落 --owner pool，"
+            "不回作者/开单人；确属用户亲裁转交带 "
+            "--bai0-reason user-direct 并在标题写明出处，"
+            "未落行（板行 9386，ops#933 评论 8034543144）")
     cats = "、".join(f"{k}（{v}）" for k, v in BAI0_REASONS.items())
     if reason and owner != "bai0":
         raise error(
@@ -483,6 +512,16 @@ def add_bai0_reason_guard(me, owner, bai0_reason, error):
             "（--blocked-by <等待行>）不另派平行收口行"
             "（by940528-sudo/muse-ops#878、#961 板行 9308）")
     return reason
+
+
+def escape_close_hint(tid):
+    """他人行 done/claim/cancel 拒绝出口指引（板行 9386
+    missing_exit）：事项已被证据覆盖时 escape close 双人
+    确认是正解，拒绝文案统一指向它、不等 owner/回收。"""
+    return ("事项已被证据覆盖/取代/作废时正解 team escape "
+            f"{tid} --mode close --reason <证据链接> 提议、"
+            "另一成员 --confirm 生效，不等 owner/回收"
+            "（板行 9386 missing_exit）")
 
 
 def other_wait_registration(row, me, wait_only):
