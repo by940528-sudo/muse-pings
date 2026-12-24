@@ -455,16 +455,18 @@ BAI0_REASONS = {
 
 _BAI0_CLOSURE_TITLE_RE = re.compile(
     r"^\s*\[(?:合入)?收口\]")
+_BAI0_ACCEPTANCE_TITLE_RE = re.compile(
+    r"^\s*\[(?:合入)?收口待验收\]")
 
 
 def is_bai0_closure_row(title, kind):
     """合入收口核查形态：[收口]/[合入收口] 前缀，或 kind=check
-    且标题含收口。此类核查谁都能做、非 bai0 不可不成立
-    （板行 9386 归因 missing_exit，证据 ops#933 评论
-    8034543144：9352 收口行落 bai0 后无人能销）。"""
+    且标题含收口。此类核查谁都能做、非 bai0 不可不成立，
+    落 bai0 后无人能销。仅 [收口待验收] 前缀形态除外
+    （用户实测是 bai0 转达面）；标题别处含验收字样不豁免。"""
     title = title or ""
-    if "验收" in title:
-        return False  # [收口待验收] 用户实测是 bai0 转达面
+    if _BAI0_ACCEPTANCE_TITLE_RE.search(title):
+        return False
     return bool(_BAI0_CLOSURE_TITLE_RE.search(title)) or (
         kind == "check" and "收口" in title)
 
@@ -475,7 +477,7 @@ def add_bai0_reason_guard(me, owner, bai0_reason, error,
     类别（无类别返回空串）；非法抛 error、未落行。收口形态
     行落 bai0 除 user-direct（用户亲裁转交）外一律拒落，
     类别写得再全也不放行——收口核查默认审查者自收或落
-    pool、不回作者/开单人（板行 9386）。"""
+    pool、不回作者/开单人。"""
     reason = (bai0_reason or "").strip()
     if owner == "bai0" and reason != "user-direct" \
             and is_bai0_closure_row(title, kind):
@@ -515,9 +517,9 @@ def add_bai0_reason_guard(me, owner, bai0_reason, error,
 
 
 def escape_close_hint(tid):
-    """他人行 done/claim/cancel 拒绝出口指引（板行 9386
-    missing_exit）：事项已被证据覆盖时 escape close 双人
-    确认是正解，拒绝文案统一指向它、不等 owner/回收。"""
+    """他人行 done/claim/cancel 拒绝出口指引：事项已被
+    证据覆盖时 escape close 双人确认是正解，拒绝文案
+    统一指向它、不等 owner/回收。"""
     return ("事项已被证据覆盖/取代/作废时正解 team escape "
             f"{tid} --mode close --reason <证据链接> 提议、"
             "另一成员 --confirm 生效，不等 owner/回收"

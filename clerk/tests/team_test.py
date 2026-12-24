@@ -421,6 +421,82 @@ class ClaimGateTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(row["lease_until"], T + 600)
 
+    def test_takeover_other_doing_stale_lease(self):
+        # ops#969：他人 doing 租约过期且无派单保护，--takeover
+        # 换手 gen+1、清上一手进度/派单标记、留 takeover_from。
+        row = mkrow(id=1, owner="bai13", state="doing", gen=2,
+                    lease_until=T - 60,
+                    meta=f"dispatched={T - 7 * 3600};progress_at={T - 3600}")
+        rc, out = self.run_claim([row], dict(QuotaGateTest.UNDER),
+                                 takeover=True)
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("bai2", "doing", 3))
+        self.assertIn("takeover_from=bai13", row["meta"])
+        self.assertNotIn("dispatched=", row["meta"])
+        self.assertNotIn("progress_at=", row["meta"])
+        self.assertIn("接管", out)
+
+    def test_takeover_other_doing_dispatch_protected_rejected(self):
+        # ops#969/9333 形态：租约刚过期但刚重新派单，6 小时保护
+        # 期内接管被拒，信息写明保护到期，行不被改动。
+        row = mkrow(id=1, owner="bai13", state="doing", gen=2,
+                    lease_until=T - 60, meta=f"dispatched={T - 60}")
+        with self.assertRaises(team.ContentionError) as cm:
+            self.run_claim([row], dict(QuotaGateTest.UNDER),
+                           takeover=True)
+        self.assertIn("派单保护至", str(cm.exception))
+        self.assertEqual((row["owner"], row["gen"]), ("bai13", 2))
+
+    def test_claim_other_doing_without_takeover_explains(self):
+        row = mkrow(id=1, owner="bai13", state="doing", gen=2,
+                    lease_until=T - 60)
+        with self.assertRaises(team.ContentionError) as cm:
+            self.run_claim([row], dict(QuotaGateTest.UNDER))
+        self.assertIn("--takeover", str(cm.exception))
+        self.assertEqual(row["owner"], "bai13")
+
+    def test_claim_other_row_refused_escape_hint(self):
+        # 他人行 claim 拒绝（ready 指名行与 doing 无 takeover
+        # 两路）文案须指向 escape close 出口，不等回收。
+        row = mkrow(id=1, owner="bai13", state="ready", gen=1)
+        with self.assertRaises(team.ContentionError) as cm:
+            self.run_claim([row], dict(QuotaGateTest.UNDER))
+        self.assertIn("team escape 1 --mode close",
+                      str(cm.exception))
+        self.assertEqual((row["owner"], row["state"]),
+                         ("bai13", "ready"))
+        doing = mkrow(id=1, owner="bai13", state="doing", gen=2,
+                      lease_until=T + 600)
+        with self.assertRaises(team.ContentionError) as cm:
+            self.run_claim([doing], dict(QuotaGateTest.UNDER))
+        self.assertIn("team escape 1 --mode close",
+                      str(cm.exception))
+        self.assertEqual((doing["owner"], doing["gen"]),
+                         ("bai13", 2))
+
+    def test_takeover_over_line_rejected_row_untouched(self):
+        # 接管同走认领门：额度超线接管 stale 行被拒、行不被改动
+        row = mkrow(id=1, owner="bai13", state="doing", gen=2,
+                    lease_until=T - 60)
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim([row], dict(QuotaGateTest.OVER),
+                           takeover=True)
+        self.assertIn("超线停接池行", str(cm.exception))
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("bai13", "doing", 2))
+
+    def test_takeover_by_bai0_rejected_row_untouched(self):
+        # 接管同走认领门：bai0 不认领池任务硬拦同样适用于接管
+        row = mkrow(id=1, owner="bai13", state="doing", gen=2,
+                    lease_until=T - 60)
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim([row], dict(QuotaGateTest.UNDER),
+                           me="bai0", takeover=True)
+        self.assertIn("不认领池任务", str(cm.exception))
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("bai13", "doing", 2))
+
     def test_bai0_pool_claim_hard_blocked_named_allowed(self):
         # ops#361：bai0 认领池行硬拦（额度软档内也拦）、行不被改动；
         # 点名行 owner=bai0 照常认领
@@ -991,6 +1067,15 @@ class CancelRetypeTest(unittest.TestCase):
         with self.assertRaises(team.BusinessError) as cm:
             self.run_cmd(lambda: team.cmd_cancel("bai5", 5), [row])
         # 板行 9386：拒绝须指向 escape close 出口，不等回收
+        self.assertIn("team escape 5 --mode close",
+                      str(cm.exception))
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("bai4", "doing", 2))
+
+    def test_done_other_row_refused_escape_hint(self):
+        row = mkrow(id=5, owner="bai4", state="doing", gen=2)
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_cmd(lambda: team.cmd_done("bai5", 5), [row])
         self.assertIn("team escape 5 --mode close",
                       str(cm.exception))
         self.assertEqual((row["owner"], row["state"], row["gen"]),
@@ -1931,6 +2016,26 @@ class SelfReportGateTest(unittest.TestCase):
                     "bai1", "pool",
                     "[收口] tssl#152 已合入 dev，请核关联单可否关",
                     "ops#933", [], kind="check"), 0)
+                # 验收豁免只认 [收口待验收] 前缀形态（用户实测
+                # 转达面，带合法类别落 bai0 不被收口判据拒）；
+                # 标题别处含验收字样的普通收口 check 行仍拒，
+                # 防任意位置含验收绕入口门。
+                self.assertEqual(team.cmd_add(
+                    "bai1", "bai0",
+                    "[收口待验收] 请用户实测后转达结果",
+                    "ops#934", [], kind="check",
+                    bai0_reason="relay",
+                    wait_until=str(T + 86400),
+                    wait_evidence="https://example/ops933"), 0)
+            _n = len(rows)
+            with self.assertRaises(team.BusinessError) as cm:
+                team.cmd_add(
+                    "bai1", "bai0",
+                    "[收口] 核用户验收结果可否关单",
+                    "ops#933", [], kind="check",
+                    bai0_reason="self-channel")
+            self.assertIn("不落 bai0", str(cm.exception))
+            self.assertEqual(len(rows), _n)
         finally:
             team.begin, team.transact_rows = orig
 
