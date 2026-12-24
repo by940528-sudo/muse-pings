@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 
 GUARD = Path(__file__).parent / "deploy" / "hooks" / "gitmonitor-guard.sh"
+SHIM = Path(__file__).parent / "deploy" / "hooks" / "gitmonitor-guard-shim.sh"
 
 
 class GuardHook(unittest.TestCase):
@@ -23,6 +24,7 @@ class GuardHook(unittest.TestCase):
         root = Path(self.tmp.name)
         self.host = root / "host"
         self.pkg = root / "pkg" / "payload.json"
+        self.space = root / "space" / "payload.json"
         self.state = root / "state.json"
         self.src = root / "src.json"
         (root / "clone" / ".git").mkdir(parents=True)
@@ -32,6 +34,8 @@ class GuardHook(unittest.TestCase):
         fake_git.write_text(
             "#!/usr/bin/env bash\n"
             'case "$*" in *diff*) exit 1;; *fetch*) exit 0;;'
+            ' *checkout*) mkdir -p "$(dirname "$GITMONITOR_LOGIC")";'
+            ' cp "$FAKE_LOGIC" "$GITMONITOR_LOGIC";;'
             ' *show*) cat "$FAKE_SRC";; *) exit 0;; esac\n')
         fake_git.chmod(0o755)
         runtime = root / "runtime.sh"
@@ -46,6 +50,7 @@ class GuardHook(unittest.TestCase):
             "GITMONITOR_CLONE": str(root / "clone"),
             "GITMONITOR_HOST_DATA": str(self.host),
             "GITMONITOR_PKG_PAYLOAD": str(self.pkg),
+            "GITMONITOR_SPACE_PAYLOAD": str(self.space),
             "GITMONITOR_DEF": str(root / "def.json"),
             "GITMONITOR_STATE": str(self.state),
         }
@@ -56,7 +61,7 @@ class GuardHook(unittest.TestCase):
 
     def write(self, path, gen):
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"generated_at": gen}))
+        path.write_text(json.dumps({"generated_at": gen, "snapshot": {}, "pools": {}}))
 
     def run_guard(self):
         out = subprocess.run(
@@ -96,6 +101,41 @@ class GuardHook(unittest.TestCase):
         self.assertIn("payload_missing", out)
         self.assertIn('"age_min":null', out)
 
+    def test_shim_execs_clone_logic(self):
+        # 注册薄壳、逻辑走克隆：薄壳须 exec 到逻辑并自愈，
+        # 防只拷盘上文件被运行时覆盖回旧版（2026-12-24 根因）
+        self.write(self.src, self.now - 60)
+        env = {**self.env, "GITMONITOR_LOGIC": str(GUARD)}
+        out = subprocess.run(
+            ["bash", str(SHIM)], env=env,
+            capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("SILENT snapshot self-healed", out.stdout)
+
+    def test_shim_restores_deleted_or_corrupt_clone_logic(self):
+        # 克隆在但逻辑被删/损坏：薄壳须从克隆 git 恢复该文件再 exec，
+        # 不能因克隆目录还在就跳过自愈落封装包/wake（bai9 复审打回点）
+        logic = (Path(self.env["GITMONITOR_CLONE"]) / "gitmonitor"
+                 / "deploy" / "hooks" / "gitmonitor-guard.sh")
+        for corrupt in (False, True):
+            with self.subTest(corrupt=corrupt):
+                if corrupt:
+                    logic.parent.mkdir(parents=True, exist_ok=True)
+                    logic.write_text("if then broken\n")
+                elif logic.exists():
+                    logic.unlink()
+                self.write(self.src, self.now - 60)
+                (self.host / "payload.json").unlink(missing_ok=True)
+                env = {**self.env, "GITMONITOR_LOGIC": str(logic),
+                       "GITMONITOR_PKG_LOGIC": str(logic) + ".pkg",
+                       "FAKE_LOGIC": str(GUARD)}
+                out = subprocess.run(
+                    ["bash", str(SHIM)], env=env,
+                    capture_output=True, text=True, timeout=30)
+                self.assertEqual(out.returncode, 0, out.stderr)
+                self.assertIn("SILENT snapshot self-healed", out.stdout)
+                self.assertEqual(logic.read_text(), GUARD.read_text())
+
     def test_fresh_host_resyncs_missing_pkg(self):
         self.write(self.host / "payload.json", self.now - 60)
         out = self.run_guard()
@@ -103,6 +143,18 @@ class GuardHook(unittest.TestCase):
         self.assertEqual(
             json.loads(self.pkg.read_text())["generated_at"],
             self.now - 60)
+
+
+    def test_stub_space_payload_resynced(self):
+        # 残桩只有 generated_at 且时间新鲜：不得算有数据，须补同步完整版
+        self.write(self.host / "payload.json", self.now - 60)
+        self.space.parent.mkdir(parents=True, exist_ok=True)
+        self.space.write_text(json.dumps({"generated_at": self.now}))
+        out = self.run_guard()
+        self.assertIn("SILENT snapshot fresh", out)
+        data = json.loads(self.space.read_text())
+        self.assertEqual(data["generated_at"], self.now - 60)
+        self.assertIn("snapshot", data)
 
 
 if __name__ == "__main__":

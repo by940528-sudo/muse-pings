@@ -10,7 +10,13 @@ the gitmonitor data dir.
 import json, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(
     os.path.dirname(os.path.abspath(__file__)))))  # 仓根
-import flags  # noqa: E402 开关统一登记入口
+try:
+    import flags  # noqa: E402 开关统一登记入口
+except ModuleNotFoundError:  # 封装包独立运行无仓根 flags：环境变量兜底
+    class flags:  # noqa: N801
+        @staticmethod
+        def get(name):
+            return os.environ.get(name)
 from datetime import datetime, timezone, timedelta
 
 def _config():
@@ -37,10 +43,10 @@ def _clone_path():
             return clone
     except Exception:
         pass
-    for cand in (os.path.expanduser("~/workspace/muse-pings"),):
+    for cand in (os.path.expanduser("~/workspace/team-next/muse-pings"), os.path.expanduser("~/workspace/muse-pings")):
         if os.path.isdir(cand):
             return cand
-    return os.path.expanduser("~/workspace/muse-pings")
+    return os.path.expanduser("~/workspace/team-next/muse-pings")
 
 CLONE = _clone_path()
 JST = timezone(timedelta(hours=9))
@@ -91,24 +97,45 @@ def _stale_at(entries, hour):
     return val
 
 
+def _is_org_item(it):
+    # Org-repo issues are out of the waiting count (user ruling
+    # 2026-12-24, same scope as patrol).
+    repo = it.get("repo") or str(it.get("id") or "").split("#")[0]
+    owner = repo.partition("/")[0]
+    return bool(owner) and owner != "by940528-sudo"
+
+
 def build_intervention(payload, state):
     series_path = os.path.join(SPACE, "intervention-series.json")
     series = load_json(series_path, {"generated_at": 0, "bucket_seconds": 3600,
                                      "stale_pool_kind": "stock_open_issues_stale_gt_2h",
                                      "buckets": []})
     gen = int(payload.get("generated_at") or 0)
-    if gen <= int(state.get("last_payload_gen") or 0):
-        return False
     snap = payload.get("snapshot") or {}
     items = snap.get("items") or []
     # Fallback only until the hourly script's first entry exists:
     # the same simple rule stale_series.py applies.
     stale_fallback = sum(
         1 for it in items
-        if it.get("kind") == "issue" and not it.get("blocked")
+        if it.get("kind") == "issue" and not _is_org_item(it)
+        and not it.get("blocked")
         and it.get("work_status") != "blocked"
         and gen - int(it.get("updated_at") or gen) > 7200)
     stale_entries = _stale_series_entries()
+    # 文件被删（弄断/轮换）时状态短路会让第4页永远空：缺失必重建。
+    # 当前小时 stale_pool 与现算值不一致也必重建：旧版 aux（克隆被
+    # 重置回 main）写下的含组织仓计数不能靠短路一直留着。
+    cur_hour0 = hour_start(gen)
+    expected_stale = _stale_at(stale_entries, cur_hour0)
+    if expected_stale is None:
+        expected_stale = stale_fallback
+    cur_bucket = next((b for b in series.get("buckets") or []
+                       if b.get("start") == cur_hour0), None)
+    if gen <= int(state.get("last_payload_gen") or 0) \
+            and int(series.get("generated_at") or 0) >= gen \
+            and cur_bucket is not None \
+            and cur_bucket.get("stale_pool") == expected_stale:
+        return False
     mention_ids = snap.get("bai0_mention_ids") or []
     seen = state.setdefault("seen_mentions", {})
     cur_hour = hour_start(gen)

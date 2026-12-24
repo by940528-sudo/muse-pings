@@ -78,14 +78,19 @@ test -s "$ROOT/payload.json" && echo "data ok: payload.json"
 # 3) 空间源码就位检查
 test -d "$ROOT/gitmonitor/space" && echo "space source ok: gitmonitor/space"
 echo "== 完成：空间源码在 gitmonitor/space，数据在 data/ 与 payload.json，钩子见 deploy/MANIFEST.md =="
-# 4) 守护钩子注册（无 systemd 时钩子自查快照过期唤醒刷新）
+# 4) 守护钩子：注册稳定薄壳，逻辑随克隆更新。只拷盘上文件
+# 不更新钩子运行时注册会被同步覆盖回旧版（2026-12-24 根因），
+# 安装后必须用 hooks.update 把薄壳注册进运行时并 dry_run 读回。
+HOOKS_DIR="$ROOT/hooks"
+[ -f "$HOOKS_DIR/gitmonitor-guard-shim.sh" ] || HOOKS_DIR="$ROOT/gitmonitor/deploy/hooks"
 if [ -z "$DRY" ] && [ -z "$PREFIX" ]; then
   mkdir -p "$HOME_DIR/hooks/scripts" "$HOME_DIR/hooks/definitions"
-  cp "$ROOT/hooks/gitmonitor-guard.sh" "$HOME_DIR/hooks/scripts/gitmonitor-guard.sh"
-  cp "$ROOT/hooks/gitmonitor-guard.json" "$HOME_DIR/hooks/definitions/gitmonitor-guard.json"
+  cp "$HOOKS_DIR/gitmonitor-guard-shim.sh" "$HOME_DIR/hooks/scripts/gitmonitor-guard.sh"
+  cp "$HOOKS_DIR/gitmonitor-guard.json" "$HOME_DIR/hooks/definitions/gitmonitor-guard.json"
   chmod +x "$HOME_DIR/hooks/scripts/gitmonitor-guard.sh"
   mkdir -p "$HOME_DIR/workspace/gitmonitor-host/data"
-  echo "guard hook installed: gitmonitor-guard (60s 自查)"
+  echo "guard hook shim on disk: gitmonitor-guard (60s 自查)"
+  echo "下一步必须: hooks.update 注册薄壳脚本 + dry_run 验证（只拷文件不算装完）"
 else
-  echo "guard hook: hooks/gitmonitor-guard.sh + .json（dry-run/prefix 跳过注册）"
+  echo "guard hook: hooks/gitmonitor-guard-shim.sh + .json（dry-run/prefix 跳过注册）"
 fi

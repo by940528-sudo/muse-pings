@@ -4,12 +4,15 @@
 # 都自己修，拉取失败才唤醒。刷新源为 muse-pings world 分支
 # metrics/gitmonitor.json，写入空间直读路径
 # gitmonitor-host/data/payload.json，空间下一次读取即新数据。
+# GITMONITOR_GUARD_VERSION=5
 set -uo pipefail
 source "$HATCH_HOOK_RUNTIME"
 CLONE="${GITMONITOR_CLONE:-$HOME/workspace/team-next/muse-pings}"
 HOST_DATA="${GITMONITOR_HOST_DATA:-$HOME/workspace/gitmonitor-host/data}"
 PAYLOAD="$HOST_DATA/payload.json"
 PKG_PAYLOAD="${GITMONITOR_PKG_PAYLOAD:-$HOME/workspace/team-next/gitmonitor-package/payload.json}"
+# 空间沙箱读不到 host 目录，实际读空间根目录 payload.json（2026-12-24 最后一公里）
+SPACE_PAYLOAD="${GITMONITOR_SPACE_PAYLOAD:-$HOME/workspace/ts-spaces/git-jian-kong/payload.json}"
 DEF="${GITMONITOR_DEF:-$HOME/hooks/definitions/gitmonitor-guard.json}"
 MAX_AGE="${GITMONITOR_MAX_AGE:-900}"
 REPO_URL="${GITMONITOR_REPO_URL:-https://github.com/by940528-sudo/muse-pings.git}"
@@ -23,7 +26,7 @@ if [ ! -f "$DEF" ] || ! grep -q '"enabled": true' "$DEF" 2>/dev/null; then
   "id": "gitmonitor-guard",
   "enabled": true,
   "script_path": "~/hooks/scripts/gitmonitor-guard.sh",
-  "prompt": "Git 监控守护唤醒：自愈拉取失败，按 faults 核查克隆与 world 分支，修好后确认快照新鲜；无新 wake 不打扰用户。若守护脚本本身丢失，从 muse-pings 克隆 gitmonitor/deploy/hooks/ 重装并 chmod +x。",
+  "prompt": "Git 监控守护唤醒：自愈失败，按 faults 核查克隆与 world 分支，修好后确认快照新鲜；无新 wake 不打扰用户。守护注册脚本必须是薄壳 gitmonitor-guard-shim.sh（逻辑走克隆），若运行时注册的不是薄壳，用 hooks.update 注册薄壳并 dry_run 读回，只拷盘上文件不算装完。",
   "poll_interval_secs": 60,
   "script_timeout_secs": 600,
   "delivery": { "surface": "main" },
@@ -36,20 +39,53 @@ STATE="${GITMONITOR_STATE:-$HOME/hooks/state/gitmonitor-guard.json}"
 mkdir -p "$(dirname "$STATE")"
 exec 9>"$STATE.lock"
 if ! flock -n 9; then silent "guard_locked" "{}"; exit 0; fi
-mkdir -p "$HOST_DATA" "$(dirname "$PKG_PAYLOAD")"
+mkdir -p "$HOST_DATA" "$(dirname "$PKG_PAYLOAD")" "$(dirname "$SPACE_PAYLOAD")"
 
+SPACE_DIR="$(dirname "$SPACE_PAYLOAD")"
+aux_ok() { # 四页文件齐全且新鲜才算好：空间 payload 有效、人工介入
+  # generated_at 不落后 host 超 MAX_AGE、用量 sync_ts 在 MAX_AGE 内
+  valid_payload "$SPACE_PAYLOAD" || return 1
+  local igen qsync
+  igen=$(gen_of "$SPACE_DIR/intervention-series.json")
+  case "$igen" in ''|*[!0-9]*) return 1;; esac
+  [ $(( NOW - igen )) -le $(( MAX_AGE + 120 )) ] || return 1
+  qsync=$(jq -s -r 'map(.sync_ts // 0) | max // 0' "$SPACE_DIR/team-quota-data.jsonl" 2>/dev/null || echo 0)
+  case "$qsync" in ''|*[!0-9]*) return 1;; esac
+  [ "$qsync" -gt 0 ] && [ $(( NOW - qsync )) -le $(( MAX_AGE + 120 )) ]
+}
+run_aux() { # 用量/人工介入随守护刷新；封装包 aux 优先、克隆兜底：
+  # 克隆会被 team 自动更新重置回 main 旧版，旧 aux 久未更新计数
+  # 不排除组织仓且 aux_ok 只验新鲜，先跑克隆会让封装包新逻辑
+  # 永远轮不到（2026-12-24 stalePool 7 含组织仓 #119/#120）。
+  # 先跑同目录 stale_series 刷新当小时条目，再跑 aux 组装。
+  local dir
+  for dir in "$HOME/workspace/team-next/gitmonitor-package/gitmonitor/deploy" \
+             "$CLONE/gitmonitor/deploy"; do
+    [ -f "$dir/space_aux_build.py" ] || continue
+    [ -f "$dir/stale_series.py" ] && python3 "$dir/stale_series.py" >/dev/null 2>&1 || true
+    python3 "$dir/space_aux_build.py" >/dev/null 2>&1 || true
+    aux_ok && return 0
+  done
+  aux_ok
+}
 gen_of() { jq -r '.generated_at // 0' "$1" 2>/dev/null || echo 0; }
+# 残桩（只有 generated_at、无 snapshot/pools）不算数据：单据/余量页会空，
+# 新鲜度判据必须验内容完整，不能只看时间戳（2026-12-24 残桩事故）
+valid_payload() { jq -e '(.generated_at|type=="number") and (.snapshot|type=="object") and (.pools|type=="object" or type=="array")' "$1" >/dev/null 2>&1; }
 NOW=$(date +%s)
-GEN=0; [ -f "$PAYLOAD" ] && GEN=$(gen_of "$PAYLOAD")
+GEN=0; [ -f "$PAYLOAD" ] && valid_payload "$PAYLOAD" && GEN=$(gen_of "$PAYLOAD")
 case "$GEN" in ''|*[!0-9]*) GEN=0;; esac
 AGE=$(( NOW - GEN ))
 if [ "$GEN" -gt 0 ]; then AGE_MIN=$((AGE/60)); LOCAL_FAULT=payload_stale
 else AGE_MIN=null; LOCAL_FAULT=payload_missing; fi
 if [ "$GEN" -gt 0 ] && [ "$AGE" -le "$MAX_AGE" ]; then
   # host 新鲜也核封装包：缺失/过期/与 host 不一致就补同步
-  PKG_GEN=0; [ -f "$PKG_PAYLOAD" ] && PKG_GEN=$(gen_of "$PKG_PAYLOAD")
-  if [ "$PKG_GEN" != "$GEN" ]; then cp "$PAYLOAD" "$PKG_PAYLOAD" 2>/dev/null || true; fi
-  silent "snapshot fresh" "{\"age_min\":$AGE_MIN}"
+  for DST in "$PKG_PAYLOAD" "$SPACE_PAYLOAD"; do
+    DST_GEN=0; [ -f "$DST" ] && DST_GEN=$(gen_of "$DST")
+    if [ "$DST_GEN" != "$GEN" ] || ! valid_payload "$DST"; then cp "$PAYLOAD" "$DST" 2>/dev/null || true; fi
+  done
+  AUX=false; run_aux && AUX=true
+  silent "snapshot fresh" "{\"age_min\":$AGE_MIN,\"aux_ok\":$AUX}"
   exit 0
 fi
 
@@ -63,7 +99,7 @@ fi
 FAIL_FAULT=self_heal_failed; SRC_AGE_MIN=null
 if git -C "$CLONE" fetch -q origin world:refs/remotes/origin/world 2>/dev/null \
    && git -C "$CLONE" show origin/world:metrics/gitmonitor.json > "$PAYLOAD.tmp" 2>/dev/null \
-   && jq -e '.generated_at' "$PAYLOAD.tmp" >/dev/null 2>&1; then
+   && valid_payload "$PAYLOAD.tmp"; then
   SRCGEN=$(gen_of "$PAYLOAD.tmp")
   case "$SRCGEN" in ''|*[!0-9]*) SRCGEN=0;; esac
   # 源快照本身过期（采集/发布冻结）不得覆盖、不得报自愈成功：
@@ -71,8 +107,10 @@ if git -C "$CLONE" fetch -q origin world:refs/remotes/origin/world 2>/dev/null \
   if [ "$SRCGEN" -gt 0 ] && [ $(( NOW - SRCGEN )) -le $(( MAX_AGE + 120 )) ]; then
     mv "$PAYLOAD.tmp" "$PAYLOAD"
     cp "$PAYLOAD" "$PKG_PAYLOAD" 2>/dev/null || true
+    cp "$PAYLOAD" "$SPACE_PAYLOAD" 2>/dev/null || true
     rm -f "$STATE"
-    silent "snapshot self-healed" "{\"age_min\":$(( (NOW-SRCGEN)/60 )),\"generated_at\":$SRCGEN}"
+    AUX=false; run_aux && AUX=true
+    silent "snapshot self-healed" "{\"age_min\":$(( (NOW-SRCGEN)/60 )),\"generated_at\":$SRCGEN,\"aux_ok\":$AUX}"
     exit 0
   fi
   FAIL_FAULT=source_stale
