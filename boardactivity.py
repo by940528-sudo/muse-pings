@@ -435,12 +435,17 @@ FIX_INFLIGHT_SUPPRESS_SEC = 4 * 3600
 def fix_inflight_suppression(rows, archive_rows, key, finding, now):
     """归因修复在办抑制判据（出处见 rules.registry）：同键
     已有 done 归因行（patrol src、meta 键或人工标题标记＋
-    目标认读）、done 在抑制窗内、且本次命中与上次同静默
-    段（段信息双边齐备才比对，缺失以窗为准）时返回上次
+    目标认读；或该键曾作为同类并入命中记在宿主 meta
+    merged_keys/merged_hits）、done 在抑制窗内、且本次
+    命中与上次同静默段（段信息双边齐备才比对，缺失以窗
+    为准；并入键以 merged_hits 同段标签为准）时返回上次
     归因行 id，patrol 不重复派生归因行；窗外返回 None，
     同段再命中照常按复发落行。归因行 done 只证明归因与
     修工具已派生，修复合入与存量登记完成在其后，窗内
-    重派生只会繁殖同义归因行争认领容量。"""
+    重派生只会繁殖同义归因行争认领容量。并入键同享抑制：
+    宿主 done 后并入命中若失去去重保护，会在修复合入前
+    被误判复发重落新行（板行 9615 并入 9513、done 后
+    22 分钟重落 9635）。"""
     seg = str((finding or {}).get("entity_updated_at")
               or (finding or {}).get("since") or "")
     best = None
@@ -462,15 +467,25 @@ def fix_inflight_suppression(rows, archive_rows, key, finding, now):
         else:
             title_hit = re.search(
                 re.escape(str(key)) + r"(?!\d)", title)
-        if key not in (meta.get("stale_row_id"),
-                       meta.get("stale_ref")) \
-                and not src.endswith(":" + str(key)) \
-                and not title_hit:
+        own_hit = key in (meta.get("stale_row_id"),
+                          meta.get("stale_ref")) \
+            or src.endswith(":" + str(key)) or title_hit
+        merged_hit = str(key) in (
+            meta.get("merged_keys") or "").split(",")
+        if not own_hit and not merged_hit:
             continue
-        prev_seg = str(meta.get("entity_updated_at")
-                       or meta.get("since") or "")
-        if seg and prev_seg and seg != prev_seg:
-            continue
+        if merged_hit and not own_hit:
+            # 并入键静默段以 merged_hits 标签 key@segment
+            # 为准（宿主自有 since 是另一对象的段，不比对）；
+            # 段齐备而标签不含同段＝新静默段，照常落行。
+            if seg and f"{key}@{seg}" not in (
+                    meta.get("merged_hits") or "").split(","):
+                continue
+        else:
+            prev_seg = str(meta.get("entity_updated_at")
+                           or meta.get("since") or "")
+            if seg and prev_seg and seg != prev_seg:
+                continue
         if 0 <= now - int(r.get("updated") or 0) \
                 < FIX_INFLIGHT_SUPPRESS_SEC:
             if best is None or r["id"] > best:
