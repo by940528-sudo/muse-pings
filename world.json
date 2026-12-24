@@ -292,18 +292,18 @@
    "branch": "",
    "due": 0,
    "gen": 1,
-   "holder": "bai10/bai10-20261224-2057",
+   "holder": "",
    "id": 9358,
    "kind": "review",
-   "lease_until": 1798117069,
+   "lease_until": 0,
    "meta": "claimed_at=1798113469;created_at=1798113469;dispatched=1798113498;obligation=ff4a17ef9a43;obligation_head=7cf13fecb9f1d3291d70588ad23a2d49d43d4cc3;origin=pings%23458;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9358.json",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai10",
    "ref": "pings#458",
    "src": "derive-review-pings-458",
-   "state": "doing",
+   "state": "done",
    "title": "[复审] pings#458 派生评审认领",
-   "updated": 1798113498,
+   "updated": 1798114102,
    "wo": ""
   }
  ],
@@ -765,7 +765,7 @@
    "wo": ""
   }
  ],
- "content_hash": "cb6020a90fc58d36930f5e707d848ea7de3d546b4f35ef278e6628e6d629305b",
+ "content_hash": "55ca571508799d3aff43f06dd17e4f4450d0c1ec175fad5f43b0722fe021cb38",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#458 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -824,11 +824,6 @@
      "ref": "#9355",
      "state": "doing",
      "type": "board"
-    },
-    {
-     "ref": "#9358",
-     "state": "doing",
-     "type": "board"
     }
    ],
    "summary": {
@@ -849,7 +844,6 @@
    "graph_unsatisfied": 1,
    "inbox": {
     "bai1": 1,
-    "bai10": 1,
     "bai13": 1,
     "bai3": 1,
     "bai7": 1,
@@ -866,7 +860,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "c97a2d317828c894fdc3134816a14a489de6b0da35f150555cbbc4836b8e1f68",
+ "derive_hash": "b78db6472b0eefcafe1fca574506f9e7bd0e11341e6747d2560f18769af16d52",
  "derive_state": {
   "0e5c27d4f027": {
    "absent": 0,
@@ -875,7 +869,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798105568.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9072；最老已等 140 分钟",
+    "evidence": "卡住 1 件：板行 9072；最老已等 142 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -892,7 +886,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "2888a5ec0df0": {
    "absent": 0,
@@ -918,7 +912,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "7dd37072cbdb": {
    "absent": 0,
@@ -965,7 +959,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "97d645523057": {
    "absent": 0,
@@ -991,7 +985,33 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
+  },
+  "bd0419c5af65": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai12",
+    "command": "按打回意见返工推新头",
+    "created_at": 1798114095.0,
+    "cycle": "",
+    "evidence": "verdict changes by bai10",
+    "excluded": [],
+    "head_pushed_at": 1798113237.0,
+    "head_sha": "7cf13fecb9f1d3291d70588ad23a2d49d43d4cc3",
+    "id": "bd0419c5af65",
+    "kind": "rework",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/458",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#458",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "e058cd1c80f3": {
    "absent": 0,
@@ -1017,10 +1037,10 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "ff4a17ef9a43": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai10",
     "claimed_row": 9358,
@@ -64003,13 +64023,19 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai12] 点名 bai0 入口门：team add --bai0-reason 类别必填拒落+模板 v10（板行9308，by940528-sudo/muse-ops#961/by940528-sudo/muse-ops#878）",
-    "updated_at": "2026-12-24T11:59:04Z",
+    "updated_at": "2026-12-24T12:08:15Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/458",
     "verdicts": [
      {
       "at": "2026-12-24T11:40:06Z",
       "by": "bai15",
       "head_sha": "0ed11e4315729b8b4323c16c3d84f5610a652b44",
+      "value": "changes"
+     },
+     {
+      "at": "2026-12-24T12:08:15Z",
+      "by": "bai10",
+      "head_sha": "7cf13fecb9f1d3291d70588ad23a2d49d43d4cc3",
       "value": "changes"
      }
     ]
@@ -83274,12 +83300,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798113994,
+  "as_of": 1798114145,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798113994,
- "generated_at_iso": "2026-12-24T12:06:34Z",
+ "generated_at": 1798114145,
+ "generated_at_iso": "2026-12-24T12:09:05Z",
  "heartbeats": {
   "bai0": {
    "at": 1798113910,
@@ -83381,11 +83407,11 @@
    "used_pct": 80
   },
   "bai3": {
-   "at": 1798111459,
+   "at": 1798114162,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4082,
+   "quota_rem": 4706,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -83485,11 +83511,11 @@
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 20619,
+  "elapsed_ms": 26381,
   "errors": 0,
   "total": 55
  },
- "snapshot_id": "world@1798113994#cb6020a90fc5",
+ "snapshot_id": "world@1798114145#55ca57150879",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
