@@ -343,7 +343,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
         if r["state"] == "doing":
             af = boardactivity.activity_finding(r, now, by_id, index.get("archived_ids") or (), dispatch_cap)
             if af and af[0] == "dispatch_stale":
-                add("dispatch_stale", r, f"{r['owner']} 的子 agent 派单", af[1], "派工者收口：判读子 agent 交件后续办或 done；子 agent 已死则 claim 接管")
+                add("dispatch_stale", r, f"{r['owner']} 的子 agent 派单", af[1], "派工者收口：判读子 agent 交件后续办或 done；子 agent 已死且租约判读 stale 后 claim --takeover 接管（ops#969）")
             elif af:
                 add("lease_expired", r, r["owner"], af[1], "催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派")
             stall = teamlib.progress_stall(r, now, by_id, index.get("archived_ids") or ())
@@ -366,7 +366,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     stall["last_at"],
                     "owner 核子 agent/长跑存活：活着就 team "
                     "progress 上报进度续心跳；已死或超时就凭"
-                    "进度文件接续或 claim 接管收口，不许只刷 "
+                    "进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 "
                     "updated 销账（by940528-sudo/muse-ops#594）",
                     progress_pointer=stall["pointer"],
                     progress_at=stall["last_at"],
