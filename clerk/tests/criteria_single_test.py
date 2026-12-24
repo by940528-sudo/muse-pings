@@ -100,6 +100,7 @@ SINGLE_POINTS = {
     "load_assignable": "teamgraph.py",
     "freshness_line": "teamlib.py",
     "quota_numbers_line": "teamlib.py",
+    "quota_exhausted": "rules/quota.py",  # 周用量硬耗尽判据
     "ops_linked_numbers": "gh/source.py",
     "close_when_pr_refs": "gh/source.py",
     "detect_loop": "stuckloop.py",  # 卡死循环判定

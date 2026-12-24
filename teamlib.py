@@ -38,10 +38,12 @@ from schema import (  # noqa: F401
 from archiveio import archive_row, archived_ids_branch, load_archive_rows  # noqa: E402,F401
 from schema import _epoch_or_none  # noqa: E402,F401 新鲜度形状内部件
 from rules.checksready import checks_fallback_part  # noqa: E402 替代核实分部（出处见 rules.registry）
+from rules.quota import (  # noqa: E402,F401 额度判据单点（出处见 rules.registry）
+    quota_exhausted, quota_int as _quota_int,
+    quota_reset_epoch as _quota_reset_epoch)
 from rules.policy import (  # noqa: E402,F401 阈值单点
     BLOCKING_WARN_SEC, DISPATCH_PROTECT_SEC, PROGRESS_STALL_SEC,
-    QUOTA_EXHAUSTED_PCT, QUOTA_PERIOD_DAYS, RATE_SIGNAL_FRESH_SEC,
-    RELAY_TIMEOUT_SEC,
+    QUOTA_PERIOD_DAYS, RATE_SIGNAL_FRESH_SEC, RELAY_TIMEOUT_SEC,
     SCAN_CYCLE_SEC, STALE_ENTITY_SEC, STALE_THRESHOLD_SEC,
     STALE_UNBLOCKED_SEC, T1_SEC)
 
@@ -1934,22 +1936,6 @@ def quota_allows_new_work(used_pct, reset_at, now):
     return (u <= limit, u, t, limit)
 
 
-def _quota_int(v):
-    """额度字段整数归一：int/整值 float/数字字符串 -> int；
-    bool、非整值、其余类型 -> None（不静默吞成 0）。"""
-    if isinstance(v, bool):
-        return None
-    if isinstance(v, int):
-        return v
-    if isinstance(v, float):
-        return int(v) if v.is_integer() else None
-    if isinstance(v, str):
-        s = v.strip()
-        if s.lstrip("-").isdigit():
-            return int(s)
-    return None
-
-
 def quota_numbers(meta, t):
     """team 展示用额度四数：meta 可为戳 raw dict（字符串值）或
     parse_stamp/world 心跳的解析形状（used_pct int、reset_at epoch
@@ -1958,42 +1944,12 @@ def quota_numbers(meta, t):
     （unknown 走中间路径口径，不许默认为没事、不静默报 0）。"""
     meta = meta or {}
     used = _quota_int(meta.get("used_pct"))
-    reset_raw = meta.get("reset_at")
-    if isinstance(reset_raw, str) and not reset_raw.strip().lstrip("-").isdigit():
-        try:
-            end = calendar.timegm(
-                time.strptime(reset_raw, "%Y-%m-%d %H:%M JST")) - 9 * 3600
-        except (ValueError, OverflowError):
-            return None
-    else:
-        end = _quota_int(reset_raw)
+    end = _quota_reset_epoch(meta)
     if used is None or end is None:
         return None
     _allowed, u, tt, limit = quota_allows_new_work(used, end, t)
     qr = meta.get("quota_rem")
     return u, tt, limit, ("unknown" if qr in (None, "") else qr)
-
-
-def quota_exhausted(meta, now):
-    """owner 周用量硬耗尽判据单点（出处见 rules.registry）：
-    戳 used_pct 达 QUOTA_EXHAUSTED_PCT 且 reset_at 在未来
-    才算耗尽；缺值/坏值/已重置返回 False（照常检出，
-    不猜额度、不把未知当耗尽掩盖静默）。meta 形状同
-    quota_numbers（戳 raw 字符串或解析后 int）。"""
-    meta = meta or {}
-    used = _quota_int(meta.get("used_pct"))
-    if used is None or used < QUOTA_EXHAUSTED_PCT:
-        return False
-    reset_raw = meta.get("reset_at")
-    if isinstance(reset_raw, str) and not reset_raw.strip().lstrip("-").isdigit():
-        try:
-            end = calendar.timegm(
-                time.strptime(reset_raw, "%Y-%m-%d %H:%M JST")) - 9 * 3600
-        except (ValueError, OverflowError):
-            return False
-    else:
-        end = _quota_int(reset_raw)
-    return end is not None and end > now
 
 
 def claimable_pool(obligations, member, now=None):

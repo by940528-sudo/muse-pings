@@ -9,7 +9,7 @@
 覆盖口径（机械可枚举，测试同口径复算，漏登记即红）：
 - criterion：判据单点清单登记的每个判据函数；
 - threshold：生产模块顶层阈值常量（后缀 _SEC/_DAYS/_MIN/
-  _HOURS/_TTL/_LIMIT/_CAP/_THRESHOLD/_AFTER/_AGE/_STREAK/
+  _HOURS/_TTL/_LIMIT/_CAP/_PCT/_THRESHOLD/_AFTER/_AGE/_STREAK/
   _REMAINING/_SAMPLE 及裸名 THRESHOLD；纪元/版本/状态码/
   分页数不是规则阈值，不登记），params 值须与常量实测值
   一致，改阈值同批改本表；
@@ -90,6 +90,7 @@ REGISTRY = [
     {'id': 'criterion:load_assignable', 'kind': 'criterion', 'params': {}, 'since': 'ops#613', 'note': 'load_assignable', 'impl': 'teamgraph.py:load_assignable'},
     {'id': 'criterion:freshness_line', 'kind': 'criterion', 'params': {}, 'since': 'ops#613', 'note': 'freshness_line', 'impl': 'teamlib.py:freshness_line'},
     {'id': 'criterion:quota_numbers_line', 'kind': 'criterion', 'params': {}, 'since': 'ops#613', 'note': 'quota_numbers_line', 'impl': 'teamlib.py:quota_numbers_line'},
+    {'id': 'criterion:quota_exhausted', 'kind': 'criterion', 'params': {}, 'since': 'ops#974', 'note': 'owner 周用量硬耗尽判据：used_pct 达 QUOTA_EXHAUSTED_PCT 且 reset_at 未到才算耗尽，缺值/坏值/已重置返回 False 照常检出；stale_unblocked 派生抑制与 quota_numbers 字段归一共用 rules.quota', 'impl': 'rules/quota.py:quota_exhausted'},
     {'id': 'criterion:ops_linked_numbers', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': 'ops_linked_numbers', 'impl': 'gh/source.py:ops_linked_numbers'},
     {'id': 'criterion:close_when_pr_refs', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': 'close_when_pr_refs', 'impl': 'gh/source.py:close_when_pr_refs'},
     {'id': 'criterion:guard_command', 'kind': 'criterion', 'params': {}, 'since': 'ops#657', 'note': '命令评论/CLI 共用 guard 判读', 'impl': 'rules/command.py:guard_command'},
@@ -126,7 +127,7 @@ REGISTRY = [
     {'id': 'threshold:rules/policy.py:DISPATCH_PROTECT_SEC', 'kind': 'threshold', 'params': {'DISPATCH_PROTECT_SEC': 21600}, 'since': 'ops#309', 'note': '派单标记 / degraded 判据            ： 租约判读单函数在 rules.lease.lease_verdict； 本节只留派单标记读法与保护期常量（progress_stall 共用）', 'impl': 'rules/policy.py:DISPATCH_PROTECT_SEC'},
     {'id': 'threshold:rules/policy.py:PROGRESS_STALL_SEC', 'kind': 'threshold', 'params': {'PROGRESS_STALL_SEC': 1800}, 'since': 'ops#594', 'note': '进度停滞阈值：成员轮次 15 分钟、租约 1 小时、 派单保行 6 小时——心跳须在租约/派单过期前出声，30 分钟＝ 两个轮次无进度即报「进度停滞」', 'impl': 'rules/policy.py:PROGRESS_STALL_SEC'},
     {'id': 'threshold:rules/policy.py:QUOTA_PERIOD_DAYS', 'kind': 'threshold', 'params': {'QUOTA_PERIOD_DAYS': 7}, 'since': '未考', 'note': 'QUOTA_PERIOD_DAYS 阈值单点于 rules/policy.py', 'impl': 'rules/policy.py:QUOTA_PERIOD_DAYS'},
-    {'id': 'threshold:rules/policy.py:QUOTA_EXHAUSTED_PCT', 'kind': 'threshold', 'params': {'QUOTA_EXHAUSTED_PCT': 95}, 'since': 'ops#974', 'note': '周用量硬耗尽线：owner 戳 used_pct 达线且 reset_at 未到时 ready 行不派生 stale_unblocked 归因行（判据 teamlib.quota_exhausted＋teamgraph._stale_unblocked，板行 9615）；重置后照报，额度未知照常检出', 'impl': 'rules/policy.py:QUOTA_EXHAUSTED_PCT'},
+    {'id': 'threshold:rules/policy.py:QUOTA_EXHAUSTED_PCT', 'kind': 'threshold', 'params': {'QUOTA_EXHAUSTED_PCT': 95}, 'since': 'ops#974', 'note': '周用量硬耗尽线：owner 戳 used_pct 达线且 reset_at 未到时 ready 行不派生 stale_unblocked 归因行（判据 rules.quota.quota_exhausted＋teamgraph._stale_unblocked，板行 9615）；重置后照报，额度未知照常检出', 'impl': 'rules/policy.py:QUOTA_EXHAUSTED_PCT'},
     {'id': 'threshold:rules/policy.py:RATE_SIGNAL_FRESH_SEC', 'kind': 'threshold', 'params': {'RATE_SIGNAL_FRESH_SEC': 600}, 'since': '未考', 'note': '二级限流信号新鲜窗：最近响应信号超过此龄不再作二级限流证据 （旧信号冒充现状会把已恢复误报成仍被限）', 'impl': 'rules/policy.py:RATE_SIGNAL_FRESH_SEC'},
     {'id': 'threshold:rules/policy.py:RELAY_TIMEOUT_SEC', 'kind': 'threshold', 'params': {'RELAY_TIMEOUT_SEC': 7200}, 'since': '未考', 'note': '经 bai0 送达；认领后 RELAY_TIMEOUT_SEC 内未送达自动回 pool、 原认领者排除。呈现（攒页文本）在 wakebrief，只呈现不判读； worldbuild 组装 relay.json 只带 relay 事实＋本判据产出的 delivery_obligations，不再调呈现层生成 page', 'impl': 'rules/policy.py:RELAY_TIMEOUT_SEC'},
     {'id': 'threshold:rules/policy.py:STALE_ENTITY_SEC', 'kind': 'threshold', 'params': {'STALE_ENTITY_SEC': 5400}, 'since': '未考', 'note': '单/PR 的 updated_at 超阈值即异常（teamquery stale_entity， patrol 按对象落 pool 检查行）。与行级 stale_unblocked 同值 不同对象，分开命名防改一处误伤另一处；值同引单一正本， teamquery/patrol 共用', 'impl': 'rules/policy.py:STALE_ENTITY_SEC'},

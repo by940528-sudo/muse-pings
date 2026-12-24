@@ -282,7 +282,7 @@ def _stale_unblocked(r, now, by_id, arch, stamp_meta=None):
     # 出声不双报，held/decide 裁决窗不算静默，meta 残留不豁免。
     if r["state"] != "ready" or not _unblocked(r, by_id, arch):
         return False
-    # owner 周用量硬耗尽（判据 teamlib.quota_exhausted）：
+    # owner 周用量硬耗尽（判据 rules.quota.quota_exhausted）：
     # 池认领者不能替 owner 本人/用户面依赖推进，派生归因
     # 行只繁殖；重置后静默钟照旧起算、满阈值照报。
     if teamlib.quota_exhausted(
@@ -312,8 +312,7 @@ def _stale_unblocked(r, now, by_id, arch, stamp_meta=None):
         else False
 
 
-def board_findings(index, rows, stamp_epochs, now, ages=None,
-                   stamp_meta=None,
+def board_findings(index, rows, stamp_epochs, now, ages=None, stamp_meta=None,
                    ready_unclaimed_sec=READY_UNCLAIMED_SEC,
                    dispatch_cap=DISPATCH_CAP_SEC,
                    blocker_idle_sec=BLOCKER_IDLE_SEC):
