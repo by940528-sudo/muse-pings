@@ -456,6 +456,28 @@ class ClaimGateTest(unittest.TestCase):
         self.assertIn("--takeover", str(cm.exception))
         self.assertEqual(row["owner"], "bai13")
 
+    def test_takeover_over_line_rejected_row_untouched(self):
+        # 接管同走认领门：额度超线接管 stale 行被拒、行不被改动
+        row = mkrow(id=1, owner="bai13", state="doing", gen=2,
+                    lease_until=T - 60)
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim([row], dict(QuotaGateTest.OVER),
+                           takeover=True)
+        self.assertIn("超线停接池行", str(cm.exception))
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("bai13", "doing", 2))
+
+    def test_takeover_by_bai0_rejected_row_untouched(self):
+        # 接管同走认领门：bai0 不认领池任务硬拦同样适用于接管
+        row = mkrow(id=1, owner="bai13", state="doing", gen=2,
+                    lease_until=T - 60)
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_claim([row], dict(QuotaGateTest.UNDER),
+                           me="bai0", takeover=True)
+        self.assertIn("不认领池任务", str(cm.exception))
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("bai13", "doing", 2))
+
     def test_bai0_pool_claim_hard_blocked_named_allowed(self):
         # ops#361：bai0 认领池行硬拦（额度软档内也拦）、行不被改动；
         # 点名行 owner=bai0 照常认领

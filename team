@@ -2297,10 +2297,15 @@ def _claim_precheck(me, tid, t):
             _batch_reserved, _batch_strict)
 
 
-def _claim_pool_gate(me, tid, r, t, confirm_ob, contract_decider):
+def _claim_pool_gate(me, tid, r, t, confirm_ob, contract_decider,
+                     as_pool=False):
     """池行认领门单点（cmd_claim fn 子 guard）：确认复核硬拒、
     bai0 不认领池任务、额度门。返回 gate_msg（额度豁免说明
-    或 None）；硬拒抛 BusinessError，commit 不写任何行。"""
+    或 None）；硬拒抛 BusinessError，commit 不写任何行。
+    as_pool：他人 doing 接管同走本门、按池认领口径判（出处
+    见 rules.registry），接管不绕额度门与 bai0 硬拦；点名/
+    专属豁免照既有口径（contract_decider/effective_decider/
+    decider 专属行）。"""
     gate_msg = None
     # 确认复核硬拒（板行 3312）：池中第二审行未超时只许
     # 原复核者认领，与 claim <ref>/derive 呈现同调
@@ -2321,7 +2326,8 @@ def _claim_pool_gate(me, tid, r, t, confirm_ob, contract_decider):
     # bai0 不认领池任务硬拦（ops#361）：呈现排除之外 claim
     # 动作本身拒绝；点名行 owner 已是本人不进本分支照常办。
     _pool_block = None if contract_decider == me else \
-        teamlib.claim_pool_block(me, r["owner"], r)
+        teamlib.claim_pool_block(
+            me, "pool" if as_pool else r["owner"], r)
     if _pool_block:
         raise BusinessError(_pool_block)
     # 额度门硬拦（落盘前判）：超线抛 BusinessError，commit 不写
@@ -2405,47 +2411,18 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
                 r["meta"] = teamlib.fmt_meta(_m)
             changed.add(tid)
             return writes_of(rows, shas, changed), (r, was_pool, None)
-        # 他人 doing 行接管（ops#969）：--takeover 不再只接管本人
-        # 异会话。判读只调 rules.lease.lease_verdict 单函数：
-        # stale（租约过期且无派单保护/推送续期/hold/预期等待/
-        # 门控）才换手 gen+1 fencing；非 stale 拒绝并写明理由与
-        # 到期时刻——派单保护期内子 agent 可能长施工，抢写同
-        # 分支比等 owner 更糟，检查行不得 instruct 此路。
+        # 他人 doing 行接管：判读单点 rules.lease.takeover_claim
+        # （出处见 rules.registry），stale 才换手 gen+1 fencing。
         takeover_from = ""
         if r["state"] == "doing" and r["owner"] not in (me, "pool"):
-            from rules.lease import lease_verdict
-            from rules.policy import DISPATCH_PROTECT_SEC
-            _v = lease_verdict(
-                r, t, by_id={x["id"]: x for x in rows},
+            from rules.lease import takeover_claim
+            takeover_from, _terr = takeover_claim(
+                r, t, takeover,
+                lambda ts: fmt_jst(ts, "%m-%d %H:%M"),
+                by_id={x["id"]: x for x in rows},
                 archived_ids=ARCHIVED_IDS)
-            _lease_s = (fmt_jst(r["lease_until"], "%m-%d %H:%M")
-                        if r.get("lease_until") else "无")
-            if not takeover:
-                raise ContentionError(
-                    f"#{tid} state=doing（owner {r['owner']}，"
-                    f"gen {r['gen']}，租约至 {_lease_s} JST），未认领；"
-                    "租约判读 stale 后可用 "
-                    f"team claim --takeover {tid} 接管"
-                    + (f"；当前判读：{_v['reason']}"
-                       if _v["reason"] else ""))
-            if not _v["stale"]:
-                _dts = teamlib.dispatched_ts(r)
-                _until = ""
-                if _dts and t - _dts < DISPATCH_PROTECT_SEC:
-                    _until = ("，派单保护至 "
-                              + fmt_jst(_dts + DISPATCH_PROTECT_SEC,
-                                        "%m-%d %H:%M") + " JST")
-                elif _v["effective_until"] > t:
-                    _until = ("，有效租约至 "
-                              + fmt_jst(_v["effective_until"],
-                                        "%m-%d %H:%M") + " JST")
-                raise ContentionError(
-                    f"#{tid} 接管被拒：owner {r['owner']} doing，"
-                    f"租约至 {_lease_s} JST，判读非 stale"
-                    f"（{_v['reason'] or '租约未过期'}）{_until}；"
-                    "保护期内催 owner progress/落指名行，"
-                    "判读 stale 后再 --takeover 或等回收送池")
-            takeover_from = r["owner"]
+            if _terr:
+                raise ContentionError(_terr)
         if r["state"] != "ready" and not takeover_from:
             raise ContentionError(f"#{tid} state={r['state']}（owner {r['owner']}，gen {r['gen']}），未认领")
         if row_blocked(r, {x["id"]: x for x in rows}):
@@ -2471,47 +2448,14 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
                 f"只许 {_po} 本人本机认领，你（{me}）不可认领；"
                 "文员回收会把行回绑定人")
         gate_msg = None
-        if r["owner"] == "pool":
+        if r["owner"] == "pool" or takeover_from:
             gate_msg = _claim_pool_gate(
-                me, tid, r, t, _confirm_ob, _contract_decider)
-        r["owner"] = me
-        r["state"] = "doing"
-        r["lease_until"] = _lease_until(me, t)
-        r["gen"] += 1
-        r["updated"] = t
-        r["holder"] = my_holder(me)
-        if r["blocked_by"]:  # 已全解：同动作清板落 unblocked_at
-            r["blocked_by"], _ = [], boardactivity.stamp_unblocked(r, t)
-        _m = teamlib.parse_meta(r.get("meta") or "")
-        _dirty = "dispatched" in _m
-        if _contract_decider and not _m.get("decider"):
-            _m["decider"] = _contract_decider  # 物化标识自愈（3502）
-            _m["no_default"] = "1"
-            _dirty = True
-        if was_pool or takeover_from:
-            # 池行新认领/接管换手：上一手进度指针属其本机，清掉
-            # （ops#594）；本人 ready 行指针仍是自己的，保留。
-            _dirty = any(k in _m for k in
-                         teamlib.PROGRESS_META_KEYS) or _dirty
-            teamlib.clear_progress_meta(_m)
-        if takeover_from:
-            _m["takeover_from"] = takeover_from
-            _dirty = True
-            gate_msg = (f"接管：#{tid} 由 {takeover_from} 换手"
-                        f"（租约判读 stale，gen {r['gen']}）")
-        if _m.get("obligation") and (was_pool or takeover_from
-                                     or not _m.get("claimed_at")):
-            # 同头去重排序键落痕（muse-ops#636）：带义务 id 的
-            # 行新认领记 claimed_at（池行覆盖上一手残留），
-            # 落盘后复读按先落痕者得判正审。
-            _m["claimed_at"] = str(t)
-            _dirty = True
-        if _dirty:  # 新认领起算，清上一手的残留派单标记
-            _m.pop("dispatched", None)
-        for _k in ("hold", "hold_by", "hold_at", "hold_ref"):
-            _dirty = _m.pop(_k, None) is not None or _dirty
-        if _dirty:  # claim＝恢复，清派单标记与 /hold
-            r["meta"] = teamlib.fmt_meta(_m)
+                me, tid, r, t, _confirm_ob, _contract_decider,
+                as_pool=bool(takeover_from))
+        from rules.lease import claim_transition
+        gate_msg = claim_transition(
+            r, me, t, _lease_until(me, t), my_holder(me), was_pool,
+            takeover_from, _contract_decider, gate_msg)
         changed.add(tid)
         return writes_of(rows, shas, changed), (r, was_pool, gate_msg)
 
