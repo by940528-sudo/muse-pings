@@ -131,12 +131,15 @@ def build_intervention(payload, state):
         expected_stale = stale_fallback
     cur_bucket = next((b for b in series.get("buckets") or []
                        if b.get("start") == cur_hour0), None)
-    # bai0_named is a stock like stale_pool: open board rows owned
-    # by bai0 right now (snapshot bai0_mention_ids). The old
-    # first-seen cumulative flow never fell when rows closed and
-    # counted body mentions, inflating the page (2026-12-24).
-    mention_ids = snap.get("bai0_mention_ids") or []
-    named_stock = len(mention_ids)
+    # bai0_named is a stock like stale_pool, counted from the
+    # board rows in the payload itself: open rows owned by bai0
+    # right now. Not snapshot bai0_mention_ids -- a collector
+    # still on old code counts issue mentions there, and the old
+    # first-seen cumulative flow never fell when rows closed
+    # (2026-12-24 user ruling: board true namings only).
+    named_stock = sum(1 for it in items
+                      if it.get("kind") == "board"
+                      and it.get("owner") == "bai0")
     if gen <= int(state.get("last_payload_gen") or 0) \
             and int(series.get("generated_at") or 0) >= gen \
             and cur_bucket is not None \
