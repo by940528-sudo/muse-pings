@@ -406,13 +406,19 @@ def main(argv=None, home=None):
             print(f"guard refused: {e}", file=sys.stderr)
             return 1
     data_dir = cfg.get("data_dir") or "."
-    payload = args.payload or cfg.get("out_path") or os.path.join(
-        data_dir, "payload.json")
-    state = args.state or os.path.join(data_dir, "guard-state.json")
-    wake_file = args.wake_file or os.path.join(
-        data_dir, "guard-wake.json")
-    heartbeat = args.heartbeat or os.path.join(
-        data_dir, "guard-heartbeat.json")
+    # CLI overrides may carry the ~/... form too (ops#1008 class);
+    # cfg values are already resolved by validate_config.
+    payload = os.path.expanduser(args.payload) if args.payload \
+        else cfg.get("out_path") or os.path.join(
+            data_dir, "payload.json")
+    state = os.path.expanduser(args.state) if args.state \
+        else os.path.join(data_dir, "guard-state.json")
+    wake_file = os.path.expanduser(args.wake_file) \
+        if args.wake_file else os.path.join(
+            data_dir, "guard-wake.json")
+    heartbeat = os.path.expanduser(args.heartbeat) \
+        if args.heartbeat else os.path.join(
+            data_dir, "guard-heartbeat.json")
     if args.consume_wake:
         entries = consume_wake(wake_file)
         print(json.dumps({"wakes": entries}, ensure_ascii=False,

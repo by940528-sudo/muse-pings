@@ -450,7 +450,8 @@ def main(argv=None):
         description="Git monitor host round (ops#810).")
     parser.add_argument("--config", required=True)
     args = parser.parse_args(argv)
-    with open(args.config, encoding="utf-8") as f:
+    with open(os.path.expanduser(args.config),
+              encoding="utf-8") as f:
         cfg = json.load(f)
     out = run_round(cfg)
     print(json.dumps(out, ensure_ascii=False, sort_keys=True))

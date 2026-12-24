@@ -23,15 +23,29 @@ except ModuleNotFoundError:  # 封装包独立运行无仓根 flags：环境变�
             return os.environ.get(name)
 from datetime import datetime, timezone, timedelta
 
+def _expand(path):
+    # Config and env paths may use the ~/... form install.py writes
+    # by default; every reader must expand it (ops#1008: an
+    # unexpanded clone fell through to the guard shallow clone).
+    return os.path.expanduser(path) if path else path
+
+def _config_path():
+    return _expand(flags.get("GITMONITOR_CONFIG")
+                   or "~/.config/gitmonitor/config.json")
+
 def _config():
-    path = flags.get("GITMONITOR_CONFIG") or os.path.expanduser("~/.config/gitmonitor/config.json")
+    path = _config_path()
     try:
         with open(path) as f: return json.load(f)
     except Exception:
         return {}
 _CFG = _config()
-HOST_DATA = flags.get("GITMONITOR_DATA_DIR") or os.path.expanduser(_CFG.get("data_dir") or "~/workspace/gitmonitor-host/data")
-SPACE = flags.get("GITMONITOR_SPACE_DIR") or os.path.expanduser(_CFG.get("space_dir") or "~/workspace/ts-spaces/git-jian-kong")
+HOST_DATA = _expand(flags.get("GITMONITOR_DATA_DIR")
+                    or _CFG.get("data_dir")
+                    or "~/workspace/gitmonitor-host/data")
+SPACE = _expand(flags.get("GITMONITOR_SPACE_DIR")
+                or _CFG.get("space_dir")
+                or "~/workspace/ts-spaces/git-jian-kong")
 STATE_PATH = os.path.join(HOST_DATA, "aux-state.json")
 
 def _clone_path():
@@ -41,8 +55,8 @@ def _clone_path():
     # hardcoding it made every git call fail silently and the
     # quota file was rewritten empty (2026-12-22 page-2 outage).
     try:
-        with open(flags.get("GITMONITOR_CONFIG") or os.path.expanduser("~/.config/gitmonitor/config.json")) as f:
-            clone = json.load(f).get("clone")
+        with open(_config_path()) as f:
+            clone = _expand(json.load(f).get("clone"))
         if clone and os.path.isdir(clone):
             return clone
     except Exception:
