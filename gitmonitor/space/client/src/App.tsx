@@ -1976,7 +1976,10 @@ function TeamCard({
               />
             ))}
           </div>
-          <div className="space-y-3">
+          {/* 行距收紧到 2px（每人 26px）：成员多，尽量一屏看全，
+              不让最后一行被底部页签栏切掉。条高 14px、t/√t 标记
+              上下各伸出 3px，2px 行距下标记尖离相邻条仍有 9px。 */}
+          <div className="space-y-0.5">
           {rows.map((row) => {
             const name = memberDisplayName(row.who);
             const reset = parseResetAt(row.reset_at);
