@@ -28,6 +28,7 @@ import teamlib  # noqa: E402
 from schema import (  # noqa: E402  文本事实解析单点（ops#612 R4）
     cross_ref_lint, has_command, parse_machine_line, parse_signer,
 )
+import boardactivity  # noqa: E402 派生收口行落点判据单点
 import bookkeep  # noqa: E402
 import gh  # noqa: E402
 import derive as _derive  # noqa: E402 唯一派生引擎
@@ -341,11 +342,11 @@ def _reconcile_inner(ev, rows, now, seen, stamps=None):
         owner, missing = teamlib.checked_owner(
             parse_machine_line(ev["body"], _members(rows, stamps))["author"],
             _members(rows, stamps))
-        mark = "（身份缺失：PR 正文无机读行执行人，暂落 pool）" if missing else ""
+        owner, mark = boardactivity.derived_closure_route(owner, "（身份缺失：PR 正文无机读行执行人，暂落 pool）" if missing else "")
         actions = [{"kind": "check-closure-row",
                  "text": (f"建「核 PR 未合入关闭去向」行给 {owner}{mark}："
                           f"PR #{ev['number']} 未合入即关闭，其未完行 {ids} 不自动 done，"
-                          f"请作者核去向（重开／改目标／关行）"),
+                          f"请核去向（重开／改目标／关行）"),
                  "writes": 1, "draft": None,
                  "row": {"owner": owner, "state": "ready",
                          "ref": thread_ref(ev), "kind": "check",
@@ -432,19 +433,19 @@ def _reconcile_inner(ev, rows, now, seen, stamps=None):
                         parse_machine_line(ev["body"],
                                            _members(rows, stamps))["author"],
                         _members(rows, stamps))
-                mark2 = "（身份缺失，暂落 pool）" if miss2 else ""
+                owner, mark2 = boardactivity.derived_closure_route(acceptor, "（身份缺失，暂落 pool）" if miss2 else "")
                 # M8：关闭条件三段化呈现＋归属记 meta；验收人以单据
                 # 正文声明为准（验收人：<代号>），无声明用行 owner；
                 # 旧口径「验收人：值日/pool」归池内认领者呈现。
-                acc_name = parse_acceptor_name(body, acceptor)
+                acc_name = parse_acceptor_name(body, owner)
                 closure_text, closure_meta = teamlib.closure_section_owners(
                     body, acc_name)
                 if miss2:
                     closure_meta["identity"] = "missing"
                 actions.append({"kind": "check-closure-row",
-                                "text": f"建「核关闭条件」行给 {acceptor}{mark2}：ref={teamlib.make_ref(ev['repo'], no)}，待核 #{no} 关闭条件；{closure_text}",
+                                "text": f"建「核关闭条件」行给 {owner}{mark2}：ref={teamlib.make_ref(ev['repo'], no)}，待核 #{no} 关闭条件；{closure_text}",
                                 "writes": 1, "draft": None,
-                                "row": {"owner": acceptor, "state": "ready",
+                                "row": {"owner": owner, "state": "ready",
                                         "ref": teamlib.make_ref(ev["repo"], no),
                                         "kind": "check",
                                         "src": f"pr-{ev['number']}:merged",
