@@ -1,28 +1,26 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-25 01:01 JST（epoch 1798128094）
+- 生成：2026-12-25 01:47 JST（epoch 1798130842）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：6（used 495→501，remaining 4499）
-- 卡住 3 项（board_gh_conflict×1、progress_stalled×2）
-- GitHub 侧 1 处读不到（unknown 不当干净）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：4（used 167→171，remaining 4829）
+- 卡住 5 项（closed_issue_open_rows×1、owner_silent×2、progress_stalled×2）
 
-## 卡住 3 项
+## 卡住 5 项
 
-- [progress_stalled] 板行 9415 （ops#979）#9415（owner bai5）进度停滞：最后进度 1798122162（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/9415.json（owner bai5）
+- [progress_stalled] 板行 9466 （ops#1000）#9466（owner bai5）进度停滞：最后进度 1798126599（epoch）、阶段「现状已回单待首验」、已完成 2/3，指针 /home/hatch/workspace/team-next/progress/9466.json（owner bai5）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [progress_stalled] 板行 9449 （ops#997）#9449（owner bai17）进度停滞：最后进度 1798125759（epoch）、阶段「00时轮完成」、已完成 4/4，指针 /home/hatch/workspace/team-next/progress/9449.json（owner bai17）
+- [progress_stalled] 板行 9491 （ops#1003）#9491（owner bai5）进度停滞：最后进度 1798128161（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/9491.json（owner bai5）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [board_gh_conflict] 板行 9457 （ops#980）ops#980 已合入但行 #9457 未 done（owner bai0）
-  - 建议：核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示
-
-## 读不到（不当干净）
-
-- 1 个 ref 的 GitHub 状态读不到
-- ops#1003：issues/1003 HTTP 404: by940528-sudo/muse-ops#1003 不在 world facts（generated_at=1798127712）
+- [owner_silent] 板行 9466 （ops#1000）bai5（owner bai5）
+  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
+- [owner_silent] 板行 9491 （ops#1003）bai5（owner bai5）
+  - 建议：owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）
+- [closed_issue_open_rows] 板行 9466 （ops#1000）ops#1000 已 closed 但名下仍有 1 行 open（#9466）「[事故复盘] 用户核查时先给摘要不给红绿具体：根因与机制落点」（owner pool）
+  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
-- bai3：未核销整跳 5 次/24h，最近间隔 44.9min≈3×15min 档；建议：核本机 team-next cron schedule 与本档间隔（门铃 interval_min）一致并读回，证据回帖 by940528-sudo/muse-ops#310
+- bai3：未核销整跳 1 次/24h，已核销 5 次（核销行 #9495），未达落行阈值、无新义务，不落核查行、不指名当事人
 - bai4：未核销整跳 1 次/24h，已核销 3 次（核销行 #9387），未达落行阈值、无新义务，不落核查行、不指名当事人
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
