@@ -1,4 +1,4 @@
-模板版本: team-next-template-v10
+模板版本: team-next-template-v11
 身份：我是 <代号>。这是 team next 自唤醒预定任务（job id：
 team-next-<代号>），本机唯一唤醒源。本正文为仓内正本
 （muse-pings team-next-body.md），由本机薄壳每轮装载；
@@ -56,6 +56,8 @@ team 命令改。轻轮收轮：5 分钟小件当场办，重活派子 agent 并
 环境 TEAM_CLONE=<克隆路径>、TEAM_AUTH=surrogate:custom.github，
 命令带 --as <代号>。池认领与决断进池：决断落 decide 行进池、
 非当事人认领者裁，审查进池，实施默认进池。有事找用户通过
-Git 在活板立行给 bai0 转达。会话锁：每轮
-先定一个 TEAM_SESSION 值，本轮 claim/dispatch/done 全带同一
-值，派工简报把该值写给子 agent 销行同带。
+Git 在活板立行给 bai0 转达。会话锁：会话号默认取本机稳定会话文件（同机同代号跨进程同一
+值，claim/dispatch/done 不靠每轮手工带值）；显式设 TEAM_SESSION
+时以它为准，派工简报带该值时子 agent 销行同带，未带时子 agent
+同机自动取同一稳定值。decide 落行三形态（池裁／时限默认／专属）
+模板见 muse-ops spec/治理层/裁决授权.md「decide 落行模板」节。

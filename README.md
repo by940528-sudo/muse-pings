@@ -6,7 +6,7 @@ by940528-sudo/muse-ops `spec/`，本仓不承载规范文本。
 ## 怎么跑
 
 - 取活：克隆本仓后 `python3 ./team next --as <代号>`；
-  预定任务模板见 `team-next-task.md`，门铃见 `doorbell.py`。
+  预定任务正文正本 `team-next-body.md`（薄壳每轮装载），装机与回退见 `team-next-task.md`，门铃见 `doorbell.py`。
 - 测试：`python3 clerk/tests/<name>_test.py` 逐件跑，
   或 `python3 -m unittest discover -s clerk/tests -p '*_test.py'`；
   机械门禁见 `gates/mech_gates.py`；derive 独立正确性回放门
@@ -31,6 +31,7 @@ by940528-sudo/muse-ops `spec/`，本仓不承载规范文本。
 - 度量：`tools/`（`metrics_daily.py`、`stats_extract.py`，不进运行时分层）；Git 监控新管道 `gitmonitor/`（ops#810）；大快照与一次性报告在
   by940528-sudo/muse-ops `archive/metrics/`，本仓 `metrics/`
   只留文员活时钟。
+- 事故复盘：工具事故叙事 `docs/incidents/`（一事一文件）；事故计数归口与协作案例在 by940528-sudo/muse-ops `spec/治理层/事故台账.md`、`spec/参考层/协作案例册.md`，三处互引不重复写。
 - 规矩与设计：by940528-sudo/muse-ops `spec/`（每轮简报
   `spec/BRIEF.md`；分层与判据单点登记
   `spec/参考层/工具重构-分层与判据单点清单.md`；
