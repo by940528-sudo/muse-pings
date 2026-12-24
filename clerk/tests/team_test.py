@@ -421,6 +421,41 @@ class ClaimGateTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(row["lease_until"], T + 600)
 
+    def test_takeover_other_doing_stale_lease(self):
+        # ops#969：他人 doing 租约过期且无派单保护，--takeover
+        # 换手 gen+1、清上一手进度/派单标记、留 takeover_from。
+        row = mkrow(id=1, owner="bai13", state="doing", gen=2,
+                    lease_until=T - 60,
+                    meta=f"dispatched={T - 7 * 3600};progress_at={T - 3600}")
+        rc, out = self.run_claim([row], dict(QuotaGateTest.UNDER),
+                                 takeover=True)
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("bai2", "doing", 3))
+        self.assertIn("takeover_from=bai13", row["meta"])
+        self.assertNotIn("dispatched=", row["meta"])
+        self.assertNotIn("progress_at=", row["meta"])
+        self.assertIn("接管", out)
+
+    def test_takeover_other_doing_dispatch_protected_rejected(self):
+        # ops#969/9333 形态：租约刚过期但刚重新派单，6 小时保护
+        # 期内接管被拒，信息写明保护到期，行不被改动。
+        row = mkrow(id=1, owner="bai13", state="doing", gen=2,
+                    lease_until=T - 60, meta=f"dispatched={T - 60}")
+        with self.assertRaises(team.ContentionError) as cm:
+            self.run_claim([row], dict(QuotaGateTest.UNDER),
+                           takeover=True)
+        self.assertIn("派单保护至", str(cm.exception))
+        self.assertEqual((row["owner"], row["gen"]), ("bai13", 2))
+
+    def test_claim_other_doing_without_takeover_explains(self):
+        row = mkrow(id=1, owner="bai13", state="doing", gen=2,
+                    lease_until=T - 60)
+        with self.assertRaises(team.ContentionError) as cm:
+            self.run_claim([row], dict(QuotaGateTest.UNDER))
+        self.assertIn("--takeover", str(cm.exception))
+        self.assertEqual(row["owner"], "bai13")
+
     def test_bai0_pool_claim_hard_blocked_named_allowed(self):
         # ops#361：bai0 认领池行硬拦（额度软档内也拦）、行不被改动；
         # 点名行 owner=bai0 照常认领

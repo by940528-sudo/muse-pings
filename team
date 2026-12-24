@@ -2405,11 +2405,52 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
                 r["meta"] = teamlib.fmt_meta(_m)
             changed.add(tid)
             return writes_of(rows, shas, changed), (r, was_pool, None)
-        if r["state"] != "ready":
+        # 他人 doing 行接管（ops#969）：--takeover 不再只接管本人
+        # 异会话。判读只调 rules.lease.lease_verdict 单函数：
+        # stale（租约过期且无派单保护/推送续期/hold/预期等待/
+        # 门控）才换手 gen+1 fencing；非 stale 拒绝并写明理由与
+        # 到期时刻——派单保护期内子 agent 可能长施工，抢写同
+        # 分支比等 owner 更糟，检查行不得 instruct 此路。
+        takeover_from = ""
+        if r["state"] == "doing" and r["owner"] not in (me, "pool"):
+            from rules.lease import lease_verdict
+            from rules.policy import DISPATCH_PROTECT_SEC
+            _v = lease_verdict(
+                r, t, by_id={x["id"]: x for x in rows},
+                archived_ids=ARCHIVED_IDS)
+            _lease_s = (fmt_jst(r["lease_until"], "%m-%d %H:%M")
+                        if r.get("lease_until") else "无")
+            if not takeover:
+                raise ContentionError(
+                    f"#{tid} state=doing（owner {r['owner']}，"
+                    f"gen {r['gen']}，租约至 {_lease_s} JST），未认领；"
+                    "租约判读 stale 后可用 "
+                    f"team claim --takeover {tid} 接管"
+                    + (f"；当前判读：{_v['reason']}"
+                       if _v["reason"] else ""))
+            if not _v["stale"]:
+                _dts = teamlib.dispatched_ts(r)
+                _until = ""
+                if _dts and t - _dts < DISPATCH_PROTECT_SEC:
+                    _until = ("，派单保护至 "
+                              + fmt_jst(_dts + DISPATCH_PROTECT_SEC,
+                                        "%m-%d %H:%M") + " JST")
+                elif _v["effective_until"] > t:
+                    _until = ("，有效租约至 "
+                              + fmt_jst(_v["effective_until"],
+                                        "%m-%d %H:%M") + " JST")
+                raise ContentionError(
+                    f"#{tid} 接管被拒：owner {r['owner']} doing，"
+                    f"租约至 {_lease_s} JST，判读非 stale"
+                    f"（{_v['reason'] or '租约未过期'}）{_until}；"
+                    "保护期内催 owner progress/落指名行，"
+                    "判读 stale 后再 --takeover 或等回收送池")
+            takeover_from = r["owner"]
+        if r["state"] != "ready" and not takeover_from:
             raise ContentionError(f"#{tid} state={r['state']}（owner {r['owner']}，gen {r['gen']}），未认领")
         if row_blocked(r, {x["id"]: x for x in rows}):
             raise BusinessError(f"#{tid} blocked by {blockers_text(r, {x['id']: x for x in rows})}")
-        if r["owner"] not in (me, "pool"):
+        if r["owner"] not in (me, "pool") and not takeover_from:
             raise ContentionError(f"#{tid} 已是 {r['owner']} 的行（在岗 owner；死 owner 由回收处理），未认领")
         if conflict and not takeover:
             raise ContentionError(
@@ -2447,13 +2488,18 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
             _m["decider"] = _contract_decider  # 物化标识自愈（3502）
             _m["no_default"] = "1"
             _dirty = True
-        if was_pool:
-            # 池行新认领：上一手进度指针属其本机，清掉
+        if was_pool or takeover_from:
+            # 池行新认领/接管换手：上一手进度指针属其本机，清掉
             # （ops#594）；本人 ready 行指针仍是自己的，保留。
             _dirty = any(k in _m for k in
                          teamlib.PROGRESS_META_KEYS) or _dirty
             teamlib.clear_progress_meta(_m)
-        if _m.get("obligation") and (was_pool
+        if takeover_from:
+            _m["takeover_from"] = takeover_from
+            _dirty = True
+            gate_msg = (f"接管：#{tid} 由 {takeover_from} 换手"
+                        f"（租约判读 stale，gen {r['gen']}）")
+        if _m.get("obligation") and (was_pool or takeover_from
                                      or not _m.get("claimed_at")):
             # 同头去重排序键落痕（muse-ops#636）：带义务 id 的
             # 行新认领记 claimed_at（池行覆盖上一手残留），
