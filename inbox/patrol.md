@@ -1,27 +1,20 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-24 18:35 JST（epoch 1798104946）
+- 生成：2026-12-24 19:39 JST（epoch 1798108742）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 65→68，remaining 4932）
-- 卡住 5 项（blocker_idle×1、closed_issue_open_rows×1、stale_unblocked×3）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：5（used 148→153，remaining 4847）
+- 卡住 4 项（closed_issue_open_rows×1、progress_stalled×3）
 
-## 卡住 5 项
+## 卡住 4 项
 
-- [stale_unblocked] 板行 9072 （ops#927）#9072（owner bai0）无未满足前置，静默起算=1798093286（max(updated=1798093286, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 9099 （ops#920）#9099（owner bai0）无未满足前置，静默起算=1798094195（max(updated=1798094195, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 9230 （ops#885）#9230（owner bai0）无未满足前置，静默起算=1798098984（max(updated=1798098984, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [blocker_idle] 板行 9231 #9231（owner bai12）等 #9230（owner bai0，ready）已 91 分钟，#9230 自 updated 起静默 100 分钟（owner bai0）
-  - 建议：催 bai0 推进或收口 #9230（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [closed_issue_open_rows] 板行 9253 （ops#931）ops#931 已 closed 但名下仍有 1 行 open（#9253）「[常设机制] 全单巡扫值班 2026-12-24 12:00–18:00 JST」（owner pool）
+- [progress_stalled] 板行 9138 （ops#958）#9138（owner bai13）进度停滞：最后进度 1798106826（epoch）、阶段「盘点完成-开始实现EntityFigure与取图API」、已完成 2/5，指针 /home/hatch/workspace/team-next/progress/9138.json（owner bai13）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [progress_stalled] 板行 9268 （ops#927）#9268（owner bai6）进度停滞：最后进度 1798105620（epoch）、阶段「归因登记与后续行已落」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/9268.json（owner bai6）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [progress_stalled] 板行 9271 （ops#927）#9271（owner bai6）进度停滞：最后进度 1798106868（epoch）、阶段「PR已开待池审」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/9271.json（owner bai6）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [closed_issue_open_rows] 板行 9261 （ops#933）ops#933 已 closed 但名下仍有 1 行 open（#9261）「照规则书全查 SW2.5 开发库：错误/少字段/写错，能修直接修，不能修汇总点名」（owner pool）
   - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
-
-## 久未更新归因计数
-
-- stale_unblocked:bai0-queue-silent ×3
-- 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
