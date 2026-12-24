@@ -360,6 +360,62 @@ def _read_sites(path):
             yield "environ", name, node.lineno
 
 
+def _shim_dynamic_lines(path, reg):
+    """封装包独立运行的 flags 垫片动态读放行行号集。
+
+    垫片是 flags.get 本身的实现（无仓根 flags.py 时兜底），
+    动态名不可避免；放行条件定死：class flags 的 get 方法内，
+    先有 `if <参数> not in (字面名, ...)` 白名单守卫、白名单
+    全部已登记（或 EXEMPT），其后对同一参数的 env 动态读。
+    无守卫、白名单含未登记名、读的不是守卫参数，一律不放行
+    （照常报红）。这样同类垫片自然做对，不靠灰名单逐文件豁免。
+    """
+    with open(path, encoding="utf-8", errors="replace") as f:
+        tree = ast.parse(f.read(), filename=path)
+    allowed = set()
+    for cls in ast.walk(tree):
+        if not (isinstance(cls, ast.ClassDef) and cls.name == "flags"):
+            continue
+        for fn in cls.body:
+            if not (isinstance(fn, ast.FunctionDef)
+                    and fn.name == "get" and fn.args.args):
+                continue
+            param = fn.args.args[-1].arg
+            guard_line = None
+            for node in fn.body:
+                if not (isinstance(node, ast.If)
+                        and isinstance(node.test, ast.Compare)
+                        and len(node.test.ops) == 1
+                        and isinstance(node.test.ops[0], ast.NotIn)
+                        and isinstance(node.test.left, ast.Name)
+                        and node.test.left.id == param
+                        and len(node.test.comparators) == 1
+                        and isinstance(node.test.comparators[0],
+                                       (ast.Tuple, ast.List, ast.Set))):
+                    continue
+                names = [e.value for e in
+                         node.test.comparators[0].elts
+                         if isinstance(e, ast.Constant)
+                         and isinstance(e.value, str)]
+                if (names and len(names)
+                        == len(node.test.comparators[0].elts)
+                        and all(n in reg or n in EXEMPT
+                                for n in names)
+                        and any(isinstance(s, ast.Raise)
+                                for s in node.body)):
+                    guard_line = node.lineno
+                    break
+            if guard_line is None:
+                continue
+            for node in ast.walk(fn):
+                if (isinstance(node, ast.Call) and node.args
+                        and isinstance(node.args[0], ast.Name)
+                        and node.args[0].id == param
+                        and node.lineno > guard_line):
+                    allowed.add(node.lineno)
+    return allowed
+
+
 def check(root=None, today=None, registry=None,
           stamps=None, now=None):
     """登记表自洽＋到期＋直读扫描，返回错误字符串列表
@@ -402,9 +458,11 @@ def check(root=None, today=None, registry=None,
         rel = os.path.relpath(path, root)
         if rel == "flags.py":
             continue
+        shim_lines = _shim_dynamic_lines(path, reg)
         for kind, name, lineno in _read_sites(path):
             if name is None:
-                if rel not in DYNAMIC_ALLOW:
+                if rel not in DYNAMIC_ALLOW \
+                        and lineno not in shim_lines:
                     errors.append(
                         f"{rel}:{lineno}：动态名 env 直读未登记"
                         "（改 flags.get 字面名，或进只缩灰名单"

@@ -104,6 +104,45 @@ class FlagsCheckTest(unittest.TestCase):
                              today=datetime.date(2026, 12, 20))
         self.assertTrue(any("动态名" in e for e in errors), errors)
 
+    def test_shim_allowlist_dynamic_read_passes(self):
+        # 封装包垫片：class flags.get 先守卫已登记字面白名单，
+        # 其后同参数动态读放行（不进灰名单）
+        src = ("import os\n"
+               "class flags:\n"
+               "    @staticmethod\n"
+               "    def get(name):\n"
+               "        if name not in ('DEMO_FLAG',):\n"
+               "            raise KeyError(name)\n"
+               "        return os.environ.get(name)\n")
+        root = self._root({"x.py": src})
+        self.assertEqual(flags.check(
+            root=root, registry=REG,
+            today=datetime.date(2026, 12, 20)), [])
+
+    def test_shim_unregistered_allowlist_red(self):
+        src = ("import os\n"
+               "class flags:\n"
+               "    @staticmethod\n"
+               "    def get(name):\n"
+               "        if name not in ('NOPE',):\n"
+               "            raise KeyError(name)\n"
+               "        return os.environ.get(name)\n")
+        root = self._root({"x.py": src})
+        errors = flags.check(root=root, registry=REG,
+                             today=datetime.date(2026, 12, 20))
+        self.assertTrue(any("动态名" in e for e in errors), errors)
+
+    def test_shim_without_guard_red(self):
+        src = ("import os\n"
+               "class flags:\n"
+               "    @staticmethod\n"
+               "    def get(name):\n"
+               "        return os.environ.get(name)\n")
+        root = self._root({"x.py": src})
+        errors = flags.check(root=root, registry=REG,
+                             today=datetime.date(2026, 12, 20))
+        self.assertTrue(any("动态名" in e for e in errors), errors)
+
     def test_unregistered_workflow_input_red(self):
         root = self._root({
             ".github/workflows/x.yml":

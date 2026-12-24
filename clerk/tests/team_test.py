@@ -456,6 +456,25 @@ class ClaimGateTest(unittest.TestCase):
         self.assertIn("--takeover", str(cm.exception))
         self.assertEqual(row["owner"], "bai13")
 
+    def test_claim_other_row_refused_escape_hint(self):
+        # 他人行 claim 拒绝（ready 指名行与 doing 无 takeover
+        # 两路）文案须指向 escape close 出口，不等回收。
+        row = mkrow(id=1, owner="bai13", state="ready", gen=1)
+        with self.assertRaises(team.ContentionError) as cm:
+            self.run_claim([row], dict(QuotaGateTest.UNDER))
+        self.assertIn("team escape 1 --mode close",
+                      str(cm.exception))
+        self.assertEqual((row["owner"], row["state"]),
+                         ("bai13", "ready"))
+        doing = mkrow(id=1, owner="bai13", state="doing", gen=2,
+                      lease_until=T + 600)
+        with self.assertRaises(team.ContentionError) as cm:
+            self.run_claim([doing], dict(QuotaGateTest.UNDER))
+        self.assertIn("team escape 1 --mode close",
+                      str(cm.exception))
+        self.assertEqual((doing["owner"], doing["gen"]),
+                         ("bai13", 2))
+
     def test_takeover_over_line_rejected_row_untouched(self):
         # 接管同走认领门：额度超线接管 stale 行被拒、行不被改动
         row = mkrow(id=1, owner="bai13", state="doing", gen=2,
@@ -1045,8 +1064,20 @@ class CancelRetypeTest(unittest.TestCase):
 
     def test_cancel_named_row_refused_untouched(self):
         row = mkrow(id=5, owner="bai4", state="doing", gen=2)
-        with self.assertRaises(team.BusinessError):
+        with self.assertRaises(team.BusinessError) as cm:
             self.run_cmd(lambda: team.cmd_cancel("bai5", 5), [row])
+        # 板行 9386：拒绝须指向 escape close 出口，不等回收
+        self.assertIn("team escape 5 --mode close",
+                      str(cm.exception))
+        self.assertEqual((row["owner"], row["state"], row["gen"]),
+                         ("bai4", "doing", 2))
+
+    def test_done_other_row_refused_escape_hint(self):
+        row = mkrow(id=5, owner="bai4", state="doing", gen=2)
+        with self.assertRaises(team.BusinessError) as cm:
+            self.run_cmd(lambda: team.cmd_done("bai5", 5), [row])
+        self.assertIn("team escape 5 --mode close",
+                      str(cm.exception))
         self.assertEqual((row["owner"], row["state"], row["gen"]),
                          ("bai4", "doing", 2))
 
@@ -1962,6 +1993,49 @@ class SelfReportGateTest(unittest.TestCase):
                     [], bai0_reason="self-channel"), 0)
             self.assertIn("bai0_reason=self-channel",
                           rows[-1]["meta"])
+            # 板行 9386：收口形态行落 bai0 带类别亦拒（9352
+            # 实证 self-channel 可绕过提示）；user-direct 放行；
+            # 同标题落 pool 放行
+            _n = len(rows)
+            for kw in ({"bai0_reason": "self-channel"},
+                       {"bai0_reason": "relay"}, {}):
+                with self.assertRaises(team.BusinessError) as cm:
+                    team.cmd_add(
+                        "bai1", "bai0",
+                        "[收口] tssl#152 已合入 dev，请核关联单可否关",
+                        "ops#933", [], kind="check", **kw)
+                self.assertIn("不落 bai0", str(cm.exception))
+            self.assertEqual(len(rows), _n)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(team.cmd_add(
+                    "bai1", "bai0",
+                    "[收口] 用户亲裁转交 bai0 核关闭条件（出处 ops#933）",
+                    "ops#933", [], kind="check",
+                    bai0_reason="user-direct"), 0)
+                self.assertEqual(team.cmd_add(
+                    "bai1", "pool",
+                    "[收口] tssl#152 已合入 dev，请核关联单可否关",
+                    "ops#933", [], kind="check"), 0)
+                # 验收豁免只认 [收口待验收] 前缀形态（用户实测
+                # 转达面，带合法类别落 bai0 不被收口判据拒）；
+                # 标题别处含验收字样的普通收口 check 行仍拒，
+                # 防任意位置含验收绕入口门。
+                self.assertEqual(team.cmd_add(
+                    "bai1", "bai0",
+                    "[收口待验收] 请用户实测后转达结果",
+                    "ops#934", [], kind="check",
+                    bai0_reason="relay",
+                    wait_until=str(T + 86400),
+                    wait_evidence="https://example/ops933"), 0)
+            _n = len(rows)
+            with self.assertRaises(team.BusinessError) as cm:
+                team.cmd_add(
+                    "bai1", "bai0",
+                    "[收口] 核用户验收结果可否关单",
+                    "ops#933", [], kind="check",
+                    bai0_reason="self-channel")
+            self.assertIn("不落 bai0", str(cm.exception))
+            self.assertEqual(len(rows), _n)
         finally:
             team.begin, team.transact_rows = orig
 
