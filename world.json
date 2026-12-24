@@ -847,19 +847,38 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai9/bai9-20261224-2328",
    "id": 9419,
    "kind": "work",
-   "lease_until": 0,
+   "lease_until": 1798126194,
    "meta": "created_at=1798122538;idem=dea383c9e59f63db;origin=pings%23461",
    "next": "",
-   "owner": "pool",
+   "owner": "bai9",
    "ref": "pings#461",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[承接] muse-pings#461 作者同步 main 推新头复审（#462 已合入 ebf5fe8a 消 flags 存量红；#460 已合入 6508d81f 无需承接）",
-   "updated": 1798122538,
+   "updated": 1798122594,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9420,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798122644;idem=e774df6ced071210;origin=ops%23981",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#981",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5] 大厅VS火柴人去除＋缺图补图拆单（monsters约337，子单各有实体issue）＋dev部署真显示验证（ops#981，ops#958后续）",
+   "updated": 1798122644,
    "wo": ""
   }
  ],
@@ -1074,7 +1093,7 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "eb7bc577dd3e904c97c2c0ea7d09486de8d90ef5a5d8e4d022f83e4c9a2c9661",
+ "content_hash": "ba13dfc67981f439ff96d399d9d2ffa96d8eac6abee4e185b1416d736ad9cf86",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#461 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -1083,7 +1102,7 @@
  ],
  "derive": {
   "actions_proposed_not_executed": [],
-  "contracts": 1,
+  "contracts": 2,
   "dependency_graph": {
    "edges": [
     {
@@ -1118,6 +1137,11 @@
    "nodes": [
     {
      "ref": "by940528-sudo/muse-ops#976",
+     "state": "open",
+     "type": "issue"
+    },
+    {
+     "ref": "by940528-sudo/muse-ops#981",
      "state": "open",
      "type": "issue"
     },
@@ -1183,6 +1207,11 @@
     },
     {
      "ref": "#9419",
+     "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#9420",
      "state": "ready",
      "type": "board"
     }
@@ -1196,7 +1225,7 @@
   },
   "metrics": {
    "by_kind": {
-    "review": 2,
+    "review": 4,
     "unblock": 1,
     "work": 6
    },
@@ -1208,11 +1237,13 @@
     "bai12": 1,
     "bai17": 1,
     "bai5": 1,
+    "bai6": 1,
     "bai7": 1,
-    "bai8": 2
+    "bai8": 2,
+    "bai9": 1
    },
-   "obligations": 9,
-   "pool": 0,
+   "obligations": 11,
+   "pool": 2,
    "proposals": {},
    "suspended": 0
   },
@@ -1222,14 +1253,14 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "ab206bd67c3b3c97b7c25909863b93d3f2268708f9b41b3a58bc7572439e6eef",
+ "derive_hash": "7554e83f249b27b73e252d6288860e0f7ab601d93f3403957320e63e789221e2",
  "derive_state": {
   "03a61775581a": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1798122538.0,
+    "assignee": "bai9",
+    "command": "在办行续做",
+    "created_at": 1798122594.0,
     "cycle": "",
     "evidence": "[承接] muse-pings#461 作者同步 main 推新头复审（#462 已合入 ebf5fe8a 消 flags 存量红；#460 已合入 6508d81f 无需承接）",
     "excluded": [],
@@ -1238,7 +1269,7 @@
     "id": "03a61775581a",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -1247,8 +1278,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "0e5c27d4f027": {
    "absent": 0,
@@ -1257,7 +1288,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798105568.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9072；最老已等 283 分钟",
+    "evidence": "卡住 1 件：板行 9072；最老已等 285 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1274,7 +1305,33 @@
     }
    },
    "shown": true,
-   "streak": 80
+   "streak": 81
+  },
+  "1e0f643ea923": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798122644.0,
+    "cycle": "",
+    "evidence": "[SW2.5] 大厅VS火柴人去除＋缺图补图拆单（monsters约337，子单各有实体issue）＋dev部署真显示验证（ops#981，ops#958后续）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "1e0f643ea923",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9420",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "252d8f291bcc": {
    "absent": 0,
@@ -1300,7 +1357,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "68be71e8e4dc": {
    "absent": 0,
@@ -1325,11 +1382,11 @@
      "bai2",
      "bai3",
      "bai4",
-     "bai9",
      "bai10",
      "bai11",
      "bai12",
-     "bai13"
+     "bai13",
+     "bai14"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -1339,8 +1396,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "70b053a92e87": {
    "absent": 0,
@@ -1365,8 +1422,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "77183b7a3ecc": {
    "absent": 0,
@@ -1391,11 +1448,11 @@
      "bai2",
      "bai3",
      "bai4",
-     "bai9",
      "bai10",
      "bai11",
      "bai12",
-     "bai13"
+     "bai13",
+     "bai14"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -1405,34 +1462,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
-  },
-  "9e32d8408b96": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai8",
-    "command": "在办行续做",
-    "created_at": 1798121629.0,
-    "cycle": "",
-    "evidence": "[行级久未动归因] 板行 #9352（owner bai0，ops#933）ready 无未满足前置但超 1.5 小时未动：请认领归因＋修工具（不是催办：确在等前置须归因依赖表达缺口并 gate 写明等谁、到期动作）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "9e32d8408b96",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9386",
-     "type": "board"
-    }
-   },
    "shown": true,
-   "streak": 27
+   "streak": 2
   },
   "b7fefeb93946": {
    "absent": 0,
@@ -1458,7 +1489,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "cf5ed3d0f91d": {
    "absent": 0,
@@ -1484,7 +1515,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "d3a699e521e2": {
    "absent": 0,
@@ -1510,7 +1541,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "e058cd1c80f3": {
    "absent": 0,
@@ -1536,7 +1567,7 @@
     }
    },
    "shown": true,
-   "streak": 68
+   "streak": 69
   },
   "f030b3c3a9f4": {
    "absent": 0,
@@ -1562,36 +1593,7 @@
     }
    },
    "shown": true,
-   "streak": 14
-  },
-  "f92fd4245362": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai6",
-    "claimed_row": 9418,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1798122034.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 9418，owner=bai6），已撤池",
-    "excluded": [
-     "bai17"
-    ],
-    "head_pushed_at": 1798122032.0,
-    "head_sha": "d969379818c3ec51481945183da17ef381a8b01c",
-    "id": "f92fd4245362",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-ops/pull/978",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-ops#978",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 4
+   "streak": 15
   }
  },
  "facts": {
@@ -18767,8 +18769,20 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "删活板等待功能 expected_wait 并钉死防复活（用户亲令）",
-    "updated_at": "2026-12-24T14:21:52Z",
+    "updated_at": "2026-12-24T14:30:49Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/979"
+   },
+   {
+    "author": "bai5",
+    "body": "```yaml wo\nwo: 1\ndecider: pool\nsize: L\norigin: by940528-sudo/muse-ops#958\n```\n\nAgent: bai5\n\n## 背景\n\n用户 2026-12-24 23:28 JST 直接问：SW2.5 游戏 dev 为啥还看火柴人。本单是已关单 by940528-sudo/muse-ops#958 的后续承接——#958 关闭时没有缺图后续承接行，用户首屏仍看见火柴人，须把残项真正派出去办完，不点名 bai0，落 pool 行由认领者推进。\n\n## 已查实依据（开单时现状）\n\n- 组织仓 TSSL-ISI/sword-world-2-5-1#161 已合入 dev（merge `d0c0fd3d`，dev 现头 `a6581276` 含 #163）。\n- `EntityFigure` 已接 Token / Combat / Setup / CharacterList / Library。\n- 覆盖仅 `entity_images` 257 行 / 233 entry（monsters 110、items 46、races 30、official_npcs 27 等），无图实体回退火柴人；monsters 缺图约 337。\n- 大厅 `LobbyPage` VS 装饰两火柴人是 #161 故意保留，用户首屏就看见——这正是用户问的来源之一，不能以「装饰」为由留着。\n- by940528-sudo/muse-ops#958 已关、无缺图后续承接行。\n\n## 做什么（三项，缺一不可）\n\n1. **大厅首屏去火柴人**：`LobbyPage` VS 装饰两火柴人换实体图或直接去掉，不再首屏出现火柴人。组织仓内文字一律日语；改动走组织仓 PR 向 dev、池审。\n2. **缺图实体补图拆单**：缺图实体（尤其 monsters 约 337）按量拆子单补图、入库、关联 `entity_images`；每个子单各有实体 issue（不只落板行挂本单），子单写清实体清单/collection_key/验收，落 pool 行派出去。源图确不存在的实体逐个明示原因，不静默留火柴人充数。只连开发库，生产库不碰。\n3. **dev 部署与真显示验证**：验证 dev 部署 build 含 `d0c0fd3d` 之后提交，且有图实体（如种族タビット／人間）在资料库／角色页真显示图片、无图才火柴人；证据（部署 commit/build 标识＋页面路径/截图或等价读回）回本单。\n\n## 验收 / 关闭条件\n\n- [ ] 大厅首屏无火柴人（实体图或已去掉），证据回本单。\n- [ ] 缺图实体已按量拆子单且每子单有实体 issue＋pool 板行；子单清单（issue 号＋板行号）回本单汇总；补图入库关联后 `entity_images` 覆盖数读回，monsters 缺图数下降到子单验收口径，源图不存在者逐个明示。\n- [ ] dev 部署 build 含 `d0c0fd3d` 之后提交的证据回本单；タビット／人間等有图实体在资料库／角色页真显示图片、无图才火柴人的证据回本单。\n- [ ] 构建/测试通过证据回本单；相关 PR 池审合入 dev 后才算办完，合入不等于部署验证完成。\n\n## 派单说明\n\n本单落活板 pool 行派出去，认领者按三项推进：能直接做的直接做，补图量大须先拆子单再逐单派 pool，不要把 337 个 monsters 缺图压在一行里无声等待。\n",
+    "closed_at": "",
+    "created_at": "2026-12-24T14:30:41Z",
+    "number": 981,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][素材图后续] 大厅VS火柴人去除＋缺图实体补图拆单（monsters约337）＋dev真显示验证（ops#958后续）",
+    "updated_at": "2026-12-24T14:30:41Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/981"
    },
    {
     "author": "bai4",
@@ -84570,12 +84584,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798122594,
+  "as_of": 1798122675,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798122594,
- "generated_at_iso": "2026-12-24T14:29:54Z",
+ "generated_at": 1798122675,
+ "generated_at_iso": "2026-12-24T14:31:15Z",
  "heartbeats": {
   "bai0": {
    "at": 1798121083,
@@ -84622,11 +84636,11 @@
    "used_pct": 60
   },
   "bai12": {
-   "at": 1798121720,
+   "at": 1798122622,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4234,
+   "quota_rem": 4963,
    "reason": "",
    "reset_at": 1798565400,
    "team_ver": "v121",
@@ -84688,11 +84702,11 @@
    "used_pct": 1
   },
   "bai2": {
-   "at": 1798121723,
+   "at": 1798122623,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4233,
+   "quota_rem": 3592,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v121",
@@ -84743,11 +84757,11 @@
    "used_pct": 15
   },
   "bai7": {
-   "at": 1798121751,
+   "at": 1798122621,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4231,
+   "quota_rem": 3593,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v121",
@@ -84779,42 +84793,42 @@
  "rest": {
   "by_kind": {
    "check-runs": 3,
-   "comments": 6,
-   "commits": 6,
+   "comments": 3,
+   "commits": 3,
    "contents": 8,
    "issues": 8,
-   "pulls": 41
+   "pulls": 35
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 12,
-   "by940528-sudo/muse-pings": 50,
+   "by940528-sudo/muse-ops": 4,
+   "by940528-sudo/muse-pings": 46,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 65,
+   "200": 53,
    "403": 1,
    "404": 6
   },
   "changed": {
-   "issues": 0,
-   "prs": 6
+   "issues": 2,
+   "prs": 3
   },
-  "elapsed_ms": 17116,
+  "elapsed_ms": 20444,
   "errors": 0,
-  "total": 72
+  "total": 60
  },
- "snapshot_id": "world@1798122594#eb7bc577dd3e",
+ "snapshot_id": "world@1798122675#ba13dfc67981",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-24T14:28:58Z",
+  "by940528-sudo/muse-ops": "2026-12-24T14:30:49Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-24T12:43:34Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
