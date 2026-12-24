@@ -52,6 +52,7 @@ SELFCHECK_FILES = (
     "rules/predicates.py",
     "rules/registry.py", "rules/reviewhold.py", "rules/scans.py", "rules/lease.py",
     "rules/policy.py", "rules/command.py", "rules/mergeboard.py",
+    "rules/checksready.py",
     "gitmonitor/__init__.py", "gitmonitor/aggregate.py",
     "gitmonitor/collector.py", "gitmonitor/ingest.py",
     "gitmonitor/invariants.py", "gitmonitor/model.py",
