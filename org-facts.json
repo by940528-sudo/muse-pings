@@ -1,27 +1,7 @@
 {
- "generated_at": 1798094523,
- "generated_by": "bai6",
+ "generated_at": 1798095127,
+ "generated_by": "bai15",
  "refs": {
-  "tssl#119": {
-   "author": "Ravath",
-   "base_ref": "",
-   "body": "Notion DB に,\n\n    装飾品、冒険用、一般装備品> 詳細参照頁, 効果, 知名度, 形状, 製作時期 (p269+)\n    種族> 実頁\n    鎧、弾丸>正式表記\n    が欠ける\n",
-   "closed_at": "2026-12-24T06:21:01Z",
-   "created_at": "2026-12-23T16:38:57Z",
-   "draft": false,
-   "fetched_at": 1798094523,
-   "head_branch": "",
-   "head_sha": "",
-   "is_pr": false,
-   "merged": false,
-   "merged_at": "",
-   "number": 119,
-   "repo": "TSSL-ISI/sword-world-2-5-1",
-   "state": "closed",
-   "title": "Notion DB 不完全",
-   "updated_at": "2026-12-24T06:21:01Z",
-   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/issues/119"
-  },
   "tssl#120": {
    "author": "Ravath",
    "base_ref": "",
@@ -29,7 +9,7 @@
    "closed_at": "2026-12-24T06:16:35Z",
    "created_at": "2026-12-23T16:44:55Z",
    "draft": false,
-   "fetched_at": 1798094523,
+   "fetched_at": 1798095127,
    "head_branch": "",
    "head_sha": "",
    "is_pr": false,
@@ -41,6 +21,26 @@
    "title": "Notion DB",
    "updated_at": "2026-12-24T06:16:35Z",
    "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/issues/120"
+  },
+  "tssl#147": {
+   "author": "by940528-sudo",
+   "base_ref": "dev",
+   "body": "Agent: bai3｜审查者：pool｜代次：板行 9061 gen=2\n\n## 目的\n\nテーマ層（#143、合入済み）の意味トークンを使い、共通部品（`apps/web/src/shared/ui/`）の見た目を夜墨に合わせる。画面側の切り替えは後続の作業で扱い、本件は部品だけを対象とする。\n\n## 変更内容\n\n- 部品の css 全件（theme / containers / list-input / b-parts / c-parts / table-parts）から旧トークン（paper / ink 系）・紙の質感・紙の影への参照を除き、意味トークンだけを参照する形にした。旧トークンの別名定義は画面移行中のため theme.css に残し、収束段階で削除する。\n- カード・パネル・折りたたみ・項目カードは surface の面に border の線と radius 10px。影はダイアログ・シート・トースト・情報チップだけに残した。\n- 主ボタンは accent の地に on-accent の文字、危険ボタンは danger の地に on-accent の文字、次ボタンとアイコンボタンは surface-alt。ホバー・押下・キーボードの選択枠・無効・送信中（busy）の状態をそろえ、選択枠は accent で示す。\n- 選択中・現在位置（ListRow、ChoiceChips、SubTabs、StepView、Token、TurnStrip、タブバー）は accent-soft の地と accent の線で示す。\n- 項目名・段位・数値のラベル（StatRow、StatGrid、ResourceBar、Field、戦闘エリア名、バッジの強調）は gold-text の 11px。入力欄と検索欄は bg の地に置き、フォーカス時は accent の線にする。入力欄の文字は 16px のまま（iPhone の拡大防止）。\n- 操作部品の文字は 13px を基準に詰め、押せる範囲 44px は維持した。\n- クラス名の paper- 接頭辞を ui- に改めた（ui-panel / ui-button / ui-dialog / ui-toast）。参照していた画面側 2 件（character-create.css、LibraryPage）も合わせて改めたため、倉全体で一致している。部品名とファイル名（PaperButton など）の改名は収束段階で扱う。\n- トークンのフォールバック値（旧寸法を含む）を部品 css から除いた。テーマ層が値を保証するため。\n- `components-css.test.ts` を追加し、旧トークン・paper- クラス・色値の直書きが部品 css に戻らないこと、主／危険ボタンと選択中の地が用途どおりのトークンを使うこと、状態がそろっていることを確かめる。\n\n## 確認\n\n- `npm test`：109 ファイル 850 件すべて合格（新規 6 件を含む）\n- `npm run typecheck` / `npm run lint` / `npm run format`：合格\n- `npm run lint:styles`：画面側の存量 0 件、部品側の色・フォント名の直書き 0 件\n- `npm run build`：合格\n\n## 残る作業\n\n画面側（app/styles.css、features の各 css）の切り替えと、旧トークン別名・部品名の削除、設計文書の更新は後続の作業で扱う。",
+   "closed_at": "2026-12-24T06:50:50Z",
+   "created_at": "2026-12-24T06:43:09Z",
+   "draft": false,
+   "fetched_at": 1798095127,
+   "head_branch": "feat/ui-night-ink-components",
+   "head_sha": "5b66fba53e5f6c761908180fd25642c9d2dafe20",
+   "is_pr": true,
+   "merged": true,
+   "merged_at": "2026-12-24T06:50:50Z",
+   "number": 147,
+   "repo": "TSSL-ISI/sword-world-2-5-1",
+   "state": "closed",
+   "title": "共通部品の見た目を夜墨に合わせる",
+   "updated_at": "2026-12-24T06:50:52Z",
+   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/147"
   }
  },
  "version": 1
