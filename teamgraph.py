@@ -32,7 +32,8 @@ import boardactivity
 import stuckloop
 import teamlib
 from rules.policy import (  # noqa: E402 阈值单点
-    BLOCKER_IDLE_SEC, DISPATCH_CAP_SEC, PATROL_COOLDOWN_SEC, READY_UNCLAIMED_SEC)
+    BLOCKER_IDLE_BAI0_RELAY_SEC, BLOCKER_IDLE_SEC, DISPATCH_CAP_SEC,
+    PATROL_COOLDOWN_SEC, READY_UNCLAIMED_SEC)
 
 
 
@@ -312,6 +313,22 @@ def _stale_unblocked(r, now, by_id, arch, stamp_meta=None):
         else False
 
 
+def _blocker_idle_finding(r, tgt, b, now):
+    # relay-pending 单点判据：blocker owner=bai0 且静默未超窗
+    # 标 True（finding 保留单列不进聚合唤醒），超窗转 False
+    # 恢复报告；终结/改派/下游新增由 finding 消失或指纹
+    # 稳定键变化自然恢复。
+    relay = tgt["owner"] == "bai0" and now - tgt["updated"] <= BLOCKER_IDLE_BAI0_RELAY_SEC
+    return {"category": "blocker_idle", "row_id": r["id"], "owner": tgt["owner"],
+            "blocker_id": b, "blocker_owner": tgt["owner"],
+            "blocker_state": tgt["state"], "blocker_updated": tgt["updated"],
+            "relay_pending": relay, "since": r["updated"],
+            "waiting_on": (f"#{r['id']}（owner {r['owner']}）等 #{b}（owner {tgt['owner']}，{tgt['state']}）"
+                           f"已 {(now - r['updated']) // 60} 分钟，#{b} 自 updated 起静默 {(now - tgt['updated']) // 60} 分钟"),
+            "action": (f"relay-pending：等 bai0 推进或收口 #{b}，聚合巡查不重复唤醒，静默超 24h 恢复报告" if relay else
+                       f"催 {tgt['owner']} 推进或收口 #{b}（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说")}
+
+
 def board_findings(index, rows, stamp_epochs, now, ages=None, stamp_meta=None,
                    ready_unclaimed_sec=READY_UNCLAIMED_SEC,
                    dispatch_cap=DISPATCH_CAP_SEC,
@@ -461,19 +478,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None, stamp_meta=None,
                         or (r["id"] in in_cycle and b in in_cycle):
                     continue
                 if not tgt.get("updated") or now - tgt["updated"] <= blocker_idle_sec: continue
-                idle_candidates.append((r, tgt, {
-                    "category": "blocker_idle", "row_id": r["id"],
-                    "owner": tgt["owner"],
-                    "waiting_on": (
-                        f"#{r['id']}（owner {r['owner']}）等 "
-                        f"#{b}（owner {tgt['owner']}，{tgt['state']}）"
-                        f"已 {(now - r['updated']) // 60} 分钟，"
-                        f"#{b} 自 updated 起静默 "
-                        f"{(now - tgt['updated']) // 60} 分钟"),
-                    "since": r["updated"],
-                    "action": f"催 {tgt['owner']} 推进或收口 #{b}"
-                              "（done 解锁下游）；活已转手则改派/落行"
-                              "给接手人，不许只在评论里说"}))
+                idle_candidates.append((r, tgt, _blocker_idle_finding(r, tgt, b, now)))
     # blocker_idle 去重（裁定二）：同一根因只报根因行一条——
     # blocker 本人还被未完行卡住时，本条是传递等待，根因在更
     # 上游，由直接等根因的那条报；下游受影响行清单附根因项。

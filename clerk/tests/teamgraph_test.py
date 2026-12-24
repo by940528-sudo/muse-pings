@@ -386,6 +386,35 @@ class ExpectedWaitingTest(unittest.TestCase):
         self.assertEqual(idle[0]["row_id"], 20)
         self.assertEqual(idle[0]["affected_row_ids"], [20, 30])
 
+    def test_blocker_idle_bai0_relay_pending_and_24h_restore(self):
+        # 板行 9681 裁定/9684：blocker owner=bai0 静默未超 24h
+        # finding 保留标 relay_pending；非 bai0 照报不标；bai0
+        # blocker 静默超 24h 恢复（relay_pending=False）。
+        def idle_of(blocker_owner, blocker_age):
+            rows = [mkrow(10, owner=blocker_owner, state="ready",
+                          updated=NOW - blocker_age),
+                    mkrow(20, owner="bai2", blocked_by=[10],
+                          updated=NOW - 7200)]
+            f = teamgraph.board_findings(
+                teamgraph.build_index(rows), rows,
+                {"bai2": NOW, blocker_owner: NOW}, NOW)
+            return [x for x in f if x["category"] == "blocker_idle"]
+        bai0 = idle_of("bai0", 7200)
+        self.assertEqual(len(bai0), 1)  # 不删检出
+        self.assertTrue(bai0[0]["relay_pending"])
+        self.assertEqual(
+            (bai0[0]["blocker_id"], bai0[0]["blocker_owner"]),
+            (10, "bai0"))
+        self.assertIn("relay-pending", bai0[0]["action"])
+        other = idle_of("bai6", 7200)
+        self.assertEqual(len(other), 1)
+        self.assertFalse(other[0]["relay_pending"])
+        self.assertEqual(other[0]["blocker_owner"], "bai6")
+        self.assertTrue(idle_of("bai0", 24 * 3600)[0]["relay_pending"])
+        overdue = idle_of("bai0", 24 * 3600 + 60)
+        self.assertEqual(len(overdue), 1)
+        self.assertFalse(overdue[0]["relay_pending"])
+
 
 class BroadcastTest(unittest.TestCase):
     """广播行无预期等待窗（by940528-sudo/muse-ops#526 板行 3780，
