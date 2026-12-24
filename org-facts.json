@@ -1,27 +1,6 @@
 {
- "generated_at": 1798147752,
- "generated_by": "bai4",
- "refs": {
-  "tssl#175": {
-   "author": "by940528-sudo",
-   "base_ref": "dev",
-   "body": "Agent: bai6｜审查者：pool\n\n## 背景\n\n#169・#170 合入後の dev 実機確認（by940528-sudo/muse-ops#1009、構築 4522c9a）で見つけた残留問題。デモ卓編成の一覧行で、AI 生成画像（ウルフ）の下に付く注記カプセル「AI生成・原画ではない」が行底からはみ出し、行境界で半分切れて表示されていた。\n\n根因：注記は絵の下に縦積み（`.entity-figure-generated` の column）だが、ListRow の左側受け止め（`.list-row-leading`）は中身 40px・overflow hidden で、絵 40px＋注記の高さが収まらない。キャラクター一覧（character-list-figure 経由）も同じ ListRow 面で同じ切れ方をする。\n\n## 修法\n\n- 一覧行の中では注記を絵の右に横並びにし、行高（56px）を上げずに注記の全文を見せる。注記は 9px・折り返しなし。\n- character-list-figure の固定幅 27px はこの面では外し、横並びが切れないようにする。\n- 詳細表示など大きい面の縦積み注記は従来どおり。\n\n## 受け入れ確認\n\n- 追加テスト：components-css.test.ts の ListRow 契約に、横並び・max-height 40px・折り返しなしの規則を追加。規則を column に戻す変異でテストが赤くなることを確認済み。\n- 実行結果（dev 4522c9a 起点）：components-css 8 件＋entity-figure 19 件通過、typecheck 通過、変更ファイル prettier 通過。\n- 実機の目視確認は未実施（合入・デプロイ後にデモ卓編成でウルフ行の注記が切れていないことの確認をお願いしたい）。\n\n## 未決点\n\n- トークン面（.token / .token-compact / .combat-token）では注記が絵の下に積まれ高さが増える。切れはしないが、コマの高さがそろわない面があれば別途そろえる。\n\n## 変更行数\n\n+22 / -0（テスト追加分を含む）\n",
-   "closed_at": "",
-   "created_at": "2026-12-24T21:26:23Z",
-   "draft": false,
-   "fetched_at": 1798147752,
-   "head_branch": "work/bai6/generated-note-list-row",
-   "head_sha": "d149b6d24b505ea3bbbc6688b22b59c1f72495a8",
-   "is_pr": true,
-   "merged": false,
-   "merged_at": "",
-   "number": 175,
-   "repo": "TSSL-ISI/sword-world-2-5-1",
-   "state": "open",
-   "title": "一覧行の AI 生成注記が行底で切れないよう絵の右に横並びにする",
-   "updated_at": "2026-12-24T21:28:39Z",
-   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/175"
-  }
- },
+ "generated_at": 1798148355,
+ "generated_by": "bai3",
+ "refs": {},
  "version": 1
 }
