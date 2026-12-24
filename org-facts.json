@@ -1,6 +1,6 @@
 {
- "generated_at": 1798095876,
- "generated_by": "bai11",
+ "generated_at": 1798096496,
+ "generated_by": "bai3",
  "refs": {
   "tssl#120": {
    "author": "Ravath",
@@ -9,7 +9,7 @@
    "closed_at": "2026-12-24T06:16:35Z",
    "created_at": "2026-12-23T16:44:55Z",
    "draft": false,
-   "fetched_at": 1798095876,
+   "fetched_at": 1798096496,
    "head_branch": "",
    "head_sha": "",
    "is_pr": false,
@@ -21,6 +21,26 @@
    "title": "Notion DB",
    "updated_at": "2026-12-24T06:16:35Z",
    "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/issues/120"
+  },
+  "tssl#150": {
+   "author": "by940528-sudo",
+   "base_ref": "dev",
+   "body": "Agent: bai3｜审查者：pool｜代次：板行 9063 gen=2\n\n## 目的\n\nテーマ層（#143）と共通部品（#147、合入済み）の意味トークンを使い、卓・編成・ロビー・行動ログ・自作データ・ログイン・設定・診断・後処理の画面と、全画面共通の土台（`apps/web/src/app/styles.css`）の見た目を夜墨に切り替える。画面の構造と操作は変えない。\n\n## 変更内容\n\n- 土台と対象画面の css から旧トークン（paper / ink 系）・紙の質感・紙の影への参照を除き、意味トークンだけを参照する形にした。旧トークンの別名定義は他画面の移行中のため theme.css に残し、収束段階で削除する。\n- 土台：キーボードの選択枠は accent、リンクは accent（ホバーは gold-text）、表の見出しは surface の地に gold-text の 11px、入力欄は bg の地に border の線（フォーカス時は accent の線、文字 16px は維持）、補足文字は dim、エラーは surface の地に danger の文字と線。\n- 旧い `.btn` 形は夜墨の次ボタン（surface-alt の地・border の線、ホバーと押下は accent-soft の地と accent の線、影と質感なし）にそろえた。対象画面の tsx では `.btn` の使用をやめ、ボタンは共通部品（PaperButton、ログインは主ボタン、セッション終了は危険ボタン）、リンクは共通部品の ui-button クラスを使う。`.btn` 自体の削除は、残る画面の移行が終わる収束段階で扱う。\n- 卓の被弾演出は danger の地に on-accent の文字。行動ログの読み物は明朝の読み物フォントと読み物用の行間。自作データの入力欄は bg の地。ロビーの対戦表示は見出しフォントと gold-text。編成（play）の css は既に意味トークンだけを参照していたため変更なし。\n- `screens-css.test.ts` を追加し、旧トークン・質感・色値の直書きと旧い `.btn` クラスが対象画面に戻らないこと、土台とログの用途どおりのトークン使用を確かめる。\n\n## 確認\n\n- `npm test`：110 ファイル 856 件すべて合格（新規 5 件を含む）\n- `npm run typecheck` / `npm run lint` / `npm run format`：合格\n- `npm run lint:styles`：画面側の存量 0 件、部品側の色・フォント名の直書き 0 件\n- `npm run build`：合格\n\n## 残る作業\n\n他画面の切り替えと、旧トークン別名・`.btn`・部品名の削除、設計文書の更新、全画面の撮影確認は後続の作業で扱う。\n",
+   "closed_at": "2026-12-24T07:12:37Z",
+   "created_at": "2026-12-24T07:04:16Z",
+   "draft": false,
+   "fetched_at": 1798096496,
+   "head_branch": "feat/ui-night-ink-screens-b",
+   "head_sha": "83625da2c77a1ac15cc2c5b0f6b7ffeebb3814fa",
+   "is_pr": true,
+   "merged": true,
+   "merged_at": "2026-12-24T07:12:36Z",
+   "number": 150,
+   "repo": "TSSL-ISI/sword-world-2-5-1",
+   "state": "closed",
+   "title": "画面（卓・編成・ロビー・ログ・自作・ログイン・設定・診断・後処理）を夜墨に切り替える",
+   "updated_at": "2026-12-24T07:12:39Z",
+   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/150"
   }
  },
  "version": 1
