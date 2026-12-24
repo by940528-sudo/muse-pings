@@ -367,19 +367,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai11/bai11-20261224-2133",
    "id": 9371,
    "kind": "review",
-   "lease_until": 0,
-   "meta": "created_at=1798115526;excluded=bai6;idem=07663a221789e8b6;origin=ops%23970",
+   "lease_until": 1798119316,
+   "meta": "created_at=1798115526;dispatched=1798115729;excluded=bai6;idem=07663a221789e8b6;origin=ops%23970;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9371.json",
    "next": "",
-   "owner": "pool",
+   "owner": "bai11",
    "ref": "ops#970",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[审查] muse-trpg PR#438 Segment补authorNote：审一行改动并跑tsc零错误，合入dev后核守卫重新生成GENERATED全件一致与空间零补丁，证据回ops#970，收口行回指bai0",
-   "updated": 1798115526,
+   "updated": 1798115729,
    "wo": ""
   }
  ],
@@ -879,7 +879,7 @@
    "wo": ""
   }
  ],
- "content_hash": "f937707624396b9ff05446462b779d3baf513f8f800129c7933a09adedbabf87",
+ "content_hash": "d67b9ecc3131298d42eb36f922e7497f989c4b6ec1431cab42d1ab59f21d5bba",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#458 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -927,7 +927,7 @@
     },
     {
      "ref": "#9371",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -940,10 +940,11 @@
   },
   "metrics": {
    "by_kind": {
+    "re-review": 1,
     "review": 1,
-    "rework": 2,
+    "rework": 1,
     "unblock": 1,
-    "work": 3
+    "work": 2
    },
    "graph_edges": 1,
    "graph_unknown": 0,
@@ -954,8 +955,8 @@
     "bai7": 1,
     "bai8": 1
    },
-   "obligations": 7,
-   "pool": 1,
+   "obligations": 6,
+   "pool": 2,
    "proposals": {},
    "suspended": 0
   },
@@ -1007,7 +1008,7 @@
   ],
   "version": 1
  },
- "derive_hash": "0bb3c99ac15a8b160b1e1075e72f33561b264d8eb235590b40b3de8157346eca",
+ "derive_hash": "6c66b8ae6d799cc9597d1d7bfa821a8d60c8a1a1422fb6b31b43d4a894984a27",
  "derive_state": {
   "0db48c60dd7c": {
    "absent": 0,
@@ -1045,8 +1046,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "0e5c27d4f027": {
    "absent": 0,
@@ -1055,7 +1056,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798105568.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9072；最老已等 168 分钟",
+    "evidence": "卡住 1 件：板行 9072；最老已等 169 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1072,7 +1073,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "548c2c62fb78": {
    "absent": 0,
@@ -1098,7 +1099,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "97d645523057": {
    "absent": 0,
@@ -1124,7 +1125,7 @@
     }
    },
    "shown": true,
-   "streak": 24
+   "streak": 25
   },
   "a50bc5614897": {
    "absent": 0,
@@ -1152,7 +1153,7 @@
      "bai4",
      "bai9",
      "bai10",
-     "bai11"
+     "bai12"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -1163,59 +1164,7 @@
     }
    },
    "shown": true,
-   "streak": 3
-  },
-  "ab186e7e43e3": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai2",
-    "command": "在办行续做",
-    "created_at": 1798115590.0,
-    "cycle": "",
-    "evidence": "[问] 跨仓引用误链提示：「`ops#958`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "ab186e7e43e3",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9369",
-     "type": "board"
-    }
-   },
-   "shown": true,
    "streak": 4
-  },
-  "bd0419c5af65": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai12",
-    "command": "按打回意见返工推新头",
-    "created_at": 1798114095.0,
-    "cycle": "",
-    "evidence": "verdict changes by bai10",
-    "excluded": [],
-    "head_pushed_at": 1798113237.0,
-    "head_sha": "7cf13fecb9f1d3291d70588ad23a2d49d43d4cc3",
-    "id": "bd0419c5af65",
-    "kind": "rework",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/458",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#458",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 8
   },
   "e058cd1c80f3": {
    "absent": 0,
@@ -1241,7 +1190,7 @@
     }
    },
    "shown": true,
-   "streak": 30
+   "streak": 31
   }
  },
  "facts": {
@@ -64182,33 +64131,33 @@
     ],
     "checks": [
      {
-      "at": "2026-12-24T12:34:42Z",
-      "conclusion": "",
+      "at": "2026-12-24T12:35:29Z",
+      "conclusion": "success",
       "head_sha": "8b3577d0efb698246d7bc4587af3c7357786624b",
       "id": 159439619650,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51586055669/job/159439619650"
      },
      {
-      "at": "2026-12-24T12:34:26Z",
-      "conclusion": "",
+      "at": "2026-12-24T12:35:03Z",
+      "conclusion": "failure",
       "head_sha": "8b3577d0efb698246d7bc4587af3c7357786624b",
       "id": 159439477172,
       "name": "flags",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51586014822/job/159439477172"
      },
      {
-      "at": "2026-12-24T12:34:33Z",
-      "conclusion": "",
+      "at": "2026-12-24T12:35:05Z",
+      "conclusion": "success",
       "head_sha": "8b3577d0efb698246d7bc4587af3c7357786624b",
       "id": 159439477048,
       "name": "rule-registry",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51586014822/job/159439477048"
      },
      {
@@ -64232,13 +64181,13 @@
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51586014716/job/159439476585"
      },
      {
-      "at": "2026-12-24T12:34:40Z",
-      "conclusion": "",
+      "at": "2026-12-24T12:35:11Z",
+      "conclusion": "success",
       "head_sha": "8b3577d0efb698246d7bc4587af3c7357786624b",
       "id": 159439476562,
       "name": "workflow-contexts",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51586014822/job/159439476562"
      }
     ],
@@ -83754,12 +83703,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798115683,
+  "as_of": 1798115760,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798115683,
- "generated_at_iso": "2026-12-24T12:34:43Z",
+ "generated_at": 1798115760,
+ "generated_at_iso": "2026-12-24T12:36:00Z",
  "heartbeats": {
   "bai0": {
    "at": 1798113910,
@@ -83817,11 +83766,11 @@
    "used_pct": 20
   },
   "bai13": {
-   "at": 1798114893,
+   "at": 1798115768,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4610,
+   "quota_rem": 4878,
    "reason": "",
    "reset_at": 1798221240,
    "team_ver": "v121",
@@ -83965,11 +83914,11 @@
    "issues": 0,
    "prs": 3
   },
-  "elapsed_ms": 16637,
+  "elapsed_ms": 19409,
   "errors": 0,
   "total": 60
  },
- "snapshot_id": "world@1798115683#f93770762439",
+ "snapshot_id": "world@1798115760#d67b9ecc3131",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
