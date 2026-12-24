@@ -382,6 +382,44 @@ def _fetch_check_runs(api, repo, sha):
     } for c in runs if isinstance(c, dict)], ""
 
 
+def _fetch_actions_runs(api, repo, sha):
+    """单 head_sha 的 Actions workflow runs 全分页 -> (条目列表,
+    "") 或 (None, 原因)。check-runs 403 时的替代核实事实面
+    （板行 9456）：条目形状 name/status/conclusion/head_sha/
+    workflow_id/id/at/source/url，分类判据在 teamlib 单点。
+    只认 head_sha 相符的跑，异 sha 条目不进事实面。"""
+    runs, page = [], 1
+    while True:
+        try:
+            status, data = api(
+                "GET", repo,
+                f"actions/runs?head_sha={sha}&per_page=100"
+                f"&page={page}")
+        except Exception as e:
+            return None, f"{type(e).__name__}: {e}"
+        if status != 200 or not isinstance(data, dict):
+            return None, f"HTTP {status}"
+        batch = data.get("workflow_runs") or []
+        runs += batch
+        total = data.get("total_count")
+        if len(batch) < 100 or (isinstance(total, int)
+                                and len(runs) >= total):
+            break
+        page += 1
+        if page > 10:
+            return None, "actions runs 分页超限"
+    return [{
+        "name": r.get("name") or "", "status": r.get("status") or "",
+        "conclusion": r.get("conclusion") or "", "head_sha": sha,
+        "workflow_id": r.get("workflow_id")
+        if isinstance(r.get("workflow_id"), int) else 0,
+        "id": r.get("id") if isinstance(r.get("id"), int) else 0,
+        "at": r.get("updated_at") or r.get("created_at") or "",
+        "source": "actions-runs", "url": r.get("html_url") or "",
+    } for r in runs if isinstance(r, dict)
+        and (r.get("head_sha") or sha) == sha], ""
+
+
 def _has_latest_red(checks):
     """头 checks 最新结论有红否（仅作 base 现读触发，差分判据
     本体在判据层唯一实现，此处不另判存量/新增）。"""
@@ -407,7 +445,10 @@ def pr_readiness_facts_detail(api, ref, board_rows=None):
     的 check-runs 进 base_checks/base_sha，省配额；base 读不到
     记 base_checks=None＋base_checks_error，判据层 fail-closed。
     无头红时 base_checks=None、base_checks_error 为空（未现读）。
-    同名多跑判先后与差分归判据层。"""
+    同名多跑判先后与差分归判据层。check-runs 恰 HTTP 403（令牌
+    无 Checks 权限，板行 9456）时另现读 Actions runs（head_sha）
+    进 actions_runs/actions_runs_error 供判据层明示替代核实；
+    其余 checks 错误不触发替代、照 unknown 不假绿。"""
     facts, err = pr_review_facts_detail(
         api, ref, board_rows=board_rows)
     if not facts or facts.get("not_pr"):
@@ -431,9 +472,15 @@ def pr_readiness_facts_detail(api, ref, board_rows=None):
             facts["draft"] = bool(d.get("draft"))
     repo, sha = facts["repo"], facts["head_sha"]
     facts["base_checks"], facts["base_checks_error"] = None, ""
+    facts["actions_runs"], facts["actions_runs_error"] = None, ""
     facts["checks"], facts["checks_error"] = \
         _fetch_check_runs(api, repo, sha)
-    if facts["checks"] is None or not _has_latest_red(facts["checks"]):
+    if facts["checks"] is None:
+        if facts["checks_error"] == "HTTP 403":
+            facts["actions_runs"], facts["actions_runs_error"] = \
+                _fetch_actions_runs(api, repo, sha)
+        return facts, ""
+    if not _has_latest_red(facts["checks"]):
         return facts, ""
     base_ref = facts.get("base_ref") or ""
     if not base_ref:

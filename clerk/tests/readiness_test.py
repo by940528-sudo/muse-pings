@@ -5,7 +5,9 @@
 读不到不假绿、存量红差分（base 同名亦红放行明示/新增红/
 base 读不到/pending 照拦、unstable 全存量降明示、verdict 链
 缺环仍拦、base 现读仅头红触发）、周用量与 core 余量分行
-标注、transport 只捕获
+标注、check-runs 403 替代核实（板行 9456：Actions runs
+head_sha＋mergeable_state 明示放行/红/未完成照拦/非 clean
+照 unknown/替代读不到照 unknown/非 403 不触发替代）、transport 只捕获
 信号事实、gh.entity 现查形状、teamquery 文本与 dict 同源。
 用法：python3 clerk/tests/readiness_test.py [-v]"""
 import os
@@ -268,6 +270,64 @@ class PrReadyVerdictTest(unittest.TestCase):
         self.assertEqual(v["kind"], "blocked")
         self.assertTrue(v["unknowns"])
 
+    def _fb(self, runs, **kw):
+        facts = {**BASE, "checks": None,
+                 "checks_error": "HTTP 403",
+                 "actions_runs": runs, **kw}
+        return teamlib.pr_ready_verdict(facts, CHAIN_OK, now=NOW)
+
+    def _run(self, name="ci", conclusion="success", rid=1,
+             status="completed", wid=7):
+        return {"name": name, "status": status,
+                "conclusion": conclusion, "id": rid,
+                "workflow_id": wid, "at": "2026-01-02"}
+
+    def test_checks_403_fallback_no_runs_clean_ready(self):
+        # ops#980 死锁形态：check-runs/status 403、Actions 无
+        # 运行、mergeable_state=clean -> 明示替代核实放行，
+        # 与快照路径（不因 checks 权限拦）口径对齐。
+        v = self._fb([])
+        self.assertEqual(v["kind"], "ready", v)
+        self.assertEqual(v["checks_fallback"],
+                         "actions+mergeable_state")
+        self.assertIn("checks 替代核实通过", v["summary"])
+        self.assertIn("check-runs 本身未核实", v["summary"])
+        self.assertEqual(v["unknowns"], [])
+
+    def test_checks_403_fallback_latest_run_wins(self):
+        v = self._fb([self._run(conclusion="failure", rid=1),
+                      self._run(conclusion="success", rid=2)])
+        self.assertEqual(v["kind"], "ready", v)
+        self.assertIn("1 项最新全过", v["summary"])
+
+    def test_checks_403_fallback_red_and_pending_blocked(self):
+        v = self._fb([self._run(conclusion="failure")])
+        self.assertEqual(v["kind"], "blocked", v)
+        self.assertEqual(v["checks_fallback"], "actions_red")
+        self.assertIn("ci=failure", v["summary"])
+        v = self._fb([self._run(conclusion="", status="in_progress")])
+        self.assertEqual(v["kind"], "blocked", v)
+        self.assertEqual(v["checks_fallback"], "actions_pending")
+        self.assertIn("替代核实未完成", v["summary"])
+
+    def test_checks_403_fallback_non_clean_not_ready(self):
+        for ms in ("unstable", "blocked", "unknown", ""):
+            v = self._fb([], mergeable_state=ms,
+                         mergeable=(True if ms == "unstable"
+                                    else None))
+            self.assertNotEqual(v["kind"], "ready", (ms, v))
+            self.assertEqual(v["checks_fallback"], "", (ms, v))
+
+    def test_checks_403_fallback_unreadable_unknown(self):
+        v = teamlib.pr_ready_verdict(
+            {**BASE, "checks": None, "checks_error": "HTTP 403",
+             "actions_runs": None,
+             "actions_runs_error": "HTTP 403"},
+            CHAIN_OK, now=NOW)
+        self.assertEqual(v["kind"], "unknown", v)
+        self.assertIn("Actions 替代核实亦读不到：HTTP 403",
+                      v["summary"])
+
     def test_merged_and_draft(self):
         v = teamlib.pr_ready_verdict(
             {**BASE, "merged_at": "2026-12-18T00:00:00Z"},
@@ -302,11 +362,26 @@ class FactsAndPresentationTest(unittest.TestCase):
                 return 200, [{"filename": "teamlib.py"}]
             if key == "commits/abc123/check-runs":
                 return 403, {"message": "Resource not accessible"}
+            if key == "actions/runs":
+                return 200, {"total_count": 1, "workflow_runs": [{
+                    "name": "ci", "status": "completed",
+                    "conclusion": "success", "id": 9,
+                    "workflow_id": 7, "head_sha": "abc123",
+                    "updated_at": "2026-12-18T00:00:00Z"}]}
             return 404, {"message": "not found"}
         facts = gh.pr_readiness_facts(api, "pings#229")
         self.assertEqual(facts["mergeable_state"], "clean")
         self.assertIsNone(facts["checks"])
         self.assertEqual(facts["checks_error"], "HTTP 403")
+        # 403 触发 Actions 替代现读，判据层明示放行（板行 9456）
+        self.assertEqual([r["name"] for r in facts["actions_runs"]],
+                         ["ci"])
+        self.assertEqual(facts["actions_runs_error"], "")
+        v = teamlib.pr_ready_verdict(
+            {**facts, "ref": "pings#229"}, CHAIN_OK, now=NOW)
+        self.assertEqual(v["kind"], "ready", v)
+        self.assertEqual(v["checks_fallback"],
+                         "actions+mergeable_state")
 
     def _readiness_api(self, head_conclusion, calls,
                        branch_status=200, base_status=200):
@@ -348,6 +423,55 @@ class FactsAndPresentationTest(unittest.TestCase):
                     "completed_at": "2026-12-18T00:00:00Z"}]}
             return 404, {"message": "not found"}
         return api
+
+    def test_actions_fallback_only_on_check_runs_403(self):
+        # 非 403 的 checks 错误与 checks 可读时都不现读 Actions
+        # （省配额、口径不扩）；Actions 亦 403 时事实面记错、
+        # 判据照 unknown。
+        def make(check_status, actions_status, calls):
+            def api(method, repo, path):
+                key = path.split("?")[0]
+                calls.append(key)
+                if key == "pulls/229":
+                    return 200, {
+                        "state": "open", "title": "[bai5] t",
+                        "body": "Agent: bai5\n审查者：pool\n",
+                        "mergeable_state": "clean",
+                        "mergeable": True, "draft": False,
+                        "head": {"sha": "abc123", "ref": "work/x"},
+                        "base": {"ref": "main"},
+                        "html_url": "https://example.invalid/pr/229"}
+                if key == "issues/229/comments":
+                    return 200, []
+                if key == "commits/abc123":
+                    return 200, {"commit": {
+                        "message": "[bai5] x",
+                        "committer": {"date": "2026-12-18T00:00:00Z"}}}
+                if key == "pulls/229/files":
+                    return 200, [{"filename": "teamlib.py"}]
+                if key == "commits/abc123/check-runs":
+                    if check_status != 200:
+                        return check_status, {"message": "no"}
+                    return 200, {"total_count": 0, "check_runs": []}
+                if key == "actions/runs":
+                    return actions_status, {"message": "no"}
+                return 404, {"message": "not found"}
+            return api
+        for check_status in (200, 500):
+            calls = []
+            facts = gh.pr_readiness_facts(
+                make(check_status, 200, calls), "pings#229")
+            self.assertNotIn("actions/runs", calls, check_status)
+            self.assertIsNone(facts["actions_runs"])
+        calls = []
+        facts = gh.pr_readiness_facts(
+            make(403, 403, calls), "pings#229")
+        self.assertIn("actions/runs", calls)
+        self.assertIsNone(facts["actions_runs"])
+        self.assertEqual(facts["actions_runs_error"], "HTTP 403")
+        v = teamlib.pr_ready_verdict(
+            {**facts, "ref": "pings#229"}, CHAIN_OK, now=NOW)
+        self.assertEqual(v["kind"], "unknown", v)
 
     def test_base_checks_fetched_only_when_head_red(self):
         calls = []
