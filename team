@@ -3438,12 +3438,10 @@ def cmd_retype(me, tid, kind):
 
 def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_until=None, wait_evidence=None, gap_category=None, gap_evidence=None, covers_ref=None):
     """给本人行写交接现状三列（ops#261 Phase 0）：branch 在办分支／
-    next 下一步一句话／wo 工单 ref。交接三列只许本人未 done 行
-    （只有行主写得准）；例外仅带预期等待双件时许给他人 ready
-    行纯新增补登记（判据 boardactivity.other_wait_registration，
-    出处见 rules.registry）。至少给一列，空串＝清该列。CAS 写
-    沿 commit 写路，gen 不动；更新 updated，doing 行同动作续租，
-    ready 行无租约可续、只更新 updated。"""
+    next 下一步／wo 工单 ref。只许本人未 done 行；例外仅带预期
+    等待双件时许给他人 ready 行纯新增补登记（判据 boardactivity.
+    other_wait_registration，出处见 rules.registry）。至少给一列，
+    空串＝清该列。CAS 写 gen 不动；doing 行同动作续租。"""
     stuckloop.note_expected_wait({}, wait_until, wait_evidence, BusinessError)
     stuckloop.note_gap({}, gap_category, gap_evidence, BusinessError); boardactivity.note_covers_refs({}, covers_ref, BusinessError)
     if all(v is None for v in (branch, next_step, wo, progress, wait_until, gap_category, covers_ref)):
@@ -3484,9 +3482,10 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_
             r["meta"] = teamlib.fmt_meta(stuckloop.note_gap_row(teamlib.parse_meta(r.get("meta") or ""), r, gap_category, gap_evidence, BusinessError, now=t))
         r["updated"] = t
         if r["state"] == "doing": r["lease_until"] = _lease_until(me, t)
-        return writes_of(rows, shas, {tid}), r
+        warns = boardactivity.same_ref_wait_disposal_warnings(rows, r) if wait_until else []  # 登记双件派生同 ref 存量处置清单，清双件不派生（出处见 rules.registry）
+        return writes_of(rows, shas, {tid}), (r, warns)
 
-    r, _, _ = transact_rows(fn, f"team note #{tid} by {me}")
+    (r, _wait_warns), _, _ = transact_rows(fn, f"team note #{tid} by {me}")
     _prog = teamlib.row_progress(r) or {}
     print(f"noted #{r['id']} branch={r.get('branch') or '-'} "
           f"next={r.get('next') or '-'} wo={r.get('wo') or '-'} "
@@ -3495,6 +3494,7 @@ def cmd_note(me, tid, branch=None, next_step=None, wo=None, progress=None, wait_
              f"（租约至 {fmt_jst(r['lease_until'], '%m-%d %H:%M')} JST）"
              if r["state"] == "doing" else "")
           + f" title={r['title']}")
+    for _w in _wait_warns: print(_w)
     return 0
 
 

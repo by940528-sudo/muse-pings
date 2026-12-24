@@ -448,6 +448,66 @@ def other_wait_registration(row, me, wait_only):
         not meta.get("expected_wait_evidence")
 
 
+def same_ref_wait_disposal_rows(rows, wait_row):
+    """预期等待承接行落下/登记时，同 ref 存量未挂钩行清单
+    （出处见 rules.registry）：wait_row 双件齐全时，同 ref
+    其它实质 ready 行若既无 blocked_by、又无 expected_wait
+    双件，等待关系只在承接行上机读表达、本行仍以裸 ready
+    存在，stale_unblocked 只认行自身双件、照常误报久未动
+    （出处见 rules.registry）。本判据只派生处置清单、
+    不抑制 stale_unblocked：同 ref 兄弟等待不证明本行
+    不可办（可独立办的转达/再部署行靠兄弟等待抑制会
+    掩盖真静默），处置与否由落行者在回执当场
+    逐行三选一。已 gate（blocked_by 非空，含 supersedes
+    rewired 改挂承接行）、已有双件、终结/doing、异 ref、
+    巡查/文员机制行（自有行级生命周期，非实质处置对象，
+    同 cross_ref_wait_rows 口径）不入清单、不重复提示。"""
+    wait_row = wait_row or {}
+    ref = teamlib.normalize_ref(wait_row.get("ref") or "")
+    if not ref or not expected_wait(wait_row):
+        return []
+    out = []
+    for r in rows or ():
+        if r.get("id") == wait_row.get("id") or r.get("virtual"):
+            continue
+        if r.get("state") != "ready" or r.get("blocked_by"):
+            continue
+        if teamlib.normalize_ref(r.get("ref") or "") != ref:
+            continue
+        if teamlib.is_patrol_row(r) or is_clerk_check_row(r):
+            continue
+        if expected_wait(r):
+            continue
+        out.append(r)
+    return sorted(out, key=lambda r: r.get("id") or 0)
+
+
+def same_ref_wait_disposal_warnings(rows, wait_row):
+    """同 ref 存量未挂钩行逐行处置回执文案（判据
+    same_ref_wait_disposal_rows 单点）：每行一行，写明
+    gate 挂承接行/登记 wait 双件/判 superseded 销行三选一，
+    未处置不得静默；现在可独立办的行明示不挂钩照常办，
+    不靠兄弟等待掩盖（出处见 rules.registry）。"""
+    warns = []
+    for r in same_ref_wait_disposal_rows(rows, wait_row):
+        warns.append(
+            f"same-ref-wait-disposal: 板行 #{r['id']}"
+            f"（owner {r.get('owner') or ''}，"
+            f"ref {teamlib.normalize_ref(r.get('ref') or '')}）"
+            "无 blocked_by/expected_wait 双件，与本预期等待行 "
+            f"#{wait_row.get('id')} 同 ref 未挂钩——落行者须"
+            "逐行三选一处置、未处置不得静默："
+            f"① team gate {r['id']} --blocked-by "
+            f"{wait_row.get('id')} --reason <出处>；"
+            f"② team note {r['id']} --wait-until <epoch> "
+            "--wait-evidence <证据链接> 登记双件；"
+            "③ 判 superseded 销行（承接行 add --supersedes "
+            f"{r['id']} 或 cancel 并留痕）。"
+            "若该行现在可独立办，明示不挂钩理由并照常办理，"
+            "勿靠兄弟行等待掩盖其静默")
+    return warns
+
+
 def add_row_warnings(rows, row, title, blocked_by, kind,
                      archived_ids, error):
     """落行前终态校验与警告组合（出处见 rules.registry）：
@@ -471,7 +531,10 @@ def add_row_warnings(rows, row, title, blocked_by, kind,
         kind, teamlib.clean_field(title))
     if sr:
         warns = warns + [sr]
-    return warns
+    # 预期等待承接行落下（row 双件齐全）同批派生同 ref
+    # 存量未挂钩行处置清单，supersedes 已终结/rewired
+    # 改挂的存量行不在清单内（判据同上单点）。
+    return warns + same_ref_wait_disposal_warnings(rows, row)
 
 
 def offline_diff(old_rows, new_rows, me, archived_ids=()):
