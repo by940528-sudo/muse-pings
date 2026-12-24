@@ -391,33 +391,33 @@
    "id": 9372,
    "kind": "review",
    "lease_until": 1798119588,
-   "meta": "claimed_at=1798115988;created_at=1798115988;obligation=0db48c60dd7c;obligation_head=8b3577d0efb698246d7bc4587af3c7357786624b;origin=pings%23458;presentation=targeted",
+   "meta": "claimed_at=1798115988;created_at=1798115988;done_at=1798116244;done_by=clerk;done_reason=%E6%B4%BE%E7%94%9F%E9%A9%B1%E5%8A%A8%EF%BC%9A%E8%AE%A4%E9%A2%86%E8%A1%8C%20%239372%20%2Fverdict%20approve%20%E6%94%B6%E5%8F%A3%20done%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AD%A5%E4%B9%89%E5%8A%A1%E7%94%B1%20derive%20%E6%B4%BE%E7%94%9F;obligation=0db48c60dd7c;obligation_head=8b3577d0efb698246d7bc4587af3c7357786624b;origin=pings%23458;presentation=targeted;verdict=approve;verdict_by=bai1",
    "next": "审当前头并 /verdict 落痕",
    "owner": "bai1",
    "ref": "pings#458",
    "src": "derive-review-pings-458",
-   "state": "doing",
+   "state": "done",
    "title": "[复审] pings#458 派生评审认领",
-   "updated": 1798115988,
+   "updated": 1798116244,
    "wo": ""
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai6/2f5ca2bef1623ae7",
    "id": 9373,
    "kind": "review",
-   "lease_until": 0,
-   "meta": "created_at=1798116050;excluded=bai5%2Cbai13;idem=7b76c90a81ec9c3d;origin=ops%23958",
+   "lease_until": 1798119746,
+   "meta": "created_at=1798116050;dispatched=1798116170;excluded=bai5%2Cbai13;idem=7b76c90a81ec9c3d;origin=ops%23958;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9373.json",
    "next": "",
-   "owner": "pool",
+   "owner": "bai6",
    "ref": "ops#958",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[審査] tssl#161 実体イラスト表示（EntityFigure）で棒人間を置き換え ops#958（head 408c31a7、base dev、差し戻し修正後の再審査）",
-   "updated": 1798116050,
+   "updated": 1798116170,
    "wo": ""
   },
   {
@@ -437,6 +437,25 @@
    "state": "ready",
    "title": "[9333並行完了] tssl#161 差し戻し修正 bai5実施済み head408c31a7 回帖8033218495 再審行9373 pool、9333収口",
    "updated": 1798116099,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai14/bai14-20261224-2142",
+   "id": 9375,
+   "kind": "review",
+   "lease_until": 1798119825,
+   "meta": "created_at=1798116173;excluded=bai1%2Cbai12;idem=284e9a7fec8028ed;origin=pings%23458",
+   "next": "",
+   "owner": "bai14",
+   "ref": "pings#458",
+   "src": "",
+   "state": "doing",
+   "title": "[复核] pings#458 大件第二审：当前头 8b3577d0 首审 approve（评论 8033269498），复核通过发 approve-final 并 team merge 合入，明示 flags 存量红",
+   "updated": 1798116225,
    "wo": ""
   }
  ],
@@ -936,7 +955,7 @@
    "wo": ""
   }
  ],
- "content_hash": "83eeb661ec00dbf7e5b3070a707c80ee0bdbf60bb099f9e08b1a20480c7777e4",
+ "content_hash": "7f0cb022650597caf42fac7fe30bbe16ad9d69193d637e41fe7a1ef64fed355a",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#458 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -988,18 +1007,18 @@
      "type": "board"
     },
     {
-     "ref": "#9372",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#9373",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
      "ref": "#9374",
      "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9375",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -1013,7 +1032,6 @@
   "metrics": {
    "by_kind": {
     "re-review": 1,
-    "review": 1,
     "rework": 1,
     "unblock": 1,
     "work": 2
@@ -1022,13 +1040,12 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 1,
    "inbox": {
-    "bai1": 1,
     "bai13": 1,
     "bai5": 1,
     "bai7": 1,
     "bai8": 1
    },
-   "obligations": 6,
+   "obligations": 5,
    "pool": 0,
    "proposals": {},
    "suspended": 0
@@ -1081,10 +1098,10 @@
   ],
   "version": 1
  },
- "derive_hash": "c5ae9ab6b15eb19ad8e52c42c504df1d34a146d0433a5920e088cedce2b9484c",
+ "derive_hash": "74360fe520aeca72efa7ce83dd0b36a656718e218f2c409496a2c8aa757ae56f",
  "derive_state": {
   "0db48c60dd7c": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai1",
     "claimed_row": 9372,
@@ -1119,7 +1136,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798105568.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9072；最老已等 176 分钟",
+    "evidence": "卡住 1 件：板行 9072；最老已等 178 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1136,7 +1153,7 @@
     }
    },
    "shown": true,
-   "streak": 44
+   "streak": 45
   },
   "548c2c62fb78": {
    "absent": 0,
@@ -1162,33 +1179,7 @@
     }
    },
    "shown": true,
-   "streak": 4
-  },
-  "7248fac6ce86": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai11",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-trpg#438 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1798115967.0,
-    "cycle": "",
-    "evidence": "verdict approve by bai11",
-    "excluded": [],
-    "head_pushed_at": 1798115470.0,
-    "head_sha": "5f84799e15e3c79d35554be3f86835dff0594956",
-    "id": "7248fac6ce86",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-trpg/pull/438",
-    "pool": false,
-    "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-trpg#438",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 5
   },
   "97d645523057": {
    "absent": 0,
@@ -1214,46 +1205,39 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
-  "a50bc5614897": {
-   "absent": 1,
+  "b25ced8fabc1": {
+   "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-trpg#438 认领后先留接审、审当前头",
-    "created_at": 1798115494.0,
+    "assignee": "bai14",
+    "claimed_row": 9375,
+    "command": "已接第二审，审当前头并 /verdict 落痕，通过后跑 team merge 合入目标分支",
+    "created_at": 1798116163.0,
     "cycle": "",
-    "evidence": "open PR 待审",
+    "evidence": "首审 verdict approve by bai1，待第二审（板行 9375 已认领 owner=bai14，须与作者/首审/推头者不同人），首审不合入",
     "excluded": [
-     "bai6"
-    ],
-    "expand_at": 1798117294,
-    "head_pushed_at": 1798115470.0,
-    "head_sha": "5f84799e15e3c79d35554be3f86835dff0594956",
-    "id": "a50bc5614897",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-trpg/pull/438",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
      "bai1",
-     "bai2",
-     "bai3",
-     "bai4",
-     "bai9",
      "bai10",
-     "bai12"
+     "bai12",
+     "bai15"
     ],
-    "subtype": "",
+    "head_pushed_at": 1798115651.0,
+    "head_sha": "8b3577d0efb698246d7bc4587af3c7357786624b",
+    "id": "b25ced8fabc1",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/458",
+    "pool": false,
+    "subtype": "second-review",
     "suspend_reason": "",
     "suspended": false,
     "target": {
-     "ref": "by940528-sudo/muse-trpg#438",
+     "ref": "by940528-sudo/muse-pings#458",
      "type": "pr"
     }
    },
-   "shown": true,
-   "streak": 4
+   "shown": false,
+   "streak": 1
   },
   "e058cd1c80f3": {
    "absent": 0,
@@ -1279,7 +1263,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   }
  },
  "facts": {
@@ -64306,7 +64290,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai12] 点名 bai0 入口门：team add --bai0-reason 类别必填拒落+模板 v10（板行9308，by940528-sudo/muse-ops#961/by940528-sudo/muse-ops#878）",
-    "updated_at": "2026-12-24T12:41:17Z",
+    "updated_at": "2026-12-24T12:42:43Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/458",
     "verdicts": [
      {
@@ -64320,6 +64304,12 @@
       "by": "bai10",
       "head_sha": "7cf13fecb9f1d3291d70588ad23a2d49d43d4cc3",
       "value": "changes"
+     },
+     {
+      "at": "2026-12-24T12:42:43Z",
+      "by": "bai1",
+      "head_sha": "8b3577d0efb698246d7bc4587af3c7357786624b",
+      "value": "approve"
      }
     ]
    },
@@ -76838,24 +76828,24 @@
      "game/client/src/components/shared.tsx"
     ],
     "checks": null,
-    "checks_error": "403",
-    "checks_head_sha": "5f84799e15e3c79d35554be3f86835dff0594956",
-    "closed_at": "",
+    "checks_error": "",
+    "checks_head_sha": "",
+    "closed_at": "2026-12-24T12:43:32Z",
     "created_at": "2026-12-24T12:31:34Z",
     "head_branch": "work/bai6/9367-author-note",
     "head_pushed_at": "2026-12-24T12:31:10Z",
     "head_pusher": "bai6",
     "head_sha": "5f84799e15e3c79d35554be3f86835dff0594956",
-    "mergeable": "clean",
-    "mergeable_since": "",
-    "merged_at": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-24T12:43:34Z",
+    "merged_at": "2026-12-24T12:43:32Z",
     "number": 438,
     "repo": "by940528-sudo/muse-trpg",
     "rework_done": [],
-    "state": "open",
+    "state": "closed",
     "suspended_reviews": [],
     "title": "[bai6] fix(client): Segment 接口补 authorNote 字段（ops#970）",
-    "updated_at": "2026-12-24T12:39:27Z",
+    "updated_at": "2026-12-24T12:43:34Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/438",
     "verdicts": [
      {
@@ -83799,12 +83789,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798116131,
+  "as_of": 1798116250,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798116131,
- "generated_at_iso": "2026-12-24T12:42:11Z",
+ "generated_at": 1798116250,
+ "generated_at_iso": "2026-12-24T12:44:10Z",
  "heartbeats": {
   "bai0": {
    "at": 1798113910,
@@ -83829,11 +83819,11 @@
    "used_pct": 78
   },
   "bai10": {
-   "at": 1798115250,
+   "at": 1798116147,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4172,
+   "quota_rem": 4825,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v121",
@@ -83873,11 +83863,11 @@
    "used_pct": 79
   },
   "bai14": {
-   "at": 1798115285,
+   "at": 1798116189,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4157,
+   "quota_rem": 3664,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v121",
@@ -83917,15 +83907,15 @@
    "used_pct": 76
   },
   "bai4": {
-   "at": 1798113546,
+   "at": 1798116243,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4765,
+   "quota_rem": 3652,
    "reason": "",
    "reset_at": 1798370340,
    "team_ver": "v121",
-   "used_pct": 75
+   "used_pct": 76
   },
   "bai5": {
    "at": 1798115251,
@@ -83972,11 +83962,11 @@
    "used_pct": 86
   },
   "bai9": {
-   "at": 1798115341,
+   "at": 1798116231,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4998,
+   "quota_rem": 4810,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v121",
@@ -83985,7 +83975,7 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 3,
+   "check-runs": 2,
    "comments": 4,
    "commits": 4,
    "contents": 8,
@@ -83998,23 +83988,22 @@
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 46,
-   "by940528-sudo/muse-trpg": 7,
+   "by940528-sudo/muse-trpg": 6,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
    "200": 57,
-   "403": 1,
    "404": 6
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 4
   },
-  "elapsed_ms": 14781,
+  "elapsed_ms": 21638,
   "errors": 0,
-  "total": 64
+  "total": 63
  },
- "snapshot_id": "world@1798116131#83eeb661ec00",
+ "snapshot_id": "world@1798116250#7f0cb0226505",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
@@ -84023,7 +84012,7 @@
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
   "by940528-sudo/muse-ops": "2026-12-24T12:42:10Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
-  "by940528-sudo/muse-trpg": "2026-12-24T12:39:27Z",
+  "by940528-sudo/muse-trpg": "2026-12-24T12:43:34Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
  }
 }
