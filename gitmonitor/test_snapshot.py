@@ -575,19 +575,6 @@ def tsv(row_id, owner, state, ref, blocked_by="", updated=NOW - 300,
 
 
 class BoardWiring(unittest.TestCase):
-    def test_tsv_expected_wait_until_parsed_from_meta(self):
-        row = [str(101), "bai5", "ready", "", "", "1", "ops#801",
-               "row title", str(NOW - 300), "work", "", "", "",
-               f"created_at={NOW - 9000};"
-               f"expected_wait_until={NOW + 3600}",
-               "", "", ""]
-        items = board_items_from_tsvs(
-            {"101": TSV_HEADER + "\n" + "\t".join(row) + "\n"})
-        self.assertEqual(items[0]["expected_wait_until"], NOW + 3600)
-        items = board_items_from_tsvs(
-            {"101": tsv(101, "bai5", "ready", "ops#801")})
-        self.assertIsNone(items[0]["expected_wait_until"])
-
     def test_tsv_normalization_and_archived_blocker_dropped(self):
         items = board_items_from_tsvs({
             "101": tsv(101, "bai5", "doing", "ops#801",
@@ -682,7 +669,7 @@ class BoardWiring(unittest.TestCase):
             self._board(2, "ready", owner="bai8",
                         blocked_by=["board:1"]),
         ])
-        self.assertEqual((ws, wo), ("ready", []))
+        self.assertEqual((ws, wo), ("ready", ["bai0", "bai8"]))
 
     def test_cross_issue_gate_outranks_doing(self):
         # ops#866 shape: a doing row carrying an unresolved

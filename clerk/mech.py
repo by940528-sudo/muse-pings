@@ -91,17 +91,6 @@ def _row_situation(r):
         part += "·等" + ",".join(waits)
     meta = r.get("_meta") or {}
     extras = []
-    until = str(meta.get("expected_wait_until") or "").strip()
-    # 坏值不呈现：epoch 只认合理区间（1970..2100），超界/溢出静默丢弃，
-    # 一行坏 meta 不得打断文员轮次（fail-closed）。
-    if until.isdigit() and 0 < int(until) <= 4102444800:
-        try:
-            when = datetime.fromtimestamp(
-                int(until), timezone(timedelta(hours=9)))
-        except (OverflowError, OSError, ValueError):
-            when = None
-        if when is not None:
-            extras.append("预期等待至 " + when.strftime("%m-%d %H:%M JST"))
     stage = _situation_clean(meta.get("progress_stage"), 32)
     done = str(meta.get("progress_done") or "").strip()
     total = str(meta.get("progress_total") or "").strip()

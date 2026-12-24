@@ -464,8 +464,7 @@ def _command_actions(command, board, now):
     for row in sorted(mine, key=lambda r: r["id"]):
         meta = teamlib.parse_meta(row.get("meta", ""))
         for k in ("hold", "hold_by", "hold_at", "hold_ref",
-                  "expected_wait_until",
-                  "expected_wait_evidence"):
+):
             meta.pop(k, None)
         meta["close_by"] = signer
         meta["close_at"] = str(now)

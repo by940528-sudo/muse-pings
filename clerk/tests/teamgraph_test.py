@@ -322,54 +322,6 @@ class FindingsTest(unittest.TestCase):
         self.assertIn("cycle", cats)
         self.assertNotIn("blocker_idle", cats)
 
-    def test_blocker_idle_expected_wait_suppressed(self):
-        # 已知外部等待：blocker 行或等待行任一端登记
-        # expected_wait 双件未到期，blocker_idle 不报（patrol
-        # 消费 stuck findings 同口径）；到期照报且
-        # expected_wait_expired 承接；无双件/缺件照报，
-        # 普通 blocker_idle 同板仍报。
-        def ew(until, evidence="https://example.com/ruling"):
-            return teamlib.fmt_meta(
-                {"expected_wait_until": str(until),
-                 "expected_wait_evidence": evidence})
-        rows = [
-            # blocker 端双件未到期（等外部答复形态）：抑制
-            mkrow(7949, owner="bai0", updated=NOW - 7200,
-                  meta=ew(NOW + 3 * 86400)),
-            mkrow(7950, owner="bai8", blocked_by=[7949],
-                  updated=NOW - 7200),
-            # 等待行端双件未到期：抑制
-            mkrow(8123, owner="bai0", updated=NOW - 7200),
-            mkrow(8082, owner="bai9", blocked_by=[8123],
-                  updated=NOW - 7200, meta=ew(NOW + 86400)),
-            # 双件已到期未动：blocker_idle 照报
-            mkrow(40, owner="bai0", updated=NOW - 7200,
-                  meta=ew(NOW - 60)),
-            mkrow(41, owner="bai2", blocked_by=[40],
-                  updated=NOW - 7200),
-            # 缺 evidence（双件缺一）：照报
-            mkrow(50, owner="bai6", updated=NOW - 7200,
-                  meta=ew(NOW + 86400, evidence="")),
-            mkrow(51, owner="bai2", blocked_by=[50],
-                  updated=NOW - 7200),
-            # 无双件普通静默 blocker：照报
-            mkrow(60, owner="bai6", state="doing",
-                  updated=NOW - 7200),
-            mkrow(61, owner="bai2", blocked_by=[60],
-                  updated=NOW - 7200),
-        ]
-        f = teamgraph.board_findings(
-            teamgraph.build_index(rows), rows,
-            {"bai0": NOW, "bai2": NOW, "bai6": NOW,
-             "bai8": NOW, "bai9": NOW}, NOW)
-        idle = sorted(x["row_id"] for x in f
-                      if x["category"] == "blocker_idle")
-        self.assertEqual(idle, [41, 51, 61])
-        cats = {(x["row_id"], x["category"]) for x in f}
-        self.assertIn((40, "expected_wait_expired"), cats)
-        self.assertNotIn((7949, "expected_wait_expired"), cats)
-        self.assertNotIn((8082, "expected_wait_expired"), cats)
-
     def test_dangling_and_cycle_findings(self):
         rows = [mkrow(1, blocked_by=[2]), mkrow(2, blocked_by=[1]),
                 mkrow(3, blocked_by=[77])]
@@ -408,7 +360,6 @@ class ExpectedWaitingTest(unittest.TestCase):
         cats = {(x["row_id"], x["category"]) for x in f}
         self.assertIn((1786, "ready_unclaimed"), cats)
         self.assertIn((1480, "blocker_idle"), cats)
-        self.assertEqual(teamgraph.expected_waiting(idx, rows, NOW), [])
 
     def test_dangling_skips_done_anchor_1548(self):
         rows = [mkrow(1548, owner="bai7", state="done",
@@ -440,7 +391,7 @@ class BroadcastTest(unittest.TestCase):
     """广播行无预期等待窗（by940528-sudo/muse-ops#526 板行 3780，
     裁定评论 7770904485）：pool ready 广播行落行后下一轮即报
     ready_unclaimed，不等 24h 也不等普通池行 4h 线；
-    expected_waiting 恒空。锚点板行 1755/1824/1837/3596 形态。"""
+    锚点板行 1755/1824/1837/3596 形态。"""
 
     def rows(self, age_h=6):
         return [
@@ -462,7 +413,7 @@ class BroadcastTest(unittest.TestCase):
                   updated=NOW - 6 * 3600),
         ]
 
-    def test_broadcast_reports_immediately_no_expected_waiting(self):
+    def test_broadcast_reports_immediately(self):
         rows = self.rows()
         idx = teamgraph.build_index(rows)
         ages = {r["id"]: NOW - 6 * 3600 for r in rows}
@@ -475,7 +426,6 @@ class BroadcastTest(unittest.TestCase):
                           (1837, "ready_unclaimed"),
                           (2001, "ready_unclaimed"),
                           (2002, "stale_unblocked")})
-        self.assertEqual(teamgraph.expected_waiting(idx, rows, NOW), [])
         act = [x["action"] for x in f if x["row_id"] == 1755][0]
         self.assertIn("--close-broadcast", act)
 
@@ -489,7 +439,6 @@ class BroadcastTest(unittest.TestCase):
         f = teamgraph.board_findings(idx, rows, {}, NOW, ages=None)
         self.assertEqual([(x["row_id"], x["category"]) for x in f],
                          [(3596, "ready_unclaimed")])
-        self.assertEqual(teamgraph.expected_waiting(idx, rows, NOW), [])
 
     def test_broadcast_bad_updated_still_reports(self):
         # updated 缺失/0/未来/正常：无等待窗，一律照报不单列
@@ -507,7 +456,6 @@ class BroadcastTest(unittest.TestCase):
         self.assertEqual(cats, {(2101, "ready_unclaimed"),
                                 (2102, "ready_unclaimed"),
                                 (2103, "ready_unclaimed")})
-        self.assertEqual(teamgraph.expected_waiting(idx, rows, NOW), [])
 
     def test_broadcast_marker_and_prefix_only(self):
         self.assertTrue(teamlib.is_broadcast(
@@ -555,7 +503,6 @@ class BroadcastTest(unittest.TestCase):
         self.assertIn((2704, "ready_unclaimed"), cats)
         idle = [x for x in f if x["category"] == "blocker_idle"]
         self.assertEqual([x["row_id"] for x in idle], [2705])
-        self.assertEqual(teamgraph.expected_waiting(idx, rows, NOW), [])
 
     def test_mixed_blockers_each_report(self):
         # 混合前置：广播 blocker 与普通静默 blocker 各报一条
@@ -597,7 +544,6 @@ class PureWaitAndStaleTest(unittest.TestCase):
         f = teamgraph.board_findings(idx, rows, {}, NOW)
         self.assertNotIn("long_pure_wait",
                          [x["category"] for x in f])
-        self.assertEqual(teamgraph.expected_waiting(idx, rows, NOW), [])
         # 残留不豁免 stale_unblocked：无阻塞超 2h 照报
         rows = [mkrow(1, owner="bai3", updated=NOW - 2 * 3600 - 1,
                       meta=self.nb(NOW + 86400))]

@@ -148,7 +148,8 @@ export function boardRowLabel(item: SnapshotItem): string {
  * ＞ready＞awaiting_close＞no_row（发布方 _work_status 定）。映射
  * 沿本页签几天前那版的三分口径：
  * - doing → 在干的人（workOwners 逐个显示名、「、」连接）：谁在干；
- * - ready →「待接」（行在池里等认领）；
+ * - ready → 有行主显示行主（已派给人、等他开工，如 bai0），
+ *   无行主（池行）才「待接」；
  * - awaiting_close →「待关」（行全办完、单子还开着）；
  * - no_row →「待关」（名下已无活行，与老口径 boardState 为空同）；
  * - blocked →「被阻塞」（名下板行被未解阻塞卡住，不是待接）；
@@ -163,7 +164,9 @@ export function workStatusLabel(item: SnapshotItem): string | null {
         ? item.workOwners.map(memberDisplayName).join("、")
         : null;
     case "ready":
-      return "待接";
+      return item.workOwners.length > 0
+        ? item.workOwners.map(memberDisplayName).join("、")
+        : "待接";
     case "blocked":
       return "被阻塞";
     case "awaiting_close":

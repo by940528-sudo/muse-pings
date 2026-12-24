@@ -411,7 +411,7 @@ def _escape_decide(rows, r, meta, me, t, proposer, preason,
             parties.append(p)
     if not parties:
         parties = [proposer]
-    # 去重（出处见 boardactivity.expected_wait）：已有同 ref、
+    # 去重：已有同 ref、
     # 同 parties 未结 decide 行（裁定面已在）不新建并行
     # 双裁行，提议转 escape_decide_row 指向既有行；proposal
     # meta 由 _escape_confirm 统一清。
@@ -560,98 +560,37 @@ def escape_command(me, tid, mode="", member="", reason="",
 
 
 
-def expected_wait_decide_build(f, now):
-    """patrol expected_wait_expired 落行规格 build（出处见
-    boardactivity.expected_wait）：pool decide 再裁，
-    parties=行 owner 当事人回避、无默认翻转。"""
-    rid, owner = f["row_id"], f.get("owner") or ""
-    return (f.get("ref") or "ops#692",
-            f"[裁定] 板行 #{rid} 预期等待到期再裁（owner {owner}，"
-            f"until={f.get('expected_wait_until') or ''} epoch）："
-            "非当事人认领裁定续期（新裁定证据）/恢复/改派/豁免，"
-            f"证据 {f.get('expected_wait_evidence') or ''}",
-            f"24h 内非当事人认领裁定（当事人回避 {owner}）；"
-            "到期无人认领升级提示、无默认翻转", "ops#692",
-            {"expected_wait_expired": "1",
-             "expected_wait_row_id": rid, "parties": owner,
-             "no_default": "1",
-             "expected_wait_until":
-                 f.get("expected_wait_until") or "",
-             "expected_wait_evidence":
-                 f.get("expected_wait_evidence") or "",
-             "detected_at": now})
-
-
-def note_expected_wait(meta, wait_until, wait_evidence, error):
-    """team note 预期等待登记校验＋落 meta（出处见
-    boardactivity.expected_wait）：双件同给、同给空串清除。"""
-    if (wait_until is None) != (wait_evidence is None):
-        raise error('note --wait-until 与 --wait-evidence 须同给'
-                    '（预期等待机读呈现双件；同给空串清除）')
-    if wait_until is None:
-        return meta
-    if bool(wait_until) != bool(wait_evidence):
-        raise error('note --wait-until 与 --wait-evidence 须同为空串'
-                    '（清除）或同为非空合法值，一空一非空不登记')
-    if wait_until and (not str(wait_until).isdigit()
-                       or int(wait_until) <= 0):
-        raise error('note --wait-until 须为到期 epoch 正整数')
-    if wait_evidence and not wait_evidence.startswith(
-            ("http://", "https://")):
-        raise error('note --wait-evidence 须为裁定证据 http(s) 链接')
-    if wait_until:
-        meta["expected_wait_until"] = str(wait_until)
-        meta["expected_wait_evidence"] = wait_evidence
-    else:
-        meta.pop("expected_wait_until", None)
-        meta.pop("expected_wait_evidence", None)
-    return meta
-
-
-# 等待声明词表（出处见 rules.registry）：外部产出同义词、转交巡扫跟进、保持 open 不销、等管理员/账号侧通道、交/升级主聊天定路径，一并拦截指路双件/gate。
-# expected_wait/预期等待字面散文（「expected_wait至<日期>不变，到期未执行升级主聊天定路径、续期须新证据」形态）同属等待声明：字面写了等待却无机读双件正是脱节形态，不因用了机读字段名就放行；提及 expected_wait 判据本身的可行动步（无至/到/到期指向）不触发。
+# 等待声明词表（出处见 rules.registry）：外部产出同义词、转交巡扫跟进、保持 open 不销、等管理员/账号侧通道、交/升级主聊天定路径，一并拦截指路 gate。等待不合法：不许用时间挂活，散文等待声明一律拒。
 _WAIT_NEXT_RE = re.compile(
     r"(等|待)[^，。；]{0,16}(确认|回复|答复|回答|反馈)|等对方|等外部|(跟进|催办|复核)归[^，。；]{0,16}巡扫|保持\s*open\s*不销|巡扫按年龄|不设[^，。；]{0,8}到期"
     r"|无(此|该|管理员|账号侧)?通道|无(管理员)?(权限|凭据)|须[^，。；]{0,12}(管理员|账号侧)[^，。；]{0,8}(通道|权限|凭据)"
-    r"|交(主聊天|bai0|用户)[^，。；]{0,8}定[^，。；]{0,8}(路径|执行)|等(管理员|账号侧|主聊天|用户裁定)|待(管理员|账号侧|主聊天)|expected_wait(_until)?\s*(至|到|=|：|:)|预期等待\s*(至|到|：|:)|升级(主聊天|bai0)[^，。；]{0,8}定[^，。；]{0,8}(路径|执行)|到期(未执行|未终结|动作)|续期须[^，。；]{0,8}新证据")
+    r"|交(主聊天|bai0|用户)[^，。；]{0,8}定[^，。；]{0,8}(路径|执行)|等(管理员|账号侧|主聊天|用户裁定)|待(管理员|账号侧|主聊天)|预期等待\s*(至|到|：|:)|升级(主聊天|bai0)[^，。；]{0,8}定[^，。；]{0,8}(路径|执行)|到期(未执行|未终结|动作)|续期须[^，。；]{0,8}新证据")
 
 
-def note_next_wait_guard(next_step, blocked_by, meta, wait_until,
-                         via="note"):
+def note_next_wait_guard(next_step, blocked_by, via="note"):
     """自由文本 next 等待声明门：next 写明在等外部确认/回复
-    却无机读依赖表达（blocked_by、预期等待双件）时返回拒绝
-    文案，否则 None。散文等待对巡查不可见，与可行动静默
-    同形、逐轮再生归因行；当场三选一：同给预期等待双件、
-    gate 挂 blocked_by、或改写为可行动步。wait_until 为空串
-    是同动作清空双件：既有双件随之消失，不作放行依据。
-    via=progress 时 progress 无双件参数，指路先走 note 登记。"""
+    却无机读依赖表达（blocked_by）时返回拒绝文案，否则
+    None。等待不合法：不许登记时间等待，散文等待对巡查
+    不可见、与可行动静默同形；当场二选一：gate 挂
+    blocked_by 写明等谁、或改写为现在能做的可行动步。"""
     if not next_step or not _WAIT_NEXT_RE.search(next_step):
         return None
-    if blocked_by or wait_until:
+    if blocked_by:
         return None
-    meta = meta or {}
-    if wait_until != "" and meta.get("expected_wait_until") and \
-            meta.get("expected_wait_evidence"):
-        return None
-    _how = ("先 team note 同给 --wait-until <epoch> "
-            "--wait-evidence <裁定链接> 登记预期等待"
-            if via == "progress" else
-            "同给 --wait-until <epoch> --wait-evidence <裁定链接> "
-            "登记预期等待")
-    return ("next 含等待声明但无机读依赖表达：请三选一——"
-            + _how + "、team gate 挂 blocked_by 写明等谁、"
-            "或把 next 改写为现在能做的可行动步；"
-            "散文等待巡查看不见、会逐轮再生久未动归因行")
+    return ("next 含等待声明但无机读依赖表达：等待不合法，"
+            "不许用时间挂活——请二选一：team gate 挂 "
+            "blocked_by 写明等谁、或把 next 改写为现在能做"
+            "的可行动步；散文等待巡查看不见、会逐轮再生"
+            "久未动归因行")
 
 
-def write_next_guarded(row, next_step, wait_until=None, via="note",
+def write_next_guarded(row, next_step, via="note",
                        error=ValueError):
     """next 落写单点：先过等待声明门，再 clean 写 row["next"]；
     next_step 为 None 时不写。note/progress 两入口共用此单点，
     防散文等待经异入口再生。"""
     msg = note_next_wait_guard(next_step, row.get("blocked_by"),
-                               teamlib.parse_meta(row.get("meta") or ""),
-                               wait_until, via=via)
+                               via=via)
     if msg:
         raise error(msg)
     if next_step is not None:
