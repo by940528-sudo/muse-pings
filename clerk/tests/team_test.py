@@ -1847,7 +1847,9 @@ class SelfReportGateTest(unittest.TestCase):
         # 板行 9308（ops#961/#878）：点名 bai0 入口门——无类别/
         # 类别非法拒落且提示改 pool decide 或自办；合法类别放行
         # 并存 meta bai0_reason；非 bai0 owner 不受影响（带类别
-        # 反而拒）；bai0 自派不经门。
+        # 反而拒）；bai0 自派不带类别不经门、带非法类别落盘前
+        # 拒（非法值曾落行存 meta 后 print 查类别表崩 KeyError）。
+        # 门逻辑住 boardactivity.add_bai0_reason_guard，team 只接线。
         orig = (team.begin, team.transact_rows)
         rows = []
         team.begin = lambda me, write_stamp=False: T
@@ -1885,9 +1887,7 @@ class SelfReportGateTest(unittest.TestCase):
             with self.assertRaises(team.BusinessError):
                 team.cmd_add("bai12", "pool", "池行带类别",
                              "ops#961", [], bai0_reason="relay")
-            # bai0 自派不带类别不经门；带非法类别落盘前拒
-            # （首审阻断项：非法值曾落行存 meta 后 print 查
-            # BAI0_REASONS 崩 KeyError），板上无新行
+            # bai0 自派不带类别不经门；带非法类别落盘前拒、板上无新行
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(team.cmd_add(
                     "bai0", "bai0", "bai0 自持件", "ops#961", []), 0)
