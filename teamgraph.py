@@ -44,17 +44,6 @@ def broadcast_updated(r):
         return 0
 
 
-def expected_waiting(index, rows, now):
-    """预期等待单列呈现（不计卡住数、不触发巡查异常行）：恒空。
-
-    任务等待期已删（by940528-sudo/muse-ops#526 板行 3707），
-    广播行 24h 预期等待窗亦删（同单板行 3780，裁定评论
-    7770904485）：广播行落行后下一轮即以 ready_unclaimed 出声，
-    不再单列。字段保留为空表，兼容 patrol/teamquery 消费面与
-    查询 schema（QUERY_SCHEMA_VER=11）。"""
-    return []
-
-
 def dispatched_ts(row):
     """行 meta 的派单标记时刻；无标记／坏值返回 0（与 team 同口径）。"""
     v = teamlib.parse_meta(row.get("meta") or "").get("dispatched", "")
@@ -293,7 +282,7 @@ def _stale_unblocked(r, now, by_id, arch):
     # 出声不双报，held/decide 裁决窗不算静默，meta 残留不豁免。
     if r["state"] != "ready" or not _unblocked(r, by_id, arch):
         return False
-    if teamlib.is_broadcast(r) or teamlib.is_held(r) or boardactivity.expected_wait_active(r, now):  # 预期等待未到期不报（出处见 rules.registry）
+    if teamlib.is_broadcast(r) or teamlib.is_held(r):
         return False
     # 巡查机制行不自触发，不算实质静默行；例外归因行自指
     # 一层（判据 stuckloop.attribution_self_trigger，出处见
@@ -373,7 +362,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                     progress_stage=stall["stage"],
                     progress_done=stall["done"],
                     progress_total=stall["total"])
-            if r["owner"] != "pool" and not boardactivity.expected_wait_active(r, now):  # 预期等待未到期不报 owner_silent（出处见 rules.registry），到期恢复
+            if r["owner"] != "pool":
                 ep = (stamp_epochs or {}).get(r["owner"])
                 if ep is None or now - ep > teamlib.T1_SEC:
                     add("owner_silent", r, r["owner"], ep,
@@ -388,8 +377,6 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                 f"{teamlib.stale_threshold_label()}未动",
                 stale, stuckloop.ATTRIBUTION_ACTION,
                 attribution_row=1 if stuckloop.is_attribution_row(r) else 0)
-        ew = boardactivity.expected_wait_expired(r, now)
-        if ew: add("expected_wait_expired", r, f"#{r['id']}（owner {r['owner']}）预期等待到期（until={ew[0]}）未终结，证据 {ew[1]}", ew[0], "非当事人认领 pool decide 再裁（续期须新证据/恢复/改派/豁免）；当事人回避", expected_wait_until=ew[0], expected_wait_evidence=ew[1])
         if r["state"] == "ready" and r["owner"] == "pool" \
                 and not r.get("blocked_by") and not stale:
             if teamlib.is_broadcast(r):
@@ -468,10 +455,6 @@ def board_findings(index, rows, stamp_epochs, now, ages=None,
                         or (r["id"] in in_cycle and b in in_cycle):
                     continue
                 if not tgt.get("updated") or now - tgt["updated"] <= blocker_idle_sec: continue
-                # 任一端 expected_wait 双件未到期＝已知外部等待，blocker_idle 不报
-                # （判据单点 boardactivity.expected_wait_active，出处见 rules.registry）；
-                # 到期由 expected_wait_expired 承接且本类恢复照报，缺件/坏值不抑制。
-                if boardactivity.expected_wait_active(tgt, now) or boardactivity.expected_wait_active(r, now): continue
                 idle_candidates.append((r, tgt, {
                     "category": "blocker_idle", "row_id": r["id"],
                     "owner": tgt["owner"],
@@ -659,8 +642,8 @@ def _held_only_findings(snap, now, xrepo):
     （dependency_terminal，含归档 done），剩余活行至少一行且
     全部 is_held，且最老 hold_at 距今超 STALE_ENTITY_SEC（1.5h，
     与无阻塞静默异常线同值；hold_at 缺失按起算不明计超窗，
-    不让坏数据换无限豁免）。例外：剩余活行全部带预期等待双件
-    （boardactivity.expected_wait）时不报——未到期为裁定背书预期等待、到期由 expected_wait_expired 落 pool decide，不叠 held 检查行（不双报）；任一行双件缺一/坏值照常报（无证据 hold 不放宽）。
+    不让坏数据换无限豁免）。等待不合法：held 行不因登记
+    时间等待豁免（无证据 hold 不放宽）。
     常驻/总单/档案形态豁免（同文员
     直关口径，is_standing_title）。xrepo 缺省/某仓 error 该仓
     不判（读不到不当 open 证据，disclosures 已报）。
@@ -701,8 +684,6 @@ def _held_only_findings(snap, now, xrepo):
             if not terminal or not live: continue
             if not all(teamlib.is_held(r) for r in live):
                 continue
-            if all(boardactivity.expected_wait(r) for r in live):
-                continue  # 双件齐全：预期等待/decide 承接，不双报
             hold_ats = [teamlib.hold_at(r) for r in live]
             oldest = min(hold_ats) if all(hold_ats) else 0
             if oldest and now - oldest <= teamlib.STALE_ENTITY_SEC:
@@ -778,13 +759,11 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
             covered_refs.add(ref)
 
     def _row_blocked(r):
-        # 活行是否处于阻塞/预期等待（非阻塞口径，见函数头注）。
+        # 活行是否处于阻塞（非阻塞口径，见函数头注）。
         # /hold 豁免有上限（ops#571 板行 4144）：hold 无到期字段，
         # 无限豁免会把「等未来时间窗」永久掩盖成预期等待——
         # hold_at 超 STALE_ENTITY_SEC（1.5h）或缺失（起算不明）后
         # 不再抑制 stale，单静默超窗照报、落检查行提醒处置。
-        # 双件齐全不算静默，不依赖 hold（出处见 rules.registry）
-        if boardactivity.expected_wait(r): return True  # 到期 decide 承接，不双报
         if teamlib.is_held(r):
             ha = teamlib.hold_at(r)
             return bool(ha) and now - ha <= teamlib.STALE_ENTITY_SEC
@@ -816,8 +795,8 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                 continue
             if now - updated <= teamlib.STALE_ENTITY_SEC:
                 continue
-            if ref in covered_refs or boardactivity.covered_by_expected_wait(snap["all_rows"], ref):
-                continue  # 跨 ref 预期等待覆盖（重复单同件等待）
+            if ref in covered_refs:
+                continue
             rows = rows_by_ref.get(ref) or []
             live = [r for r in rows if not teamlib.dependency_terminal(r)]
             substantive = [r for r in rows if not teamlib.is_patrol_row(r) and not boardactivity.is_clerk_check_row(r)]
@@ -852,10 +831,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                 continue
             actionable = [r for r in live_sub if not _row_blocked(r)]
             if live_sub and not actionable:
-                continue  # 阻塞/预期等待中，非本检测对象
-            if not live_sub and boardactivity.cross_ref_wait_rows(
-                    snap["all_rows"], ref):
-                continue  # 跨 ref 预期等待承接，判据见 boardactivity
+                continue  # 阻塞中，非本检测对象
             # 静默起算（ops#668＋ops#650，判据 boardactivity.
             # stale_baseline）：逐可行动行段取最早，刚解锁/刚
             # 活动不掩盖真静默；无可行动行以 updated 起算。

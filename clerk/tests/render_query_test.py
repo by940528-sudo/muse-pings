@@ -200,13 +200,12 @@ class ChainLoadStuckTest(unittest.TestCase):
             snap, NOW, ages={1786: NOW - 5 * 3600}, xrepo={},
             gh_by_ref={})
         self.assertGreaterEqual(res["count"], 1)
-        self.assertEqual(res["expected_waiting"], [])
         self.assertNotIn("long_pure_wait",
                          [f["category"] for f in res["findings"]])
 
     def test_stuck_broadcast_reports_immediately(self):
         # 广播行无预期等待窗（ops#526 板行 3780）：落行下一轮即
-        # 报 ready_unclaimed，expected_waiting 恒空
+        # 报 ready_unclaimed
         rows = [mkrow(1755, owner="pool", state="ready",
                       title="[全队] 同步，勿认领",
                       updated=NOW - 60),
@@ -220,7 +219,6 @@ class ChainLoadStuckTest(unittest.TestCase):
             xrepo={}, gh_by_ref={})
         cats = {(f["row_id"], f["category"]) for f in res["findings"]}
         self.assertIn((1755, "ready_unclaimed"), cats)
-        self.assertEqual(res["expected_waiting"], [])
         text = "\n".join(render.fmt_stuck(res))
         self.assertIn("广播行未关", text)
         self.assertIn("无预期等待窗", text)
@@ -237,26 +235,6 @@ class ChainLoadStuckTest(unittest.TestCase):
         text = "\n".join(render.fmt_show(res))
         self.assertIn("分支 work/bai1/x", text)
         self.assertIn("工单 ops#261", text)
-
-    def test_row_view_expected_wait(self):
-        # 板行 8838：row_view 呈现 expected_wait 双件读回面，
-        # 无双件为 null；show 文本同步呈现机读双件。
-        rows = [mkrow(1, state="ready", owner="bai0",
-                      meta=teamlib.fmt_meta(
-                          {"expected_wait_until": str(NOW + 86400),
-                           "expected_wait_evidence":
-                               "https://example/ops894"})),
-                mkrow(2, state="ready", owner="bai0")]
-        snap = snap_of(rows)
-        res = render.show_result(snap, 1, NOW, versions=None)
-        self.assertEqual(res["row"]["expected_wait"],
-                         {"until": NOW + 86400,
-                          "evidence": "https://example/ops894"})
-        text = "\n".join(render.fmt_show(res))
-        self.assertIn("预期等待至", text)
-        self.assertIn("https://example/ops894", text)
-        res2 = render.show_result(snap, 2, NOW, versions=None)
-        self.assertIsNone(res2["row"]["expected_wait"])
 
     def test_stuck_clean(self):
         snap = snap_of([mkrow(1, state="done")])
@@ -832,7 +810,7 @@ class StaleEntityTest(unittest.TestCase):
             res["disclosures"]["stale_entity_unknown_updated"], 1)
         self.assertIn("久未更新", "\n".join(render.fmt_stuck(res)))
 
-    def test_doing_reported_blocked_and_expected_waiting_suppressed(self):
+    def test_doing_reported_blocked_wait_residue_not_suppressed(self):
         rows = [mkrow(1, state="doing", ref="ops#10",
                       lease_until=NOW + 3600),
                 mkrow(2, state="ready", ref="ops#11", blocked_by=[3]),
@@ -847,99 +825,6 @@ class StaleEntityTest(unittest.TestCase):
         # ops#12 只有等待期残留：不抑制，照报 stale_entity
         self.assertEqual([f["ref"] for f in self._stale(res)],
                          ["ops#10", "ops#12"])
-
-    def test_cross_ref_expected_wait_cover_not_stale(self):
-        # ops#925 板行 8887：等待行挂他单 ref、双件齐全且题内
-        # 写明到期处置本单时，本单无同 ref 实质行不报 stale。
-        wait = teamlib.fmt_meta({
-            "expected_wait_until": str(NOW + 3 * 86400),
-            "expected_wait_evidence":
-                "https://github.com/by940528-sudo/muse-ops/issues/927"})
-        rows = [mkrow(8854, owner="bai8", state="doing",
-                      ref="tssl#120", lease_until=NOW + 3600,
-                      title="数据侧投入;到期收口关ops#927",
-                      meta=wait)]
-        res = self._res(rows, issues=[self._issue(927, 5)])
-        self.assertEqual(self._stale(res), [])
-        # 裸号带关闭处置语境（行 8868 形态）：sw#101 不误报
-        wait2 = teamlib.fmt_meta({
-            "expected_wait_until": str(NOW + 3 * 86400),
-            "expected_wait_evidence":
-                "https://github.com/TSSL-ISI/sword-world-2-5-1/"
-                "issues/119#issuecomment-1"})
-        rows = [mkrow(8868, owner="bai15", state="ready",
-                      ref="tssl#119",
-                      title="本番適用担当・個人仓重复单#101关闭可否",
-                      meta=wait2)]
-        res = self._res(rows, issues=[self._issue(101, 5)],
-                        repo="sword-world-2-5")
-        self.assertEqual(self._stale(res), [])
-        # 裸「关」紧贴裸号的动词形态仍认承接
-        for title in ("到期关#927", "#927关可否"):
-            rows = [mkrow(8868, owner="bai15", state="ready",
-                          ref="tssl#119", title=title,
-                          meta=teamlib.fmt_meta({
-                              "expected_wait_until":
-                                  str(NOW + 3 * 86400),
-                              "expected_wait_evidence":
-                                  "https://example.invalid/wait"}))]
-            res = self._res(rows, issues=[self._issue(927, 5)])
-            self.assertEqual(self._stale(res), [], title)
-        # 反例：双件缺一、普通提及裸号、异仓同号显式引用、
-        # 裸号与等待行自身 ref 同号，均不认承接、照报；
-        # 「关注/关于/相关」等普通提及里的「关」不是关闭
-        # 处置（by940528-sudo/muse-pings#443 一审返工）
-        for title, meta, ref in (
-                ("到期收口关ops#927", "", "tssl#120"),
-                ("参考 #927 的做法", wait, "tssl#120"),
-                ("关注 #927 进展", wait, "tssl#120"),
-                ("关于 #927 的等待", wait, "tssl#120"),
-                ("#927 相关事项等待中", wait, "tssl#120"),
-                ("相关 #927 事项", wait, "tssl#120"),
-                ("有关 #927 的记录", wait, "tssl#120"),
-                ("到期处置 sw#927", wait, "tssl#120"),
-                ("处置#927 关闭可否", wait, "tssl#927")):
-            rows = [mkrow(7, owner="bai8", state="doing", ref=ref,
-                          lease_until=NOW + 3600, title=title,
-                          meta=meta)]
-            if meta:
-                rows[0]["meta"] = teamlib.fmt_meta({
-                    "expected_wait_until": str(NOW + 3 * 86400),
-                    "expected_wait_evidence":
-                        "https://example.invalid/wait"})
-            res = self._res(rows, issues=[self._issue(927, 5)])
-            self.assertEqual([f["ref"] for f in self._stale(res)],
-                             ["ops#927"], title)
-        # 本单自有可行动行静默：跨 ref 等待不掩盖真停滞
-        rows = [mkrow(8854, owner="bai8", state="doing",
-                      ref="tssl#120", lease_until=NOW + 3600,
-                      title="到期收口关ops#927", meta=wait),
-                mkrow(8, owner="bai1", state="doing", ref="ops#927",
-                      lease_until=NOW + 3600)]
-        res = self._res(rows, issues=[self._issue(927, 5)])
-        self.assertEqual([f["ref"] for f in self._stale(res)],
-                         ["ops#927"])
-    def test_cross_ref_expected_wait_covers_duplicate_issue(self):
-        # 正本 ref 等待行 covers_refs 覆盖重复单，
-        # 重复单无实质行也不误报 stale；双件缺一/覆盖行终结照报
-        def wait_row(state="ready", **meta):
-            base = {"covers_refs": "ops#31",
-                    "expected_wait_until": str(NOW + 86400),
-                    "expected_wait_evidence": "https://e.com/x"}
-            base.update(meta)
-            return mkrow(9, owner="bai15", state=state, ref="ops#30",
-                         updated=NOW - 3600,
-                         meta=teamlib.fmt_meta(base))
-        res = self._res([wait_row()], issues=[self._issue(31, 9)])
-        self.assertEqual(self._stale(res), [])
-        res = self._res([wait_row(expected_wait_evidence="")],
-                        issues=[self._issue(31, 9)])
-        self.assertEqual([f["ref"] for f in self._stale(res)],
-                         ["ops#31"])
-        res = self._res([wait_row(state="done")],
-                        issues=[self._issue(31, 9)])
-        self.assertEqual([f["ref"] for f in self._stale(res)],
-                         ["ops#31"])
 
     def test_dedup_stale_unblocked_board_done(self):
         # stale_unblocked：ready 行超 2h 未动，单也超 2h，只报行级
@@ -1415,93 +1300,6 @@ class HeldOnlyIssueTest(StaleEntityTest):
             rows, issues=[self._issue(60, 1,
                                       title="【档案】长期记录")])), [])
 
-    def _ew_meta(self, until, evidence=True, with_until=True):
-        meta = {"hold": "预期等待", "hold_by": "bai1",
-                "hold_at": NOW - 4 * 3600}
-        if with_until:
-            meta["expected_wait_until"] = until
-        if evidence:
-            meta["expected_wait_evidence"] = (
-                "https://github.com/by940528-sudo/muse-ops/"
-                "issues/692#issuecomment-7884472382")
-        return teamlib.fmt_meta(meta)
-
-    def test_expected_wait_active_no_held_only_no_stale(self):
-        # ops#709（板行 5452 实证）：双件齐全未到期，hold 已
-        # 超窗、单已静默超窗也不派生 held_only/stale 检查行
-        rows = [mkrow(1, state="done", ref="ops#709"),
-                mkrow(2, state="ready", ref="ops#709",
-                      meta=self._ew_meta(NOW + 7 * 86400))]
-        res = self._res(rows, issues=[self._issue(709, 9)])
-        self.assertEqual(self._held(res), [])
-        self.assertEqual(self._stale(res), [])
-        self.assertNotIn("expected_wait_expired",
-                         [f["category"] for f in res["findings"]])
-
-    def test_expected_wait_no_hold_no_stale_no_stale_unblocked(self):
-        # ops#715 板行 5542：双件齐全未 hold、未到期 ready 行，
-        # stale_entity 与 stale_unblocked 均不报；到期只报
-        # expected_wait_expired，不叠 stale 双报。
-        meta = teamlib.fmt_meta({
-            "expected_wait_until": NOW + 7 * 86400,
-            "expected_wait_evidence":
-                "https://github.com/by940528-sudo/muse-ops/"
-                "issues/715"})
-        rows = [mkrow(1, state="done", ref="ops#715"),
-                mkrow(2, state="ready", ref="ops#715",
-                      updated=NOW - 9 * 3600, meta=meta)]
-        res = self._res(rows, issues=[self._issue(715, 9)])
-        cats = [f["category"] for f in res["findings"]]
-        self.assertEqual(self._held(res), [])
-        self.assertEqual(self._stale(res), [])
-        self.assertNotIn("stale_unblocked", cats)
-        self.assertNotIn("expected_wait_expired", cats)
-        meta = teamlib.fmt_meta({
-            "expected_wait_until": NOW - 60,
-            "expected_wait_evidence":
-                "https://github.com/by940528-sudo/muse-ops/"
-                "issues/715"})
-        rows[1] = mkrow(2, state="ready", ref="ops#715",
-                        updated=NOW - 9 * 3600, meta=meta)
-        res = self._res(rows, issues=[self._issue(715, 9)])
-        cats = [f["category"] for f in res["findings"]]
-        self.assertEqual(self._stale(res), [])
-        self.assertIn("expected_wait_expired", cats)
-
-    def test_expected_wait_missing_piece_still_held_only(self):
-        # 双件缺一（只有 until / 只有 evidence）不抑制，
-        # 无证据 hold 照常检出（ops#571 检出面不放宽）
-        for meta in (self._ew_meta(NOW + 7 * 86400,
-                                   evidence=False),
-                     self._ew_meta(NOW + 7 * 86400,
-                                   with_until=False)):
-            rows = [mkrow(1, state="done", ref="ops#709"),
-                    mkrow(2, state="ready", ref="ops#709",
-                          meta=meta)]
-            res = self._res(rows, issues=[self._issue(709, 1)])
-            self.assertEqual(
-                [f["ref"] for f in self._held(res)], ["ops#709"])
-        # 混合：一条双件未到期 + 一条无双件 hold，照常报
-        rows = [mkrow(1, state="done", ref="ops#709"),
-                mkrow(2, state="ready", ref="ops#709",
-                      meta=self._ew_meta(NOW + 7 * 86400)),
-                mkrow(3, state="ready", ref="ops#709",
-                      meta=self._hold_meta(4))]
-        res = self._res(rows, issues=[self._issue(709, 1)])
-        self.assertEqual([f["ref"] for f in self._held(res)],
-                         ["ops#709"])
-
-    def test_expected_wait_expired_decide_not_held_only(self):
-        # 双件齐全已到期：只报 expected_wait_expired（patrol
-        # 落 pool decide 再裁），不叠 held_only/stale 双报
-        rows = [mkrow(1, state="done", ref="ops#709"),
-                mkrow(2, state="ready", ref="ops#709",
-                      meta=self._ew_meta(NOW - 60))]
-        res = self._res(rows, issues=[self._issue(709, 9)])
-        self.assertEqual(self._held(res), [])
-        self.assertEqual(self._stale(res), [])
-        self.assertIn("expected_wait_expired",
-                      [f["category"] for f in res["findings"]])
 
     def test_missing_hold_at_and_cooldown(self):
         rows = [mkrow(1, state="done", ref="ops#61"),

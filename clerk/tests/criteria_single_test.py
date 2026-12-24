@@ -86,15 +86,11 @@ SINGLE_POINTS = {
     # 呈现层纯呈现（ops#613 R5）：stuck/load 判读单点 teamgraph，
     # 新鲜度/配额呈现拼装单点 teamlib
     "stuck_findings": "teamgraph.py",
+    "check_no_wait_feature": "gates/mech_gates.py",  # 等待功能禁令门
     "substantive_activity_at": "boardactivity.py",  # 实质板面活动判据（ops#650）
     "gate_resume_at": "boardactivity.py",  # 门控等待活动钟恢复时刻
     "offline_diff": "boardactivity.py",  # 离线差集五类判读
-    "expected_wait": "boardactivity.py",  # 预期等待双件判据
-    "cross_ref_wait_rows": "boardactivity.py",  # 跨 ref 等待承接判据
     "title_ref_mentions": "teamlib.py",  # 标题显式仓引用识别
-    "other_wait_registration": "boardactivity.py",  # 他人行等待补登记判据
-    "same_ref_wait_disposal_rows": "boardactivity.py",  # 同 ref 存量处置派生判据
-    "covered_by_expected_wait": "boardactivity.py",  # 跨 ref 预期等待覆盖判据
     "fix_inflight_suppression": "boardactivity.py",  # 归因修复在办抑制判据
     "derived_closure_owner": "boardactivity.py",  # 派生收口行落点判据
     "personal_owner": "teamlib.py",  # 个人机绑定行判据

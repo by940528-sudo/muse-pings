@@ -24,7 +24,7 @@ def _index(snap):
     return idx
 
 # --json 口径自 QUERY_SCHEMA_VER=1 定版（第 4 步）：五命令（find/show/chain/stuck/load）的结果 dict 字段只增不改义，
-# 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。QUERY_SCHEMA_VER=42：stale_entity 认跨 ref 预期等待承接行（boardactivity.cross_ref_wait_rows 单点，出处见 rules.registry），字段不变、判据口径变（原 40 与 main 撞号、main 已至 41，同步 main 解冲突顺延 42）。QUERY_SCHEMA_VER=41：ready verdict 增 stock_red 字段、就绪判据改相对 base 差分（存量红明示不拦，其余照拦，判据 teamlib.pr_ready_verdict 单点），字段只增、判据口径变（原 40 与 main 撞号、同步 main 解冲突顺延 41）。QUERY_SCHEMA_VER=40：stale_entity 认跨 ref 预期等待覆盖（boardactivity.covered_by_expected_wait，meta covers_refs），字段不变、判据口径变。QUERY_SCHEMA_VER=39：row_view 增 expected_wait 双件呈现（until/evidence，无双件为 null，判据 boardactivity.expected_wait 单点，出处见 rules.registry），show 文本同步呈现，字段只增。QUERY_SCHEMA_VER=38：stuck/find 逐 ref 读走 mergegate.ref_api 路由，组织仓现读/成员机发布面 orgfacts 可核不再 gh_unknown、打架类照报，缺失/过期/真 404 仍 unknown，字段不变、判据口径变。QUERY_SCHEMA_VER=37：blocker_idle 认 expected_wait 双件抑制（blocker 行或等待行任一端未到期不报、到期恢复照报，判据 boardactivity.expected_wait_active 单点），字段不变、判据口径变。QUERY_SCHEMA_VER=36：stale_entity 实质行排除文员机制检查行（boardactivity.is_clerk_check_row），字段不变、判据口径变。QUERY_SCHEMA_VER=35：文员/patrol/wholeskip/派生落行统一落 meta created_at（teamlib.with_origin_meta 单点，出处见 rules.registry），stale 静默段对文员新生行自落行时刻起算；字段不变、判据口径变。QUERY_SCHEMA_VER=34：久未更新归因回路（出处见 rules.registry）——stale_unblocked 自指归因行、finding 增 attribution_row、patrol 归因行不自动收尾/并入计数/复发引用。QUERY_SCHEMA_VER=33：expected_wait 双件去 held 前置（出处见 rules.registry）——note 登记未 hold 行未到期抑制 progress_stalled/owner_silent 等活动检出，到期 expected_wait_expired decide 承接；字段不变、判据口径变。 QUERY_SCHEMA_VER=32：held_only/stale_entity 认预期等待双件（判据 boardactivity.expected_wait 单点）——双件齐全未到期不派生滞留/静默检查行、到期由 expected_wait_expired 落 pool decide 不双报，双件缺一照常检出；字段不变、判据口径变。
+# 口径变更必须递增 teamlib.QUERY_SCHEMA_VER 并在此注明。QUERY_SCHEMA_VER=42：stale_entity 认跨 ref 预期等待承接行（boardactivity.跨 ref 等待承接 单点，出处见 rules.registry），字段不变、判据口径变（原 40 与 main 撞号、main 已至 41，同步 main 解冲突顺延 42）。QUERY_SCHEMA_VER=41：ready verdict 增 stock_red 字段、就绪判据改相对 base 差分（存量红明示不拦，其余照拦，判据 teamlib.pr_ready_verdict 单点），字段只增、判据口径变（原 40 与 main 撞号、同步 main 解冲突顺延 41）。QUERY_SCHEMA_VER=40：stale_entity 认跨 ref 预期等待覆盖（boardactivity.covered_by_预期等待，meta 覆盖 ref），字段不变、判据口径变。QUERY_SCHEMA_VER=39：row_view 增 预期等待 双件呈现（until/evidence，无双件为 null，判据 boardactivity.预期等待 单点，出处见 rules.registry），show 文本同步呈现，字段只增。QUERY_SCHEMA_VER=38：stuck/find 逐 ref 读走 mergegate.ref_api 路由，组织仓现读/成员机发布面 orgfacts 可核不再 gh_unknown、打架类照报，缺失/过期/真 404 仍 unknown，字段不变、判据口径变。QUERY_SCHEMA_VER=37：blocker_idle 认 预期等待 双件抑制（blocker 行或等待行任一端未到期不报、到期恢复照报，判据 boardactivity.预期等待_active 单点），字段不变、判据口径变。QUERY_SCHEMA_VER=36：stale_entity 实质行排除文员机制检查行（boardactivity.is_clerk_check_row），字段不变、判据口径变。QUERY_SCHEMA_VER=35：文员/patrol/wholeskip/派生落行统一落 meta created_at（teamlib.with_origin_meta 单点，出处见 rules.registry），stale 静默段对文员新生行自落行时刻起算；字段不变、判据口径变。QUERY_SCHEMA_VER=34：久未更新归因回路（出处见 rules.registry）——stale_unblocked 自指归因行、finding 增 attribution_row、patrol 归因行不自动收尾/并入计数/复发引用。QUERY_SCHEMA_VER=33：预期等待 双件去 held 前置（出处见 rules.registry）——note 登记未 hold 行未到期抑制 progress_stalled/owner_silent 等活动检出，到期 预期等待_expired decide 承接；字段不变、判据口径变。 QUERY_SCHEMA_VER=32：held_only/stale_entity 认预期等待双件（判据 boardactivity.预期等待 单点）——双件齐全未到期不派生滞留/静默检查行、到期由 预期等待_expired 落 pool decide 不双报，双件缺一照常检出；字段不变、判据口径变。
 # QUERY_SCHEMA_VER=29：stale_entity finding 增 stale_row_ids（静默可行动行号），patrol 检查行标题/meta 披露 since 起算与静默行、board_activity_at 仅为活动最大值披露；字段只增、判据不变。
 # QUERY_SCHEMA_VER=28（原 27 与 main 撞号、同步 main 解冲突顺延 28）：stale_entity/stale_unblocked 实质板面活动候选增 meta created_at（boardactivity.substantive_activity_at 单点）——派生/指名 ready 行新建未满阈值不报、创建后静默满阈值照报；字段不变、判据口径变。
 # QUERY_SCHEMA_VER=27：closed_issue_open_rows/board_gh_conflict finding 增 closed_at_unknown 字段、disclosures 增 closed_at_unknown_refs——closed_at 缺失时照报并披露 unknown、证据锚豁免只认显式标记；world facts 补齐 closed_at 传递与存量回填使窗外老关单证据锚豁免恢复。字段只增。
@@ -42,14 +42,14 @@ def _index(snap):
 # QUERY_SCHEMA_VER=14（方案 C）：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 落行校验同调；引号段/已终结前置/decide·check 描述性弱触发/广播行豁免同落行端口径）（原 12 号与 main 的 撞号顺延 13，又与 main 的 的 13 撞号，顺延 14）
 # QUERY_SCHEMA_VER=13：stuck 时延预算降级，disclosures 新增 unknown_segments（预算耗尽/在途超时未读段清单，含本地 ages 段）/budget_sec/elapsed_sec/xrepo_degraded；逐 ref 查询面走 teamlib.stuck_gh_query_refs 全 kind（不打掉反向僵尸）；字段只增。
 # QUERY_SCHEMA_VER=12：stuck findings 新增 closed_issue_open_rows 类（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行）；stale_unblocked 接 patrol 按行自动落检查行（不再只进聚合巡查行）；板侧 finding 增 ref 字段。
-# QUERY_SCHEMA_VER=11：广播行 24h 预期等待窗删除，落行后下一轮即报 ready_unclaimed，expected_waiting 恒空（字段保留）、broadcast_deadline 撤。
-# QUERY_SCHEMA_VER=10：等待期功能删除，stuck 撤 long_pure_wait 类、expected_waiting 只剩广播行项（无 not_before 字段）。
+# QUERY_SCHEMA_VER=11：广播行 24h 预期等待窗删除，落行后下一轮即报 ready_unclaimed，预期等待段 恒空（字段保留）、broadcast_deadline 撤。
+# QUERY_SCHEMA_VER=10：等待期功能删除，stuck 撤 long_pure_wait 类、预期等待段 只剩广播行项（无 not_before 字段）。
 # QUERY_SCHEMA_VER=9：stuck findings 新增 stale_entity 类（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单；patrol 按对象落 pool 检查行）。
 # QUERY_SCHEMA_VER=8：stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露，derive 义务替代呈现。
 # QUERY_SCHEMA_VER=7：stuck findings 新增 zombie_issue 类（板行全 done 但 issue 仍 open，巡检读单范围补僵尸单）；旧 done 行 board_gh_conflict 逐行判据（只认 work/review kind、24h-30d 窗）由本类整类取代，disclosures 撤 gh_done_window_days。
-# QUERY_SCHEMA_VER=6：stuck findings 新增 long_pure_wait/stale_unblocked 两类，expected_waiting 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段
-# QUERY_SCHEMA_VER=5：expected_waiting 增广播行项（kind=broadcast、broadcast_deadline，超 24h 再报）
-# QUERY_SCHEMA_VER=4：stuck 增 expected_waiting 单列段（预期等待，不计 count）；dangling_block 跳过 done 行。
+# QUERY_SCHEMA_VER=6：stuck findings 新增 long_pure_wait/stale_unblocked 两类，预期等待段 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段
+# QUERY_SCHEMA_VER=5：预期等待段 增广播行项（kind=broadcast、broadcast_deadline，超 24h 再报）
+# QUERY_SCHEMA_VER=4：stuck 增 预期等待段 单列段（预期等待，不计 count）；dangling_block 跳过 done 行。
 # QUERY_SCHEMA_VER=3（Phase 0）：stuck findings 新增 blocker_idle 类别，row_view 增 branch/next/wo，字段只增不改义。
 
 
@@ -109,7 +109,6 @@ def row_view(index, row, now):
         "due": row.get("due") or 0,
         "updated": row.get("updated") or 0,
         "branch": row.get("branch") or "",
-        "expected_wait": ({"until": _ew[0], "evidence": _ew[1]} if (_ew := boardactivity.expected_wait(row)) else None),
         "next": row.get("next") or "",
         "wo": row.get("wo") or "",
     }
@@ -391,8 +390,6 @@ def stuck_result(snap, now, ages=None, xrepo=None, gh_by_ref=None,
     out["disclosures"].update(judged)
     out["findings"] = findings
     out["count"] = len(findings)
-    out["expected_waiting"] = teamgraph.expected_waiting(
-        index, snap["rows"], now)
     return out
 
 
@@ -406,7 +403,7 @@ _STUCK_LABEL = {
     "closed_issue_open_rows": "反向僵尸（单已关行未收）",
     "stale_entity": f"久未更新（单/PR 级超 {teamlib.stale_threshold_label()}）",
     "held_only_issue": "活干完只剩 held 行（单未关无人提醒）",
-    "progress_stalled": "进度停滞（长任务超 30 分钟无进度）", "expected_wait_expired": "预期等待到期未终结（落 pool decide 再裁）",
+    "progress_stalled": "进度停滞（长任务超 30 分钟无进度）",
 }
 
 
@@ -428,12 +425,6 @@ def fmt_stuck(res, local_only=False):
             since = (f"（自 {_fmt_ts(f['since'])} 起）"
                      if f.get("since") else "")
             lines.append(f"[{label}] {f['waiting_on']}{since}")
-            lines.append(f"  建议：{f['action']}")
-    exp = res.get("expected_waiting") or []
-    if exp:
-        lines.append(f"-- 预期等待 {len(exp)} 项（不计卡住数） --")
-        for f in exp:
-            lines.append(f"[预期等待] {f['waiting_on']}")
             lines.append(f"  建议：{f['action']}")
     d = res["disclosures"]
     if d.get("gh_unknown_refs"):
@@ -522,8 +513,6 @@ def fmt_show(res):
     _note = [x for x in _note if x]
     if _note:
         lines.append("  " + "｜".join(_note))
-    if (_ew := r.get("expected_wait")):
-        lines.append(f"  预期等待至 {_fmt_ts(_ew['until'])} JST（机读双件，证据 {_ew['evidence']}）")
     if r["blocked"]:
         parts = []
         for b in r["blocked"]:

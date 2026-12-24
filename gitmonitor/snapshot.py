@@ -209,8 +209,11 @@ def _work_status(rows, direct_blockers=()):
                     if r.get("board_state") == "doing" and r.get("owner")})
     if doing:
         return "doing", doing
+    ready_owners = sorted({r.get("owner") for r in live
+                           if r.get("board_state") == "ready"
+                           and r.get("owner") and r.get("owner") != "pool"})
     if any(r.get("board_state") == "ready" for r in live):
-        return "ready", []
+        return "ready", ready_owners
     if live and all(r.get("board_state") == "done" for r in live):
         return "awaiting_close", []
     return "no_row", []
@@ -248,10 +251,6 @@ def board_item_from_tsv(row_id, text, known_ids):
     m = re.search(r"created_at=(\d+)", row.get("meta") or "")
     if m:
         created = int(m.group(1))
-    wait_until = None
-    m = re.search(r"expected_wait_until=(\d+)", row.get("meta") or "")
-    if m:
-        wait_until = int(m.group(1))
     try:
         updated = int(row.get("updated") or 0)
     except ValueError:
@@ -276,7 +275,6 @@ def board_item_from_tsv(row_id, text, known_ids):
         "title": row.get("title") or "",
         "state": "closed" if state in ("done", "cancelled") else "open",
         "board_state": state,
-        "expected_wait_until": wait_until,
         "created_at": created if created is not None else updated,
         "updated_at": updated,
         "blocked_by": blocked,

@@ -1240,7 +1240,7 @@ function InterventionTab({ now }: { now: number }) {
 // 所有时间相对显示（刚刚 / N 分钟前 / N 小时前，向下取整、不用天）。
 // 单子行（含嵌套子卡片）编号下方恢复状态标签（黄字）：数据是
 // 发布方按板行派生的 work_status / work_owners，取值口径一处在
-// quota.ts 的 workStatusLabel（doing＝在干的人名、ready＝待接、
+// quota.ts 的 workStatusLabel（doing＝在干的人名、ready＝行主/待接、
 // awaiting_close 与 no_row＝待关、blocked＝被阻塞）；单子自身
 // 阻塞深度 ≥1 时不显示（老规矩）。payload 仍不带的字段不显示：
 // 没有 review 状态与 mergeable——PR 行上不留对应的状态点。创建
