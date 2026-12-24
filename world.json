@@ -59,21 +59,21 @@
   },
   {
    "blocked_by": [],
-   "branch": "",
+   "branch": "work/bai11/entity-placeholder-9516",
    "due": 0,
    "gen": 2,
    "holder": "bai11/c9728bf681a14e4a",
    "id": 9516,
    "kind": "work",
-   "lease_until": 1798143887,
-   "meta": "created_at=1798129975;dispatched=1798140114;idem=d9534a5917e54076;origin=ops%231006;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9516.json;progress_at=1798140287;progress_done=3;progress_stage=%E6%96%BD%E5%B7%A5;progress_total=5",
-   "next": "防重确认无既有分支/PR;本地改动对当前dev做三方合并核冲突,跑测试后推送开PR",
+   "lease_until": 1798144179,
+   "meta": "created_at=1798129975;dispatched=1798140114;idem=d9534a5917e54076;origin=ops%231006;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9516.json;progress_at=1798140579;progress_done=5;progress_stage=%E4%BA%A4%E4%BB%B6;progress_total=5",
+   "next": "PR174已开,审查行9640进池,ops#1006已回帖;done收口",
    "owner": "bai11",
    "ref": "ops#1006",
    "src": "",
    "state": "doing",
    "title": "[SW2.5][ops#1005裁定子单1/2] 无源图分类占位替代火柴人（ops#1006）",
-   "updated": 1798140287,
+   "updated": 1798140579,
    "wo": ""
   },
   {
@@ -373,7 +373,7 @@
    "src": "",
    "state": "doing",
    "title": "[审查] muse-pings#469 fix_inflight抑制认并入键池审（板行9635，头883565f0，作者bai15回避，审查者：pool）",
-   "updated": 1798140483,
+   "updated": 1798140582,
    "wo": ""
   },
   {
@@ -385,14 +385,33 @@
    "id": 9639,
    "kind": "work",
    "lease_until": 1798143893,
-   "meta": "created_at=1798140006;dispatched=1798140336;idem=b65d2e25f77907cc;origin=pings%23468;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9639.json",
+   "meta": "created_at=1798140006;dispatched=1798140336;idem=b65d2e25f77907cc;origin=pings%23468;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9639.json;rounds=1;rounds_src=c8043832407%3D1",
    "next": "",
    "owner": "bai1",
    "ref": "pings#468",
    "src": "",
    "state": "doing",
    "title": "[返工] muse-pings#468 修三项红灯门后落复审行：rule-registry的_PCT后缀口径、mech-gates体量只许缩、antibloat正文净行数登记（verdict评论8043832407，审查行9637）",
-   "updated": 1798140336,
+   "updated": 1798140582,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9640,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "created_at=1798140545;excluded=bai11;idem=a5c15eedb7199421;origin=ops%231006",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1006",
+   "src": "",
+   "state": "ready",
+   "title": "[审查] TSSL-ISI/sword-world-2-5-1#174 无源图分类占位替代火柴人（板行 9516 交件，by940528-sudo/muse-ops#1006）：审分类占位覆盖面/items种别细分/生成图标注/StickFigure无残留，合入dev后页面证据与部署真显示验证另行承接",
+   "updated": 1798140545,
    "wo": ""
   }
  ],
@@ -1139,7 +1158,7 @@
    "wo": ""
   }
  ],
- "content_hash": "c82796dda98b5deabdd1a5c47e81449701bfed15da007dd81cc6ac01fef644c8",
+ "content_hash": "5376d373129dddd8dcb3b9345a400c46361c56d54848676b26fdecd0caec1f74",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#468 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -1572,6 +1591,11 @@
      "ref": "#9639",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#9640",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -1583,7 +1607,7 @@
   },
   "metrics": {
    "by_kind": {
-    "review": 2,
+    "review": 1,
     "rework": 1,
     "unblock": 3,
     "work": 8
@@ -1599,7 +1623,7 @@
     "bai16": 1,
     "bai17": 1
    },
-   "obligations": 14,
+   "obligations": 13,
    "pool": 0,
    "proposals": {},
    "suspended": 4
@@ -1610,7 +1634,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "4171f6cc52777bf5fd4ae840f3aed2d567c9f19848f4d565d8403b4e3eb29eed",
+ "derive_hash": "cfd985ef09eb47b42e87840a6424ad807316279776e38cc47834de315d3c7d8b",
  "derive_state": {
   "00e59993aba1": {
    "absent": 0,
@@ -1636,7 +1660,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "16240254d164": {
    "absent": 0,
@@ -1664,7 +1688,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "25985d18a05b": {
    "absent": 0,
@@ -1693,7 +1717,7 @@
     }
    },
    "shown": true,
-   "streak": 1
+   "streak": 2
   },
   "2eab8aabc219": {
    "absent": 0,
@@ -1719,7 +1743,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "4a7c3b4bb90b": {
    "absent": 0,
@@ -1728,7 +1752,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798135961.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9518；最老已等 75 分钟",
+    "evidence": "卡住 1 件：板行 9518；最老已等 77 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1745,36 +1769,7 @@
     }
    },
    "shown": true,
-   "streak": 45
-  },
-  "77ccdb7a180c": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai16",
-    "claimed_row": 9638,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1798139799.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 9638，owner=bai16），已撤池",
-    "excluded": [
-     "bai15"
-    ],
-    "head_pushed_at": 1798139778.0,
-    "head_sha": "883565f0cc85c05acb17173738f745e21aa0db6f",
-    "id": "77ccdb7a180c",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/469",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#469",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 3
+   "streak": 46
   },
   "8ad14ca72c29": {
    "absent": 0,
@@ -1800,7 +1795,7 @@
     }
    },
    "shown": true,
-   "streak": 87
+   "streak": 88
   },
   "8b783c551cc3": {
    "absent": 0,
@@ -1809,7 +1804,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798133676.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9571；最老已等 113 分钟",
+    "evidence": "卡住 1 件：板行 9571；最老已等 115 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1826,14 +1821,14 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "b6dbe4212e6b": {
    "absent": 0,
    "obligation": {
     "assignee": "bai1",
     "command": "在办行续做",
-    "created_at": 1798140336.0,
+    "created_at": 1798140582.0,
     "cycle": "",
     "evidence": "[返工] muse-pings#468 修三项红灯门后落复审行：rule-registry的_PCT后缀口径、mech-gates体量只许缩、antibloat正文净行数登记（verdict评论8043832407，审查行9637）",
     "excluded": [],
@@ -1852,7 +1847,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "bb48b7808a79": {
    "absent": 0,
@@ -1861,7 +1856,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798137383.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9625；最老已等 51 分钟",
+    "evidence": "卡住 1 件：板行 9625；最老已等 53 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1878,7 +1873,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "d52a7080b86f": {
    "absent": 0,
@@ -1904,7 +1899,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "d721ece65352": {
    "absent": 0,
@@ -1932,14 +1927,14 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "e37005c1fcec": {
    "absent": 0,
    "obligation": {
     "assignee": "bai11",
     "command": "在办行续做",
-    "created_at": 1798140287.0,
+    "created_at": 1798140579.0,
     "cycle": "",
     "evidence": "[SW2.5][ops#1005裁定子单1/2] 无源图分类占位替代火柴人（ops#1006）",
     "excluded": [],
@@ -1958,7 +1953,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "f47cbb21f2e3": {
    "absent": 0,
@@ -1984,7 +1979,7 @@
     }
    },
    "shown": true,
-   "streak": 36
+   "streak": 37
   }
  },
  "facts": {
@@ -19484,7 +19479,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5][ops#1005裁定子单1/2] 无源图占位改版：分类占位替代火柴人（items分类图标/races/NPC/PC长期口径）",
-    "updated_at": "2026-12-24T19:04:02Z",
+    "updated_at": "2026-12-24T19:28:56Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1006"
    },
    {
@@ -66639,7 +66634,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai1] stale派生认owner额度耗尽+标题等待形态补用户面依赖（板行9615，by940528-sudo/muse-ops#974）",
-    "updated_at": "2026-12-24T19:19:57Z",
+    "updated_at": "2026-12-24T19:29:48Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/468",
     "verdicts": [
      {
@@ -66667,6 +66662,16 @@
     ],
     "checks": [
      {
+      "at": "2026-12-24T19:28:45Z",
+      "conclusion": "",
+      "head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
+      "id": 159663309555,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51652807609/job/159663309555"
+     },
+     {
       "at": "2026-12-24T19:28:06Z",
       "conclusion": "success",
       "head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
@@ -66677,13 +66682,13 @@
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51652807580/job/159662759044"
      },
      {
-      "at": "2026-12-24T19:27:32Z",
-      "conclusion": "",
+      "at": "2026-12-24T19:28:39Z",
+      "conclusion": "success",
       "head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
       "id": 159662724074,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51652753503/job/159662724074"
      },
      {
@@ -66754,7 +66759,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai15] fix_inflight抑制认并入键：宿主done后同段并入命中不误判复发（板行9635，by940528-sudo/muse-ops#1003）",
-    "updated_at": "2026-12-24T19:27:27Z",
+    "updated_at": "2026-12-24T19:29:34Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/469",
     "verdicts": []
    },
@@ -86054,12 +86059,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798140489,
+  "as_of": 1798140592,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798140489,
- "generated_at_iso": "2026-12-24T19:28:09Z",
+ "generated_at": 1798140592,
+ "generated_at_iso": "2026-12-24T19:29:52Z",
  "heartbeats": {
   "bai0": {
    "at": 1798135480,
@@ -86194,11 +86199,11 @@
    "used_pct": 79
   },
   "bai4": {
-   "at": 1798139648,
+   "at": 1798140549,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4686,
+   "quota_rem": 4289,
    "reason": "",
    "reset_at": 1798370340,
    "team_ver": "v121",
@@ -86249,11 +86254,11 @@
    "used_pct": 89
   },
   "bai9": {
-   "at": 1798139633,
+   "at": 1798140598,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4692,
+   "quota_rem": 4986,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v121",
@@ -86283,21 +86288,21 @@
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 3
   },
-  "elapsed_ms": 20992,
+  "elapsed_ms": 20463,
   "errors": 0,
   "total": 59
  },
- "snapshot_id": "world@1798140489#c82796dda98b",
+ "snapshot_id": "world@1798140592#5376d373129d",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-24T19:17:31Z",
+  "by940528-sudo/muse-ops": "2026-12-24T19:28:56Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-24T12:43:34Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
