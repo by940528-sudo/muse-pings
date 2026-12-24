@@ -243,18 +243,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai10/e8a9b36d585a305f",
+   "holder": "",
    "id": 9654,
    "kind": "check",
-   "lease_until": 1798147676,
+   "lease_until": 0,
    "meta": "created_at=1798143899;idem=14755faca6e1fb45;origin=pings%23470;rounds=2",
    "next": "",
    "owner": "bai10",
    "ref": "pings#470",
    "src": "rounds-warning-pings#470",
-   "state": "doing",
+   "state": "done",
    "title": "[轮次预警] by940528-sudo/muse-pings#470 已用 2 轮，请认领者介入调和（两段升级第一段）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1798144076,
+   "updated": 1798144261,
    "wo": ""
   },
   {
@@ -1039,7 +1039,7 @@
    "wo": ""
   }
  ],
- "content_hash": "ea8c475471870d778fa7fd3fb200abdf8b74577474972fde1f195c046825ddd8",
+ "content_hash": "cee34e67c0ff2ec8d6eba158ffd3a99f7bcd92bfc4653f16ec89aa84d422bd74",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#470 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -1177,11 +1177,6 @@
      "type": "board"
     },
     {
-     "ref": "#9654",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#9656",
      "state": "ready",
      "type": "board"
@@ -1201,6 +1196,7 @@
   },
   "metrics": {
    "by_kind": {
+    "review": 1,
     "unblock": 2,
     "work": 7
    },
@@ -1209,13 +1205,12 @@
    "graph_unsatisfied": 7,
    "inbox": {
     "bai0": 2,
-    "bai10": 1,
     "bai15": 1,
     "bai17": 1,
     "bai9": 1
    },
-   "obligations": 9,
-   "pool": 0,
+   "obligations": 10,
+   "pool": 1,
    "proposals": {},
    "suspended": 3
   },
@@ -1225,7 +1220,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "5755d4fb15f642ae7072329b9bf151e05921c7e57541c430d4ed6ff6b4522985",
+ "derive_hash": "35a1a56fb7fa7471b87b63f45387e834ef5a66ae43d5ad49b341ebac403e7c04",
  "derive_state": {
   "020ca0228658": {
    "absent": 0,
@@ -1262,8 +1257,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "16240254d164": {
    "absent": 0,
@@ -1291,7 +1286,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   },
   "2eab8aabc219": {
    "absent": 0,
@@ -1317,10 +1312,10 @@
     }
    },
    "shown": true,
-   "streak": 68
+   "streak": 69
   },
   "582490b0cd99": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai10",
     "command": "在办行续做",
@@ -1369,7 +1364,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "8ad14ca72c29": {
    "absent": 0,
@@ -1395,7 +1390,7 @@
     }
    },
    "shown": true,
-   "streak": 109
+   "streak": 110
   },
   "8b783c551cc3": {
    "absent": 0,
@@ -1404,7 +1399,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798133676.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9571；最老已等 176 分钟",
+    "evidence": "卡住 1 件：板行 9571；最老已等 177 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1421,7 +1416,7 @@
     }
    },
    "shown": true,
-   "streak": 48
+   "streak": 49
   },
   "bb48b7808a79": {
    "absent": 0,
@@ -1430,7 +1425,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798137383.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9625；最老已等 114 分钟",
+    "evidence": "卡住 1 件：板行 9625；最老已等 116 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1447,7 +1442,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   },
   "d721ece65352": {
    "absent": 0,
@@ -1475,7 +1470,7 @@
     }
    },
    "shown": true,
-   "streak": 50
+   "streak": 51
   },
   "f47cbb21f2e3": {
    "absent": 0,
@@ -1501,7 +1496,7 @@
     }
    },
    "shown": true,
-   "streak": 58
+   "streak": 59
   }
  },
  "facts": {
@@ -85603,12 +85598,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798144261,
+  "as_of": 1798144353,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798144261,
- "generated_at_iso": "2026-12-24T20:31:01Z",
+ "generated_at": 1798144353,
+ "generated_at_iso": "2026-12-24T20:32:33Z",
  "heartbeats": {
   "bai0": {
    "at": 1798142671,
@@ -85710,11 +85705,11 @@
    "used_pct": 4
   },
   "bai17": {
-   "at": 1798143449,
+   "at": 1798144330,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4317,
+   "quota_rem": 4101,
    "reason": "",
    "reset_at": 1798725060,
    "team_ver": "v121",
@@ -85835,11 +85830,11 @@
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 18944,
+  "elapsed_ms": 18519,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798144261#ea8c47547187",
+ "snapshot_id": "world@1798144353#cee34e67c0ff",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
