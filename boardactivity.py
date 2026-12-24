@@ -444,8 +444,7 @@ def fix_inflight_suppression(rows, archive_rows, key, finding, now):
     修工具已派生，修复合入与存量登记完成在其后，窗内
     重派生只会繁殖同义归因行争认领容量。并入键同享抑制：
     宿主 done 后并入命中若失去去重保护，会在修复合入前
-    被误判复发重落新行（板行 9615 并入 9513、done 后
-    22 分钟重落 9635）。"""
+    被误判复发重落新行。"""
     seg = str((finding or {}).get("entity_updated_at")
               or (finding or {}).get("since") or "")
     best = None
