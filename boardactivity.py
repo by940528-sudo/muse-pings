@@ -485,6 +485,28 @@ def add_bai0_reason_guard(me, owner, bai0_reason, error):
     return reason
 
 
+def derived_closure_owner(owner):
+    """文员派生收口核查行落点判据（出处见 rules.registry）：
+    推断出的 owner 为 bai0 时改落 pool，其余原样。推断来源
+    （匹配行 owner／PR 作者）与单据正文验收人声明都不是
+    非 bai0 不可类别声明：验收人声明只作关闭条件判断归属
+    呈现、不作落行路由，核关闭条件谁都能做，默认进池由
+    认领者核；认领后确属 bai0 专属类别的，再带类别落行。
+    显式点名与专属机制派生（用户点名、否决窗、命令 target、
+    本人静默确认、父行后继、作者补机读行等）不经本判据。"""
+    return "pool" if owner == "bai0" else owner
+
+
+def derived_closure_route(owner, missing_mark=""):
+    """派生收口行落点＋动作呈现标记：身份缺失标记优先，
+    推断 bai0 改落 pool 时明示改落，其余无标记。"""
+    routed = derived_closure_owner(owner)
+    if missing_mark:
+        return routed, missing_mark
+    return routed, ("（推断落点 bai0，收口核查不落 bai0、"
+                    "改落 pool）" if routed != owner else "")
+
+
 def other_wait_registration(row, me, wait_only):
     """他人行预期等待补登记判据（出处见 rules.registry）：
     仅带 wait 双件、行 ready、尚无双件、且非本人行时许

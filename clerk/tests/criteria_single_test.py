@@ -96,6 +96,7 @@ SINGLE_POINTS = {
     "same_ref_wait_disposal_rows": "boardactivity.py",  # 同 ref 存量处置派生判据
     "covered_by_expected_wait": "boardactivity.py",  # 跨 ref 预期等待覆盖判据
     "fix_inflight_suppression": "boardactivity.py",  # 归因修复在办抑制判据
+    "derived_closure_owner": "boardactivity.py",  # 派生收口行落点判据
     "personal_owner": "teamlib.py",  # 个人机绑定行判据
     "chain_active": "reconciler/hygiene.py",  # 自派链推进判据
     "board_findings": "teamgraph.py",

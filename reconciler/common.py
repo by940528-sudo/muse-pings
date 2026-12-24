@@ -8,6 +8,7 @@ import sys
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
+import boardactivity  # noqa: E402 派生收口行落点判据单点
 import teamlib  # noqa: E402
 import bookkeep  # noqa: E402
 import store  # noqa: E402
@@ -422,10 +423,20 @@ def emit(actions, return_kept=False, members=None):
     写入校验：带 row 载荷的动作 owner 不合法（valid_owner：现算
     集合＋形状双关）-> 当场拦下（评审 P0-3），转 needs-human 真
     投递建行给 pool（ops#94：不产 writes:0 只打日志的假动作）；
-    reconciler.apply 写入边界形状回退仍作最后一道闸拒写进 failed。"""
+    reconciler.apply 写入边界形状回退仍作最后一道闸拒写进 failed。
+    派生收口核查行落点同走 boardactivity.derived_closure_owner
+    单点兜底：生成端漏改或新增派生面时，落盘前仍改落 pool。"""
     fixed = []
     for a in actions:
         row = a.get("row")
+        if row is not None and a.get("kind") == "check-closure-row":
+            routed = boardactivity.derived_closure_owner(
+                row.get("owner", ""))
+            if routed != row.get("owner", ""):
+                a = dict(a, row=dict(row, owner=routed),
+                         text=a["text"] + "（emit 兜底：收口核查"
+                         "不落 bai0、改落 pool）")
+                row = a["row"]
         if row is not None and not teamlib.valid_owner(row.get("owner", ""), members):
             ref = row.get("ref") or ""
             fixed.append(needs_human(

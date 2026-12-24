@@ -1313,13 +1313,13 @@ class SuccessorRowTest(unittest.TestCase):
 class ClosureSectionsTest(unittest.TestCase):
     """M8 关闭条件三段化（ops#82）：文员建核行时拆段呈现、明示归谁。"""
 
-    def _merged(self, body):
+    def _merged(self, body, owner="bai2"):
         ev = {"key": "pr-300:merged", "type": "pr-merged",
               "repo": "muse-ops", "number": 300,
               "body": "Closes #82", "issue_bodies": {"82": body}}
-        rows = [{"id": 691, "owner": "bai2", "state": "doing",
+        rows = [{"id": 691, "owner": owner, "state": "doing",
                  "blocked_by": [], "lease_until": 0, "gen": 2,
-                 "ref": "ops#82", "title": "T1", "updated": NOW_I,
+                 "ref": "ops#300", "title": "T1", "updated": NOW_I,
                  "kind": "work", "src": "", "due": "", "holder": "",
                  "meta": ""}]
         return clerk_mod.reconcile(ev, rows, NOW_I, set())
@@ -1351,6 +1351,71 @@ class ClosureSectionsTest(unittest.TestCase):
         import teamlib as _tl
         self.assertEqual(_tl.parse_meta(chk[0]["row"]["meta"])["closure"],
                          "unstructured")
+
+
+    def test_bai0_inferred_owner_rerouted_to_pool(self):
+        # 推断落点 bai0（匹配行 owner）不落 bai0：验收人声明
+        # bai0 亦不构成非 bai0 不可类别，改落 pool 待认领核查。
+        acts = self._merged("关闭条件：两项均落地。\n验收人：bai0",
+                            owner="bai0")
+        chk = [a for a in acts if a["kind"] == "check-closure-row"]
+        self.assertEqual(len(chk), 1)
+        self.assertEqual(chk[0]["row"]["owner"], "pool")
+        self.assertIn("改落 pool", chk[0]["text"])
+        self.assertIn("整体归bai0判断", chk[0]["text"])
+
+    def test_bai0_inferred_owner_rerouted_despite_acceptor(self):
+        acts = self._merged("关闭条件：两项均落地。\n验收人：bai5",
+                            owner="bai0")
+        chk = [a for a in acts if a["kind"] == "check-closure-row"]
+        self.assertEqual(chk[0]["row"]["owner"], "pool")
+
+    def test_acceptor_declaration_does_not_route_to_bai0(self):
+        # 验收人声明只是判断归属呈现：匹配行 owner 非 bai0 时
+        # 落点不变，声明 bai0 不把收口行路由给 bai0。
+        acts = self._merged("关闭条件：两项均落地。\n验收人：bai0")
+        chk = [a for a in acts if a["kind"] == "check-closure-row"]
+        self.assertEqual(chk[0]["row"]["owner"], "bai2")
+        self.assertIn("整体归bai0判断", chk[0]["text"])
+
+    def test_pr_closed_bai0_author_rerouted_to_pool(self):
+        ev = {"key": "pr-301:closed", "type": "pr-closed",
+              "repo": "muse-ops", "number": 301,
+              "body": "Agent: bai0\n审查者：pool"}
+        rows = [{"id": 692, "owner": "bai2", "state": "doing",
+                 "blocked_by": [], "lease_until": 0, "gen": 2,
+                 "ref": "ops#301", "title": "T1", "updated": NOW_I,
+                 "kind": "work", "src": "", "due": "", "holder": "",
+                 "meta": ""}]
+        acts = clerk_mod.reconcile(ev, rows, NOW_I, set(),
+                                   stamps={"bai0": NOW_I,
+                                           "bai2": NOW_I})
+        chk = [a for a in acts if a["kind"] == "check-closure-row"]
+        self.assertEqual(len(chk), 1)
+        self.assertEqual(chk[0]["row"]["owner"], "pool")
+        self.assertIn("改落 pool", chk[0]["text"])
+
+    def test_emit_reroutes_derived_closure_row_from_bai0(self):
+        # emit 落盘前兜底：生成端漏改的 check-closure-row
+        # 仍不落 bai0；非收口派生行（如否决行）不受影响。
+        acts = [
+            {"kind": "check-closure-row", "text": "建核行给 bai0",
+             "writes": 1, "draft": None,
+             "row": {"owner": "bai0", "state": "ready",
+                     "ref": "ops#82", "kind": "check",
+                     "src": "pr-300:merged", "title": "[核] x",
+                     "meta": ""}},
+            {"kind": "veto-row", "text": "建否决行给 bai0",
+             "writes": 1, "draft": None,
+             "row": {"owner": "bai0", "state": "ready",
+                     "ref": "ops#82", "kind": "veto",
+                     "src": "veto-1", "title": "[否决] x",
+                     "meta": ""}}]
+        kept = clerk_mod.emit(acts, return_kept=True,
+                              members={"bai0", "bai2"})
+        self.assertEqual(kept[0]["row"]["owner"], "pool")
+        self.assertIn("emit 兜底", kept[0]["text"])
+        self.assertEqual(kept[1]["row"]["owner"], "bai0")
 
 
 class LiveExecutionTest(unittest.TestCase):
