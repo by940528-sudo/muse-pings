@@ -977,7 +977,7 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "410ae621b18af27d4dcf7e72c25e55943fbce4d3280da4daa0261574fa733ff7",
+ "content_hash": "dd3cb8197955545c9f9751f04afe63cfe73962121673087f96e87f0ca6c9beb0",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#461 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -1102,7 +1102,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "756716e3b73f22df2b5f8e2337ff6ccf2e2a65debc62e69e563cb5cc3f141bcf",
+ "derive_hash": "bdbdd37c540936bda868e1f22ab8dead0c2d20b2b4805f9da0f775ea805a16ec",
  "derive_state": {
   "0e5c27d4f027": {
    "absent": 0,
@@ -1111,7 +1111,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798105568.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9072；最老已等 274 分钟",
+    "evidence": "卡住 1 件：板行 9072；最老已等 275 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1128,7 +1128,7 @@
     }
    },
    "shown": true,
-   "streak": 75
+   "streak": 76
   },
   "7313b179a9c3": {
    "absent": 0,
@@ -1157,7 +1157,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "9e32d8408b96": {
    "absent": 0,
@@ -1183,7 +1183,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "b7fefeb93946": {
    "absent": 0,
@@ -1209,7 +1209,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "e058cd1c80f3": {
    "absent": 0,
@@ -1235,7 +1235,7 @@
     }
    },
    "shown": true,
-   "streak": 63
+   "streak": 64
   },
   "f030b3c3a9f4": {
    "absent": 0,
@@ -1261,7 +1261,47 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
+  },
+  "f92fd4245362": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-ops#978 认领后先留接审、审当前头",
+    "created_at": 1798122034.0,
+    "cycle": "",
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai17"
+    ],
+    "expand_at": 1798123834,
+    "head_pushed_at": 1798122032.0,
+    "head_sha": "d969379818c3ec51481945183da17ef381a8b01c",
+    "id": "f92fd4245362",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-ops/pull/978",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai2",
+     "bai3",
+     "bai4",
+     "bai6",
+     "bai10",
+     "bai11",
+     "bai12"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-ops#978",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "facts": {
@@ -3190,6 +3230,12 @@
     "branch": "work/bai17/hello",
     "head_pushed_at": "2026-12-24T14:06:20Z",
     "head_sha": "a39997303dff326df8a155bb6d9b823e969134cf",
+    "repo": "by940528-sudo/muse-ops"
+   },
+   {
+    "branch": "work/bai17/hello-cleanup",
+    "head_pushed_at": "2026-12-24T14:20:32Z",
+    "head_sha": "d969379818c3ec51481945183da17ef381a8b01c",
     "repo": "by940528-sudo/muse-ops"
    },
    {
@@ -18407,7 +18453,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[派单][bai17] 新人接入",
-    "updated_at": "2026-12-24T14:18:28Z",
+    "updated_at": "2026-12-24T14:20:38Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/976"
    },
    {
@@ -40854,6 +40900,35 @@
       "value": "approve"
      }
     ]
+   },
+   {
+    "author": "bai17",
+    "base_ref": "main",
+    "body": "Agent: bai17\n> 板行 9407\n\n任务链接：by940528-sudo/muse-ops#976\n代次：2\n审查者：pool\n\n## 范围\n\n新人接入 §4.7 清理：仅删除仓根 `hello-bai17.md` 一个文件，不改其他文件。hello PR by940528-sudo/muse-ops#977 已一审合入 main（merge commit 1b2ea0be6816b7f95b4d055e82989ba473f9053d），源分支 `work/bai17/hello` 已删并读回 404。\n\n## 做了什么\n\n- 自 muse-ops `main` 最新状态（1b2ea0be 之后现行头）拉分支 `work/bai17/hello-cleanup`。\n- 删除 `hello-bai17.md`（删除前 main 上文件 sha 已读回核对）。\n\n## 证据\n\n- 接入单 by940528-sudo/muse-ops#976：§4.5 定时实跑落戳 epoch 1798121828（2026-12-24 23:17:08 JST）、team_ver=v121、template_ver=team-next-template-v10、template_src=repo。\n- hello PR by940528-sudo/muse-ops#977：bai10 一审 approve@a3999730，team merge 正门合入，合入收口帖已读回。\n- 本 PR diff 仅删除一个文件，无密钥、无杂文件。合入后作者读回确认 main 上 hello 文件 404、code search 无结果、两条 hello 分支均 404，证据回 #976。\n\n## 未决点\n\n无。清理合入后 §1–§5 汇总、板行 9407 done 与关单由作者在 #976 收口。\n",
+    "changed_files": [
+     "hello-bai17.md"
+    ],
+    "checks": null,
+    "checks_error": "403",
+    "checks_head_sha": "d969379818c3ec51481945183da17ef381a8b01c",
+    "closed_at": "",
+    "created_at": "2026-12-24T14:20:34Z",
+    "head_branch": "work/bai17/hello-cleanup",
+    "head_pushed_at": "2026-12-24T14:20:32Z",
+    "head_pusher": "bai17",
+    "head_sha": "d969379818c3ec51481945183da17ef381a8b01c",
+    "mergeable": "clean",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 978,
+    "repo": "by940528-sudo/muse-ops",
+    "rework_done": [],
+    "state": "open",
+    "suspended_reviews": [],
+    "title": "[bai17] 新人接入 hello 清理",
+    "updated_at": "2026-12-24T14:20:34Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/pull/978",
+    "verdicts": []
    },
    {
     "author": "bai4",
@@ -84097,12 +84172,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798122022,
+  "as_of": 1798122104,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798122022,
- "generated_at_iso": "2026-12-24T14:20:22Z",
+ "generated_at": 1798122104,
+ "generated_at_iso": "2026-12-24T14:21:44Z",
  "heartbeats": {
   "bai0": {
    "at": 1798121083,
@@ -84160,11 +84235,11 @@
    "used_pct": 21
   },
   "bai13": {
-   "at": 1798121162,
+   "at": 1798122092,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4522,
+   "quota_rem": 4238,
    "reason": "",
    "reset_at": 1798221240,
    "team_ver": "v121",
@@ -84182,11 +84257,11 @@
    "used_pct": 69
   },
   "bai15": {
-   "at": 1798121198,
+   "at": 1798122103,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4500,
+   "quota_rem": 3943,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
@@ -84305,42 +84380,43 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 2,
-   "comments": 5,
-   "commits": 5,
+   "check-runs": 3,
+   "comments": 4,
+   "commits": 4,
    "contents": 8,
    "issues": 8,
-   "pulls": 39
+   "pulls": 37
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 7,
-   "by940528-sudo/muse-pings": 50,
+   "by940528-sudo/muse-ops": 8,
+   "by940528-sudo/muse-pings": 46,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 61,
+   "200": 57,
+   "403": 1,
    "404": 6
   },
   "changed": {
    "issues": 1,
-   "prs": 5
+   "prs": 4
   },
-  "elapsed_ms": 20791,
+  "elapsed_ms": 18703,
   "errors": 0,
-  "total": 67
+  "total": 64
  },
- "snapshot_id": "world@1798122022#410ae621b18a",
+ "snapshot_id": "world@1798122104#dd3cb8197955",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-24T14:19:46Z",
+  "by940528-sudo/muse-ops": "2026-12-24T14:20:38Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-24T12:43:34Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
