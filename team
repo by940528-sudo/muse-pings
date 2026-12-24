@@ -1854,11 +1854,27 @@ def _guard_add_personal(owner, broadcast, kind, personal_owner):
     return personal_owner
 
 
+# 点名 bai0 入口门类别（板行 9308，源 by940528-sudo/muse-ops#961
+# 复盘＋#878 判据）：owner=bai0 且落行人非 bai0 本人时必须以
+# --bai0-reason 写明非 bai0 不可类别，类别存 meta bai0_reason
+# 留痕供审计；写不出类别即非 bai0 不可不成立，改 pool decide
+# 或自办。bai0 自派（me==bai0）不经本门。
+BAI0_REASONS = {
+    "user-action": "需用户本人操作",
+    "relay": "转达许可（须 bai0 转达或以 bai0 名义发声）",
+    "human-confirm": "已池裁须真人确认",
+    "user-direct": "用户亲裁转交",
+    "milestone": "里程碑落点",
+    "rule-change": "规矩变更（bai0 专属口径）",
+    "self-channel": "本人通道（bai0 本机/凭据/authored 返工/广播份额）",
+}
+
+
 def guard_add(me, owner, title, ref, supersedes=(), design="",
               kind="", due_text="", default="", parties=(),
               no_default=False, broadcast=False, excluded=(),
               decider="", hold="", roster=(), batch="",
-              personal_owner=""):
+              personal_owner="", bai0_reason=""):
     """add 落盘前 guard：参数合法性全量校验、归一广播/batch/
     hold/decider 标识；非法抛 BusinessError 未落行。返回归一
     字段 dict，mutator（cmd_add）只做落行。"""
@@ -1869,6 +1885,26 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
         raise BusinessError(
             f"add refused: owner {owner!r} 不是合法 owner"
             "（pool 或 bai+数字代号），未落行")
+    bai0_reason = (bai0_reason or "").strip()
+    if bai0_reason and owner != "bai0":
+        raise BusinessError(
+            "add refused: --bai0-reason 只许 --owner bai0 的点名行"
+            "（类别是点名 bai0 的留痕，非 bai0 行带它只会污染审计），"
+            "未落行")
+    if owner == "bai0" and me != "bai0":
+        if bai0_reason not in BAI0_REASONS:
+            _cats = "、".join(f"{k}（{v}）"
+                               for k, v in BAI0_REASONS.items())
+            raise BusinessError(
+                "add refused: 点名 bai0 须写明非 bai0 不可类别"
+                f"（--bai0-reason <类别>，合法类别：{_cats}），"
+                "未落行。写不出类别即非 bai0 不可不成立：判断类改"
+                "落 pool decide（--owner pool --kind decide "
+                "--parties <当事人>）由非当事人裁，能自办的自办，"
+                "合入收口/check 默认审查者自收或落 pool、不回作者/"
+                "开单人，余项是外部等待的挂既有 expected_wait 行"
+                "（--blocked-by <等待行>）不另派平行收口行"
+                "（by940528-sudo/muse-ops#878、#961 板行 9308）")
     if broadcast and owner != "pool":
         raise BusinessError(
             "add refused: 广播行只许落 pool（按设计不认领、等全队"
@@ -1961,6 +1997,7 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
         me, ref, title, kind, parties, default, decider, no_default)
     return {"broadcast": broadcast, "batch": batch, "hold": hold,
             "personal_owner": personal_owner,
+            "bai0_reason": bai0_reason,
             "decider": decider, "no_default": no_default,
             "warn": _add_warn}
 
@@ -2026,11 +2063,13 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
             idem="", broadcast=False,
             supersedes_cross_ref_reason="",
             excluded=(), decider="", hold="", roster=(), batch="", evidence_anchor=False,
-            personal_owner="", wait_until=None, wait_evidence=None, covers_ref=None):
+            personal_owner="", wait_until=None, wait_evidence=None, covers_ref=None,
+            bai0_reason=""):
     _g = guard_add(me, owner, title, ref, kind=kind, due_text=due_text,
                    default=default, parties=parties, no_default=no_default,
                    broadcast=broadcast, excluded=excluded, decider=decider,
-                   hold=hold, roster=roster, batch=batch, personal_owner=personal_owner)
+                   hold=hold, roster=roster, batch=batch, personal_owner=personal_owner,
+                   bai0_reason=bai0_reason)
     stuckloop.note_expected_wait({}, wait_until, wait_evidence, BusinessError)
     _covers = boardactivity.note_covers_refs({}, covers_ref, BusinessError)
     _wg = boardactivity.add_title_wait_guard(title, blocked_by, wait_until, owner=owner)
@@ -2084,6 +2123,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    "created_at": str(t),  # 落行时刻（ops#667 证据锚判据）
                    **({"ref_anchor": "evidence"} if evidence_anchor else {}),
                    **({"personal_owner": personal_owner} if personal_owner else {}),
+                   **({"bai0_reason": _g["bai0_reason"]} if _g.get("bai0_reason") else {}),
                    **({"expected_wait_until": str(wait_until), "expected_wait_evidence": wait_evidence} if wait_until else {}),
                    **({"covers_refs": _covers["covers_refs"]} if _covers.get("covers_refs") else {}),
                }),
@@ -2103,6 +2143,11 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
     (row, near, olds, rewired, warns), _, _ = transact_rows(
         fn, f"team add by {me}")
     print(f"added #{row['id']} owner={owner} title={title}")
+    if _g.get("bai0_reason"):
+        print(f"bai0-reason: {_g['bai0_reason']}"
+              f"（{BAI0_REASONS[_g['bai0_reason']]}，已存 meta "
+              "bai0_reason 留痕；类别不成立的点名即事故，"
+              "by940528-sudo/muse-ops#878）")
     if _covers.get("covers_refs"): print(f"covers-refs: {_covers['covers_refs']}（预期等待跨 ref 覆盖，stale_entity 认此机读覆盖）")
     if wait_until:
         print(f"expected-wait: until={wait_until} evidence={wait_evidence}（预期等待机读呈现，patrol 不按裸 ready 久未动误检、到期派生 decide）")
@@ -4823,6 +4868,7 @@ def _run_add(ctx):
     batch = ""; evidence_anchor = False
     decider = hold = ""; personal = False
     personal_owner = ""; wait_until = wait_evidence = None; covers_ref = None
+    bai0_reason = ""
     rest = args[1:]
     i = 0
     while i < len(rest):
@@ -4880,6 +4926,7 @@ def _run_add(ctx):
         elif rest[i] == "--wait-until": wait_until = rest[i + 1]; i += 2
         elif rest[i] == "--wait-evidence": wait_evidence = rest[i + 1]; i += 2
         elif rest[i] == "--covers-ref": covers_ref = rest[i + 1]; i += 2
+        elif rest[i] == "--bai0-reason": bai0_reason = rest[i + 1]; i += 2
         elif rest[i] == "--blocked-by":
             blocked = [(int(x) if x.strip().isdigit() else x.strip())
                        for x in rest[i + 1].split(",") if x.strip()]
@@ -4899,7 +4946,8 @@ def _run_add(ctx):
                    excluded=excluded, hold=hold, roster=roster,
                    batch=batch, evidence_anchor=evidence_anchor,
                    personal_owner=(personal_owner or (owner if personal else "")),
-                   wait_until=wait_until, wait_evidence=wait_evidence, covers_ref=covers_ref)
+                   wait_until=wait_until, wait_evidence=wait_evidence, covers_ref=covers_ref,
+                   bai0_reason=bai0_reason)
 
 
 def _run_claim(ctx):
@@ -5177,9 +5225,9 @@ COMMANDS = cli.Registry([
         example="team handoff 4245 --action '推新头'",
         value_flags=('--action', '--tried', '--file', '--out'), bool_flags=('--json',),
         mutator=_run_handoff, positional='row'),
-    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--personal|--personal-owner baiN] [--hold <原因，须含恢复责任人代号 baiN>] [--wait-until <epoch> --wait-evidence <url>] [--covers-ref <ref>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
+    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--personal|--personal-owner baiN] [--hold <原因，须含恢复责任人代号 baiN>] [--wait-until <epoch> --wait-evidence <url>] [--covers-ref <ref>] [--bai0-reason <类别，owner bai0 必填，见拒落提示>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
         example="team add '[工具] 标题' --owner pool --ref ops#591",
-        value_flags=('--owner', '--ref', '--supersedes', '--supersedes-cross-ref-reason', '--design', '--kind', '--due', '--default', '--excluded', '--decider', '--parties', '--idem', '--blocked-by', '--roster', '--batch', '--hold', '--personal-owner', '--wait-until', '--wait-evidence', '--covers-ref', '--not-before', '--not-before-approved'), bool_flags=('--no-default', '--broadcast', '--evidence-anchor', '--personal'),
+        value_flags=('--owner', '--ref', '--supersedes', '--supersedes-cross-ref-reason', '--design', '--kind', '--due', '--default', '--excluded', '--decider', '--parties', '--idem', '--blocked-by', '--roster', '--batch', '--hold', '--personal-owner', '--wait-until', '--wait-evidence', '--covers-ref', '--bai0-reason', '--not-before', '--not-before-approved'), bool_flags=('--no-default', '--broadcast', '--evidence-anchor', '--personal'),
         mutator=_run_add, positional='title'),
     cli.Command('claim', usage='team claim <行号|仓#号> [--takeover] [--close-broadcast] [--as <代号>]',
         example='team claim 4245',
