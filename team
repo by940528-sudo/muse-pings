@@ -1858,7 +1858,9 @@ def _guard_add_personal(owner, broadcast, kind, personal_owner):
 # 复盘＋#878 判据）：owner=bai0 且落行人非 bai0 本人时必须以
 # --bai0-reason 写明非 bai0 不可类别，类别存 meta bai0_reason
 # 留痕供审计；写不出类别即非 bai0 不可不成立，改 pool decide
-# 或自办。bai0 自派（me==bai0）不经本门。
+# 或自办。bai0 自派（me==bai0）不带类别不经本门；带类别则
+# 无论落行人是谁都须在合法值域内，落盘前拒（非法类别存
+# meta 会污染审计，落行后 print 查本表亦会 KeyError）。
 BAI0_REASONS = {
     "user-action": "需用户本人操作",
     "relay": "转达许可（须 bai0 转达或以 bai0 名义发声）",
@@ -1891,6 +1893,15 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
             "add refused: --bai0-reason 只许 --owner bai0 的点名行"
             "（类别是点名 bai0 的留痕，非 bai0 行带它只会污染审计），"
             "未落行")
+    if owner == "bai0" and me == "bai0" and bai0_reason \
+            and bai0_reason not in BAI0_REASONS:
+        _cats = "、".join(f"{k}（{v}）"
+                           for k, v in BAI0_REASONS.items())
+        raise BusinessError(
+            "add refused: --bai0-reason 类别非法"
+            f"（合法类别：{_cats}），未落行。bai0 自派不带类别"
+            "放行，带类别须在合法值域内，非法类别存 meta 会污染"
+            "审计留痕（by940528-sudo/muse-ops#878、#961 板行 9308）")
     if owner == "bai0" and me != "bai0":
         if bai0_reason not in BAI0_REASONS:
             _cats = "、".join(f"{k}（{v}）"

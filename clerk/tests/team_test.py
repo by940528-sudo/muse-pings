@@ -1885,11 +1885,26 @@ class SelfReportGateTest(unittest.TestCase):
             with self.assertRaises(team.BusinessError):
                 team.cmd_add("bai12", "pool", "池行带类别",
                              "ops#961", [], bai0_reason="relay")
-            # bai0 自派不经门
+            # bai0 自派不带类别不经门；带非法类别落盘前拒
+            # （首审阻断项：非法值曾落行存 meta 后 print 查
+            # BAI0_REASONS 崩 KeyError），板上无新行
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(team.cmd_add(
                     "bai0", "bai0", "bai0 自持件", "ops#961", []), 0)
             self.assertEqual(rows[-1]["owner"], "bai0")
+            _n = len(rows)
+            with self.assertRaises(team.BusinessError) as cm:
+                team.cmd_add("bai0", "bai0", "bai0 自派非法类别",
+                             "ops#961", [], bai0_reason="bogus")
+            self.assertIn("类别非法", str(cm.exception))
+            self.assertEqual(len(rows), _n)  # 拒落未进板
+            # bai0 自派带合法类别放行并存 meta
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(team.cmd_add(
+                    "bai0", "bai0", "bai0 自派合法类别", "ops#961",
+                    [], bai0_reason="self-channel"), 0)
+            self.assertIn("bai0_reason=self-channel",
+                          rows[-1]["meta"])
         finally:
             team.begin, team.transact_rows = orig
 
