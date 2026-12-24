@@ -560,19 +560,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai16/bai16-20261224-2248",
    "id": 9404,
    "kind": "check",
-   "lease_until": 0,
-   "meta": "created_at=1798120049;idem=ea81f1291218e60c;origin=pings%23460",
+   "lease_until": 1798123776,
+   "meta": "created_at=1798120049;dispatched=1798120217;idem=ea81f1291218e60c;origin=pings%23460;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9404.json",
    "next": "",
-   "owner": "pool",
+   "owner": "bai16",
    "ref": "pings#460",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[核] muse-pings PR460未决点承接:reconciler派生check-closure-row不经team add,acceptor为bai0时核关闭条件行仍可能落bai0,与收口行不落bai0同类风险;请判派生面判据(acceptor语义含验收人声明)并实施或写明不修理由,证据PR460正文未决点与审查评论",
-   "updated": 1798120049,
+   "updated": 1798120217,
    "wo": ""
   }
  ],
@@ -844,7 +844,7 @@
    "wo": ""
   }
  ],
- "content_hash": "02cea1cace262600bfc02d5a5623e51c00b5cbcf04ad59b3bb3c0eeac7021d33",
+ "content_hash": "20cbe9ba3f480a30234d6e1e17b92ee13a0130c1dfcfb7b0e90a6cfaca8a34af",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#460 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -930,7 +930,7 @@
     },
     {
      "ref": "#9404",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -943,18 +943,19 @@
   },
   "metrics": {
    "by_kind": {
-    "review": 1,
-    "unblock": 2,
-    "work": 4
+    "rework": 1,
+    "unblock": 1,
+    "work": 3
    },
    "graph_edges": 3,
    "graph_unknown": 0,
    "graph_unsatisfied": 1,
    "inbox": {
+    "bai16": 1,
     "bai7": 1,
-    "bai8": 2
+    "bai8": 3
    },
-   "obligations": 7,
+   "obligations": 5,
    "pool": 0,
    "proposals": {},
    "suspended": 0
@@ -965,7 +966,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "53ccd868ee424ecf1760e779058ba030abce356f8baefd600fd8f8a2f1728bba",
+ "derive_hash": "d17fef187eb53f69a082d43051210bcd31c3ac08b5f734e93561afa8fa09b384",
  "derive_state": {
   "0e5c27d4f027": {
    "absent": 0,
@@ -974,7 +975,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798105568.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9072；最老已等 242 分钟",
+    "evidence": "卡住 1 件：板行 9072；最老已等 248 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -991,33 +992,7 @@
     }
    },
    "shown": true,
-   "streak": 62
-  },
-  "2dff83ddcffe": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai13",
-    "command": "先解阻塞行，下游在等",
-    "created_at": 1798119400.0,
-    "cycle": "",
-    "evidence": "卡住 1 件：板行 9392；最老已等 6 分钟",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "2dff83ddcffe",
-    "kind": "unblock",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9397",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 5
+   "streak": 63
   },
   "4b843c767800": {
    "absent": 0,
@@ -1042,70 +1017,15 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
-  },
-  "53f2e756b4e2": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai6",
-    "command": "在办行续做",
-    "created_at": 1798119794.0,
-    "cycle": "",
-    "evidence": "[问] 跨仓引用误链提示：「`tssl#152`」裸 # 号会误链到本仓同号单，请改 TSSL-ISI/sword-world-；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "53f2e756b4e2",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9399",
-     "type": "board"
-    }
-   },
    "shown": true,
-   "streak": 5
-  },
-  "8c06943222db": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai1",
-    "claimed_row": 9398,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1798119387.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 9398，owner=bai1），已撤池",
-    "excluded": [
-     "bai8"
-    ],
-    "head_pushed_at": 1798119368.0,
-    "head_sha": "8308eef46d5e3557e97f993096aa2e413e712c4a",
-    "id": "8c06943222db",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/460",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#460",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 5
+   "streak": 2
   },
   "90bfd624397e": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1798120049.0,
+    "assignee": "bai16",
+    "command": "在办行续做",
+    "created_at": 1798120217.0,
     "cycle": "",
     "evidence": "[核] muse-pings PR460未决点承接:reconciler派生check-closure-row不经team add,acceptor为bai0时核关闭条件行仍可能落bai0,与收口行不落bai0同类风险;请判派生面判据(acceptor语义含验收人声明)并实施或写明不修理由,证据PR460正文未决点与审查评论",
     "excluded": [],
@@ -1114,7 +1034,7 @@
     "id": "90bfd624397e",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -1123,34 +1043,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
-  },
-  "9d063990a03b": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai16",
-    "command": "在办行续做",
-    "created_at": 1798117552.0,
-    "cycle": "",
-    "evidence": "[bai16] 新人接入续办 ops#972",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "9d063990a03b",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9379",
-     "type": "board"
-    }
-   },
    "shown": true,
-   "streak": 12
+   "streak": 2
   },
   "9e32d8408b96": {
    "absent": 0,
@@ -1176,7 +1070,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "e058cd1c80f3": {
    "absent": 0,
@@ -1202,7 +1096,7 @@
     }
    },
    "shown": true,
-   "streak": 50
+   "streak": 51
   }
  },
  "facts": {
@@ -83798,12 +83692,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798120129,
+  "as_of": 1798120503,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798120129,
- "generated_at_iso": "2026-12-24T13:48:49Z",
+ "generated_at": 1798120503,
+ "generated_at_iso": "2026-12-24T13:55:03Z",
  "heartbeats": {
   "bai0": {
    "at": 1798113910,
@@ -83817,11 +83711,11 @@
    "used_pct": 99
   },
   "bai1": {
-   "at": 1798119544,
+   "at": 1798120442,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4839,
+   "quota_rem": 4926,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
@@ -83839,11 +83733,11 @@
    "used_pct": 72
   },
   "bai11": {
-   "at": 1798119307,
+   "at": 1798120161,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4913,
+   "quota_rem": 4678,
    "reason": "",
    "reset_at": 1798474980,
    "team_ver": "v121",
@@ -83861,11 +83755,11 @@
    "used_pct": 20
   },
   "bai13": {
-   "at": 1798119360,
+   "at": 1798120259,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4892,
+   "quota_rem": 4672,
    "reason": "",
    "reset_at": 1798221240,
    "team_ver": "v121",
@@ -83883,11 +83777,11 @@
    "used_pct": 69
   },
   "bai15": {
-   "at": 1798119386,
+   "at": 1798120294,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4882,
+   "quota_rem": 4932,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
@@ -83971,11 +83865,11 @@
    "used_pct": 84
   },
   "bai8": {
-   "at": 1798119593,
+   "at": 1798120491,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3884,
+   "quota_rem": 4662,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -84016,14 +83910,14 @@
    "404": 6
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 26053,
+  "elapsed_ms": 23570,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798120129#02cea1cace26",
+ "snapshot_id": "world@1798120503#20cbe9ba3f48",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
