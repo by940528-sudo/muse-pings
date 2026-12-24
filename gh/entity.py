@@ -385,7 +385,7 @@ def _fetch_check_runs(api, repo, sha):
 def _fetch_actions_runs(api, repo, sha):
     """单 head_sha 的 Actions workflow runs 全分页 -> (条目列表,
     "") 或 (None, 原因)。check-runs 403 时的替代核实事实面
-    （板行 9456）：条目形状 name/status/conclusion/head_sha/
+    ：条目形状 name/status/conclusion/head_sha/
     workflow_id/id/at/source/url，分类判据在 teamlib 单点。
     只认 head_sha 相符的跑，异 sha 条目不进事实面。"""
     runs, page = [], 1
@@ -445,8 +445,7 @@ def pr_readiness_facts_detail(api, ref, board_rows=None):
     的 check-runs 进 base_checks/base_sha，省配额；base 读不到
     记 base_checks=None＋base_checks_error，判据层 fail-closed。
     无头红时 base_checks=None、base_checks_error 为空（未现读）。
-    同名多跑判先后与差分归判据层。check-runs 恰 HTTP 403（令牌
-    无 Checks 权限，板行 9456）时另现读 Actions runs（head_sha）
+    同名多跑判先后与差分归判据层。check-runs 恰 HTTP 403（令牌无 Checks 权限）时另现读 Actions runs（head_sha）
     进 actions_runs/actions_runs_error 供判据层明示替代核实；
     其余 checks 错误不触发替代、照 unknown 不假绿。"""
     facts, err = pr_review_facts_detail(

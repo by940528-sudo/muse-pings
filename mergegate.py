@@ -224,7 +224,7 @@ def exempt_error(norm, exempt, basis, derive_mod):
 
 def live_facts(norm, id_rows):
     """world 快照无法证明可合入时的 API 现读（有界例外）：只读
-    单 PR 的 pulls/评论 verdict/头提交/改动文件/check-runs（403 时另读 Actions runs 替代核实，板行 9456），
+    单 PR 的 pulls/评论 verdict/头提交/改动文件/check-runs（403 时另读 Actions runs 替代核实），
     判据仍走 verdict_chain 与 pr_ready_verdict 单点。快照已能
     证明链齐时不调用，成员侧零 REST 读常态不变。组织仓按
     注册表凭据路由（线程级覆盖完后恢复）。"""
