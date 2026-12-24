@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "generated_at": 1798101679,
- "generated_jst": "2026-12-24 17:41",
+ "generated_at": 1798104946,
+ "generated_jst": "2026-12-24 18:35",
  "wake": true,
  "reasons": [
-  "卡住 3 项（closed_issue_open_rows×1、stale_unblocked×2）"
+  "卡住 5 项（blocker_idle×1、closed_issue_open_rows×1、stale_unblocked×3）"
  ],
- "hash": "eceea43a7a497b06",
- "count": 3,
+ "hash": "28ccbc16b0e11021",
+ "count": 5,
  "findings": [
   {
    "category": "stale_unblocked",
@@ -30,18 +30,39 @@
    "attribution_row": 0
   },
   {
+   "category": "stale_unblocked",
+   "row_id": 9230,
+   "owner": "bai0",
+   "ref": "ops#885",
+   "waiting_on": "#9230（owner bai0）无未满足前置，静默起算=1798098984（max(updated=1798098984, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798098984,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 9231,
+   "owner": "bai0",
+   "waiting_on": "#9231（owner bai12）等 #9230（owner bai0，ready）已 91 分钟，#9230 自 updated 起静默 100 分钟",
+   "since": 1798099508,
+   "action": "催 bai0 推进或收口 #9230（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    9231
+   ]
+  },
+  {
    "category": "closed_issue_open_rows",
-   "row_id": 8854,
+   "row_id": 9253,
    "row_ids": [
-    8854
+    9253
    ],
    "owner": "pool",
-   "ref": "tssl#120",
-   "entity_title": "Notion DB",
-   "closed_at": 1798092995,
+   "ref": "ops#931",
+   "entity_title": "[常设机制] 全单巡扫值班 2026-12-24 12:00–18:00 JST（规则正本·每6小时换班重开·换人排除当前执行人）：单与 PR 开启超 1 小时全扫、停滞当轮处置",
+   "closed_at": 1798102889,
    "closed_at_unknown": false,
-   "waiting_on": "tssl#120 已 closed 但名下仍有 1 行 open（#8854）「Notion DB」",
-   "since": 1798092995,
+   "waiting_on": "ops#931 已 closed 但名下仍有 1 行 open（#9253）「[常设机制] 全单巡扫值班 2026-12-24 12:00–18:00 JST」",
+   "since": 1798102889,
    "action": "认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）"
   }
  ],
@@ -53,15 +74,15 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 41.2
+  "elapsed_sec": 36.4
  },
  "error": null,
  "rest": {
-  "delta": 8,
-  "used_before": 133,
-  "used_after": 141,
-  "remaining_after": 4859,
-  "reset": 1798104517
+  "delta": 3,
+  "used_before": 65,
+  "used_after": 68,
+  "remaining_after": 4932,
+  "reset": 1798108131
  },
  "whole_skip": {
   "members": {},
