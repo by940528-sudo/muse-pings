@@ -1,22 +1,16 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-24 15:21 JST（epoch 1798093307）
+- 生成：2026-12-24 16:44 JST（epoch 1798098279）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：6（used 381→387，remaining 4613）
-- 卡住 2 项（closed_issue_open_rows×2）
-- GitHub 侧 1 处读不到（unknown 不当干净）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：4（used 255→259，remaining 4741）
+- 卡住 2 项（progress_stalled×1、ready_unclaimed×1）
 
 ## 卡住 2 项
 
-- [closed_issue_open_rows] 板行 9060 （ops#932）ops#932 已 closed 但名下仍有 5 行 open（#9060、#9061、#9062、#9063、#9064）「[设计拆分] SW 前端主题层：按小说夜墨主题建语义 token 依赖、组件外观」（owner pool）
-  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
-- [closed_issue_open_rows] 板行 8854 （tssl#120）tssl#120 已 closed 但名下仍有 1 行 open（#8854）「Notion DB」（owner pool）
-  - 建议：认领收尾：逐行判 done/cancel（活已完/已转手落新行改指/作废 cancel），并回帖关单单据写明每行去向；确需续办则重开单或落新单改指，不许留 open 行挂已关单（by940528-sudo/muse-ops#537）
-
-## 读不到（不当干净）
-
-- 1 个 ref 的 GitHub 状态读不到
-- ops#934：issues/934 HTTP 404: by940528-sudo/muse-ops#934 不在 world facts（generated_at=1798093017）
+- [progress_stalled] 板行 9067 （ops#933）#9067（owner bai6）进度停滞：最后进度 1798095070（epoch）、阶段「numeric-tables」、已完成 157/157，指针 /home/hatch/workspace/team-next/progress/9067.json（owner bai6）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续或 claim 接管收口，不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [ready_unclaimed] 板行 9144 （ops#959）广播行未关（按设计不认领；无预期等待窗，落行即出声；缺席 bai1、bai2、bai3、bai4、bai6、bai10、bai12、bai13、bai15）（owner pool）
+  - 建议：齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建cancel --reason <说明链接> 销行留痕
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
