@@ -91,6 +91,14 @@ def _stale_at(entries, hour):
     return val
 
 
+def _is_org_item(it):
+    # Org-repo issues are out of the waiting count (user ruling
+    # 2026-12-24, same scope as patrol).
+    repo = it.get("repo") or str(it.get("id") or "").split("#")[0]
+    owner = repo.partition("/")[0]
+    return bool(owner) and owner != "by940528-sudo"
+
+
 def build_intervention(payload, state):
     series_path = os.path.join(SPACE, "intervention-series.json")
     series = load_json(series_path, {"generated_at": 0, "bucket_seconds": 3600,
@@ -105,7 +113,8 @@ def build_intervention(payload, state):
     # the same simple rule stale_series.py applies.
     stale_fallback = sum(
         1 for it in items
-        if it.get("kind") == "issue" and not it.get("blocked")
+        if it.get("kind") == "issue" and not _is_org_item(it)
+        and not it.get("blocked")
         and it.get("work_status") != "blocked"
         and gen - int(it.get("updated_at") or gen) > 7200)
     stale_entries = _stale_series_entries()

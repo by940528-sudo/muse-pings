@@ -38,11 +38,21 @@ STALE_SECONDS = 7200
 KEEP_SECONDS = 30 * 24 * 3600
 
 
+def _is_org_item(it):
+    # Org-repo issues are out of the waiting count (user ruling
+    # 2026-12-24, same scope as patrol): only the personal
+    # account's repos count.
+    repo = it.get("repo") or str(it.get("id") or "").split("#")[0]
+    owner = repo.partition("/")[0]
+    return bool(owner) and owner != "by940528-sudo"
+
+
 def compute(payload):
     gen = int(payload.get("generated_at") or 0)
     items = (payload.get("snapshot") or {}).get("items") or []
     stale = [it for it in items
              if it.get("kind") == "issue"
+             and not _is_org_item(it)
              and not it.get("blocked")
              and it.get("work_status") != "blocked"
              and gen - int(it.get("updated_at") or gen) > STALE_SECONDS]
