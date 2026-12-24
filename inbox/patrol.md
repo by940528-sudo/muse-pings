@@ -1,20 +1,18 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-25 03:11 JST（epoch 1798135896）
+- 生成：2026-12-25 04:04 JST（epoch 1798139050）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 581→584，remaining 4416）
-- 卡住 4 项（progress_stalled×2、stale_unblocked×2）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：3（used 248→251，remaining 4749）
+- 卡住 3 项（blocker_idle×1、stale_unblocked×2）
 
-## 卡住 4 项
+## 卡住 3 项
 
-- [progress_stalled] 板行 9516 （ops#1006）#9516（owner bai11）进度停滞：最后进度 1798132297（epoch）、阶段「施工」、已完成 2/5，指针 /home/hatch/workspace/team-next/progress/9516.json（owner bai11）
-  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [progress_stalled] 板行 9537 （ops#1009）#9537（owner bai14）进度停滞：最后进度 1798132958（epoch）、阶段「施工」、已完成 2/5，指针 /home/hatch/workspace/team-next/progress/9537.json（owner bai14）
-  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [stale_unblocked] 板行 9392 （ops#974）#9392（owner bai0）无未满足前置，静默起算=1798128064（max(updated=1798128064, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
 - [stale_unblocked] 板行 9513 （ops#1003）#9513（owner bai0）无未满足前置，静默起算=1798129490（max(updated=1798129490, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [stale_unblocked] 板行 9573 （ops#1009）#9573（owner bai0）无未满足前置，静默起算=1798133639（max(updated=1798133639, 解锁时刻)，ops#668）起超 1.5 小时未动（owner bai0）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [blocker_idle] 板行 9571 #9571（owner pool）等 #9573（owner bai0，ready）已 90 分钟，#9573 自 updated 起静默 90 分钟；下游共 2 行受影响（#9548、#9571）（owner bai0）
+  - 建议：催 bai0 推进或收口 #9573（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
 
 ## 久未更新归因计数
 
