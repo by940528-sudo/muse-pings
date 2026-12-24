@@ -435,6 +435,56 @@ def add_title_wait_guard(title, blocked_by, wait_until, owner=""):
             "裸 ready 等待行会被 patrol 按久未动误检并繁殖归因行")
 
 
+# 点名 bai0 入口门类别：owner=bai0 且落行人非 bai0 本人时必须
+# 以 --bai0-reason 写明非 bai0 不可类别，类别存 meta 留痕供
+# 审计；写不出类别即非 bai0 不可不成立，改 pool decide 或
+# 自办。bai0 自派不带类别不经本门；带类别则无论落行人是谁
+# 都须在合法值域内，落盘前拒（非法类别存 meta 会污染审计，
+# 落行后 print 查本表亦会 KeyError）。本模块未达体量上限，
+# 门逻辑住此、team 只留接线（team 灰名单只许缩不许增）。
+BAI0_REASONS = {
+    "user-action": "需用户本人操作",
+    "relay": "转达许可（须 bai0 转达或以 bai0 名义发声）",
+    "human-confirm": "已池裁须真人确认",
+    "user-direct": "用户亲裁转交",
+    "milestone": "里程碑落点",
+    "rule-change": "规矩变更（bai0 专属口径）",
+    "self-channel": "本人通道（bai0 本机/凭据/authored 返工/广播份额）",
+}
+
+
+def add_bai0_reason_guard(me, owner, bai0_reason, error):
+    """team add 点名 bai0 类别门：校验 --bai0-reason 并返回归一
+    类别（无类别返回空串）；非法抛 error、未落行。"""
+    reason = (bai0_reason or "").strip()
+    cats = "、".join(f"{k}（{v}）" for k, v in BAI0_REASONS.items())
+    if reason and owner != "bai0":
+        raise error(
+            "add refused: --bai0-reason 只许 --owner bai0 的点名行"
+            "（类别是点名 bai0 的留痕，非 bai0 行带它只会污染审计），"
+            "未落行")
+    if owner == "bai0" and me == "bai0" and reason \
+            and reason not in BAI0_REASONS:
+        raise error(
+            "add refused: --bai0-reason 类别非法"
+            f"（合法类别：{cats}），未落行。bai0 自派不带类别"
+            "放行，带类别须在合法值域内，非法类别存 meta 会污染"
+            "审计留痕（by940528-sudo/muse-ops#878、#961 板行 9308）")
+    if owner == "bai0" and me != "bai0" \
+            and reason not in BAI0_REASONS:
+        raise error(
+            "add refused: 点名 bai0 须写明非 bai0 不可类别"
+            f"（--bai0-reason <类别>，合法类别：{cats}），"
+            "未落行。写不出类别即非 bai0 不可不成立：判断类改"
+            "落 pool decide（--owner pool --kind decide "
+            "--parties <当事人>）由非当事人裁，能自办的自办，"
+            "合入收口/check 默认审查者自收或落 pool、不回作者/"
+            "开单人，余项是外部等待的挂既有 expected_wait 行"
+            "（--blocked-by <等待行>）不另派平行收口行"
+            "（by940528-sudo/muse-ops#878、#961 板行 9308）")
+    return reason
+
+
 def other_wait_registration(row, me, wait_only):
     """他人行预期等待补登记判据（出处见 rules.registry）：
     仅带 wait 双件、行 ready、尚无双件、且非本人行时许

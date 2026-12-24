@@ -1843,6 +1843,71 @@ class SelfReportGateTest(unittest.TestCase):
         finally:
             team.begin, team.transact_rows = orig
 
+    def test_cmd_add_bai0_reason_gate(self):
+        # 板行 9308（ops#961/#878）：点名 bai0 入口门——无类别/
+        # 类别非法拒落且提示改 pool decide 或自办；合法类别放行
+        # 并存 meta bai0_reason；非 bai0 owner 不受影响（带类别
+        # 反而拒）；bai0 自派不带类别不经门、带非法类别落盘前
+        # 拒（非法值曾落行存 meta 后 print 查类别表崩 KeyError）。
+        # 门逻辑住 boardactivity.add_bai0_reason_guard，team 只接线。
+        orig = (team.begin, team.transact_rows)
+        rows = []
+        team.begin = lambda me, write_stamp=False: T
+        def fake_transact(fn, msg):
+            result = fn(rows, {}, {})
+            return result[1], rows, {}
+        team.transact_rows = fake_transact
+        try:
+            for kw in ({}, {"bai0_reason": "顺手"},
+                       {"bai0_reason": "check"}):
+                with self.assertRaises(team.BusinessError) as cm:
+                    team.cmd_add("bai12", "bai0", "请收口后续",
+                                 "ops#961", [], **kw)
+                self.assertIn("非 bai0 不可类别", str(cm.exception))
+                self.assertIn("pool decide", str(cm.exception))
+                self.assertIn("expected_wait", str(cm.exception))
+            self.assertEqual(rows, [])  # 拒落未进板
+            import contextlib, io
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = team.cmd_add(
+                    "bai12", "bai0", "需用户本人录入凭据",
+                    "ops#961", [], bai0_reason="user-action")
+            self.assertEqual(rc, 0)
+            self.assertEqual(rows[-1]["owner"], "bai0")
+            self.assertIn("bai0_reason=user-action",
+                          rows[-1]["meta"])
+            self.assertIn("bai0-reason: user-action", out.getvalue())
+            # 非 bai0 不受影响；带类别拒（审计污染）
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(team.cmd_add(
+                    "bai12", "pool", "池行件", "ops#961", []), 0)
+                self.assertEqual(team.cmd_add(
+                    "bai12", "bai7", "指名件", "ops#961", []), 0)
+            with self.assertRaises(team.BusinessError):
+                team.cmd_add("bai12", "pool", "池行带类别",
+                             "ops#961", [], bai0_reason="relay")
+            # bai0 自派不带类别不经门；带非法类别落盘前拒、板上无新行
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(team.cmd_add(
+                    "bai0", "bai0", "bai0 自持件", "ops#961", []), 0)
+            self.assertEqual(rows[-1]["owner"], "bai0")
+            _n = len(rows)
+            with self.assertRaises(team.BusinessError) as cm:
+                team.cmd_add("bai0", "bai0", "bai0 自派非法类别",
+                             "ops#961", [], bai0_reason="bogus")
+            self.assertIn("类别非法", str(cm.exception))
+            self.assertEqual(len(rows), _n)  # 拒落未进板
+            # bai0 自派带合法类别放行并存 meta
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(team.cmd_add(
+                    "bai0", "bai0", "bai0 自派合法类别", "ops#961",
+                    [], bai0_reason="self-channel"), 0)
+            self.assertIn("bai0_reason=self-channel",
+                          rows[-1]["meta"])
+        finally:
+            team.begin, team.transact_rows = orig
+
     def test_cmd_add_ref_url_normalized_garbage_rejected(self):
         # 板行 4908 裁定二（ops#286 comment 7866182277）：add 传
         # 完整 URL 落归一值；垃圾 ref 硬拒且板上无新行；空 ref 仍许。
@@ -2668,6 +2733,10 @@ class AddWaitTest(unittest.TestCase):
     --wait-until/--wait-evidence 同动作登记，回指形态无表达拒绝。"""
 
     def _add(self, title, owner="bai0", **kw):
+        # 板行 9308 点名门：owner=bai0 须带类别，本类测等待表达
+        # 门、默认补 relay 使等待门成为被测拒绝点
+        if owner == "bai0":
+            kw.setdefault("bai0_reason", "relay")
         orig = (team.begin, team.transact_rows)
         rows = list(kw.pop("seed", ()))
         team.begin = lambda me, write_stamp=False: T
