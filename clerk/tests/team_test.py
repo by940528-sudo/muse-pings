@@ -2669,7 +2669,7 @@ class AddWaitTest(unittest.TestCase):
 
     def _add(self, title, owner="bai0", **kw):
         orig = (team.begin, team.transact_rows)
-        rows = []
+        rows = list(kw.pop("seed", ()))
         team.begin = lambda me, write_stamp=False: T
         def fake_transact(fn, msg):
             result = fn(rows, {}, {})
@@ -2832,6 +2832,98 @@ class AddWaitTest(unittest.TestCase):
         rc, rows, _ = self._add("做某功能，实施进 dev 待池审",
                                 owner="pool")
         self.assertEqual(rc, 0)
+
+    def test_same_ref_stock_row_disposal_prompted(self):
+        # 板行 9271 正例（9072/9255 形态）：等待承接行落下时
+        # 同 ref 存量裸 ready 行未挂钩，回执逐行列三选一，
+        # 不得静默；异 ref/doing/已有双件行不入清单。
+        seed = [mkrow(id=9072, owner="bai0", ref="ops#915",
+                      title="合入后请收口，数据侧填值仍待"),
+                mkrow(id=9073, owner="bai0", ref="ops#999",
+                      title="异 ref 存量行"),
+                mkrow(id=9074, owner="bai8", ref="ops#915",
+                      state="doing", title="同 ref 在办行"),
+                mkrow(id=9075, owner="bai8", ref="ops#915",
+                      title="同 ref 已有双件行",
+                      meta=teamlib.fmt_meta(
+                          {"expected_wait_until": str(T + 86400),
+                           "expected_wait_evidence":
+                               "https://example/ops927"}))]
+        rc, rows, out = self._add(
+            "等数据侧投入同步开发库，到期复查收口",
+            owner="bai8", seed=seed,
+            wait_until=str(T + 86400),
+            wait_evidence="https://example/ops927")
+        self.assertEqual(rc, 0)
+        self.assertIn("same-ref-wait-disposal: 板行 #9072", out)
+        self.assertIn("team gate 9072 --blocked-by", out)
+        self.assertIn("team note 9072 --wait-until", out)
+        self.assertIn("superseded", out)
+        for rid in (9073, 9074, 9075):
+            self.assertNotIn(f"same-ref-wait-disposal: 板行 #{rid}",
+                             out)
+
+    def test_same_ref_actionable_row_not_suppressed(self):
+        # 板行 9271 反例（9099/9230 形态）：同 ref 可独立办
+        # 行不被兄弟等待掩盖——落行回执照样逐行提示处置/
+        # 明示不挂钩，且 stale_unblocked 照常检出该行，
+        # 兄弟行双件不抑制行级静默。
+        import teamgraph
+        seed = [mkrow(id=9099, owner="bai0", ref="ops#915",
+                      title="请转达组织侧确认口径",
+                      updated=T - 2 * 3600)]
+        rc, rows, out = self._add(
+            "等组织侧投入，到期复查", owner="bai6", seed=seed,
+            wait_until=str(T + 86400),
+            wait_evidence="https://example/ops927")
+        self.assertEqual(rc, 0)
+        self.assertIn("same-ref-wait-disposal: 板行 #9099", out)
+        self.assertIn("现在可独立办", out)
+        wait_row = rows[-1]
+        wait_row["updated"] = T
+        f = teamgraph.board_findings(
+            teamgraph.build_index(rows), rows, {"bai0": T}, T)
+        stale = {x["row_id"] for x in f
+                 if x["category"] == "stale_unblocked"}
+        self.assertIn(9099, stale)
+        self.assertNotIn(wait_row["id"], stale)
+
+    def test_same_ref_gated_row_not_prompted_again(self):
+        # 已 gate 存量行（9072 人工 gate blocked_by 9255 后
+        # 形态）：等待承接行再落下不重复提示处置。
+        seed = [mkrow(id=9072, owner="bai0", ref="ops#915",
+                      blocked_by=[9255],
+                      title="合入后请收口，数据侧填值仍待")]
+        rc, rows, out = self._add(
+            "等数据侧投入同步开发库，到期复查收口",
+            owner="bai8", seed=seed,
+            wait_until=str(T + 86400),
+            wait_evidence="https://example/ops927")
+        self.assertEqual(rc, 0)
+        self.assertNotIn("same-ref-wait-disposal", out)
+
+    def test_note_wait_registration_prompts_same_ref_stock(self):
+        # note 登记双件是同一形态的另一入口：承接行已存量
+        # 存在、经 note 补登记等待时同样派生处置清单。
+        rows = [mkrow(id=9255, owner="bai8", ref="ops#915",
+                      title="等数据侧投入"),
+                mkrow(id=9072, owner="bai0", ref="ops#915",
+                      title="合入后请收口，数据侧填值仍待")]
+        orig = (team.begin, team.transact_rows)
+        team.begin = lambda me, write_stamp=False: T
+        team.transact_rows = lambda fn, msg: (
+            fn(rows, {}, {})[1], rows, {})
+        try:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = team.cmd_note(
+                    "bai8", 9255, wait_until=str(T + 86400),
+                    wait_evidence="https://example/ops927")
+        finally:
+            team.begin, team.transact_rows = orig
+        self.assertEqual(rc, 0)
+        self.assertIn("same-ref-wait-disposal: 板行 #9072",
+                      out.getvalue())
 
 class CorrectMetaTest(unittest.TestCase):
     """板行 2816 裁定 A：team correct-meta 存量引用型 meta 订正护栏。
