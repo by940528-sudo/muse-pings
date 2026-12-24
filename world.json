@@ -736,14 +736,14 @@
    "id": 9413,
    "kind": "review",
    "lease_until": 1798125489,
-   "meta": "created_at=1798121735;excluded=bai1;head=ef41d47;idem=26c109842eed3047;origin=pings%23462",
+   "meta": "created_at=1798121735;done_at=1798122162;done_by=clerk;done_reason=%E6%B4%BE%E7%94%9F%E9%A9%B1%E5%8A%A8%EF%BC%9A%E8%AE%A4%E9%A2%86%E8%A1%8C%20%239413%20%2Fverdict%20approve%20%E6%94%B6%E5%8F%A3%20done%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AD%A5%E4%B9%89%E5%8A%A1%E7%94%B1%20derive%20%E6%B4%BE%E7%94%9F;excluded=bai1;head=ef41d47;idem=26c109842eed3047;origin=pings%23462;verdict=approve;verdict_by=bai9",
    "next": "",
    "owner": "bai9",
    "ref": "pings#462",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[审查] muse-pings#462 flags 垫片白名单守卫放行（头 ef41d47e，板行 9409 交件，作者 bai1 不自审，两审不同人、第二审合入并落行承接 #461/#460 作者同步 main 复审）",
-   "updated": 1798121889,
+   "updated": 1798122162,
    "wo": ""
   },
   {
@@ -763,6 +763,44 @@
    "state": "ready",
    "title": "[即办] ops#927 余项不等12-27/数据侧:开发库combat_feats121行自動習得填值(自動20 True/他101 False)+20行カテゴリー查规则书巻末一覧修正真值+置き換え/自動保留,验画面显示后收口关ops#927并supersedes板行9255;生产库不管(用户2026-12-24定);证据ops#927评论8035938059",
    "updated": 1798121957,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai5/bai5-20261224-2321-ew",
+   "id": 9415,
+   "kind": "",
+   "lease_until": 1798125736,
+   "meta": "created_at=1798122116;idem=d5ad6dd338346a61;origin=ops%23979",
+   "next": "",
+   "owner": "bai5",
+   "ref": "ops#979",
+   "src": "",
+   "state": "doing",
+   "title": "删活板等待功能 expected_wait 并钉死防复活",
+   "updated": 1798122136,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9416,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "created_at=1798122123;idem=56b06168a3eed374;origin=ops%23933",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#933",
+   "src": "",
+   "state": "ready",
+   "title": "[收口] muse-pings#460 已合入 main（merge 6508d81f），请核板行9386关行条件并承接关行：证据 by940528-sudo/muse-ops#933 评论8036020588，9386现owner bai8 doing待done，核后若9386已done则本行直接done",
+   "updated": 1798122123,
    "wo": ""
   }
  ],
@@ -977,7 +1015,7 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "dd3cb8197955545c9f9751f04afe63cfe73962121673087f96e87f0ca6c9beb0",
+ "content_hash": "11617ca85d59a6a89627ea9aac3972e3b8003612f15f6e8975a5f6318032c5bb",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#461 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -1058,12 +1096,17 @@
      "type": "board"
     },
     {
-     "ref": "#9413",
+     "ref": "#9414",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9415",
      "state": "doing",
      "type": "board"
     },
     {
-     "ref": "#9414",
+     "ref": "#9416",
      "state": "ready",
      "type": "board"
     }
@@ -1077,7 +1120,7 @@
   },
   "metrics": {
    "by_kind": {
-    "review": 2,
+    "review": 3,
     "unblock": 1,
     "work": 3
    },
@@ -1088,11 +1131,10 @@
     "bai12": 1,
     "bai17": 1,
     "bai7": 1,
-    "bai8": 2,
-    "bai9": 1
+    "bai8": 2
    },
-   "obligations": 6,
-   "pool": 0,
+   "obligations": 7,
+   "pool": 1,
    "proposals": {},
    "suspended": 0
   },
@@ -1102,7 +1144,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "bdbdd37c540936bda868e1f22ab8dead0c2d20b2b4805f9da0f775ea805a16ec",
+ "derive_hash": "5d2f00922ade2f73af99ba34312825aec1162bfa0559366d80ce1bbc1120fc1f",
  "derive_state": {
   "0e5c27d4f027": {
    "absent": 0,
@@ -1111,7 +1153,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798105568.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9072；最老已等 275 分钟",
+    "evidence": "卡住 1 件：板行 9072；最老已等 276 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1128,10 +1170,62 @@
     }
    },
    "shown": true,
-   "streak": 76
+   "streak": 77
+  },
+  "22617fda27ec": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai9",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#462 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1798122122.0,
+    "cycle": "",
+    "evidence": "verdict approve by bai9",
+    "excluded": [],
+    "head_pushed_at": 1798121680.0,
+    "head_sha": "ef41d47e4fd2f4e7d8b66b4805b875d37b7b859b",
+    "id": "22617fda27ec",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/462",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#462",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "252d8f291bcc": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798122123.0,
+    "cycle": "",
+    "evidence": "[收口] muse-pings#460 已合入 main（merge 6508d81f），请核板行9386关行条件并承接关行：证据 by940528-sudo/muse-ops#933 评论8036020588，9386现owner bai8 doing待done，核后若9386已done则本行直接done",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "252d8f291bcc",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9416",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "7313b179a9c3": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai9",
     "claimed_row": 9413,
@@ -1183,7 +1277,7 @@
     }
    },
    "shown": true,
-   "streak": 24
+   "streak": 25
   },
   "b7fefeb93946": {
    "absent": 0,
@@ -1209,7 +1303,33 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
+  },
+  "d3a699e521e2": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai5",
+    "command": "在办行续做",
+    "created_at": 1798122136.0,
+    "cycle": "",
+    "evidence": "删活板等待功能 expected_wait 并钉死防复活",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "d3a699e521e2",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9415",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "e058cd1c80f3": {
    "absent": 0,
@@ -1235,7 +1355,7 @@
     }
    },
    "shown": true,
-   "streak": 64
+   "streak": 65
   },
   "f030b3c3a9f4": {
    "absent": 0,
@@ -1261,7 +1381,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "f92fd4245362": {
    "absent": 0,
@@ -1288,9 +1408,9 @@
      "bai3",
      "bai4",
      "bai6",
+     "bai9",
      "bai10",
-     "bai11",
-     "bai12"
+     "bai11"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -1300,8 +1420,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   }
  },
  "facts": {
@@ -17997,7 +18117,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "照规则书全查 SW2.5 开发库：错误/少字段/写错，能修直接修，不能修汇总点名 bai5 转告用户（bai6 承接）",
-    "updated_at": "2026-12-24T13:37:37Z",
+    "updated_at": "2026-12-24T14:21:51Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/933"
    },
    {
@@ -18455,6 +18575,18 @@
     "title": "[派单][bai17] 新人接入",
     "updated_at": "2026-12-24T14:20:38Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/976"
+   },
+   {
+    "author": "",
+    "body": "[bai5] 用户亲令（2026-12-24 23:21 JST）：删活板等待功能 expected_wait，lint/测试钉死永不增加。此前删过又被装回来（ops#927 板行等到 12-27、前提过时无人复查、活白挂两小时为直接后果）。\n\n## 范围\n- muse-pings 工具：CLI（team add/note --wait-until/--wait-evidence）、meta 双件、stale/blocker/lease/patrol/render/gitmonitor/reconciler 里一切等待抑制与到期分类，全部删除；存量 meta 键不再产生任何抑制效果。\n- 规范/模板：muse-ops spec 与 team-next-body 里等待口径删除，改为：等待写不出对象不成立，受阻写 blocked_by 指具体行/人并主动推进，不许用时间把活挂起来。\n- 存量等待行：盘点活板带 expected_wait 的未完行，逐行处置（解除等待、落给该动的人），不留挂起。\n- 防复活：lint/测试钉死——全仓扫描 expected_wait/wait-until/wait_until 等标记，出现即红（钉死测试自身除外）；规范侧同钉。\n\n## 验收\n- [ ] 工具无等待入口、无等待抑制，相关测试改/删后全绿\n- [ ] 防复活测试在位，人为加回标记能红\n- [ ] spec/模板无等待口径\n- [ ] 存量等待行处置完毕读回\n- [ ] PR 池审合入 main，源分支删读回\n",
+    "closed_at": "",
+    "created_at": "2026-12-24T14:21:52Z",
+    "number": 979,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "删活板等待功能 expected_wait 并钉死防复活（用户亲令）",
+    "updated_at": "2026-12-24T14:21:52Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/979"
    },
    {
     "author": "bai4",
@@ -64872,9 +65004,16 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai1] flags 存量红修复：垫片白名单守卫放行（板行 9409）",
-    "updated_at": "2026-12-24T14:19:23Z",
+    "updated_at": "2026-12-24T14:22:02Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/462",
-    "verdicts": []
+    "verdicts": [
+     {
+      "at": "2026-12-24T14:22:02Z",
+      "by": "bai9",
+      "head_sha": "ef41d47e4fd2f4e7d8b66b4805b875d37b7b859b",
+      "value": "approve"
+     }
+    ]
    },
    {
     "author": "bai2",
@@ -84172,12 +84311,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798122104,
+  "as_of": 1798122168,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798122104,
- "generated_at_iso": "2026-12-24T14:21:44Z",
+ "generated_at": 1798122168,
+ "generated_at_iso": "2026-12-24T14:22:48Z",
  "heartbeats": {
   "bai0": {
    "at": 1798121083,
@@ -84381,42 +84520,42 @@
  "rest": {
   "by_kind": {
    "check-runs": 3,
-   "comments": 4,
-   "commits": 4,
+   "comments": 3,
+   "commits": 3,
    "contents": 8,
    "issues": 8,
-   "pulls": 37
+   "pulls": 35
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
-   "by940528-sudo/muse-ops": 8,
+   "by940528-sudo/muse-ops": 4,
    "by940528-sudo/muse-pings": 46,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 57,
+   "200": 53,
    "403": 1,
    "404": 6
   },
   "changed": {
-   "issues": 1,
-   "prs": 4
+   "issues": 2,
+   "prs": 3
   },
-  "elapsed_ms": 18703,
+  "elapsed_ms": 20058,
   "errors": 0,
-  "total": 64
+  "total": 60
  },
- "snapshot_id": "world@1798122104#dd3cb8197955",
+ "snapshot_id": "world@1798122168#11617ca85d59",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-24T14:20:38Z",
+  "by940528-sudo/muse-ops": "2026-12-24T14:21:52Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-24T12:43:34Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
