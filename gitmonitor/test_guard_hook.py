@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 
 GUARD = Path(__file__).parent / "deploy" / "hooks" / "gitmonitor-guard.sh"
+SHIM = Path(__file__).parent / "deploy" / "hooks" / "gitmonitor-guard-shim.sh"
 
 
 class GuardHook(unittest.TestCase):
@@ -95,6 +96,17 @@ class GuardHook(unittest.TestCase):
         out = self.run_guard()
         self.assertIn("payload_missing", out)
         self.assertIn('"age_min":null', out)
+
+    def test_shim_execs_clone_logic(self):
+        # 注册薄壳、逻辑走克隆：薄壳须 exec 到逻辑并自愈，
+        # 防只拷盘上文件被运行时覆盖回旧版（2026-12-24 根因）
+        self.write(self.src, self.now - 60)
+        env = {**self.env, "GITMONITOR_LOGIC": str(GUARD)}
+        out = subprocess.run(
+            ["bash", str(SHIM)], env=env,
+            capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("SILENT snapshot self-healed", out.stdout)
 
     def test_fresh_host_resyncs_missing_pkg(self):
         self.write(self.host / "payload.json", self.now - 60)
