@@ -112,6 +112,43 @@ class NoWaitFeatureTest(unittest.TestCase):
                 row, NOW, {1: row}, (),
                 stamp_meta={"bai0": meta}), meta)
 
+    def test_stale_entity_suppressed_only_when_all_stale_owners_exhausted(self):
+        # 板行 9666：行级抑制后单级不得反噬再报。静默可行动
+        # 行全部 owner 硬耗尽才抑制；重置已过/混合 owner/额度
+        # 未知/无行单照报。
+        from datetime import datetime, timezone
+        iso = datetime.fromtimestamp(
+            NOW - 7200, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        def row(i, owner):
+            return {"id": i, "owner": owner, "state": "ready",
+                    "blocked_by": [], "updated": NOW - 7200,
+                    "meta": "", "kind": "work", "ref": "ops#974",
+                    "title": "部署（需令牌）", "src": "",
+                    "lease_until": 0}
+
+        def run(rows, meta):
+            snap = {"all_rows": rows}
+            index = {"by_id": {r["id"]: r for r in rows},
+                     "archived_ids": ()}
+            xrepo = {"muse-ops": {"open_issues": [
+                {"number": 974, "title": "单",
+                 "updated_at": iso}], "open_prs": []}}
+            findings, _ = teamgraph._stale_entity_findings(
+                snap, index, NOW, xrepo, [], stamp_meta=meta)
+            return findings
+
+        exhausted = {"bai0": {"used_pct": "100",
+                              "reset_at": str(NOW + 86400)}}
+        self.assertEqual(run([row(1, "bai0")], exhausted), [])
+        self.assertEqual(len(run([row(1, "bai0")], {"bai0": {
+            "used_pct": "100",
+            "reset_at": str(NOW - 60)}})), 1)
+        self.assertEqual(len(run(
+            [row(1, "bai0"), row(2, "bai1")], exhausted)), 1)
+        self.assertEqual(len(run([row(1, "bai0")], {})), 1)
+        self.assertEqual(len(run([], exhausted)), 1)
+
     def test_next_wait_guard_only_blocked_by_excuses(self):
         self.assertIsNotNone(stuckloop.note_next_wait_guard(
             "等对方确认", []))
