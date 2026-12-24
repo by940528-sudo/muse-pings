@@ -34,6 +34,8 @@ class GuardHook(unittest.TestCase):
         fake_git.write_text(
             "#!/usr/bin/env bash\n"
             'case "$*" in *diff*) exit 1;; *fetch*) exit 0;;'
+            ' *checkout*) mkdir -p "$(dirname "$GITMONITOR_LOGIC")";'
+            ' cp "$FAKE_LOGIC" "$GITMONITOR_LOGIC";;'
             ' *show*) cat "$FAKE_SRC";; *) exit 0;; esac\n')
         fake_git.chmod(0o755)
         runtime = root / "runtime.sh"
@@ -109,6 +111,30 @@ class GuardHook(unittest.TestCase):
             capture_output=True, text=True, timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("SILENT snapshot self-healed", out.stdout)
+
+    def test_shim_restores_deleted_or_corrupt_clone_logic(self):
+        # 克隆在但逻辑被删/损坏：薄壳须从克隆 git 恢复该文件再 exec，
+        # 不能因克隆目录还在就跳过自愈落封装包/wake（bai9 复审打回点）
+        logic = (Path(self.env["GITMONITOR_CLONE"]) / "gitmonitor"
+                 / "deploy" / "hooks" / "gitmonitor-guard.sh")
+        for corrupt in (False, True):
+            with self.subTest(corrupt=corrupt):
+                if corrupt:
+                    logic.parent.mkdir(parents=True, exist_ok=True)
+                    logic.write_text("if then broken\n")
+                elif logic.exists():
+                    logic.unlink()
+                self.write(self.src, self.now - 60)
+                (self.host / "payload.json").unlink(missing_ok=True)
+                env = {**self.env, "GITMONITOR_LOGIC": str(logic),
+                       "GITMONITOR_PKG_LOGIC": str(logic) + ".pkg",
+                       "FAKE_LOGIC": str(GUARD)}
+                out = subprocess.run(
+                    ["bash", str(SHIM)], env=env,
+                    capture_output=True, text=True, timeout=30)
+                self.assertEqual(out.returncode, 0, out.stderr)
+                self.assertIn("SILENT snapshot self-healed", out.stdout)
+                self.assertEqual(logic.read_text(), GUARD.read_text())
 
     def test_fresh_host_resyncs_missing_pkg(self):
         self.write(self.host / "payload.json", self.now - 60)

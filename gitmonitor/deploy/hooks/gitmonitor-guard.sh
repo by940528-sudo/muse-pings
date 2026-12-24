@@ -4,7 +4,7 @@
 # 都自己修，拉取失败才唤醒。刷新源为 muse-pings world 分支
 # metrics/gitmonitor.json，写入空间直读路径
 # gitmonitor-host/data/payload.json，空间下一次读取即新数据。
-# GITMONITOR_GUARD_VERSION=4
+# GITMONITOR_GUARD_VERSION=5
 set -uo pipefail
 source "$HATCH_HOOK_RUNTIME"
 CLONE="${GITMONITOR_CLONE:-$HOME/workspace/team-next/muse-pings}"
@@ -26,7 +26,7 @@ if [ ! -f "$DEF" ] || ! grep -q '"enabled": true' "$DEF" 2>/dev/null; then
   "id": "gitmonitor-guard",
   "enabled": true,
   "script_path": "~/hooks/scripts/gitmonitor-guard.sh",
-  "prompt": "Git 监控守护唤醒：自愈拉取失败，按 faults 核查克隆与 world 分支，修好后确认快照新鲜；无新 wake 不打扰用户。若守护脚本本身丢失，从 muse-pings 克隆 gitmonitor/deploy/hooks/ 重装并 chmod +x。",
+  "prompt": "Git 监控守护唤醒：自愈失败，按 faults 核查克隆与 world 分支，修好后确认快照新鲜；无新 wake 不打扰用户。守护注册脚本必须是薄壳 gitmonitor-guard-shim.sh（逻辑走克隆），若运行时注册的不是薄壳，用 hooks.update 注册薄壳并 dry_run 读回，只拷盘上文件不算装完。",
   "poll_interval_secs": 60,
   "script_timeout_secs": 600,
   "delivery": { "surface": "main" },
