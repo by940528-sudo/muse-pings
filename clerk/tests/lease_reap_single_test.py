@@ -74,27 +74,6 @@ class ReapBehaviorTest(unittest.TestCase):
                               stamps={"bai4": NOW})
         self.assertEqual(acts, [])
 
-    def test_expected_wait_active_not_recycled(self):
-        # ops#715 板行 5542：双件未到期未 hold 行租约过期
-        # 不回收；到期后恢复常态回收。
-        meta = teamlib.fmt_meta({
-            "expected_wait_until": NOW + 86400,
-            "expected_wait_evidence":
-                "https://github.com/by940528-sudo/muse-ops/"
-                "issues/715"})
-        acts = reconcile_reap([row(meta=meta)], NOW,
-                              stamps={"bai4": NOW})
-        self.assertEqual(acts, [])
-        meta = teamlib.fmt_meta({
-            "expected_wait_until": NOW - 60,
-            "expected_wait_evidence":
-                "https://github.com/by940528-sudo/muse-ops/"
-                "issues/715"})
-        acts = reconcile_reap([row(meta=meta)], NOW,
-                              stamps={"bai4": NOW})
-        self.assertEqual([a["kind"] for a in acts],
-                         ["stale-lease-return"])
-
     def test_idempotent_after_apply(self):
         r = row()
         acts = reconcile_reap([r], NOW, stamps={"bai4": NOW})

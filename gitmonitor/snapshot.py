@@ -248,10 +248,6 @@ def board_item_from_tsv(row_id, text, known_ids):
     m = re.search(r"created_at=(\d+)", row.get("meta") or "")
     if m:
         created = int(m.group(1))
-    wait_until = None
-    m = re.search(r"expected_wait_until=(\d+)", row.get("meta") or "")
-    if m:
-        wait_until = int(m.group(1))
     try:
         updated = int(row.get("updated") or 0)
     except ValueError:
@@ -276,7 +272,6 @@ def board_item_from_tsv(row_id, text, known_ids):
         "title": row.get("title") or "",
         "state": "closed" if state in ("done", "cancelled") else "open",
         "board_state": state,
-        "expected_wait_until": wait_until,
         "created_at": created if created is not None else updated,
         "updated_at": updated,
         "blocked_by": blocked,

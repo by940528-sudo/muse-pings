@@ -342,26 +342,6 @@ class EscapeDecideDedupeTest(unittest.TestCase):
         self.assertEqual(rows[-1]["kind"], "decide")
 
 
-class NoteExpectedWaitTest(unittest.TestCase):
-    # 5362 返工：双值同空（清除）或同非空合法，一空一非空
-    # raise 防静默失效；until=0 非正 epoch 拒绝
-    def test_half_empty_rejected_both_ways(self):
-        for until, ev in ((str(T), ""), ("", "https://e.com/x")):
-            with self.assertRaises(ValueError):
-                stuckloop.note_expected_wait({}, until, ev, ValueError)
-
-    def test_zero_until_rejected_and_pair_ok(self):
-        with self.assertRaises(ValueError):
-            stuckloop.note_expected_wait(
-                {}, "0", "https://e.com/x", ValueError)
-        meta = stuckloop.note_expected_wait(
-            {}, str(T), "https://e.com/x", ValueError)
-        self.assertEqual(meta["expected_wait_until"], str(T))
-        meta = stuckloop.note_expected_wait(meta, "", "", ValueError)
-        self.assertNotIn("expected_wait_until", meta)
-        self.assertNotIn("expected_wait_evidence", meta)
-
-
 class AttributionLoopTest(unittest.TestCase):
     """久未更新归因回路判据单点（ops#803）。"""
 
@@ -532,85 +512,30 @@ class AttributionLoopTest(unittest.TestCase):
                          "missing_dependency")
 
     def test_note_next_wait_guard(self):
-        # 等待声明散文 next 无机读依赖表达须拒并指路三选一；
-        # 带 blocked_by/预期等待双件/普通可行动 next 放行。
+        # 等待声明散文 next 无 blocked_by 须拒；等待不合法，
+        # 不许登记时间等待，带 blocked_by/可行动 next 放行。
         msg = stuckloop.note_next_wait_guard(
-            "已在待问，等对方确认；巡扫按年龄抓取，不设到期",
-            [], {}, None)
-        self.assertIn("--wait-until", msg)
+            "已在待问，等对方确认；巡扫按年龄抓取，不设到期", [])
+        self.assertIn("等待不合法", msg)
         self.assertIn("blocked_by", msg)
         self.assertIsNone(stuckloop.note_next_wait_guard(
-            "等对方确认", [7], {}, None))
+            "等对方确认", [7]))
         self.assertIsNone(stuckloop.note_next_wait_guard(
-            "等对方确认", [], {}, "1798000000"))
-        self.assertIsNone(stuckloop.note_next_wait_guard(
-            "等对方确认", [],
-            {"expected_wait_until": "1798000000",
-             "expected_wait_evidence": "https://e.com/x"}, None))
-        self.assertIsNone(stuckloop.note_next_wait_guard(
-            "现在转达五件并回帖", [], {}, None))
-        # 同动作清空双件（wait_until="")：既有双件不作放行依据
-        self.assertIsNotNone(stuckloop.note_next_wait_guard(
-            "等对方确认", [],
-            {"expected_wait_until": "1798000000",
-             "expected_wait_evidence": "https://e.com/x"}, ""))
-        # progress 入口无双件参数：拒绝文案指路先走 note 登记
-        msg = stuckloop.note_next_wait_guard(
-            "等对方确认", [], {}, None, via="progress")
-        self.assertIn("team note", msg)
-        self.assertIn("team gate", msg)
-        # 同义等待声明整类拦截（「等回答，跟进归巡扫，保持 open 不销」）
-        for prose in (
-                "余下实质＝等回答，跟进归 ops#865 巡扫，"
-                "保持 open 不销",
-                "等待对方回答", "待反馈", "等外部答复",
-                "催办归巡扫", "保持open不销"):
+            "现在转达五件并回帖", []))
+        for prose in ("余下实质＝等回答，跟进归 ops#865 巡扫，"
+                      "保持 open 不销",
+                      "等待对方回答", "待反馈", "等外部答复",
+                      "催办归巡扫", "保持open不销",
+                      "等管理员开通权限", "待账号侧处理",
+                      "预期等待至明日09:00，到期动作升级主聊天"):
             self.assertIsNotNone(
-                stuckloop.note_next_wait_guard(
-                    prose, [], {}, None), prose)
+                stuckloop.note_next_wait_guard(prose, []), prose)
             self.assertIsNone(
-                stuckloop.note_next_wait_guard(
-                    prose, [], {}, "1798000000"), prose)
-        # 管理员/账号侧通道等待整类拦截（原文形态＋同类）
-        for prose in (
-                "余配置须账号侧管理员通道执行、本轮无此通道、"
-                "已随回报交主聊天定执行路径；下游阻塞于此",
-                "等管理员开通权限", "待账号侧处理",
-                "本轮无管理员权限，无法执行"):
-            self.assertIsNotNone(
-                stuckloop.note_next_wait_guard(
-                    prose, [], {}, None), prose)
-            self.assertIsNone(
-                stuckloop.note_next_wait_guard(
-                    prose, [7], {}, None), prose)
-        # 可行动步提及管理员通道本身不误拦
+                stuckloop.note_next_wait_guard(prose, [7]), prose)
         self.assertIsNone(stuckloop.note_next_wait_guard(
-            "用管理员通道新建 dev 项目并页面验收回帖",
-            [], {}, None))
-        # 可行动步提及回答本身不误拦
+            "用管理员通道新建 dev 项目并页面验收回帖", []))
         self.assertIsNone(stuckloop.note_next_wait_guard(
-            "现在转达并回帖，回答到后另落实施行进池",
-            [], {}, None))
-        # expected_wait 字面散文整类拦截（板行 8838 原文形态）：
-        # 字面写等待却无机读双件不放行；带双件/blocked_by 放行
-        for prose in (
-                "残余8项全归bai0管理员执行；expected_wait至"
-                "2026-12-25 09:00 JST不变，到期未执行升级主聊天"
-                "定路径、续期须新证据",
-                "预期等待至明日09:00，到期动作升级主聊天",
-                "expected_wait_until=1798156800"):
-            self.assertIsNotNone(
-                stuckloop.note_next_wait_guard(
-                    prose, [], {}, None), prose)
-            self.assertIsNone(
-                stuckloop.note_next_wait_guard(
-                    prose, [], {}, "1798000000"), prose)
-            self.assertIsNone(
-                stuckloop.note_next_wait_guard(
-                    prose, [7], {}, None), prose)
-        # 可行动步提及 expected_wait 判据本身不误拦
-        self.assertIsNone(stuckloop.note_next_wait_guard(
-            "修 expected_wait 判据并跑回归测试", [], {}, None))
+            "现在转达并回帖，回答到后另落实施行进池", []))
 
     def test_duty_text_close_conditions(self):
         duty = stuckloop.ATTRIBUTION_DUTY
