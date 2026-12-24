@@ -318,19 +318,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai6/2f5ca2bef1623ae7",
    "id": 9670,
    "kind": "work",
-   "lease_until": 0,
-   "meta": "created_at=1798150396;idem=30f10caf45cc42d7;origin=pings%23471",
+   "lease_until": 1798154107,
+   "meta": "created_at=1798150396;idem=30f10caf45cc42d7;origin=pings%23471;rounds=1;rounds_src=c8047863367%3D1",
    "next": "",
    "owner": "bai6",
    "ref": "pings#471",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[返工] muse-pings#471 antibloat红灯正文说明（头91d425eb，审查行9668，verdict https://github.com/by940528-sudo/muse-pings/pull/471#issuecomment-8047863367）",
-   "updated": 1798150396,
+   "updated": 1798150562,
    "wo": ""
   }
  ],
@@ -982,10 +982,9 @@
    "wo": ""
   }
  ],
- "content_hash": "88776d5c3316524bef0fc99290c943fc95636aa4a359f5b90754b87d3edc9d99",
+ "content_hash": "406b302aaabb518c2305fe4100f83c161abda7cff14522f01c79a42a7b5264aa",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#471 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -1126,7 +1125,7 @@
     },
     {
      "ref": "#9670",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -1139,7 +1138,7 @@
   },
   "metrics": {
    "by_kind": {
-    "review": 1,
+    "rework": 1,
     "unblock": 2,
     "work": 5
    },
@@ -1148,7 +1147,7 @@
    "graph_unsatisfied": 7,
    "inbox": {
     "bai0": 2,
-    "bai6": 2
+    "bai6": 3
    },
    "obligations": 8,
    "pool": 0,
@@ -1161,7 +1160,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "7cb90bf10a9c7649b900ae534fb4e0a4c972e115f103c1597012eeb23574147d",
+ "derive_hash": "825d756f0277fbacb1898f5de0bc6bd3da90c8d6448e68b292e2833fd60f15d7",
  "derive_state": {
   "021db39d3be0": {
    "absent": 0,
@@ -1187,7 +1186,33 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
+  },
+  "049fec45bffe": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai6",
+    "command": "在办行续做",
+    "created_at": 1798150562.0,
+    "cycle": "",
+    "evidence": "[返工] muse-pings#471 antibloat红灯正文说明（头91d425eb，审查行9668，verdict https://github.com/by940528-sudo/muse-pings/pull/471#issuecomment-8047863367）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "049fec45bffe",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9670",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "16240254d164": {
    "absent": 0,
@@ -1215,7 +1240,7 @@
     }
    },
    "shown": true,
-   "streak": 53
+   "streak": 54
   },
   "443604b6d0ea": {
    "absent": 0,
@@ -1240,8 +1265,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "72bb6ea8a76e": {
    "absent": 0,
@@ -1267,7 +1292,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "8b783c551cc3": {
    "absent": 0,
@@ -1276,7 +1301,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798133676.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9571；最老已等 279 分钟",
+    "evidence": "卡住 1 件：板行 9571；最老已等 281 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1293,7 +1318,7 @@
     }
    },
    "shown": true,
-   "streak": 67
+   "streak": 68
   },
   "bb48b7808a79": {
    "absent": 0,
@@ -1302,7 +1327,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798137383.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9625；最老已等 217 分钟",
+    "evidence": "卡住 1 件：板行 9625；最老已等 219 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1319,7 +1344,7 @@
     }
    },
    "shown": true,
-   "streak": 53
+   "streak": 54
   },
   "d721ece65352": {
    "absent": 0,
@@ -1347,36 +1372,7 @@
     }
    },
    "shown": true,
-   "streak": 69
-  },
-  "d7c917c06cb5": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai3",
-    "claimed_row": 9668,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1798149840.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 9668，owner=bai3），已撤池",
-    "excluded": [
-     "bai6"
-    ],
-    "head_pushed_at": 1798149821.0,
-    "head_sha": "91d425eb0cd71b382acfc3fb4da0ca65ca20ba10",
-    "id": "d7c917c06cb5",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/471",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#471",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 2
+   "streak": 70
   },
   "f47cbb21f2e3": {
    "absent": 0,
@@ -1402,7 +1398,7 @@
     }
    },
    "shown": true,
-   "streak": 77
+   "streak": 78
   }
  },
  "facts": {
@@ -66174,7 +66170,7 @@
    {
     "author": "bai6",
     "base_ref": "main",
-    "body": "> 板行 9666\n\nAgent: bai6\n审查者：pool\n\n## 背景\n板行 9392（owner bai0，by940528-sudo/muse-ops#974）ready 无未满足前置、等令牌持有者部署，bai0 周用量 100%（重置 2026-12-26 02:08 JST）。行级同类 9615 的修复 muse-pings#468 已合入：`_stale_unblocked` 认 owner 额度耗尽抑制。但单/PR 级 `_stale_entity_findings` 不收 stamp_meta、不认额度，且去重靠行级 finding 做 covered_refs——行级一抑制，单级随即独立触发，同一事项换类别再繁殖归因行 9666。归因帖 https://github.com/by940528-sudo/muse-ops/issues/974#issuecomment-8047566701 ，类别 missing_derivation，已登记 team note 9666。\n\n## 做了什么\n- `teamgraph._stale_entity_findings` 接 stamp_meta，`_row_blocked` 认 owner 周用量硬耗尽同阻塞（判据 `rules.quota.quota_exhausted` 单点，与行级同口径）：静默可行动行全部 owner 耗尽时不派生 stale_entity；任一可行动行 owner 未耗尽/额度未知/已重置照报；无行单无 owner 可归因照报。重置后静默钟照旧起算、满阈值照报，不复活时间等待。`stuck_findings` 透传 stamp_meta（render 侧本已传入）。\n- QUERY_SCHEMA_VER 45→46（teamlib＋render 沿革注，判据口径变、字段不变）；rules/registry 额度判据/阈值注记补 stale_entity 覆盖。\n- 夹具测试并入 clerk/tests/no_wait_feature_test.py：耗尽抑制、重置已过照报、混合 owner 照报、额度未知照报、无行单照报，钉死行级抑制后单级不反噬。\n- 体量门：`_stale_entity_findings` 灰名单函数同批合并换行净缩 147→146 行，size_baseline 同批棘轮降至 146（不抬基线）。\n\n## 证据\n- 本地 worktree（base main d349c80a）实跑：`python3 -m unittest clerk.tests.no_wait_feature_test clerk.tests.render_query_test clerk.tests.rule_registry_test clerk.tests.criteria_single_test` 107 tests OK；`clerk.tests.patrol_test` 30 tests OK；`python3 gates/mech_gates.py` 绿。\n- muse-pings 仓无 dev 分支，PR 向 main（同 muse-pings#468 先例）。\n\n## 净行数登记\n- 新增 55 行，删除 19 行，净增 36 行（口径：merge-base..head git diff，排除 board/**）。\n- 净增理由：夹具测试 37 行为净增主体；生产代码 teamgraph 净删 1 行、其余为 schema/registry 注记同行改写。\n\n## 验收\n- [ ] 静默可行动行 owner used_pct>=95 且 reset_at 未到时不派生 stale_entity；重置后/混合 owner/未知/无行单照报\n- [ ] no_wait_feature_test 新增用例通过\n- [ ] mech-gates/rule-registry/criteria-single 三门转绿\n- 审查者：pool，作者不自审\n\n## 未决点\n- 9392 等 bai0/令牌持有者在额度重置（2026-12-26 02:08 JST）后执行开发环境 functions:deploy 并验证开桌；重置后仍未动则行级＋单级 stale 照报。本 PR 只修派生，不代替 9392 本身推进；板行 9666 合入证据齐再关。\n",
+    "body": "> 板行 9666\n\nAgent: bai6\n审查者：pool\n\n## 背景\n板行 9392（owner bai0，by940528-sudo/muse-ops#974）ready 无未满足前置、等令牌持有者部署，bai0 周用量 100%（重置 2026-12-26 02:08 JST）。行级同类 9615 的修复 muse-pings#468 已合入：`_stale_unblocked` 认 owner 额度耗尽抑制。但单/PR 级 `_stale_entity_findings` 不收 stamp_meta、不认额度，且去重靠行级 finding 做 covered_refs——行级一抑制，单级随即独立触发，同一事项换类别再繁殖归因行 9666。归因帖 https://github.com/by940528-sudo/muse-ops/issues/974#issuecomment-8047566701 ，类别 missing_derivation，已登记 team note 9666。\n\n## 做了什么\n- `teamgraph._stale_entity_findings` 接 stamp_meta，`_row_blocked` 认 owner 周用量硬耗尽同阻塞（判据 `rules.quota.quota_exhausted` 单点，与行级同口径）：静默可行动行全部 owner 耗尽时不派生 stale_entity；任一可行动行 owner 未耗尽/额度未知/已重置照报；无行单无 owner 可归因照报。重置后静默钟照旧起算、满阈值照报，不复活时间等待。`stuck_findings` 透传 stamp_meta（render 侧本已传入）。\n- QUERY_SCHEMA_VER 45→46（teamlib＋render 沿革注，判据口径变、字段不变）；rules/registry 额度判据/阈值注记补 stale_entity 覆盖。\n- 夹具测试并入 clerk/tests/no_wait_feature_test.py：耗尽抑制、重置已过照报、混合 owner 照报、额度未知照报、无行单照报，钉死行级抑制后单级不反噬。\n- 体量门：`_stale_entity_findings` 灰名单函数同批合并换行净缩 147→146 行，size_baseline 同批棘轮降至 146（不抬基线）。\n\n## 证据\n- 本地 worktree（base main d349c80a）实跑：`python3 -m unittest clerk.tests.no_wait_feature_test clerk.tests.render_query_test clerk.tests.rule_registry_test clerk.tests.criteria_single_test` 107 tests OK；`clerk.tests.patrol_test` 30 tests OK；`python3 gates/mech_gates.py` 绿。\n- muse-pings 仓无 dev 分支，PR 向 main（同 muse-pings#468 先例）。\n\n## 净行数登记\n- 新增 55 行，删除 19 行，净增 36 行（口径：merge-base..head git diff，排除 board/**）。\n- 净增理由：夹具测试 37 行为净增主体；生产代码 teamgraph 净删 1 行、其余为 schema/registry 注记同行改写。\n\n## 验收\n- [ ] 静默可行动行 owner used_pct>=95 且 reset_at 未到时不派生 stale_entity；重置后/混合 owner/未知/无行单照报\n- [ ] no_wait_feature_test 新增用例通过\n- [ ] mech-gates/rule-registry/criteria-single 三门转绿\n- 审查者：pool，作者不自审\n\n## 未决点\n- 9392 等 bai0/令牌持有者在额度重置（2026-12-26 02:08 JST）后执行开发环境 functions:deploy 并验证开桌；重置后仍未动则行级＋单级 stale 照报。本 PR 只修派生，不代替 9392 本身推进；板行 9666 合入证据齐再关。\n\n\n## 为什么不能直接红灯（antibloat 说明，板行 9668 verdict changes@91d425eb 返工）\n\nantibloat 命中的是 teamlib.py QUERY_SCHEMA_VER=46 长注释行内历史词 degraded，只是 schema 沿革注释含该词；本 PR 未新增 degraded/fallback/retry-by-subprocess 兜底分支。判据本身不静默兜底：额度未知、已重置、混合 owner、无行单时一律照报（夹具五态钉死），只有全部静默可行动行 owner 额度硬耗尽时才抑制派生。因此不能以「新增兜底分支」红灯处置，本段为门要求的说明补齐，头不变。\n",
     "changed_files": [
      "clerk/tests/no_wait_feature_test.py",
      "gates/size_baseline.json",
@@ -66184,6 +66180,26 @@
      "teamlib.py"
     ],
     "checks": [
+     {
+      "at": "2026-12-24T22:14:55Z",
+      "conclusion": "",
+      "head_sha": "91d425eb0cd71b382acfc3fb4da0ca65ca20ba10",
+      "id": 159741400483,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51676549266/job/159741400483"
+     },
+     {
+      "at": "2026-12-24T22:15:32Z",
+      "conclusion": "success",
+      "head_sha": "91d425eb0cd71b382acfc3fb4da0ca65ca20ba10",
+      "id": 159741400330,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51676549282/job/159741400330"
+     },
      {
       "at": "2026-12-24T22:04:57Z",
       "conclusion": "success",
@@ -66253,8 +66269,8 @@
     "head_pushed_at": "2026-12-24T22:03:41Z",
     "head_pusher": "bai6",
     "head_sha": "91d425eb0cd71b382acfc3fb4da0ca65ca20ba10",
-    "mergeable": "unknown",
-    "mergeable_since": "",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-24T22:16:08Z",
     "merged_at": "",
     "number": 471,
     "repo": "by940528-sudo/muse-pings",
@@ -66262,7 +66278,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai6] stale_entity认owner额度耗尽抑制（板行9666，by940528-sudo/muse-ops#974）",
-    "updated_at": "2026-12-24T22:13:11Z",
+    "updated_at": "2026-12-24T22:16:08Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/471",
     "verdicts": [
      {
@@ -85569,12 +85585,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798150441,
+  "as_of": 1798150572,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798150441,
- "generated_at_iso": "2026-12-24T22:14:01Z",
+ "generated_at": 1798150572,
+ "generated_at_iso": "2026-12-24T22:16:12Z",
  "heartbeats": {
   "bai0": {
    "at": 1798149889,
@@ -85621,11 +85637,11 @@
    "used_pct": 69
   },
   "bai12": {
-   "at": 1798149621,
+   "at": 1798150520,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4868,
+   "quota_rem": 4658,
    "reason": "",
    "reset_at": 1798565400,
    "team_ver": "v121",
@@ -85687,11 +85703,11 @@
    "used_pct": 11
   },
   "bai2": {
-   "at": 1798149626,
+   "at": 1798150522,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4873,
+   "quota_rem": 4786,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v121",
@@ -85709,11 +85725,11 @@
    "used_pct": 79
   },
   "bai4": {
-   "at": 1798149550,
+   "at": 1798150472,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4871,
+   "quota_rem": 4793,
    "reason": "",
    "reset_at": 1798370340,
    "team_ver": "v121",
@@ -85742,11 +85758,11 @@
    "used_pct": 31
   },
   "bai7": {
-   "at": 1798149589,
+   "at": 1798150490,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4869,
+   "quota_rem": 4660,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v121",
@@ -85801,11 +85817,11 @@
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 15482,
+  "elapsed_ms": 25994,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798150441#88776d5c3316",
+ "snapshot_id": "world@1798150572#406b302aaabb",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
