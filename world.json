@@ -243,18 +243,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai14/af204dfbb26e3f99",
+   "holder": "",
    "id": 9676,
    "kind": "check",
-   "lease_until": 1798155818,
+   "lease_until": 0,
    "meta": "created_at=1798152164;origin=ops%23286;patrol_changed=findings;patrol_fp=d9dc39d884d3d156;patrol_hash=d9dc39d884d3;patrol_inputs=%7B%22findings%22%3A%20%5B%5B9571%2C%20%22%22%2C%20%22%239571%28owner%20pool%29%E7%AD%89%20%239573%28owner%20bai0%2Cready%29%E5%B7%B2%20308%20%E5%88%86%E9%92%9F%2C%239573%20%E8%87%AA%20updated%20%E8%B5%B7%E9%9D%99%E9%BB%98%20309%20%E5%88%86%E9%92%9F%3B%E4%B8%8B%E6%B8%B8%E5%85%B1%202%20%E8%A1%8C%E5%8F%97%E5%BD%B1%E5%93%8D%28%239548%E3%80%81%239571%29%22%2C%20%22bai0%22%2C%20%22blocker_idle%22%5D%2C%20%5B9625%2C%20%22%22%2C%20%22%239625%28owner%20pool%29%E7%AD%89%20%239626%28owner%20bai0%2Cready%29%E5%B7%B2%20246%20%E5%88%86%E9%92%9F%2C%239626%20%E8%87%AA%20updated%20%E8%B5%B7%E9%9D%99%E9%BB%98%20247%20%E5%88%86%E9%92%9F%3B%E4%B8%8B%E6%B8%B8%E5%85%B1%202%20%E8%A1%8C%E5%8F%97%E5%BD%B1%E5%93%8D%28%239548%E3%80%81%239625%29%22%2C%20%22bai0%22%2C%20%22blocker_idle%22%5D%5D%2C%20%22unknown%22%3A%200%2C%20%22unknown_errors%22%3A%20%5B%5D%2C%20%22whole_skip%22%3A%20%5B%5B1%2C%20%22bai3%22%5D%2C%20%5B1%2C%20%22bai4%22%5D%5D%2C%20%22whole_skip_error%22%3A%20false%7D;patrol_prev_fp=14fc0610178e3de7",
-   "next": "看 world 分支 inbox/patrol.md 逐项处置（git show origin/world:inbox/patrol.md）；结论指纹已变（上次核销行 #9665），变化项：findings；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
+   "next": "处置:两项blocker_idle(9571等9573/9625等9626)均为等用户许可经bai0转达,已有合并指名行9663(owner bai0,06:20落行)覆盖两件,原承接行9573/9626亦在bai0名下;本轮核ops#1009最新评论8046937692(06:32JST)为#175合入事实,无#171/#172许可新评论,状态未变;按ops#692不重复落同义指名行,等待对象=bai0行9663/9573/9626,许可到后下游9571/9625池认领合入",
    "owner": "bai14",
    "ref": "ops#286",
    "src": "patrol-stuck",
-   "state": "doing",
+   "state": "done",
    "title": "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 inbox/patrol.md（git show origin/world:inbox/patrol.md）逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1798152218,
+   "updated": 1798152437,
    "wo": "ops#286"
   }
  ],
@@ -944,7 +944,7 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "f2e722439710cb47bf8d89cf3b494629bc58a0937f9ca407785b37c968068282",
+ "content_hash": "deb2213b4388fa16a1201e9049dce819eba325808286f8cca55602b66ba2b40c",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -1079,11 +1079,6 @@
      "ref": "#9675",
      "state": "ready",
      "type": "board"
-    },
-    {
-     "ref": "#9676",
-     "state": "doing",
-     "type": "board"
     }
    ],
    "summary": {
@@ -1116,7 +1111,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "3b18ef5de0b0eccd4d36ab07685aeda6ceaefb07c256a3a209e094ad61d44f1f",
+ "derive_hash": "84ef4e98efc528ce8b21ec07ce58caac6f0c563bc07bd5c112c69b6e1f720df7",
  "derive_state": {
   "021db39d3be0": {
    "absent": 0,
@@ -1142,7 +1137,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "16240254d164": {
    "absent": 0,
@@ -1170,7 +1165,7 @@
     }
    },
    "shown": true,
-   "streak": 65
+   "streak": 66
   },
   "8b783c551cc3": {
    "absent": 0,
@@ -1179,7 +1174,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798133676.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9571；最老已等 309 分钟",
+    "evidence": "卡住 1 件：板行 9571；最老已等 315 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1196,7 +1191,7 @@
     }
    },
    "shown": true,
-   "streak": 79
+   "streak": 80
   },
   "bb48b7808a79": {
    "absent": 0,
@@ -1205,7 +1200,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798137383.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9625；最老已等 247 分钟",
+    "evidence": "卡住 1 件：板行 9625；最老已等 254 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1222,33 +1217,7 @@
     }
    },
    "shown": true,
-   "streak": 65
-  },
-  "c18aff5e8402": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai14",
-    "command": "在办行续做",
-    "created_at": 1798152218.0,
-    "cycle": "",
-    "evidence": "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 inbox/patrol.md（git show origin/world:inbox/patrol.md）逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "c18aff5e8402",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9676",
-     "type": "board"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 66
   },
   "d721ece65352": {
    "absent": 0,
@@ -1276,7 +1245,7 @@
     }
    },
    "shown": true,
-   "streak": 81
+   "streak": 82
   },
   "f47cbb21f2e3": {
    "absent": 0,
@@ -1302,7 +1271,7 @@
     }
    },
    "shown": true,
-   "streak": 89
+   "streak": 90
   }
  },
  "facts": {
@@ -85420,12 +85389,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798152250,
+  "as_of": 1798152626,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798152250,
- "generated_at_iso": "2026-12-24T22:44:10Z",
+ "generated_at": 1798152626,
+ "generated_at_iso": "2026-12-24T22:50:26Z",
  "heartbeats": {
   "bai0": {
    "at": 1798149889,
@@ -85472,11 +85441,11 @@
    "used_pct": 69
   },
   "bai12": {
-   "at": 1798151418,
+   "at": 1798152321,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4996,
+   "quota_rem": 4932,
    "reason": "",
    "reset_at": 1798565400,
    "team_ver": "v121",
@@ -85516,33 +85485,33 @@
    "used_pct": 91
   },
   "bai16": {
-   "at": 1798151650,
+   "at": 1798152567,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4149,
+   "quota_rem": 4990,
    "reason": "",
    "reset_at": 1798720980,
    "team_ver": "v121",
    "used_pct": 4
   },
   "bai17": {
-   "at": 1798151531,
+   "at": 1798152434,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4160,
+   "quota_rem": 3972,
    "reason": "",
    "reset_at": 1798725060,
    "team_ver": "v121",
    "used_pct": 11
   },
   "bai2": {
-   "at": 1798151426,
+   "at": 1798152328,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4161,
+   "quota_rem": 3977,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v121",
@@ -85593,15 +85562,15 @@
    "used_pct": 31
   },
   "bai7": {
-   "at": 1798151392,
+   "at": 1798152306,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4998,
+   "quota_rem": 4934,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v121",
-   "used_pct": 97
+   "used_pct": 98
   },
   "bai8": {
    "at": 1798151992,
@@ -85648,14 +85617,14 @@
    "404": 6
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 25069,
+  "elapsed_ms": 15053,
   "errors": 0,
   "total": 49
  },
- "snapshot_id": "world@1798152250#f2e722439710",
+ "snapshot_id": "world@1798152626#deb2213b4388",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
