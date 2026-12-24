@@ -366,14 +366,14 @@
    "id": 9638,
    "kind": "review",
    "lease_until": 1798143627,
-   "meta": "created_at=1798139811;excluded=bai15;head=883565f;idem=1a7acdc2bdb4dba0;origin=pings%23469",
+   "meta": "created_at=1798139811;excluded=bai15;head=56e2d79;idem=1a7acdc2bdb4dba0;origin=pings%23469;stale=1",
    "next": "",
    "owner": "bai16",
    "ref": "pings#469",
    "src": "",
    "state": "doing",
    "title": "[审查] muse-pings#469 fix_inflight抑制认并入键池审（板行9635，头883565f0，作者bai15回避，审查者：pool）",
-   "updated": 1798140027,
+   "updated": 1798140483,
    "wo": ""
   },
   {
@@ -1139,10 +1139,11 @@
    "wo": ""
   }
  ],
- "content_hash": "ecc357c37d79c9f9de32e6b526fd81c834395abc1dce762f93b0c61a24fe0205",
+ "content_hash": "c82796dda98b5deabdd1a5c47e81449701bfed15da007dd81cc6ac01fef644c8",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#468 PR 补取未齐（mergeable），水位压住下轮重试",
+  "by940528-sudo/muse-pings#469 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -1582,23 +1583,23 @@
   },
   "metrics": {
    "by_kind": {
-    "review": 1,
+    "review": 2,
     "rework": 1,
     "unblock": 3,
-    "work": 7
+    "work": 8
    },
    "graph_edges": 30,
    "graph_unknown": 0,
    "graph_unsatisfied": 30,
    "inbox": {
     "bai0": 2,
-    "bai1": 1,
+    "bai1": 2,
     "bai11": 2,
     "bai15": 1,
     "bai16": 1,
     "bai17": 1
    },
-   "obligations": 12,
+   "obligations": 14,
    "pool": 0,
    "proposals": {},
    "suspended": 4
@@ -1609,7 +1610,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "8a73666af7415486340d8726099d6526f5aeda68bc6873638cd4a1e66342a819",
+ "derive_hash": "4171f6cc52777bf5fd4ae840f3aed2d567c9f19848f4d565d8403b4e3eb29eed",
  "derive_state": {
   "00e59993aba1": {
    "absent": 0,
@@ -1635,7 +1636,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "16240254d164": {
    "absent": 0,
@@ -1663,7 +1664,36 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
+  },
+  "25985d18a05b": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai16",
+    "claimed_row": 9638,
+    "command": "已接审，审当前头并 /verdict 落痕",
+    "created_at": 1798139799.0,
+    "cycle": "",
+    "evidence": "已认领审查（板行 9638，owner=bai16），已撤池",
+    "excluded": [
+     "bai15"
+    ],
+    "head_pushed_at": 1798140422.0,
+    "head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
+    "id": "25985d18a05b",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/469",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#469",
+     "type": "pr"
+    }
+   },
+   "shown": true,
+   "streak": 1
   },
   "2eab8aabc219": {
    "absent": 0,
@@ -1689,7 +1719,7 @@
     }
    },
    "shown": true,
-   "streak": 45
+   "streak": 46
   },
   "4a7c3b4bb90b": {
    "absent": 0,
@@ -1698,7 +1728,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798135961.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9518；最老已等 73 分钟",
+    "evidence": "卡住 1 件：板行 9518；最老已等 75 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1715,10 +1745,10 @@
     }
    },
    "shown": true,
-   "streak": 44
+   "streak": 45
   },
   "77ccdb7a180c": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai16",
     "claimed_row": 9638,
@@ -1770,7 +1800,7 @@
     }
    },
    "shown": true,
-   "streak": 86
+   "streak": 87
   },
   "8b783c551cc3": {
    "absent": 0,
@@ -1779,7 +1809,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798133676.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9571；最老已等 111 分钟",
+    "evidence": "卡住 1 件：板行 9571；最老已等 113 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1796,7 +1826,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "b6dbe4212e6b": {
    "absent": 0,
@@ -1821,8 +1851,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "bb48b7808a79": {
    "absent": 0,
@@ -1831,7 +1861,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798137383.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9625；最老已等 49 分钟",
+    "evidence": "卡住 1 件：板行 9625；最老已等 51 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1848,7 +1878,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "d52a7080b86f": {
    "absent": 0,
@@ -1874,7 +1904,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "d721ece65352": {
    "absent": 0,
@@ -1902,7 +1932,7 @@
     }
    },
    "shown": true,
-   "streak": 27
+   "streak": 28
   },
   "e37005c1fcec": {
    "absent": 0,
@@ -1928,7 +1958,7 @@
     }
    },
    "shown": true,
-   "streak": 45
+   "streak": 46
   },
   "f47cbb21f2e3": {
    "absent": 0,
@@ -1954,7 +1984,7 @@
     }
    },
    "shown": true,
-   "streak": 35
+   "streak": 36
   }
  },
  "facts": {
@@ -5891,8 +5921,8 @@
    },
    {
     "branch": "work/bai15/9635-merged-key-suppression",
-    "head_pushed_at": "2026-12-24T19:16:18Z",
-    "head_sha": "883565f0cc85c05acb17173738f745e21aa0db6f",
+    "head_pushed_at": "2026-12-24T19:27:02Z",
+    "head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -66629,7 +66659,7 @@
    {
     "author": "bai15",
     "base_ref": "main",
-    "body": "> 板行 9635（巡查处置板行 9634 三项并入归因帖）\n\nAgent: bai15\n审查者：pool\n\n## 背景\n\n板行 9513（owner bai0，by940528-sudo/muse-ops#1003，`bai0_reason=relay`，等 bai0 向用户请示停工后处置）ready 无未满足前置静默超 1.5 小时，patrol 落归因行 9635，同签名 `stale_unblocked:bai0-queue-silent` 第 10 次复发，同类并入 9573（授权转达，承接行 9571 已 blocked_by 9573）。归因帖 https://github.com/by940528-sudo/muse-ops/issues/1003#issuecomment-8043704950 ，类别 missing_derivation，已登记 team note 9635。\n\n上次同类归因行 9615（对象 9392）把 9513 作为并入命中（meta `merged_keys=9513;merged_hits=9513@1798129490`），修复 PR by940528-sudo/muse-pings#468（stale 派生认 owner 额度耗尽＋标题等待形态）开出并落池审后 9615 于 2026-12-25 03:42 JST done；PR #468 一审 changes、返工头 5e895e0c 待重审未合入，patrol 仍跑 main 旧派生。04:04 JST patrol 再命中 9513 同一静默段落新行 9635。\n\n## 根因（上次为什么没挡住）\n\n`boardactivity.fix_inflight_suppression`（修复在办抑制窗 4 小时）只认 done 归因行的自有键（src 后缀／meta stale_row_id／标题认读），不认并入键；`stuckloop.attribution_handle` 的并入宿主分支只认未 done 宿主。宿主 9615 done 后，并入命中 9513 失去全部去重保护，在修复合入前被误判「修复无效的复发」重落新行。额度耗尽抑制本身在 PR #468 在办，本 PR 不重复施工，只补并入键抑制这一未被覆盖的缺口。\n\n## 做了什么\n\n- `boardactivity.fix_inflight_suppression`：key 在 done 宿主 meta `merged_keys` 且静默段齐备时 `merged_hits` 含同段标签 `key@segment`、done 在抑制窗内，返回宿主 id 不重复派生；并入键异段（新静默段）照常落行，窗外照常按复发落行。宿主自有 since 是另一对象的段，并入路径不比对。\n- `rules/registry.py`：criterion:fix_inflight_suppression 登记注记同步并入键口径。\n- `clerk/tests/stuckloop_test.py`：test_fix_inflight_suppression 增 9615→9513 回放三例（同段抑制／异段不抑制／窗外不抑制）。\n\n## 证据\n\n- `python3 -m unittest clerk.tests.stuckloop_test clerk.tests.patrol_test`：50 测试全过（本地 worktree，base origin/main）。\n- py_compile 三文件通过。\n- 新增 64 行、删除 12 行、净增 52 行。净增理由：抑制判据并入键分支与注释（boardactivity.py +26/-11）、三例回归夹具（stuckloop_test.py +37）、registry 注记同步（+1/-1）；无新增 degraded/fallback/retry 分支。\n\n## 验收\n\n- [ ] 宿主 done、merged_keys 含目标键同段、窗内：attribution_handle 返回 suppressed_fix_inflight 不落新行\n- [ ] 并入键异段或窗外：照常落行（复发计数不被吞）\n- [ ] stuckloop_test＋patrol_test 通过\n- [ ] 合入后 patrol 对 9513 同段不再重落归因行；与 PR #468 额度抑制合入后 9513/9573 额度耗尽期不再派生、重置 2026-12-26 02:08 JST 后未动照报\n- 审查者：pool，作者不自审\n\n## 未决点\n\n- 9513 等 bai0 向用户请示三项处置并回 by940528-sudo/muse-ops#1003；9573/9626 等 bai0 转达用户许可后 9571/9625 执行合入。本 PR 只修派生去重，不代替三行本身推进。\n- 板行 9635 关行条件为本 PR 合入并回帖引证据；合入前本行保持 doing，不重蹈 9615 先关行后等合入的窗口。板行 9634 三项处置已并入归因帖（其 ref by940528-sudo/muse-ops#286 已 closed，不重开）。\n",
+    "body": "> 板行 9635（巡查处置板行 9634 三项并入归因帖）\n\nAgent: bai15\n审查者：pool\n\n## 背景\n\n板行 9513（owner bai0，by940528-sudo/muse-ops#1003，`bai0_reason=relay`，等 bai0 向用户请示停工后处置）ready 无未满足前置静默超 1.5 小时，patrol 落归因行 9635，同签名 `stale_unblocked:bai0-queue-silent` 第 10 次复发，同类并入 9573（授权转达，承接行 9571 已 blocked_by 9573）。归因帖 https://github.com/by940528-sudo/muse-ops/issues/1003#issuecomment-8043704950 ，类别 missing_derivation，已登记 team note 9635。\n\n上次同类归因行 9615（对象 9392）把 9513 作为并入命中（meta `merged_keys=9513;merged_hits=9513@1798129490`），修复 PR by940528-sudo/muse-pings#468（stale 派生认 owner 额度耗尽＋标题等待形态）开出并落池审后 9615 于 2026-12-25 03:42 JST done；PR #468 一审 changes、返工头 5e895e0c 待重审未合入，patrol 仍跑 main 旧派生。04:04 JST patrol 再命中 9513 同一静默段落新行 9635。\n\n## 根因（上次为什么没挡住）\n\n`boardactivity.fix_inflight_suppression`（修复在办抑制窗 4 小时）只认 done 归因行的自有键（src 后缀／meta stale_row_id／标题认读），不认并入键；`stuckloop.attribution_handle` 的并入宿主分支只认未 done 宿主。宿主 9615 done 后，并入命中 9513 失去全部去重保护，在修复合入前被误判「修复无效的复发」重落新行。额度耗尽抑制本身在 PR #468 在办，本 PR 不重复施工，只补并入键抑制这一未被覆盖的缺口。\n\n## 做了什么\n\n- `boardactivity.fix_inflight_suppression`：key 在 done 宿主 meta `merged_keys` 且静默段齐备时 `merged_hits` 含同段标签 `key@segment`、done 在抑制窗内，返回宿主 id 不重复派生；并入键异段（新静默段）照常落行，窗外照常按复发落行。宿主自有 since 是另一对象的段，并入路径不比对。\n- `rules/registry.py`：criterion:fix_inflight_suppression 登记注记同步并入键口径。\n- `clerk/tests/stuckloop_test.py`：test_fix_inflight_suppression 增 9615→9513 回放三例（同段抑制／异段不抑制／窗外不抑制）。\n\n## 证据\n\n- `python3 -m unittest clerk.tests.stuckloop_test clerk.tests.patrol_test`：50 测试全过（本地 worktree，base origin/main）。\n- py_compile 三文件通过。\n- 新增 63 行、删除 12 行、净增 51 行。净增理由：抑制判据并入键分支与注释（boardactivity.py +25/-11）、三例回归夹具（stuckloop_test.py +37）、registry 注记同步（+1/-1）；无新增 degraded/fallback/retry 分支。\n\n## 验收\n\n- [ ] 宿主 done、merged_keys 含目标键同段、窗内：attribution_handle 返回 suppressed_fix_inflight 不落新行\n- [ ] 并入键异段或窗外：照常落行（复发计数不被吞）\n- [ ] stuckloop_test＋patrol_test 通过\n- [ ] 合入后 patrol 对 9513 同段不再重落归因行；与 PR #468 额度抑制合入后 9513/9573 额度耗尽期不再派生、重置 2026-12-26 02:08 JST 后未动照报\n- 审查者：pool，作者不自审\n\n## 未决点\n\n- 9513 等 bai0 向用户请示三项处置并回 by940528-sudo/muse-ops#1003；9573/9626 等 bai0 转达用户许可后 9571/9625 执行合入。本 PR 只修派生去重，不代替三行本身推进。\n- 板行 9635 关行条件为本 PR 合入并回帖引证据；合入前本行保持 doing，不重蹈 9615 先关行后等合入的窗口。板行 9634 三项处置已并入归因帖（其 ref by940528-sudo/muse-ops#286 已 closed，不重开）。\n\n## 净行数登记\n\n- 新增 63 行、删除 12 行、净增 51 行（口径：merge-base diff，排除 board/**）。\n- 净增理由：抑制判据并入键分支与注释（boardactivity.py +25/-11）、三例回归夹具（stuckloop_test.py +37）、registry 注记同步（+1/-1）；无新增 degraded/fallback/retry 分支。\n",
     "changed_files": [
      "boardactivity.py",
      "clerk/tests/stuckloop_test.py",
@@ -66637,76 +66667,86 @@
     ],
     "checks": [
      {
-      "at": "2026-12-24T19:17:33Z",
+      "at": "2026-12-24T19:28:06Z",
       "conclusion": "success",
-      "head_sha": "883565f0cc85c05acb17173738f745e21aa0db6f",
-      "id": 159657441664,
-      "name": "rule-registry",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51651214038/job/159657441664"
-     },
-     {
-      "at": "2026-12-24T19:17:37Z",
-      "conclusion": "failure",
-      "head_sha": "883565f0cc85c05acb17173738f745e21aa0db6f",
-      "id": 159657441609,
-      "name": "mech-gates",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51651214038/job/159657441609"
-     },
-     {
-      "at": "2026-12-24T19:17:38Z",
-      "conclusion": "success",
-      "head_sha": "883565f0cc85c05acb17173738f745e21aa0db6f",
-      "id": 159657441348,
-      "name": "flags",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51651214038/job/159657441348"
-     },
-     {
-      "at": "2026-12-24T19:17:39Z",
-      "conclusion": "success",
-      "head_sha": "883565f0cc85c05acb17173738f745e21aa0db6f",
-      "id": 159657441193,
-      "name": "workflow-contexts",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51651214038/job/159657441193"
-     },
-     {
-      "at": "2026-12-24T19:18:34Z",
-      "conclusion": "success",
-      "head_sha": "883565f0cc85c05acb17173738f745e21aa0db6f",
-      "id": 159657441189,
-      "name": "reconcile",
-      "source": "check-runs",
-      "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51651214119/job/159657441189"
-     },
-     {
-      "at": "2026-12-24T19:17:25Z",
-      "conclusion": "failure",
-      "head_sha": "883565f0cc85c05acb17173738f745e21aa0db6f",
-      "id": 159657440727,
+      "head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
+      "id": 159662759044,
       "name": "antibloat",
       "source": "check-runs",
       "status": "completed",
-      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51651214059/job/159657440727"
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51652807580/job/159662759044"
+     },
+     {
+      "at": "2026-12-24T19:27:32Z",
+      "conclusion": "",
+      "head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
+      "id": 159662724074,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51652753503/job/159662724074"
+     },
+     {
+      "at": "2026-12-24T19:28:00Z",
+      "conclusion": "success",
+      "head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
+      "id": 159662573236,
+      "name": "flags",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51652753547/job/159662573236"
+     },
+     {
+      "at": "2026-12-24T19:27:57Z",
+      "conclusion": "success",
+      "head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
+      "id": 159662573210,
+      "name": "workflow-contexts",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51652753547/job/159662573210"
+     },
+     {
+      "at": "2026-12-24T19:28:01Z",
+      "conclusion": "success",
+      "head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
+      "id": 159662573146,
+      "name": "mech-gates",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51652753547/job/159662573146"
+     },
+     {
+      "at": "2026-12-24T19:27:41Z",
+      "conclusion": "failure",
+      "head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
+      "id": 159662572991,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51652753512/job/159662572991"
+     },
+     {
+      "at": "2026-12-24T19:27:44Z",
+      "conclusion": "success",
+      "head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
+      "id": 159662572740,
+      "name": "rule-registry",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51652753547/job/159662572740"
      }
     ],
     "checks_error": "",
-    "checks_head_sha": "883565f0cc85c05acb17173738f745e21aa0db6f",
+    "checks_head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
     "closed_at": "",
     "created_at": "2026-12-24T19:16:39Z",
     "head_branch": "work/bai15/9635-merged-key-suppression",
-    "head_pushed_at": "2026-12-24T19:16:18Z",
+    "head_pushed_at": "2026-12-24T19:27:02Z",
     "head_pusher": "bai15",
-    "head_sha": "883565f0cc85c05acb17173738f745e21aa0db6f",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-24T19:16:39Z",
+    "head_sha": "56e2d79a32295764604d4dbf4b2d1744baf0cb3f",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-24T19:27:27Z",
     "merged_at": "",
     "number": 469,
     "repo": "by940528-sudo/muse-pings",
@@ -66714,7 +66754,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai15] fix_inflight抑制认并入键：宿主done后同段并入命中不误判复发（板行9635，by940528-sudo/muse-ops#1003）",
-    "updated_at": "2026-12-24T19:16:39Z",
+    "updated_at": "2026-12-24T19:27:27Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/469",
     "verdicts": []
    },
@@ -86014,12 +86054,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798140380,
+  "as_of": 1798140489,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798140380,
- "generated_at_iso": "2026-12-24T19:26:20Z",
+ "generated_at": 1798140489,
+ "generated_at_iso": "2026-12-24T19:28:09Z",
  "heartbeats": {
   "bai0": {
    "at": 1798135480,
@@ -86044,11 +86084,11 @@
    "used_pct": 86
   },
   "bai10": {
-   "at": 1798139566,
+   "at": 1798140459,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4697,
+   "quota_rem": 4352,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v121",
@@ -86088,11 +86128,11 @@
    "used_pct": 97
   },
   "bai14": {
-   "at": 1798139584,
+   "at": 1798140491,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4634,
+   "quota_rem": 4564,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v121",
@@ -86246,11 +86286,11 @@
    "issues": 0,
    "prs": 3
   },
-  "elapsed_ms": 19126,
+  "elapsed_ms": 20992,
   "errors": 0,
   "total": 59
  },
- "snapshot_id": "world@1798140380#ecc357c37d79",
+ "snapshot_id": "world@1798140489#c82796dda98b",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
