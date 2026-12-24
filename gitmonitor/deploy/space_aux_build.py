@@ -37,10 +37,10 @@ def _clone_path():
             return clone
     except Exception:
         pass
-    for cand in (os.path.expanduser("~/workspace/muse-pings"),):
+    for cand in (os.path.expanduser("~/workspace/team-next/muse-pings"), os.path.expanduser("~/workspace/muse-pings")):
         if os.path.isdir(cand):
             return cand
-    return os.path.expanduser("~/workspace/muse-pings")
+    return os.path.expanduser("~/workspace/team-next/muse-pings")
 
 CLONE = _clone_path()
 JST = timezone(timedelta(hours=9))

@@ -10,6 +10,8 @@ CLONE="${GITMONITOR_CLONE:-$HOME/workspace/team-next/muse-pings}"
 HOST_DATA="${GITMONITOR_HOST_DATA:-$HOME/workspace/gitmonitor-host/data}"
 PAYLOAD="$HOST_DATA/payload.json"
 PKG_PAYLOAD="${GITMONITOR_PKG_PAYLOAD:-$HOME/workspace/team-next/gitmonitor-package/payload.json}"
+# 空间沙箱读不到 host 目录，实际读空间根目录 payload.json（2026-12-24 最后一公里）
+SPACE_PAYLOAD="${GITMONITOR_SPACE_PAYLOAD:-$HOME/workspace/ts-spaces/git-jian-kong/payload.json}"
 DEF="${GITMONITOR_DEF:-$HOME/hooks/definitions/gitmonitor-guard.json}"
 MAX_AGE="${GITMONITOR_MAX_AGE:-900}"
 REPO_URL="${GITMONITOR_REPO_URL:-https://github.com/by940528-sudo/muse-pings.git}"
@@ -36,8 +38,12 @@ STATE="${GITMONITOR_STATE:-$HOME/hooks/state/gitmonitor-guard.json}"
 mkdir -p "$(dirname "$STATE")"
 exec 9>"$STATE.lock"
 if ! flock -n 9; then silent "guard_locked" "{}"; exit 0; fi
-mkdir -p "$HOST_DATA" "$(dirname "$PKG_PAYLOAD")"
+mkdir -p "$HOST_DATA" "$(dirname "$PKG_PAYLOAD")" "$(dirname "$SPACE_PAYLOAD")"
 
+run_aux() { # 用量/人工介入页签辅助数据随守护刷新（四页签全新鲜）
+  local aux="$CLONE/gitmonitor/deploy/space_aux_build.py"
+  [ -f "$aux" ] && python3 "$aux" >/dev/null 2>&1 || true
+}
 gen_of() { jq -r '.generated_at // 0' "$1" 2>/dev/null || echo 0; }
 NOW=$(date +%s)
 GEN=0; [ -f "$PAYLOAD" ] && GEN=$(gen_of "$PAYLOAD")
@@ -47,8 +53,11 @@ if [ "$GEN" -gt 0 ]; then AGE_MIN=$((AGE/60)); LOCAL_FAULT=payload_stale
 else AGE_MIN=null; LOCAL_FAULT=payload_missing; fi
 if [ "$GEN" -gt 0 ] && [ "$AGE" -le "$MAX_AGE" ]; then
   # host 新鲜也核封装包：缺失/过期/与 host 不一致就补同步
-  PKG_GEN=0; [ -f "$PKG_PAYLOAD" ] && PKG_GEN=$(gen_of "$PKG_PAYLOAD")
-  if [ "$PKG_GEN" != "$GEN" ]; then cp "$PAYLOAD" "$PKG_PAYLOAD" 2>/dev/null || true; fi
+  for DST in "$PKG_PAYLOAD" "$SPACE_PAYLOAD"; do
+    DST_GEN=0; [ -f "$DST" ] && DST_GEN=$(gen_of "$DST")
+    if [ "$DST_GEN" != "$GEN" ]; then cp "$PAYLOAD" "$DST" 2>/dev/null || true; fi
+  done
+  run_aux
   silent "snapshot fresh" "{\"age_min\":$AGE_MIN}"
   exit 0
 fi
@@ -71,7 +80,9 @@ if git -C "$CLONE" fetch -q origin world:refs/remotes/origin/world 2>/dev/null \
   if [ "$SRCGEN" -gt 0 ] && [ $(( NOW - SRCGEN )) -le $(( MAX_AGE + 120 )) ]; then
     mv "$PAYLOAD.tmp" "$PAYLOAD"
     cp "$PAYLOAD" "$PKG_PAYLOAD" 2>/dev/null || true
+    cp "$PAYLOAD" "$SPACE_PAYLOAD" 2>/dev/null || true
     rm -f "$STATE"
+    run_aux
     silent "snapshot self-healed" "{\"age_min\":$(( (NOW-SRCGEN)/60 )),\"generated_at\":$SRCGEN}"
     exit 0
   fi
