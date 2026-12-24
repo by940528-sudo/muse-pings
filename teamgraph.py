@@ -725,7 +725,7 @@ def _held_only_findings(snap, now, xrepo):
     return findings
 
 
-def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
+def _stale_entity_findings(snap, index, now, xrepo, prior_findings, stamp_meta=None):
     """单/PR 级久未更新（by940528-sudo/muse-ops#499 板行 3417， 用户 2026-12-15 亲示）：非阻塞 open 单/PR 的静默起算距今超 teamlib.STALE_ENTITY_SEC（1.5h）-> 一对象一条 stale_entity finding，交 patrol
     按对象落 pool 检查行（src 机读标记见 teamlib.STALE_ENTITY_SRC_PREFIX）。对象取 xrepo 快照 open_issues＋
     open_prs 全仓列表（updated_at 列表响应自带，零新增 REST， 沿既有快照路径）；xrepo 缺省/某仓 error 时该仓 不判（disclosures
@@ -775,6 +775,12 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
             return bool(ha) and now - ha <= teamlib.STALE_ENTITY_SEC
         if r.get("kind") == "decide" and (r.get("due") or 0) > now:
             return True
+        # owner 周用量硬耗尽同阻塞（判据 rules.quota.quota_exhausted
+        # 单点，出处见 rules.registry）：池认领者不能替 owner 本人/
+        # 用户面依赖推进，行级抑制后单级再报只繁殖归因行；任一
+        # 可行动行 owner 未耗尽/未知/已重置照报，无行单照报。
+        if teamlib.quota_exhausted((stamp_meta or {}).get(r.get("owner") or ""), now):
+            return True
         bb = r.get("blocked_by") or []
         if not bb: return False
         # 前置全终结（done/cancel 同列，ops#534 板行 3807）＝非阻塞；
@@ -819,9 +825,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
                     continue  # 自动收尾不启动冷却，见头注
                 det = meta.get("detected_at", "")
                 # 冷却基准 max(检出, done 时刻)，done 后仍冷却满阈值
-                if det.isdigit() and updated <= int(det) and \
-                        now - max(int(det), r.get("updated") or 0) \
-                        <= teamlib.STALE_ENTITY_SEC:
+                if det.isdigit() and updated <= int(det) and now - max(int(det), r.get("updated") or 0) <= teamlib.STALE_ENTITY_SEC:
                     cooled = True
                     break
             if cooled:
@@ -841,19 +845,14 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings):
             # 静默起算（ops#668＋ops#650，判据 boardactivity.
             # stale_baseline）：逐可行动行段取最早，刚解锁/刚
             # 活动不掩盖真静默；无可行动行以 updated 起算。
-            activity, segments = boardactivity.stale_segments(
-                updated, actionable, by_id,
-                index.get("archived_ids") or (), now)
-            since = min((seg for _, seg in segments),
-                        default=updated)
-            stale_ids = [rid for rid, seg in segments
-                         if now - seg > teamlib.STALE_ENTITY_SEC]
+            activity, segments = boardactivity.stale_segments(updated, actionable, by_id, index.get("archived_ids") or (), now)
+            since = min((seg for _, seg in segments), default=updated)
+            stale_ids = [rid for rid, seg in segments if now - seg > teamlib.STALE_ENTITY_SEC]
             if now - since <= teamlib.STALE_ENTITY_SEC:
                 continue  # 刚解锁/活动未满阈值，不计静默
             findings.append({
                 "category": "stale_entity",
-                "row_id": min((r["id"] for r in live_sub),
-                              default=None),
+                "row_id": min((r["id"] for r in live_sub), default=None),
                 "row_ids": sorted(r["id"] for r in rows),
                 "owner": "pool", "ref": ref,
                 "entity_kind": kind,
@@ -953,7 +952,7 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
     findings.extend(closed_findings)
     findings.extend(_held_only_findings(snap, now, xrepo))
     stale_entities, stale_unknown = _stale_entity_findings(
-        snap, index, now, xrepo, findings)
+        snap, index, now, xrepo, findings, stamp_meta=stamp_meta)
     findings.extend(stale_entities)
     if stale_unknown:
         disclosures["stale_entity_unknown_updated"] = stale_unknown
