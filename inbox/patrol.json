@@ -1,20 +1,33 @@
 {
  "schema": 1,
- "generated_at": 1798146771,
- "generated_jst": "2026-12-25 06:12",
+ "generated_at": 1798149194,
+ "generated_jst": "2026-12-25 06:53",
  "wake": true,
  "reasons": [
-  "卡住 3 项（blocker_idle×2、title_gate_mismatch×1）",
-  "GitHub 侧 1 处读不到（unknown 不当干净）"
+  "卡住 4 项（blocker_idle×2、progress_stalled×1、stale_entity×1）"
  ],
- "hash": "390b7602435bebd6",
- "count": 3,
+ "hash": "14fc0610178e3de7",
+ "count": 4,
  "findings": [
+  {
+   "category": "progress_stalled",
+   "row_id": 9660,
+   "owner": "bai6",
+   "ref": "ops#1025",
+   "waiting_on": "#9660（owner bai6）进度停滞：最后进度 1798147066（epoch）、阶段「06时全扫完成」、已完成 1/6，指针 /home/hatch/workspace/team-next/progress/9660.json",
+   "since": 1798147066,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/9660.json",
+   "progress_at": 1798147066,
+   "progress_stage": "06时全扫完成",
+   "progress_done": 1,
+   "progress_total": 6
+  },
   {
    "category": "blocker_idle",
    "row_id": 9571,
    "owner": "bai0",
-   "waiting_on": "#9571（owner pool）等 #9573（owner bai0，ready）已 218 分钟，#9573 自 updated 起静默 219 分钟；下游共 2 行受影响（#9548、#9571）",
+   "waiting_on": "#9571（owner pool）等 #9573（owner bai0，ready）已 259 分钟，#9573 自 updated 起静默 259 分钟；下游共 2 行受影响（#9548、#9571）",
    "since": 1798133676,
    "action": "催 bai0 推进或收口 #9573（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -26,7 +39,7 @@
    "category": "blocker_idle",
    "row_id": 9625,
    "owner": "bai0",
-   "waiting_on": "#9625（owner pool）等 #9626（owner bai0，ready）已 157 分钟，#9626 自 updated 起静默 157 分钟；下游共 2 行受影响（#9548、#9625）",
+   "waiting_on": "#9625（owner pool）等 #9626（owner bai0，ready）已 197 分钟，#9626 自 updated 起静默 197 分钟；下游共 2 行受影响（#9548、#9625）",
    "since": 1798137383,
    "action": "催 bai0 推进或收口 #9626（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -35,13 +48,26 @@
    ]
   },
   {
-   "category": "title_gate_mismatch",
-   "row_id": 9595,
-   "owner": "bai5",
-   "ref": "ops#1000",
-   "waiting_on": "触发型标题（未触发不认领/押后/触发=/等外部事件）须带机读门控：blocked_by 挂触发条件对应行（无对应行先落触发行再挂），或 --hold 写明恢复责任人代号兜底；只有标题声明的行呈现为可认领（by940528-sudo/muse-ops#379 方案 C）",
-   "since": 1798134864,
-   "action": "按标题声明补机读门控（team gate 挂 blocked_by，或 /hold 写明恢复责任人），或确认标题声明已失效后落行说明并关行/取代换行改标题；结论登记 by940528-sudo/muse-ops#379"
+   "category": "stale_entity",
+   "row_id": 9392,
+   "row_ids": [
+    9392,
+    9393,
+    9615,
+    9647
+   ],
+   "owner": "pool",
+   "ref": "ops#974",
+   "entity_kind": "issue",
+   "entity_updated_at": 1798142165,
+   "board_activity_at": 1798128064,
+   "entity_title": "[SW2.5] 规则数据超1000行修正（tssl#162）部署与同类上限通查",
+   "waiting_on": "ops#974（单）非阻塞静默超 1.5 小时（起算=1798142165，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5] 规则数据超1000行修正（tssl#162）部署与同类上限通查」，静默可行动行 #9392",
+   "since": 1798142165,
+   "stale_row_ids": [
+    9392
+   ],
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账"
   }
  ],
  "disclosures": {
@@ -51,19 +77,15 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 30.6,
-  "gh_unknown_detail": {
-   "ops#1025": "issues/1025 HTTP 404: by940528-sudo/muse-ops#1025 不在 world facts（generated_at=1798146611）"
-  },
-  "gh_unknown_refs": 1
+  "elapsed_sec": 38.0
  },
  "error": null,
  "rest": {
-  "delta": 2,
-  "used_before": 228,
-  "used_after": 230,
-  "remaining_after": 4770,
-  "reset": 1798147776
+  "delta": 0,
+  "used_before": 93,
+  "used_after": 93,
+  "remaining_after": 4907,
+  "reset": 1798151390
  },
  "whole_skip": {
   "members": {

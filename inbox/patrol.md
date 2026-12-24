@@ -1,24 +1,25 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-25 06:12 JST（epoch 1798146771）
+- 生成：2026-12-25 06:53 JST（epoch 1798149194）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 228→230，remaining 4770）
-- 卡住 3 项（blocker_idle×2、title_gate_mismatch×1）
-- GitHub 侧 1 处读不到（unknown 不当干净）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 93→93，remaining 4907）
+- 卡住 4 项（blocker_idle×2、progress_stalled×1、stale_entity×1）
 
-## 卡住 3 项
+## 卡住 4 项
 
-- [blocker_idle] 板行 9571 #9571（owner pool）等 #9573（owner bai0，ready）已 218 分钟，#9573 自 updated 起静默 219 分钟；下游共 2 行受影响（#9548、#9571）（owner bai0）
+- [progress_stalled] 板行 9660 （ops#1025）#9660（owner bai6）进度停滞：最后进度 1798147066（epoch）、阶段「06时全扫完成」、已完成 1/6，指针 /home/hatch/workspace/team-next/progress/9660.json（owner bai6）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [blocker_idle] 板行 9571 #9571（owner pool）等 #9573（owner bai0，ready）已 259 分钟，#9573 自 updated 起静默 259 分钟；下游共 2 行受影响（#9548、#9571）（owner bai0）
   - 建议：催 bai0 推进或收口 #9573（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 9625 #9625（owner pool）等 #9626（owner bai0，ready）已 157 分钟，#9626 自 updated 起静默 157 分钟；下游共 2 行受影响（#9548、#9625）（owner bai0）
+- [blocker_idle] 板行 9625 #9625（owner pool）等 #9626（owner bai0，ready）已 197 分钟，#9626 自 updated 起静默 197 分钟；下游共 2 行受影响（#9548、#9625）（owner bai0）
   - 建议：催 bai0 推进或收口 #9626（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [title_gate_mismatch] 板行 9595 （ops#1000）触发型标题（未触发不认领/押后/触发=/等外部事件）须带机读门控：blocked_by 挂触发条件对应行（无对应行先落触发行再挂），或 --hold 写明恢复责任人代号兜底；只有标题声明的行呈现为可认领（by940528-sudo/muse-ops#379 方案 C）（owner bai5）
-  - 建议：按标题声明补机读门控（team gate 挂 blocked_by，或 /hold 写明恢复责任人），或确认标题声明已失效后落行说明并关行/取代换行改标题；结论登记 by940528-sudo/muse-ops#379
+- [stale_entity] 板行 9392 （ops#974）ops#974（单）非阻塞静默超 1.5 小时（起算=1798142165，逐可行动行 max(最后更新, 解锁/实质板面活动) 取最早段，ops#650/#668）「[SW2.5] 规则数据超1000行修正（tssl#162）部署与同类上限通查」，静默可行动行 #9392（owner pool）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
 
-## 读不到（不当干净）
+## 久未更新归因计数
 
-- 1 个 ref 的 GitHub 状态读不到
-- ops#1025：issues/1025 HTTP 404: by940528-sudo/muse-ops#1025 不在 world facts（generated_at=1798146611）
+- stale_entity:issue:actionable-silent ×1
+- 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
