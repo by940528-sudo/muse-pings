@@ -265,19 +265,118 @@ def obligation_targets_org_repo(ob):
             or text_targets_org_repo(target.get("ref")))
 
 
+# ---------- 设计文档指针（认领/派单简报注入） ----------
+# 组织仓仓内两份设计文档只给指针与相关节名，不整篇塞入简报：
+# 事故经验册开工前读其检查清单节，并按改动面挑相关类别；
+# 画面文字集中规矩在另一份。改动面判读按行/义务文本关键词
+# 粗分（标题、meta、证据），命中类别去重后一行列全，
+# 增量恒为三行；无命中时明示按目录自选，不假装已分类。
+_PITFALL_CATEGORIES = (
+    ("A 数据读取",
+     ("数据读取", "読み取り", "読取", "クエリ", "截断",
+      "切り捨て", "分页", "ページング", "1000行", "1000 行")),
+    ("B 写入并发",
+     ("并发", "並行", "競合", "同時書き", "同时写", "写入冲突",
+      "書き込み競合", "upsert", "排他", "ロック")),
+    ("C 存量兼容",
+     ("事件", "イベント", "存量", "既存データ", "旧数据",
+      "互換", "兼容", "後方互換")),
+    ("D 权限秘密",
+     ("权限", "権限", "秘密", "secret", "rls", "grant",
+      "認証", "認可", "auth", "token", "トークン")),
+    ("E 画面",
+     ("画面", "界面", "ui", "表示", "レイアウト", "css",
+      "コンポーネント", "フロント", "frontend", "文案",
+      "ui-text")),
+    ("F 环境部署＋G2 迁移编号",
+     ("supabase", "迁移", "migration", "マイグレーション",
+      "部署", "デプロイ", "deploy", "vercel", "環境変数",
+      "环境变量")),
+    ("G Git 分担",
+     ("冲突", "コンフリクト", "conflict", "rebase",
+      "解冲突", "マージ競合")),
+    ("H 测试确认",
+     ("测试", "テスト", "test", "lint", "format", "常红",
+      "check:release")),
+)
+
+
+def pitfall_categories(text):
+    """改动面文本 -> 相关类别名列表（登记序、去重）。
+
+    关键词小写化后子串匹配，中日英三语标题形态都认；
+    短词 ui 只认词界形态，避免误命中无关英文词。"""
+    import re as _re_local
+    low = str(text or "").lower()
+    out = []
+    for name, words in _PITFALL_CATEGORIES:
+        for word in words:
+            if word == "ui":
+                hit = _re_local.search(r"(?<![a-z])ui(?![a-z])", low)
+            else:
+                hit = word in low
+            if hit:
+                out.append(name)
+                break
+    return out
+
+
+def pitfalls_pointer_lines(categories=()):
+    """设计文档指针三行：检查清单节、相关类别、画面文字。"""
+    cats = "、".join(categories or ()) or \
+        "未粗分命中，按 §3 目录按改动面自选"
+    return [
+        "-- SW2.5 设计文档指针（工具自动附带，只给指针） --",
+        "开工前读组织仓 docs/design/11-pitfalls.md §1"
+        "（开工前/中/后检查清单）；相关类别（§3）："
+        + cats + "。",
+        "画面文字改动另读 docs/design/12-ui-text.md"
+        "（文字集中到 ui-text 按画面分文件、代码只引用名字，"
+        "lint:text 基线只减不增）。",
+    ]
+
+
+def _row_surface_text(row):
+    return " ".join(str(row.get(k) or "") for k in
+                    ("title", "meta", "next", "branch"))
+
+
+def _obligation_surface_text(ob):
+    target = ob.get("target") or {}
+    return " ".join(str(x or "") for x in (
+        ob.get("evidence"), ob.get("origin"),
+        target.get("ref"), target.get("title")))
+
+
 def org_block_for_row(row):
-    """行呈现末尾要附的规矩块行（不指向 ja 组织仓为空）。"""
-    return org_rule_block_lines() if row_targets_org_repo(row) else []
+    """行呈现末尾要附的规矩块行（不指向 ja 组织仓为空）。
+
+    规矩块后附设计文档指针，类别按本行改动面粗分。"""
+    if not row_targets_org_repo(row):
+        return []
+    return (org_rule_block_lines()
+            + pitfalls_pointer_lines(
+                pitfall_categories(_row_surface_text(row))))
 
 
 def org_block_for_brief(rows=(), obligations=()):
     """简报呈现末尾要附的规矩块行：任一任务指向 ja 组织仓
-    附一块（多件只附一次），否则为空。"""
-    if (any(row_targets_org_repo(r) for r in rows or ())
-            or any(obligation_targets_org_repo(o)
-                   for o in obligations or ())):
-        return org_rule_block_lines()
-    return []
+    附一块（多件只附一次），否则为空。设计文档指针类别取
+    全部指向组织仓任务的改动面并集，非组织仓任务不参与。"""
+    hit_rows = [r for r in rows or () if row_targets_org_repo(r)]
+    hit_obs = [o for o in obligations or ()
+               if obligation_targets_org_repo(o)]
+    if not (hit_rows or hit_obs):
+        return []
+    cats = []
+    for text in ([_row_surface_text(r) for r in hit_rows]
+                 + [_obligation_surface_text(o) for o in hit_obs]):
+        for cat in pitfall_categories(text):
+            if cat not in cats:
+                cats.append(cat)
+    order = [name for name, _w in _PITFALL_CATEGORIES]
+    cats.sort(key=order.index)
+    return org_rule_block_lines() + pitfalls_pointer_lines(cats)
 
 
 import re as _re
