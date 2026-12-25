@@ -28,14 +28,14 @@
    "id": 9660,
    "kind": "",
    "lease_until": 1798168086,
-   "meta": "created_at=1798146696;dispatched=1798163800;excluded=bai17;idem=690139d86c849085;origin=ops%231025;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9660.json;progress_at=1798164486;progress_done=6;progress_stage=11%E6%97%B6%E5%85%A8%E6%89%AB%E5%AE%8C%E6%88%90;progress_total=6",
+   "meta": "created_at=1798146696;dispatched=1798166134;excluded=bai17;idem=690139d86c849085;origin=ops%231025;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9660.json;progress_at=1798164486;progress_done=6;progress_stage=11%E6%97%B6%E5%85%A8%E6%89%AB%E5%AE%8C%E6%88%90;progress_total=6",
    "next": "12:00换班新开12-18单落池行excluded带bai6,再done9660关ops#1025",
    "owner": "bai6",
    "ref": "ops#1025",
    "src": "",
    "state": "doing",
    "title": "全单巡扫值班 2026-12-25 06:00-12:00 JST（ref ops#1025 规则正本全文与交接要点，06时轮起每小时全扫含组织仓PR，12:00换班新开12-18单落池行excluded带本班认领人）",
-   "updated": 1798164486,
+   "updated": 1798166134,
    "wo": ""
   },
   {
@@ -68,14 +68,14 @@
    "id": 9723,
    "kind": "",
    "lease_until": 1798167114,
-   "meta": "created_at=1798162282;dispatched=1798162568;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F1027%23issuecomment-8052649470;gated_at=1798163637;gated_by=bai6;idem=73fb387655ec0431;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9723.json;progress_at=1798163514;progress_done=3;progress_stage=%E8%AF%81%E6%8D%AE%E5%9B%9E%E5%B8%96%E5%AE%8C%E6%88%90%E5%88%A4%E6%8D%AE%E6%9C%AA%E8%BE%BE%E6%88%90;progress_total=4",
+   "meta": "created_at=1798162282;dispatched=1798166144;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F1027%23issuecomment-8052649470;gated_at=1798163637;gated_by=bai6;idem=73fb387655ec0431;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9723.json;progress_at=1798163514;progress_done=3;progress_stage=%E8%AF%81%E6%8D%AE%E5%9B%9E%E5%B8%96%E5%AE%8C%E6%88%90%E5%88%A4%E6%8D%AE%E6%9C%AA%E8%BE%BE%E6%88%90;progress_total=4",
    "next": "等宿主hooks授权恢复与机制再修合入后复验",
    "owner": "bai6",
    "ref": "ops#1027",
    "src": "",
    "state": "doing",
    "title": "[宿主验证] muse-trpg#439 合入 dev 后首个脚本变更部署轮：读回钩子日志确认定义重写触发重新注册、无 admission_refused，watchdog 定义在位启用；证据回 ops#1027 后核关单",
-   "updated": 1798163637,
+   "updated": 1798166144,
    "wo": ""
   },
   {
@@ -364,6 +364,25 @@
    "title": "[复审] pings#474 派生评审认领",
    "updated": 1798166018,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9741,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "created_at=1798166110;excluded=bai9%2Cbai10;idem=f7f328a9497923ea;origin=pings%23474",
+   "next": "",
+   "owner": "pool",
+   "ref": "pings#474",
+   "src": "",
+   "state": "ready",
+   "title": "[复核] pings#474 大件第二审：当前头 ad487e056860fecf29f2a9f2039963254eaa7c71，一审 bai10 approve 评论 8053525111，team merge 正门拒合入缺第二审 approve；第二审 verdict 后走 team merge 合入并自收关联单",
+   "updated": 1798166110,
+   "wo": ""
   }
  ],
  "board_archived": [
@@ -520,7 +539,7 @@
    "wo": ""
   }
  ],
- "content_hash": "e6e499425341ea7563720cf305bb71419ec92da27334f8d99a28a7f6739ffa1e",
+ "content_hash": "d42ab8e9d86a645fb71309b8da2251a254ce5b535822f0088739dc740cfbb506",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#474 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -564,6 +583,11 @@
      "ref": "#9739",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#9741",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -575,9 +599,8 @@
   },
   "metrics": {
    "by_kind": {
-    "re-review": 1,
     "unblock": 1,
-    "work": 4
+    "work": 3
    },
    "graph_edges": 1,
    "graph_unknown": 0,
@@ -586,7 +609,7 @@
     "bai6": 1,
     "bai8": 2
    },
-   "obligations": 6,
+   "obligations": 4,
    "pool": 0,
    "proposals": {},
    "suspended": 1
@@ -597,14 +620,14 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "7237f5c369b9a7ab903e787c5ef3bbd999af1b7515eacf77f9dd29f9510aa71d",
+ "derive_hash": "9b0da318b9f9a7d9abf0935da4c9c37956aff287a4c8f15216e0d42ffd957450",
  "derive_state": {
   "021db39d3be0": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1798164486.0,
+    "created_at": 1798166134.0,
     "cycle": "",
     "evidence": "全单巡扫值班 2026-12-25 06:00-12:00 JST（ref ops#1025 规则正本全文与交接要点，06时轮起每小时全扫含组织仓PR，12:00换班新开12-18单落池行excluded带本班认领人）",
     "excluded": [],
@@ -623,88 +646,7 @@
     }
    },
    "shown": true,
-   "streak": 75
-  },
-  "072ba4d55527": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai10",
-    "claimed_row": 9740,
-    "command": "已接审，审当前头并 /verdict 落痕",
-    "created_at": 1798165306.0,
-    "cycle": "",
-    "evidence": "已认领审查（板行 9740，owner=bai10），已撤池",
-    "excluded": [
-     "bai9"
-    ],
-    "head_pushed_at": 1798165306.0,
-    "head_sha": "ad487e056860fecf29f2a9f2039963254eaa7c71",
-    "id": "072ba4d55527",
-    "kind": "re-review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/474",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#474",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 4
-  },
-  "1b0e9370c02c": {
-   "absent": 0,
-   "obligation": {
-    "assignee": "bai10",
-    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#474 合入目标分支（正门机械核 verdict 链并删源分支读回）",
-    "created_at": 1798165981.0,
-    "cycle": "",
-    "evidence": "verdict approve by bai10",
-    "excluded": [],
-    "head_pushed_at": 1798165306.0,
-    "head_sha": "ad487e056860fecf29f2a9f2039963254eaa7c71",
-    "id": "1b0e9370c02c",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/474",
-    "pool": false,
-    "subtype": "merge-ready",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#474",
-     "type": "pr"
-    }
-   },
-   "shown": false,
-   "streak": 1
-  },
-  "55493e18cfca": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai6",
-    "command": "在办行续做",
-    "created_at": 1798165400.0,
-    "cycle": "",
-    "evidence": "[钩子看门狗] admission_refused/日志停滞命中 v3-ask-answerer:admission_refused v3-heal-guard:admission_refused v3-ops-guard:admission_refused v3-service-guard:admission_refused，重新注册对应钩子并核 deploy 同事务重写",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "55493e18cfca",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9729",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 5
+   "streak": 76
   },
   "5dbd3ff01aba": {
    "absent": 0,
@@ -730,16 +672,55 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
+  },
+  "65af027cb074": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#474 认领复核行后先留接审、只审当前头，通过后跑 team merge 合入",
+    "created_at": 1798165981.0,
+    "cycle": "",
+    "evidence": "首审 verdict approve by bai10，待第二审不同人（作者/首审/推头者排除，复核板行 9741 在池，作者与首审均不复审），首审不合入",
+    "excluded": [
+     "bai10",
+     "bai14",
+     "bai4",
+     "bai9"
+    ],
+    "expand_at": 1798167781,
+    "head_pushed_at": 1798165306.0,
+    "head_sha": "ad487e056860fecf29f2a9f2039963254eaa7c71",
+    "id": "65af027cb074",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/474",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai3",
+     "bai12",
+     "bai15",
+     "bai16"
+    ],
+    "subtype": "second-review",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#474",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "913a72b58d11": {
    "absent": 0,
    "obligation": {
     "assignee": "bai8",
     "command": "先解阻塞行，下游在等",
-    "created_at": 1798163637.0,
+    "created_at": 1798166144.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 39 分钟",
+    "evidence": "卡住 1 件：板行 9723；最老已等 0 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -756,14 +737,14 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "b7dca2be8f8e": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1798163637.0,
+    "created_at": 1798166144.0,
     "cycle": "",
     "evidence": "[宿主验证] muse-trpg#439 合入 dev 后首个脚本变更部署轮：读回钩子日志确认定义重写触发重新注册、无 admission_refused，watchdog 定义在位启用；证据回 ops#1027 后核关单",
     "excluded": [],
@@ -782,7 +763,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   }
  },
  "facts": {
@@ -65870,7 +65851,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai9] gitmonitor 空间前端自动同步：space-sync 检测 main 漂移并唤醒 agent 重发（9726）",
-    "updated_at": "2026-12-25T02:33:01Z",
+    "updated_at": "2026-12-25T02:35:50Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/474",
     "verdicts": [
      {
@@ -85241,12 +85222,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798166023,
+  "as_of": 1798166193,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798166023,
- "generated_at_iso": "2026-12-25T02:33:43Z",
+ "generated_at": 1798166193,
+ "generated_at_iso": "2026-12-25T02:36:33Z",
  "heartbeats": {
   "bai0": {
    "at": 1798164274,
@@ -85326,22 +85307,22 @@
    "used_pct": 74
   },
   "bai15": {
-   "at": 1798165293,
+   "at": 1798166186,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4365,
+   "quota_rem": 4933,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
    "used_pct": 92
   },
   "bai16": {
-   "at": 1798165156,
+   "at": 1798166085,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4553,
+   "quota_rem": 4945,
    "reason": "",
    "reset_at": 1798720980,
    "team_ver": "v121",
@@ -85470,14 +85451,14 @@
    "404": 6
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 18538,
+  "elapsed_ms": 18622,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798166023#e6e499425341",
+ "snapshot_id": "world@1798166193#d42ab8e9d86a",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
