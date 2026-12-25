@@ -669,8 +669,8 @@ class IsCheckRowTest(unittest.TestCase):
 
 
 class WakeIntervalTest(unittest.TestCase):
-    """用户 2026-12-24 亲令：其余 15↔45（u>√t 切慢档），
-    bai0 45↔120（u>t 切慢档，线性不用 √t）；额度缺失按快档。
+    """其余成员恒定 15 分钟不随用量切换，bai0 45↔120
+    （u>t 切慢档，线性不用 √t）；额度缺失按快档。
     NOW 处 t=0.5、√t≈0.71。"""
 
     RESET = "2026-12-13 14:35 JST"
@@ -678,18 +678,18 @@ class WakeIntervalTest(unittest.TestCase):
     def meta(self, used):
         return {"used_pct": str(used), "reset_at": self.RESET}
 
-    def test_non_bai0_sqrt_switch(self):
+    def test_non_bai0_constant_15(self):
         for member in ("bai1", "bai6", "bai11", "bai99"):
             self.assertEqual(teamlib.wake_interval_min(member), 15)
         self.assertEqual(
             teamlib.wake_interval_min("bai6", self.meta(60), NOW), 15)
         self.assertEqual(
-            teamlib.wake_interval_min("bai6", self.meta(90), NOW), 45)
+            teamlib.wake_interval_min("bai6", self.meta(90), NOW), 15)
         self.assertFalse(hasattr(teamlib, "next_interval_min"))
 
     def test_bai0_linear_switch(self):
         self.assertEqual(teamlib.wake_interval_min("bai0"), 45)
-        # u=0.6>t=0.5 切慢档；同用量其余成员未过 √t 仍快档
+        # u=0.6>t=0.5 切慢档；其余成员恒定 15 分钟
         self.assertEqual(
             teamlib.wake_interval_min("bai0", self.meta(60), NOW), 120)
         self.assertEqual(
@@ -708,7 +708,7 @@ class WakeIntervalTest(unittest.TestCase):
 
     def test_old_stamp_interval_field_ignored(self):
         # 兼容已删（板行 5022）：旧戳残留间隔行不再解析/沿用，
-        # 期望间隔按用量档位机算（无额度字段按快档）
+        # 期望间隔机算（其余恒定 15 分钟、bai0 无额度字段按快档）
         st = teamlib.parse_stamp(
             "1796837700\nused_pct: 90\nnext_interval_min: 45\n")
         self.assertNotIn("next_interval_min", st)
@@ -721,8 +721,8 @@ class WakeIntervalTest(unittest.TestCase):
 
 
 class StampTtlTest(unittest.TestCase):
-    """戳 TTL 随档位放宽 TTL=2×(间隔+15 分钟)：其余快/慢档
-    1/2 小时，bai0 快/慢档 2/4.5 小时（用户 2026-12-24）。"""
+    """戳 TTL=2×(间隔+15 分钟)：其余恒定 1 小时，
+    bai0 快/慢档 2/4.5 小时。"""
 
     RESET = "2026-12-13 14:35 JST"
 
@@ -736,10 +736,10 @@ class StampTtlTest(unittest.TestCase):
         slow = {"used_pct": "90", "reset_at": self.RESET}
         self.assertEqual(
             teamlib.stamp_ttl_sec(slow, NOW, member="bai6"),
-            2 * policy.T1_SEC)
+            policy.T1_SEC)
         self.assertEqual(
             teamlib.heartbeat_stale_sec("bai6", slow, NOW),
-            2 * policy.T1_SEC)
+            policy.T1_SEC)
 
     def test_bai0_ttl_by_tier(self):
         meta = {"used_pct": "10", "reset_at": self.RESET}
@@ -892,14 +892,14 @@ class QuotaNumbersIntShapeTest(unittest.TestCase):
                 {"used_pct": "50", "reset_at": "2026-12-13 14:35 JST"},
                 NOW))
 
-    def test_int_over_line_quota_slow_tier(self):
+    def test_int_over_line_quota_constant_interval(self):
         meta = {"used_pct": 90, "reset_at": self.RESET_EPOCH}
         qn = teamlib.quota_numbers(meta, NOW)
         self.assertGreater(qn[0], qn[2])  # √t 路由/claim 门保留
-        self.assertEqual(teamlib.wake_interval_min("bai6", meta, NOW), 45)
+        self.assertEqual(teamlib.wake_interval_min("bai6", meta, NOW), 15)
         self.assertEqual(
             teamlib.stamp_ttl_sec(meta, NOW, member="bai6"),
-            2 * policy.T1_SEC)
+            policy.T1_SEC)
 
     def test_used_pct_zero_int_not_missing(self):
         qn = teamlib.quota_numbers(

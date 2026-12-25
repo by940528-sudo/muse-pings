@@ -111,20 +111,18 @@ class DetectTest(unittest.TestCase):
             {"bai0": seq0}, NOW)["bai0"]), 3)
 
     def test_slow_tier_prev_stamp_not_whole_skip(self):
-        # 上一戳额度判慢档（t=0.5、used=90）：bai7 期望 45 分钟，
-        # 45 分钟间隔是正常一拍不误报整跳；90 分钟才是 2 倍整跳。
-        # bai0 同用量 u>t 慢档 120 分钟，120 分钟间隔正常。
+        # 其余成员恒定 15 分钟：bai7 上一戳用量再高期望仍 15 分钟，
+        # 45 分钟间隔＝3 倍整跳。bai0 同用量 u>t 慢档 120 分钟，
+        # 120 分钟间隔正常。
         def slow_stamps(gaps):
             seq = stamps(gaps)
             for st in seq:
                 st["used_pct"] = 90
                 st["reset_at"] = st["epoch"] + 7 * 86400 // 2
             return seq
-        self.assertEqual(wholeskip.detect(
-            {"bai7": slow_stamps([45, 45, 45])}, NOW), {})
-        det = wholeskip.detect({"bai7": slow_stamps([90, 90, 90])}, NOW)
+        det = wholeskip.detect({"bai7": slow_stamps([45, 45, 45])}, NOW)
         self.assertEqual(len(det["bai7"]), 3)
-        self.assertTrue(all(r["prev_interval_min"] == 45
+        self.assertTrue(all(r["prev_interval_min"] == 15
                             for r in det["bai7"]))
         recs = wholeskip.stamp_records(slow_stamps([120, 120]),
                                        member="bai0")
