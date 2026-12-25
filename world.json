@@ -50,15 +50,15 @@
    "holder": "bai8/43601689becf5573",
    "id": 9728,
    "kind": "work",
-   "lease_until": 1798170999,
-   "meta": "created_at=1798163623;dispatched=1798163783;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F1027%23issuecomment-8053903693;gated_at=1798167386;gated_by=bai8;idem=8bc97184b2d7a873;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9728.json",
-   "next": "等用户放行(承接行9735,bai0 ready,证据ops#1027评论8053903693);放行后bai8按已落设计续办:deploy去强制重写定义+pending-auth清单+watchdog自保护不覆盖+ops-guard同轮wake+测试/PR(dev)/池审行,合入后9723复验",
+   "lease_until": 1798174594,
+   "meta": "created_at=1798163623;dispatched=1798163783;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F1027%23issuecomment-8053903693;gated_at=1798167386;gated_by=bai8;idem=8bc97184b2d7a873;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9728.json;progress_at=1798170994;progress_done=0;progress_stage=%E7%AD%89%E7%94%A8%E6%88%B7%E6%94%BE%E8%A1%8C",
+   "next": "等9735用户放行(bai0 ready,证据ops#1027评论8053903693);放行后按已落设计续办deploy修法+测试+PR(dev)+池审,合入后9723复验",
    "owner": "bai8",
    "ref": "ops#1027",
    "src": "",
    "state": "doing",
    "title": "[机制再修] deploy 写钩子定义文件未触发运行时授权（admission_refused 实测：watchdog 新增定义与三钩子定义变更均被拒跑，证据 ops#1027 评论8052649470）：修法方向为 deploy 走运行时授权通道同事务或 watchdog 独立注册路径，PR 合入后行9723 复验关 ops#1027",
-   "updated": 1798167399,
+   "updated": 1798170994,
    "wo": ""
   },
   {
@@ -410,7 +410,7 @@
    "wo": ""
   }
  ],
- "content_hash": "372dc0983a9c63b4b96752d1b9b97167d63ddf32bf5284990d7d29a2034d3983",
+ "content_hash": "0f14f93af9e8360c1613afcf56940f8934f7334f554acd7ff4298f07cc0f4408",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -498,16 +498,16 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "1d0a38d2a120ef726e7305eb883669b5bf2d3892c8f9d194892930c006266f26",
+ "derive_hash": "53b34d9a84bfc2e0ddc1739fa262b5d27424444298d3d613fcd68e123e88c4d3",
  "derive_state": {
   "2790563ffea4": {
    "absent": 0,
    "obligation": {
     "assignee": "bai0",
     "command": "先解阻塞行，下游在等",
-    "created_at": 1798167399.0,
+    "created_at": 1798170994.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9728；最老已等 55 分钟",
+    "evidence": "卡住 1 件：板行 9728；最老已等 1 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -524,7 +524,7 @@
     }
    },
    "shown": true,
-   "streak": 15
+   "streak": 16
   },
   "3b47020f5c81": {
    "absent": 0,
@@ -550,14 +550,14 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "5dbd3ff01aba": {
    "absent": 0,
    "obligation": {
     "assignee": "bai8",
     "command": "在办行续做",
-    "created_at": 1798167399.0,
+    "created_at": 1798170994.0,
     "cycle": "",
     "evidence": "[机制再修] deploy 写钩子定义文件未触发运行时授权（admission_refused 实测：watchdog 新增定义与三钩子定义变更均被拒跑，证据 ops#1027 评论8052649470）：修法方向为 deploy 走运行时授权通道同事务或 watchdog 独立注册路径，PR 合入后行9723 复验关 ops#1027",
     "excluded": [],
@@ -576,7 +576,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "913a72b58d11": {
    "absent": 0,
@@ -585,7 +585,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798170181.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 9 分钟；阻塞行自身被 #9735 卡住",
+    "evidence": "卡住 1 件：板行 9723；最老已等 15 分钟；阻塞行自身被 #9735 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -602,7 +602,7 @@
     }
    },
    "shown": true,
-   "streak": 33
+   "streak": 34
   },
   "b7dca2be8f8e": {
    "absent": 0,
@@ -628,7 +628,7 @@
     }
    },
    "shown": true,
-   "streak": 36
+   "streak": 37
   }
  },
  "facts": {
@@ -85119,12 +85119,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798170745,
+  "as_of": 1798171104,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798170745,
- "generated_at_iso": "2026-12-25T03:52:25Z",
+ "generated_at": 1798171104,
+ "generated_at_iso": "2026-12-25T03:58:24Z",
  "heartbeats": {
   "bai0": {
    "at": 1798164274,
@@ -85138,22 +85138,22 @@
    "used_pct": 100
   },
   "bai1": {
-   "at": 1798169950,
+   "at": 1798170846,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4979,
+   "quota_rem": 4944,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
    "used_pct": 88
   },
   "bai10": {
-   "at": 1798170155,
+   "at": 1798171051,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4956,
+   "quota_rem": 4907,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v121",
@@ -85193,11 +85193,11 @@
    "used_pct": 98
   },
   "bai14": {
-   "at": 1798170195,
+   "at": 1798171097,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4953,
+   "quota_rem": 4930,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v121",
@@ -85248,11 +85248,11 @@
    "used_pct": 89
   },
   "bai3": {
-   "at": 1798169955,
+   "at": 1798170862,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3899,
+   "quota_rem": 4914,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -85281,11 +85281,11 @@
    "used_pct": 97
   },
   "bai6": {
-   "at": 1798170090,
+   "at": 1798170999,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4960,
+   "quota_rem": 4941,
    "reason": "",
    "reset_at": 1798607460,
    "team_ver": "v121",
@@ -85303,11 +85303,11 @@
    "used_pct": 98
   },
   "bai8": {
-   "at": 1798169994,
+   "at": 1798170897,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3897,
+   "quota_rem": 4912,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -85350,11 +85350,11 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 19061,
+  "elapsed_ms": 25222,
   "errors": 0,
   "total": 49
  },
- "snapshot_id": "world@1798170745#372dc0983a9c",
+ "snapshot_id": "world@1798171104#0f14f93af9e8",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
