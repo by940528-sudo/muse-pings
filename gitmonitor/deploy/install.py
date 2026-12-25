@@ -3,7 +3,11 @@
 Usage:
   python3 -m gitmonitor.deploy.install --check <config.json>
   python3 -m gitmonitor.deploy.install --write <config.json>
-      [--cutover-epoch N]
+      [--cutover-epoch N] [--host-id CODE] [--primary-host CODE]
+  python3 -m gitmonitor.deploy.install --set-host <config.json>
+      --host-id CODE [--primary-host CODE]
+  python3 -m gitmonitor.deploy.install --accept <config.json>
+      [--wait-secs N]
 
 --write emits the home-directory defaults; --check validates an
 existing config. Both refuse volatile (/var, /etc, /opt, ...)
@@ -82,6 +86,47 @@ def _expand(path, home):
     return os.path.expanduser(path)
 
 
+def check_payload(payload, host_id="", primary_host="bai0",
+                  now=None, max_age=900):
+    """Acceptance verdict for one timer-produced payload.
+
+    Returns a list of problems; empty means the round that wrote
+    this payload is fresh and shaped right (EXP-0009: a manual
+    run is not acceptance, so callers poll for a payload newer
+    than install start). A standby host copies the primary
+    mirror into out_path, so host_id/role may name the primary;
+    only a payload claiming a different non-primary host fails.
+    """
+    import time
+    problems = []
+    if not isinstance(payload, dict):
+        return ["payload is not a JSON object"]
+    if payload.get("schema") != 2:
+        problems.append(f"schema={payload.get('schema')!r}, want 2")
+    pools = payload.get("pools")
+    if not isinstance(pools, dict) or set(pools) != {"account"}:
+        problems.append(
+            f"pools={sorted(pools) if isinstance(pools, dict) else pools!r},"
+            " want exactly {account}")
+    generated = payload.get("generated_at")
+    if not isinstance(generated, (int, float)):
+        problems.append("generated_at missing or not a number")
+    else:
+        age = (now if now is not None else time.time()) - generated
+        if age < -300 or age > max_age:
+            problems.append(
+                f"payload age {int(age)}s outside [-300, {max_age}]")
+    seen_host = payload.get("host_id")
+    if seen_host and host_id and seen_host not in (host_id, primary_host):
+        problems.append(
+            f"payload host_id={seen_host!r} is neither this host"
+            f" ({host_id!r}) nor an unnamed primary mirror")
+    code = payload.get("collector_code") or {}
+    if code.get("code_stale"):
+        problems.append("collector_code.code_stale is true")
+    return problems
+
+
 def main(argv=None, home=None):
     import argparse
     parser = argparse.ArgumentParser(
@@ -89,7 +134,17 @@ def main(argv=None, home=None):
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--check", metavar="CONFIG")
     group.add_argument("--write", metavar="CONFIG")
+    group.add_argument("--set-host", metavar="CONFIG")
+    group.add_argument("--accept", metavar="CONFIG")
     parser.add_argument("--cutover-epoch", type=int, default=0)
+    parser.add_argument("--host-id", default="",
+                        help="this host's member code (e.g. bai16);"
+                             " empty keeps legacy always-publish")
+    parser.add_argument("--primary-host", default="",
+                        help="publishing host code (default bai0)")
+    parser.add_argument("--wait-secs", type=int, default=0,
+                        help="--accept: poll this long for a fresh"
+                             " timer-produced payload")
     parser.add_argument("--force", action="store_true",
                         help="--write: overwrite an existing config")
     parser.add_argument(
@@ -104,6 +159,10 @@ def main(argv=None, home=None):
         if args.write:
             cfg = dict(EXAMPLE)
             cfg["cutover_epoch"] = args.cutover_epoch
+            if args.host_id:
+                cfg["host_id"] = args.host_id
+            if args.primary_host:
+                cfg["primary_host"] = args.primary_host
             validate_config(cfg, home=home)
             target = validate_host_path(
                 args.write, home=home, label="config")
@@ -117,6 +176,51 @@ def main(argv=None, home=None):
                 json.dump(cfg, f, ensure_ascii=False, indent=2)
                 f.write("\n")
             print(f"wrote {args.write} (home-directory defaults)")
+        elif args.set_host:
+            if not args.host_id:
+                raise ValueError("--set-host requires --host-id")
+            target = validate_host_path(
+                args.set_host, home=home, label="config")
+            with open(target, encoding="utf-8") as f:
+                cfg = json.load(f)
+            cfg["host_id"] = args.host_id
+            if args.primary_host:
+                cfg["primary_host"] = args.primary_host
+            validate_config(cfg, home=home)
+            with open(target, "w", encoding="utf-8") as f:
+                json.dump(cfg, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+            print(f"host_id={cfg['host_id']}"
+                  f" primary_host={cfg.get('primary_host') or 'bai0'}"
+                  f" written to {args.set_host}")
+        elif args.accept:
+            import time
+            with open(_expand(args.accept, home),
+                      encoding="utf-8") as f:
+                cfg = json.load(f)
+            resolved = validate_config(cfg, home=home)
+            out_path = resolved.get("out_path") or _expand(
+                cfg.get("out_path") or "", home)
+            deadline = time.time() + max(0, args.wait_secs)
+            problems = ["payload not read yet"]
+            while True:
+                try:
+                    with open(out_path, encoding="utf-8") as f:
+                        payload = json.load(f)
+                    problems = check_payload(
+                        payload, host_id=cfg.get("host_id") or "",
+                        primary_host=cfg.get("primary_host") or "bai0")
+                except (OSError, ValueError) as e:
+                    problems = [f"payload unreadable: {e}"]
+                if not problems or time.time() >= deadline:
+                    break
+                time.sleep(min(15, max(1, deadline - time.time())))
+            if problems:
+                raise ValueError(
+                    "acceptance failed: " + "; ".join(problems))
+            print(f"acceptance ok: {out_path} fresh, schema=2,"
+                  " pools={account},"
+                  f" host_id={cfg.get('host_id') or '(legacy)'}")
         else:
             with open(_expand(args.check, home),
                       encoding="utf-8") as f:

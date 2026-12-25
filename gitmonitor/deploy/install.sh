@@ -91,9 +91,21 @@ if value:
 }
 MODE=install
 PREFIX=""
+HOST_ID="${GITMONITOR_HOST_ID:-}"
+PRIMARY_HOST="${GITMONITOR_PRIMARY_HOST:-}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) MODE=dry-run; shift ;;
+    --host-id)
+      if [[ $# -lt 2 || -z "${2:-}" ]]; then
+        echo "usage: install.sh --host-id CODE" >&2; exit 2
+      fi
+      HOST_ID="$2"; shift 2 ;;
+    --primary-host)
+      if [[ $# -lt 2 || -z "${2:-}" ]]; then
+        echo "usage: install.sh --primary-host CODE" >&2; exit 2
+      fi
+      PRIMARY_HOST="$2"; shift 2 ;;
     --prefix)
       if [[ $# -lt 2 || -z "${2:-}" ]]; then
         echo "usage: install.sh [--dry-run | --prefix DIR]" >&2; exit 2
@@ -102,6 +114,9 @@ while [[ $# -gt 0 ]]; do
     *) echo "install.sh: unknown arg $1" >&2; exit 2 ;;
   esac
 done
+HOST_ARGS=()
+[[ -n "$HOST_ID" ]] && HOST_ARGS+=(--host-id "$HOST_ID")
+[[ -n "$PRIMARY_HOST" ]] && HOST_ARGS+=(--primary-host "$PRIMARY_HOST")
 
 if [[ "$MODE" == prefix ]]; then
   if [[ -z "$PREFIX" || "$PREFIX" == / ]]; then
@@ -125,12 +140,16 @@ if [[ "$MODE" == prefix ]]; then
   fi
   DEPLOY_DIR="$CLONE/gitmonitor/deploy"
   if [[ ! -f "$CONFIG" ]]; then
-    python3 - "$DEPLOY_DIR/config.example.json" "$CONFIG" "$DATA_DIR" "$CLONE" <<'PY'
+    python3 - "$DEPLOY_DIR/config.example.json" "$CONFIG" "$DATA_DIR" "$CLONE" "$HOST_ID" "$PRIMARY_HOST" <<'PY'
 import json, sys
 cfg = json.load(open(sys.argv[1]))
 cfg["data_dir"] = sys.argv[3]
 cfg["out_path"] = sys.argv[3] + "/payload.json"
 cfg["clone"] = sys.argv[4]
+if sys.argv[5]:
+    cfg["host_id"] = sys.argv[5]
+if sys.argv[6]:
+    cfg["primary_host"] = sys.argv[6]
 json.dump(cfg, open(sys.argv[2], "w"), ensure_ascii=False, indent=2)
 PY
   fi
@@ -152,10 +171,14 @@ else
   elif [[ ! -f "$CONFIG" ]]; then
     mkdir -p "$(dirname "$CONFIG")"
     (cd "$CLONE" && python3 -m gitmonitor.deploy.install --write "$CONFIG" \
-       --home "$HOME_DIR" --cutover-epoch "$(date +%s)")
+       --home "$HOME_DIR" --cutover-epoch "$(date +%s)" "${HOST_ARGS[@]}")
     DATA_DIR="$(config_path data_dir)"
     [[ -n "$DATA_DIR" ]] || DATA_DIR="$HOME_DIR/workspace/gitmonitor-host/data"
   else
+    if [[ -n "$HOST_ID" ]]; then
+      (cd "$CLONE" && python3 -m gitmonitor.deploy.install --set-host "$CONFIG" \
+         --home "$HOME_DIR" "${HOST_ARGS[@]}")
+    fi
     (cd "$CLONE" && python3 -m gitmonitor.deploy.install --check "$CONFIG" \
        --home "$HOME_DIR")
     DATA_DIR="$(config_path data_dir)"
