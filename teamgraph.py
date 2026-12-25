@@ -768,6 +768,44 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings, stamp_meta=N
         ref = f.get("ref") or (by_id.get(f.get("row_id")) or {}).get("ref")
         if ref:
             covered_refs.add(ref)
+    # 行级活动覆盖（板行 10422）：doing 行静默段已被
+    # progress_stalled/dispatch_stale 活 finding 覆盖时，单级
+    # 不再叠归因行——同一静默段只许一张活检查行。progress
+    # 检查行人工 done 后 finding 被冷却过滤（stuck_findings
+    # 先于本函数过滤），覆盖信号须从检查行本身读回：活行
+    # 或冷却窗内人工 done（非 patrol 自动收尾）且 meta
+    # progress_at 不早于本段静默起算（基准已推进＝新一段，
+    # 不覆盖）。冷却过后 progress_stalled 再检出、活
+    # finding 覆盖续上；不再停滞则单级照报。
+    activity_covered = {f.get("row_id") for f in prior_findings or ()
+                        if f.get("category") in ("progress_stalled",
+                                                 "dispatch_stale")}
+    progress_checks = {}
+    for r in snap["all_rows"]:
+        src = r.get("src") or ""
+        if src.startswith(teamlib.PROGRESS_STALLED_SRC_PREFIX):
+            progress_checks.setdefault(
+                src[len(teamlib.PROGRESS_STALLED_SRC_PREFIX):],
+                []).append(r)
+
+    def _progress_covered(rid, since):
+        if rid in activity_covered:
+            return True
+        for r in progress_checks.get(str(rid)) or ():
+            meta = teamlib.parse_meta(r.get("meta") or "")
+            if meta.get("patrol_closed"):
+                continue
+            pat = meta.get("progress_at", "")
+            if not pat.isdigit() or int(pat) < since:
+                continue
+            if r["state"] != "done":
+                return True
+            det = meta.get("detected_at", "")
+            if det.isdigit() and now - max(
+                    int(det), r.get("updated") or 0) \
+                    <= PATROL_COOLDOWN_SEC:
+                return True
+        return False
 
     def _row_blocked(r):
         # 活行是否处于阻塞（非阻塞口径，见函数头注）。
@@ -855,6 +893,10 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings, stamp_meta=N
             stale_ids = [rid for rid, seg in segments if now - seg > teamlib.STALE_ENTITY_SEC]
             if now - since <= teamlib.STALE_ENTITY_SEC:
                 continue  # 刚解锁/活动未满阈值，不计静默
+            if stale_ids and all(
+                    _progress_covered(rid, seg)
+                    for rid, seg in segments if rid in stale_ids):
+                continue  # 静默段已被行级活动检查覆盖，不叠归因行
             findings.append({
                 "category": "stale_entity",
                 "row_id": min((r["id"] for r in live_sub), default=None),
