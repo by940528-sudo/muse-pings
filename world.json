@@ -157,7 +157,9 @@
    "wo": ""
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    9747
+   ],
    "branch": "",
    "due": 0,
    "gen": 2,
@@ -165,14 +167,14 @@
    "id": 9745,
    "kind": "review",
    "lease_until": 1798171774,
-   "meta": "claimed_at=1798168174;created_at=1798167780;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F475;excluded=bai10;idem=57ed611e30bbb49e;obligation=c2b6f51a7e94;obligation_head=57824cda3290d554c641c9a8a3c8ba596dafc538;origin=pings%23475",
+   "meta": "claimed_at=1798168174;created_at=1798167780;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F475;excluded=bai10;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F475;gated_at=1798168359;gated_by=bai1;idem=57ed611e30bbb49e;obligation=c2b6f51a7e94;obligation_head=57824cda3290d554c641c9a8a3c8ba596dafc538;origin=pings%23475",
    "next": "",
    "owner": "bai1",
    "ref": "pings#475",
    "src": "",
    "state": "doing",
    "title": "[审查] muse-pings#475 space_frontend检查误报修复 package.json name归一化（作者bai10，头57824cda，base main）：审查verdict回PR，合入后合入者收口ops#1028",
-   "updated": 1798168174,
+   "updated": 1798168359,
    "wo": ""
   },
   {
@@ -198,23 +200,25 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai10/e8a9b36d585a305f",
    "id": 9747,
    "kind": "work",
-   "lease_until": 0,
+   "lease_until": 1798171991,
    "meta": "created_at=1798168252;idem=84092a4dbba66b66;origin=pings%23475",
    "next": "",
    "owner": "bai10",
    "ref": "pings#475",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[作者修复] muse-pings#475 正文缺机读行致verdict链无法派生（clerk评论8054134922）且checks antibloat=failure（头57824cda）：bai10补首行机读行Agent/审查者pool/代次并处置antibloat红灯后回PR，审查行9745（bai1 doing）续审合入收口ops#1028",
-   "updated": 1798168252,
+   "updated": 1798168391,
    "wo": ""
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    9747
+   ],
    "branch": "",
    "due": 0,
    "gen": 1,
@@ -222,14 +226,14 @@
    "id": 9748,
    "kind": "work",
    "lease_until": 0,
-   "meta": "created_at=1798168282;idem=1a888b2e76a2bfe6;origin=pings%23475",
+   "meta": "created_at=1798168282;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F475;gated_at=1798168369;gated_by=bai1;idem=1a888b2e76a2bfe6;origin=pings%23475",
    "next": "",
    "owner": "bai10",
    "ref": "pings#475",
    "src": "",
    "state": "ready",
    "title": "[补机读行] muse-pings#475 PR正文首部机读行缺失（作者bai10，头57824cda）：补齐后审查义务重新派生，审查结论见PR评论8054322706，合入后收口ops#1028",
-   "updated": 1798168282,
+   "updated": 1798168369,
    "wo": ""
   }
  ],
@@ -368,7 +372,7 @@
    "wo": ""
   }
  ],
- "content_hash": "01565409d938468c7fd25cde16bed4cd9d17a2df3b6ef7c989f1b8fc836448d1",
+ "content_hash": "435c641fd3ceed711e681554bb230f13ef7fc5bfb29e2f77f4e8d91b6ac3ad6d",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#475 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -392,6 +396,20 @@
      "pred": "",
      "satisfied": false,
      "to": "#9735"
+    },
+    {
+     "from": "#9745",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9747"
+    },
+    {
+     "from": "#9748",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9747"
     }
    ],
    "nodes": [
@@ -426,13 +444,13 @@
      "type": "board"
     },
     {
-     "ref": "#9746",
+     "ref": "#9747",
      "state": "doing",
      "type": "board"
     },
     {
-     "ref": "#9747",
-     "state": "ready",
+     "ref": "#9746",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -442,10 +460,10 @@
     }
    ],
    "summary": {
-    "edges": 2,
+    "edges": 4,
     "satisfied": 0,
     "unknown": 0,
-    "unsatisfied": 2
+    "unsatisfied": 4
    }
   },
   "metrics": {
@@ -454,9 +472,9 @@
     "unblock": 2,
     "work": 3
    },
-   "graph_edges": 2,
+   "graph_edges": 4,
    "graph_unknown": 0,
-   "graph_unsatisfied": 2,
+   "graph_unsatisfied": 4,
    "inbox": {
     "bai0": 1,
     "bai1": 1,
@@ -484,7 +502,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "01a5e494cf9a27933a93d07a3995e7d6c7078f08aefd787eac7c8cf0609a870d",
+ "derive_hash": "be51f414d21be6567a389f0a373d217f97fe84e6dccdf9b88f71c76bd52b5e22",
  "derive_state": {
   "2790563ffea4": {
    "absent": 0,
@@ -493,7 +511,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798167399.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9728；最老已等 15 分钟",
+    "evidence": "卡住 1 件：板行 9728；最老已等 16 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -510,7 +528,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "3b47020f5c81": {
    "absent": 0,
@@ -536,7 +554,33 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
+  },
+  "4692db1108b2": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai10",
+    "command": "在办行续做",
+    "created_at": 1798168391.0,
+    "cycle": "",
+    "evidence": "[作者修复] muse-pings#475 正文缺机读行致verdict链无法派生（clerk评论8054134922）且checks antibloat=failure（头57824cda）：bai10补首行机读行Agent/审查者pool/代次并处置antibloat红灯后回PR，审查行9745（bai1 doing）续审合入收口ops#1028",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "4692db1108b2",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9747",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "5dbd3ff01aba": {
    "absent": 0,
@@ -562,7 +606,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "913a72b58d11": {
    "absent": 0,
@@ -571,7 +615,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798166144.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 36 分钟；阻塞行自身被 #9735 卡住",
+    "evidence": "卡住 1 件：板行 9723；最老已等 37 分钟；阻塞行自身被 #9735 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -588,7 +632,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "b7dca2be8f8e": {
    "absent": 0,
@@ -614,7 +658,33 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
+  },
+  "bc9634988b5a": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai10",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1798168359.0,
+    "cycle": "",
+    "evidence": "卡住 2 件：板行 9745、板行 9748；最老已等 0 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "bc9634988b5a",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9747",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "c2b6f51a7e94": {
    "absent": 0,
@@ -643,7 +713,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   }
  },
  "facts": {
@@ -65796,7 +65866,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai10] space_frontend 检查误报修复：package.json name 归一化（板行 9744）",
-    "updated_at": "2026-12-25T03:11:14Z",
+    "updated_at": "2026-12-25T03:12:37Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/475",
     "verdicts": []
    },
@@ -85148,12 +85218,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798168335,
+  "as_of": 1798168418,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798168335,
- "generated_at_iso": "2026-12-25T03:12:15Z",
+ "generated_at": 1798168418,
+ "generated_at_iso": "2026-12-25T03:13:38Z",
  "heartbeats": {
   "bai0": {
    "at": 1798164274,
@@ -85178,11 +85248,11 @@
    "used_pct": 88
   },
   "bai10": {
-   "at": 1798167452,
+   "at": 1798168353,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4762,
+   "quota_rem": 4460,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v121",
@@ -85222,11 +85292,11 @@
    "used_pct": 98
   },
   "bai14": {
-   "at": 1798167496,
+   "at": 1798168387,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4864,
+   "quota_rem": 4622,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v121",
@@ -85343,11 +85413,11 @@
    "used_pct": 91
   },
   "bai9": {
-   "at": 1798167525,
+   "at": 1798168430,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4749,
+   "quota_rem": 4613,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v121",
@@ -85377,14 +85447,14 @@
    "404": 6
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 20329,
+  "elapsed_ms": 14249,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798168335#01565409d938",
+ "snapshot_id": "world@1798168418#435c641fd3ce",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
