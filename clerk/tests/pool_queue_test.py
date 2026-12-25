@@ -205,6 +205,61 @@ class PatrolAggregateRowTest(unittest.TestCase):
                 self.assertIn("pool_queue_aggregated",
                               rows[rid]["meta"])
 
+    def test_resolved_target_stock_closed_under_aggregation(self):
+        # 存量归因行形态：目标（999）在聚合落地前已终结，
+        # key 永不进聚合集；产能受限聚合承接中应由聚合
+        # 义务收尾，不无限挂 ready。终结须有证据：活板
+        # done 或归档行 done；不在活板又不在归档集（异常
+        # 删除／从未存在）保留待查信号、不关。
+        def stock(meta_extra=None, **kw):
+            meta = {"stale_owner": "pool",
+                    "resolved_at": str(NOW - 3600)}
+            meta.update(meta_extra or {})
+            return mkrow(900, kind="check",
+                         src="patrol-stale-row:999",
+                         title="[行级久未动归因] 板行 #999",
+                         meta=teamlib.fmt_meta(meta), **kw)
+        archived = [mkrow(999, state="done")]
+        cases = [
+            # (存量行, payload 参数, 归档行, 活板附加行, 期望)
+            (stock(), {}, archived, [], "done"),
+            # 目标活板 done：同样有终结证据
+            (stock(), {}, [], [mkrow(999, state="done")],
+             "done"),
+            # 目标不在活板且不在归档集：不关，保留待查
+            (stock(), {}, [], [], "ready"),
+            # 归档行非 done：终结证据不成立，不关
+            (stock(), {}, [mkrow(999, state="ready")], [],
+             "ready"),
+            # 产能充足：逐行归因义务保留，只标注不关
+            (stock(), {"assignable": 20, "over": 0}, archived,
+             [], "ready"),
+            # 已登记 gap：认领者办结，不抢
+            (stock({"gap_category": "missing_state"}), {},
+             archived, [], "ready"),
+            # 检出时具名 owner：非容量排队形态，不借聚合销账
+            (stock({"stale_owner": "bai3"}), {}, archived, [],
+             "ready"),
+            # doing 已被认领：不抢
+            (stock(owner="bai1", state="doing",
+                   lease_until=NOW + 3600), {}, archived, [],
+             "doing"),
+        ]
+        for row900, kw, archive, extra, want in cases:
+            with tempfile.TemporaryDirectory() as td:
+                board = os.path.join(td, "board")
+                rows = board_2014() + extra + [row900]
+                write_board(board, rows)
+                patrol.apply_finding_rows(
+                    board, archive, stuck(rows, **kw), NOW,
+                    "stale_unblocked")
+                got = {r["id"]: r for r in
+                       teamlib.load_board_dir(board)}[900]
+                self.assertEqual(got["state"], want, (kw, got))
+                if want == "done":
+                    self.assertIn("pool_queue_aggregated",
+                                  got["meta"])
+
     def test_rereport_new_item_and_over_24h(self):
         with tempfile.TemporaryDirectory() as td:
             board = os.path.join(td, "board")
