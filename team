@@ -67,7 +67,7 @@ LEASE = int(flags.get("TEAM_LEASE_SEC"))   # doing 基础租约 1 小时；实�
 DISPATCH_CAP = int(flags.get("TEAM_DISPATCH_CAP_SEC"))  # 派单标记保护上限 6 小时：子 agent 长施工靠标记保行不被租约回收，超限照常回收防行永生（ops#121）
 COUNT_LOG = os.path.expanduser("~/workspace/team-pilot/rest-count.log")
 
-TEAM_VER = "v121" # v121＝Git监控切换 gm 账本/戳尾（删旧分桶）；沿革在 git 历史
+TEAM_VER = "v122" # v122＝解冲突自合通道 team merge --self-merge-conflict（ops#1086）；沿革在 git 历史
 # 戳三数的机械取数源：used_pct／reset_at 只直读系统接口
 # /opt/hatch/bin/subscription-status status（统一二进制，无采集器依赖）；
 # quota_rem 优先复用本进程 120 秒内响应头 remaining、无新鲜头才回退
@@ -3006,7 +3006,7 @@ _merge_live_facts = mergegate.live_facts  # 合入现读单点在 mergegate
 
 
 def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
-              sync_files=None):
+              sync_files=None, self_merge=None):
     """合入正门：唯一合规合入路径。world 快照核 verdict 链
     （derive.verdict_chain）＋板行/登记面派生门
     （mergegate.board_gate）；快照未齐有界 API 现读，不齐
@@ -3038,6 +3038,7 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
     live = False
     if (pr is None or pr.get("not_pr")
             or pr.get("state") != "open"
+            or (self_merge and self_merge.get("on"))
             or (not exempt and chain and not chain["ok"])):
         live_pr, live_err = _merge_live_facts(norm, id_rows)
         if live_pr is not None:
@@ -3086,6 +3087,51 @@ def cmd_merge(me, ref, dry_run=False, exempt=None, basis=None,
         return mergegate.merge_via_api(
             me, norm, repo, num, pr, head, trace, BusinessError,
             exempt=True, sync=sync)
+    if self_merge and self_merge.get("on"):
+        if exempt or sync:
+            print("拒绝合入：--self-merge-conflict 不与 "
+                  "--exempt/--sync-file 同用")
+            return 1
+        sm_missing, sm_info = mergegate.self_merge_check(
+            norm, repo, num, pr, self_merge.get("old_head"),
+            self_merge.get("whitelist") or [], derive_mod,
+            id_rows=id_rows)
+        # 板行门：维护人型/板面未知照拦；待复核行在旧头
+        # 双审链齐时不拦（复核义务已被旧头链覆盖）。
+        gate_missing = [m for m in gate["missing"]
+                        if not (m.startswith("同 PR 待复核板行")
+                                and len(sm_info["approvers"]) >= 2)]
+        ready = teamlib.pr_ready_verdict(pr, chain, org=org)
+        if ready["kind"] != "ready" and not any(
+                "mergeable" in m for m in sm_missing):
+            # checks 未核实/红照拦（存量红差分由 ready 判读）
+            if "verdict" not in ready["summary"]:
+                sm_missing.append(
+                    f"就绪判读未过：{ready['summary']}")
+        if sm_missing or gate_missing:
+            print(f"拒绝自合 {norm}（当前头 {head[:8]}）：")
+            for m in sm_missing + gate_missing:
+                print(f"  - {m}")
+            print("核不准 fail-closed：落复审行进池，"
+                  "不许直调 merge 接口绕过。")
+            return 1
+        chain = dict(chain, approvers=sm_info["approvers"],
+                     big=sm_info["big"])
+        trace = derive_mod.merge_trace_line(
+            pr, me, chain,
+            self_merge_old_head=self_merge["old_head"],
+            equiv="pass")
+        print(f"自合等价核通过：{norm} 旧头 "
+              f"{self_merge['old_head'][:8]} approve 链 "
+              f"{'、'.join(sm_info['approvers'])}，当前头 "
+              f"{head[:8]}，白名单偏差 "
+              f"{'、'.join(sm_info['whitelisted']) or '无'}，"
+              f"合入者 {me}")
+        if dry_run:
+            print(f"dry-run：未合入。{trace}")
+            return 0
+        return mergegate.merge_via_api(
+            me, norm, repo, num, pr, head, trace, BusinessError)
     if chain_missing or gate["missing"]:
         print(f"拒绝合入 {norm}（当前头 {head[:8]}，"
               f"{'大件' if chain['big'] else '一般件'}"
@@ -4893,17 +4939,19 @@ def _run_claim(ctx):
 
 def _run_merge(ctx):
     me, args = ctx.me, ctx.args
-    rest, exempt, basis, sync = cli.parse_merge_args(args)
+    rest, exempt, basis, sync, self_merge = cli.parse_merge_args(args)
     if not rest:
         print("usage: team merge <仓>#<PR号> [--dry-run] "
               "[--exempt user-direct --basis <依据指针>] "
               "[--sync-file <仓内路径>=<本地路径>] "
+              "[--self-merge-conflict --old-head <旧头sha> "
+              "[--whitelist-file <路径>]...] "
               "--as <代号>", file=sys.stderr)
         return 2
     return cmd_merge(me, rest[0],
                      dry_run="--dry-run" in args,
                      exempt=exempt, basis=basis,
-                     sync_files=sync)
+                     sync_files=sync, self_merge=self_merge)
 
 
 def _run_dispatch(ctx):

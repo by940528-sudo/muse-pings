@@ -519,10 +519,13 @@ def exempt_basis_ok(basis):
 _MERGE_TRACE_RE = re.compile(
     r"^merge-trace:\s*head=([0-9a-f]{7,40})\s+merger=(bai\d+)\s+"
     r"approvers=([\w,-]+)\s+big=(yes|no|unknown)"
-    r"(?:\s+exempt=([\w-]+)(?:\s+basis=(\S+))?)?\s*$", re.M)
+    r"(?:\s+exempt=([\w-]+)(?:\s+basis=(\S+))?)?"
+    r"(?:\s+self_merge=([\w-]+)(?:\s+old_head=([0-9a-f]{7,40}))?"
+    r"(?:\s+equiv=(\w+))?)?\s*$", re.M)
 
 
-def merge_trace_line(pr, merger, chain, exempt=None, basis=None):
+def merge_trace_line(pr, merger, chain, exempt=None, basis=None,
+                     self_merge_old_head=None, equiv=None):
     """team merge 合规合入的机读痕迹行（写进 merge commit
     message，与合入原子同生，供文员对账区分正门/绕过）。
     豁免形态（板行 3673）追加 exempt/basis 字段；approvers
@@ -537,6 +540,10 @@ def merge_trace_line(pr, merger, chain, exempt=None, basis=None):
         line += f" exempt={exempt}"
         if basis:
             line += f" basis={basis}"
+    if self_merge_old_head:
+        line += (" self_merge=conflict-resolution"
+                 f" old_head={self_merge_old_head}"
+                 f" equiv={equiv or 'unknown'}")
     return line
 
 
@@ -553,7 +560,9 @@ def parse_merge_trace(message):
                           if x and x != "-"],
             "big": m.group(4) == "yes",
             "big_unknown": m.group(4) == "unknown",
-            "exempt": m.group(5), "basis": m.group(6)}
+            "exempt": m.group(5), "basis": m.group(6),
+            "self_merge": m.group(7), "old_head": m.group(8),
+            "equiv": m.group(9)}
 
 
 def merge_exempt_valid(trace):
@@ -2238,3 +2247,135 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
             "metrics": metrics,
             "notes": notes, "state": state}
 
+
+
+# ---- 解冲突自合（ops#1086 裁定，板行 9964 工具落地）----
+# 旧头 approve 链齐、仅因目标前进致冲突时，解冲突者经
+# team merge --self-merge-conflict --old-head <旧头> 自合；
+# 等价核机械通过才放行，核不准 fail-closed 回复审。判据
+# 单点在本节：正门（写）与文员对账（读）同调。
+SELF_MERGE_KIND = "conflict-resolution"
+_CODE_EXTS = frozenset({
+    ".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
+    ".go", ".rs", ".java", ".c", ".h", ".cpp", ".hpp",
+    ".sh", ".rb", ".php", ".swift", ".kt", ".sql"})
+
+
+def old_head_chain(pr, old_head, old_pusher=""):
+    """旧头 approve 链核：verdict 绑旧头、末次 changes 之后
+    适格 approver（非作者/非旧头推头者）数须达 need（大件
+    双人）。返回 dict(ok/approvers/need/big/missing)。"""
+    pr = dict(pr or {})
+    big, big_reason = big_change(pr)
+    need = 2 if big else 1
+    author = pr.get("author") or ""
+    missing = []
+    if big is None:
+        missing.append(big_reason)
+    if pr.get("machine_line_valid") is False:
+        missing.append("PR 正文缺有效机读行，自合不放行")
+    if pr.get("verdicts") is None:
+        missing.append("verdict 事实未取到")
+    verdicts = [v for v in pr.get("verdicts") or []
+                if (v.get("head_sha") or "")
+                and old_head.startswith(v["head_sha"])]
+    verdicts.sort(key=lambda x: parse_time(x.get("at")) or 0)
+    last_changes = None
+    for i, v in enumerate(verdicts):
+        if v.get("value") == "changes":
+            last_changes = i
+    approvers = []
+    for v in verdicts[(last_changes + 1)
+                      if last_changes is not None else 0:]:
+        if v.get("value") not in ("approve", "approve-final"):
+            continue
+        by = v.get("by") or ""
+        if by and by not in (author, old_pusher) \
+                and by not in approvers:
+            approvers.append(by)
+    if verdicts and verdicts[-1].get("value") == "changes":
+        missing.append("旧头最新 verdict=changes，无适格 approve 链")
+    elif len(approvers) < need:
+        missing.append(
+            f"旧头适格 approve 不足（须 {need} 名，当前 "
+            f"{'、'.join(approvers) or '无'}）：无旧头 approve "
+            "链不许自合，回复审")
+    return {"ok": not missing, "approvers": approvers,
+            "need": need, "big": big, "big_reason": big_reason,
+            "missing": missing}
+
+
+def _patch_lines(patch):
+    """unified diff -> (增行 Counter, 删行 Counter)，去行号
+    与上下文、去尾空白（patch-id 口径归一）。"""
+    from collections import Counter
+    added, removed = Counter(), Counter()
+    for line in (patch or "").splitlines():
+        if line.startswith("+++") or line.startswith("---"):
+            continue
+        if line.startswith("+"):
+            added[line[1:].rstrip()] += 1
+        elif line.startswith("-"):
+            removed[line[1:].rstrip()] += 1
+    return added, removed
+
+
+def _is_code_file(path):
+    base = str(path).rsplit("/", 1)[-1]
+    if "_bundled" in str(path) or ".generated." in base:
+        return False  # 生成物按源重生成档，非代码语义拼合
+    ext = "." + base.rsplit(".", 1)[-1].lower() \
+        if "." in base else ""
+    return ext in _CODE_EXTS
+
+
+def diff_equiv(old_files, new_files, whitelist=()):
+    """新旧 diff 等价核：逐文件增删行归一化等价；偏差只许
+    落在声明的白名单文件且非代码文件（代码偏差＝语义拼合
+    嫌疑，必须复审）。files 为 compare API 形状
+    [{filename, patch}]；patch 缺位（二进制/截断）记偏差
+    fail-closed。返回 dict(ok/deviations/whitelisted)。"""
+    def norm(files):
+        out = {}
+        for f in files or []:
+            name = f.get("filename") or ""
+            out[name] = (_patch_lines(f.get("patch"))
+                         if f.get("patch") is not None else None)
+        return out
+    old, new = norm(old_files), norm(new_files)
+    whitelist = set(whitelist or ())
+    deviations, whitelisted = [], []
+    for name in sorted(set(old) | set(new)):
+        if old.get(name) == new.get(name) \
+                and old.get(name) is not None:
+            continue
+        if name in whitelist and not _is_code_file(name):
+            whitelisted.append(name)
+        else:
+            deviations.append(name)
+    return {"ok": not deviations, "deviations": deviations,
+            "whitelisted": whitelisted}
+
+
+def self_merge_trace_valid(trace):
+    """自合痕迹完整性：类型已知＋old_head 合式＋equiv=pass。
+    无 self_merge 字段 valid=False 说明空（常规合入）。"""
+    if not trace or not trace.get("self_merge"):
+        return False, ""
+    if trace["self_merge"] != SELF_MERGE_KIND:
+        return False, f"merge-trace self_merge 类型 {trace['self_merge']} 未知"
+    if not trace.get("old_head"):
+        return False, "merge-trace 自合缺 old_head"
+    if trace.get("equiv") != "pass":
+        return False, "merge-trace 自合 equiv 非 pass（等价核未通过不得自合）"
+    return True, ""
+
+
+def self_merge_sampled(repo, number, whitelisted=()):
+    """抽查判据：sha256(<仓>#<PR号>) mod 3 == 0，或带白名单
+    偏差全数抽查（ops#1086 裁定 6）。"""
+    if whitelisted:
+        return True
+    import hashlib
+    h = hashlib.sha256(f"{repo}#{number}".encode()).hexdigest()
+    return int(h, 16) % 3 == 0

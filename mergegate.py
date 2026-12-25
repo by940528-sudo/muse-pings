@@ -483,3 +483,80 @@ def _board_gate(me, repo, pr, board, chain):
         missing = [m for m in missing if not m.startswith(
             ("大件合入者须为第二审者", "合入者须为审查者"))]
     return gate, chain, missing
+
+
+def self_merge_check(norm, repo, num, pr, old_head, whitelist,
+                     derive_mod, id_rows=None):
+    """解冲突自合机械核（ops#1086 裁定，板行 9964）：
+    ①新头为双亲合并提交（第一亲＝旧头、第二亲＝同步时
+    目标头，不夹带额外提交/不 rebase）；②旧头 approve 链
+    齐；③新头无 changes verdict；④mergeable clean；
+    ⑤diff 等价核（旧 diff＝第二亲...旧头，新 diff＝当前
+    base...新头，偏差只许白名单非代码文件）。
+    任一核不准 fail-closed 返回 missing，回复审。
+    返回 (missing, info{approvers, whitelisted, big})。"""
+    missing, info = [], {"approvers": [], "whitelisted": [],
+                         "big": None}
+    head = pr.get("head_sha") or ""
+    if not old_head or len(old_head) < 7:
+        return ["--self-merge-conflict 须带 --old-head <旧头sha>"], info
+    if head.startswith(old_head):
+        return ["旧头与当前头相同：无解冲突新头，不走自合"], info
+    if pr.get("mergeable") is not True:
+        missing.append(
+            f"mergeable 非 clean（mergeable={pr.get('mergeable')} "
+            f"state={pr.get('mergeable_state') or '?'}）："
+            "冲突未解完不许自合")
+    with transport.auth_scope(schema.repo_auth(repo)):
+        st, cd = transport.call_api("GET", repo, f"commits/{head}")
+        parents = [p.get("sha") or "" for p in
+                   (cd.get("parents") or [])] \
+            if st == 200 and isinstance(cd, dict) else []
+        if len(parents) != 2 or not parents[0].startswith(old_head):
+            missing.append(
+                f"新头非以旧头为第一亲的双亲合并提交"
+                f"（parents={[p[:8] for p in parents]}）："
+                "夹带/rebase 形态不许自合，回复审")
+            return missing, info
+        old_full, sync_base = parents
+        st, od = transport.call_api(
+            "GET", repo, f"commits/{old_full}")
+        old_pusher = ""
+        if st == 200 and isinstance(od, dict):
+            old_pusher = schema.resolve_identity(
+                ((od.get("commit") or {}).get("message") or ""),
+                id_rows, pr_ref=norm)
+        chain = derive_mod.old_head_chain(pr, old_full, old_pusher)
+        info.update(approvers=chain["approvers"],
+                    big=chain["big"])
+        missing += chain["missing"]
+        new_changes = [v for v in pr.get("verdicts") or []
+                       if v.get("value") == "changes"
+                       and head.startswith(v.get("head_sha") or "x")]
+        if new_changes:
+            missing.append("当前头已有 changes verdict，不许自合")
+        def compare(base, tip):
+            st, d = transport.call_api(
+                "GET", repo, f"compare/{base}...{tip}")
+            if st != 200 or not isinstance(d, dict) \
+                    or d.get("files") is None:
+                return None
+            if len(d["files"]) >= 300:
+                return None  # compare 截断，核不准 fail-closed
+            return d["files"]
+        old_files = compare(sync_base, old_full)
+        new_files = compare(pr.get("base_sha") or "", head)
+        if old_files is None or new_files is None:
+            missing.append(
+                "compare diff 取不到/截断，等价核核不准，回复审")
+        else:
+            eq = derive_mod.diff_equiv(
+                old_files, new_files, whitelist)
+            info["whitelisted"] = eq["whitelisted"]
+            if not eq["ok"]:
+                missing.append(
+                    "diff 等价核不通过，偏差文件："
+                    + "、".join(eq["deviations"][:10])
+                    + "（白名单外偏差/代码文件偏差必须复审；"
+                    "纯机械处置文件可用 --whitelist-file 逐项声明）")
+    return missing, info

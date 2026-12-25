@@ -70,13 +70,34 @@ def _merged_verdict_violations(fact, chain, trace, head, exempt_gap,
             violations.append(
                 f"merge-trace 头 {trace['head'][:8]} 与合入头 "
                 f"{head[:8]} 不符")
-        if not trace.get("exempt"):
+        sm_valid, sm_gap = _derive.self_merge_trace_valid(trace)
+        if trace.get("self_merge"):
+            # 自合痕迹（ops#1086）：认旧头 approve 链＋等价核
+            # 痕迹，不按当前头链判；痕迹缺环/旧链不齐照落。
+            if sm_gap:
+                violations.append(sm_gap)
+            else:
+                old_chain = _derive.old_head_chain(
+                    fact, trace["old_head"])
+                if not old_chain["ok"]:
+                    violations += [
+                        f"自合旧头链缺环：{m}"
+                        for m in old_chain["missing"]]
+                if not set(trace["approvers"]) <= set(
+                        old_chain["approvers"]):
+                    violations.append(
+                        "merge-trace 自合 approvers 与旧头链不符")
+            # 当前头链缺环由自合通道覆盖，不计违规
+            violations = [v for v in violations
+                          if v not in chain["missing"]]
+        elif not trace.get("exempt"):
             merger_chain = _derive.verdict_chain(
                 fact, merger=trace["merger"])
             for m in merger_chain["missing"]:
                 if m not in violations:
                     violations.append(m)
-        if not trace_approvers_consistent(chain, trace):
+        if not trace.get("self_merge") and \
+                not trace_approvers_consistent(chain, trace):
             violations.append(
                 f"merge-trace approvers "
                 f"{'、'.join(trace['approvers']) or '无'} 与现查"
@@ -449,6 +470,26 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
                 "by940528-sudo/muse-pings#181）"))
             continue
         if not violations:
+            if trace and trace.get("self_merge") and \
+                    _derive.self_merge_sampled(repo, n):
+                actions.append(needs_human(
+                    f"自合抽查落 check 行进池：{ref}",
+                    f"{ref} 解冲突自合（旧头 "
+                    f"{(trace.get('old_head') or '')[:8]}，"
+                    f"approvers {'、'.join(trace['approvers'])}，"
+                    "equiv=pass）机械抽中（sha256 mod 3），"
+                    "请非自合者认领抽查等价核复算与冲突处置"
+                    "（ops#1086 裁定 6）。",
+                    "pool", ref,
+                    _merge_audit_key(
+                        f"self-merge-sample-{repo}-{n}-{head[:8]}"),
+                    kind="check",
+                    title=(f"[抽查] {ref} 解冲突自合等价核复算"
+                           "（非自合者认领）"),
+                    meta=teamlib.fmt_meta({
+                        "parties": trace["merger"],
+                        "no_default": "1"})))
+                known_srcs.add(src)
             continue
         dedup = _merged_verdict_dedup_actions(
             ref, rows, ev.get("archived_rows") or ())
