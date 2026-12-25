@@ -48,15 +48,15 @@
    "holder": "bai17/594021cb81725f1b",
    "id": 9739,
    "kind": "review",
-   "lease_until": 1798172374,
-   "meta": "created_at=1798165033;dispatched=1798168687;excluded=bai10;idem=5f9f258a34ad893f;origin=tssl%23181;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9739.json;progress_at=1798165255;progress_done=1;progress_stage=%E5%AF%A9%E6%9F%BB%E9%96%8B%E5%A7%8B;progress_total=4",
-   "next": "全テスト・typecheck 実行と verdict、dev との競合確認",
+   "lease_until": 1798177052,
+   "meta": "created_at=1798165033;dispatched=1798168687;excluded=bai10;idem=5f9f258a34ad893f;origin=tssl%23181;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9739.json;progress_at=1798173452;progress_done=1;progress_stage=%E5%AD%98%E6%B4%BB%E7%A2%BA%E8%AA%8D%E3%83%BBdev%E7%AB%B6%E5%90%88%E7%A2%BA%E8%AA%8D;progress_total=4",
+   "next": "verdict発行：tssl#181はdevと競合（dirty・頭976550ee不変）のため合入不可、作者bai10の競合解消と新頭待ちを明示",
    "owner": "bai17",
    "ref": "tssl#181",
    "src": "",
    "state": "doing",
    "title": "[SW2.5][审查] TSSL-ISI/sword-world-2-5-1#181 空間形態（space-action）削除（作者 bai10，头 976550ee，base dev）：审查 verdict 发入 PR 内，合入 dev 并读回；验收 space-action 残留は回帰テスト1件のみ、通常プロキシ／Discord 書き換え不変、全テスト通過（tssl#181）",
-   "updated": 1798168774,
+   "updated": 1798173452,
    "wo": ""
   },
   {
@@ -101,19 +101,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 9752,
    "kind": "check",
    "lease_until": 0,
    "meta": "created_at=1798171921;idem=c7c1933f065348d6;origin=tssl%23181",
-   "next": "",
+   "next": "9739 progress更新済：子agent存活（約75分稼働・直近約29分無活動）、tssl#181 dev競合dirty・頭976550ee不変で合入不可；次は9739 verdict発行と作者bai10競合解消待ち、9756池行は独立確認として残置",
    "owner": "bai17",
    "ref": "tssl#181",
    "src": "",
-   "state": "ready",
+   "state": "done",
    "title": "[进度停滞检查] 板行9739 tssl#181审查进度停在審査開始1/4（12:18 JST再派后无新进度，team stuck命中，租约至13:19 JST）：bai17回报子agent存活与当前阶段或交verdict；租约过期仍无进度则9739按stale改派池行接管（巡扫ops#1029 13时轮）",
-   "updated": 1798171921,
+   "updated": 1798173507,
    "wo": ""
   },
   {
@@ -121,18 +121,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai6/2f5ca2bef1623ae7",
+   "holder": "",
    "id": 9754,
    "kind": "review",
-   "lease_until": 1798176554,
-   "meta": "created_at=1798172758;dispatched=1798172833;excluded=bai8;idem=6ac9b27bc1990d03;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9754.json;progress_at=1798172954;progress_done=1;progress_stage=%E6%8E%A5%E5%AE%A1;progress_total=4",
-   "next": "读diff与关联单据核修法",
+   "lease_until": 0,
+   "meta": "created_at=1798172758;dispatched=1798172833;excluded=bai8;idem=6ac9b27bc1990d03;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9754.json;progress_at=1798173214;progress_done=4;progress_stage=%E7%BB%93%E8%AE%BA;progress_total=4",
+   "next": "request-changes已发,返工行9755给bai8,收口done",
    "owner": "bai6",
    "ref": "ops#1027",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[审查] by940528-sudo/muse-trpg#440 deploy pending-auth 清单替代定义强制重写（ops#1027，作者bai8不自审）",
-   "updated": 1798172954,
+   "updated": 1798173242,
    "wo": ""
   },
   {
@@ -158,26 +158,26 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai11/c9728bf681a14e4a",
    "id": 9756,
    "kind": "check",
-   "lease_until": 0,
-   "meta": "created_at=1798173118;detected_at=1798173118;fp=b31ba152ac8764a1;fp_inputs=%7B%22category%22%3A%20%22progress_stalled%22%2C%20%22entity_updated_at%22%3A%20%22%22%2C%20%22key%22%3A%20%229739%22%2C%20%22ref%22%3A%20%22tssl%23181%22%2C%20%22row_ids%22%3A%20%5B%5D%7D;origin=tssl%23181;progress_at=1798168687;progress_owner=bai17;progress_row_id=9739;progress_stalled=1",
-   "next": "核长任务存活并续进度心跳或接续/接管（ops#594）；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
-   "owner": "pool",
+   "lease_until": 1798177125,
+   "meta": "created_at=1798173118;detected_at=1798173118;dispatched=1798173411;fp=b31ba152ac8764a1;fp_inputs=%7B%22category%22%3A%20%22progress_stalled%22%2C%20%22entity_updated_at%22%3A%20%22%22%2C%20%22key%22%3A%20%229739%22%2C%20%22ref%22%3A%20%22tssl%23181%22%2C%20%22row_ids%22%3A%20%5B%5D%7D;origin=tssl%23181;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9756.json;progress_at=1798173525;progress_done=1;progress_owner=bai17;progress_row_id=9739;progress_stage=%E5%88%A4%E8%AA%AD%E4%B8%AD%EF%BC%9A%E6%9D%BF%E8%A1%8C9739%E9%80%B2%E6%8D%97%E6%9B%B4%E6%96%B0%E3%82%92%E7%A2%BA%E8%AA%8D;progress_stalled=1;progress_total=3",
+   "next": "TSSL-ISI/sword-world-2-5-1#181最新状態を照合し証跡を残して収口",
+   "owner": "bai11",
    "ref": "tssl#181",
    "src": "patrol-progress-stalled:9739",
-   "state": "ready",
+   "state": "doing",
    "title": "[进度停滞检查] 板行 #9739（owner bai17，tssl#181）长任务超 30 分钟无进度上报（最后进度 epoch 1798168687、阶段「審査開始」、已完成 1）：请认领核子 agent/长跑存活，活着由 owner team progress 上报进度续心跳；已死或超时先看租约判读：stale 后 claim --takeover 接管，派单保护期内催 owner progress/落指名行（ops#969）收口；禁止只刷 updated 销账（ops#594）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1798173118,
+   "updated": 1798173525,
    "wo": "ops#594"
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 9757,
    "kind": "check",
@@ -187,10 +187,29 @@
    "owner": "bai11",
    "ref": "ops#310",
    "src": "patrol-wholeskip",
-   "state": "ready",
+   "state": "done",
    "title": "[整跳催改·bai11] 24h 内整跳 4 次（最近间隔 45min≈3×15min 期望间隔，patrol 机械检出）：核对项为本机 team-next cron schedule与本档间隔（门铃 interval_min）一致性，不符改正并cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后done 本行；schedule 已一致时证据项为 cron.runs 相邻scheduled_for 间隔与失败轮计数，整拍 coalesced 与心跳未落戳按证据区分、不预设成因；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1798173118,
+   "updated": 1798173378,
    "wo": "ops#310"
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "bai1/ad9bd248ad94a3be",
+   "id": 9758,
+   "kind": "review",
+   "lease_until": 1798177173,
+   "meta": "claimed_at=1798173573;created_at=1798173573;obligation=240cbfe9ba9a;obligation_head=8909273a46a83c2d114559ca7f4d6016466db2ea;origin=trpg%23440;presentation=targeted",
+   "next": "审当前头并 /verdict 落痕",
+   "owner": "bai1",
+   "ref": "trpg#440",
+   "src": "derive-review-trpg-440",
+   "state": "doing",
+   "title": "[审] trpg#440 派生评审认领",
+   "updated": 1798173573,
+   "wo": ""
   }
  ],
  "board_archived": [
@@ -385,7 +404,7 @@
    "wo": ""
   }
  ],
- "content_hash": "051baaf90c897d5f83496c45c837c19537d9006ffce424b84ec11b6ddd4f7605",
+ "content_hash": "2f4fde85957ac315fb5f6e15f5460852dd081f297f6506a01eccdfc1653a150f",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -430,28 +449,18 @@
      "type": "board"
     },
     {
-     "ref": "#9752",
-     "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#9754",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#9755",
      "state": "ready",
      "type": "board"
     },
     {
      "ref": "#9756",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
-     "ref": "#9757",
-     "state": "ready",
+     "ref": "#9758",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -466,17 +475,19 @@
    "by_kind": {
     "review": 1,
     "unblock": 1,
-    "work": 3
+    "work": 4
    },
    "graph_edges": 1,
    "graph_unknown": 0,
    "graph_unsatisfied": 1,
    "inbox": {
+    "bai1": 1,
+    "bai11": 1,
     "bai15": 1,
     "bai8": 2
    },
-   "obligations": 5,
-   "pool": 1,
+   "obligations": 6,
+   "pool": 0,
    "proposals": {},
    "suspended": 1
   },
@@ -486,35 +497,26 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "a03056df8eab2e2a0e4d4f0ca41b1f981d811f18e1337b2379a7d43992b4d2d1",
+ "derive_hash": "a62b7e6ac8991dfb7e87e63d979536e87d26c36291dc83ef8c5ea87d6dbc39f3",
  "derive_state": {
   "240cbfe9ba9a": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-trpg#440 认领后先留接审、审当前头",
+    "assignee": "bai1",
+    "claimed_row": 9758,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1798172745.0,
     "cycle": "",
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 9758，owner=bai1），已撤池",
     "excluded": [
      "bai8"
     ],
-    "expand_at": 1798174545,
     "head_pushed_at": 1798172717.0,
     "head_sha": "8909273a46a83c2d114559ca7f4d6016466db2ea",
     "id": "240cbfe9ba9a",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-trpg/pull/440",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai3",
-     "bai4",
-     "bai9",
-     "bai12",
-     "bai14"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -524,7 +526,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "3b47020f5c81": {
    "absent": 0,
@@ -550,7 +552,7 @@
     }
    },
    "shown": true,
-   "streak": 18
+   "streak": 19
   },
   "5dbd3ff01aba": {
    "absent": 0,
@@ -576,7 +578,7 @@
     }
    },
    "shown": true,
-   "streak": 39
+   "streak": 40
   },
   "913a72b58d11": {
    "absent": 0,
@@ -585,7 +587,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798170181.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 50 分钟",
+    "evidence": "卡住 1 件：板行 9723；最老已等 56 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -602,7 +604,7 @@
     }
    },
    "shown": true,
-   "streak": 39
+   "streak": 40
   },
   "b7dca2be8f8e": {
    "absent": 0,
@@ -628,14 +630,14 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "e0f0a9d92df7": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1798173118.0,
+    "assignee": "bai11",
+    "command": "在办行续做",
+    "created_at": 1798173525.0,
     "cycle": "",
     "evidence": "[进度停滞检查] 板行 #9739（owner bai17，tssl#181）长任务超 30 分钟无进度上报（最后进度 epoch 1798168687、阶段「審査開始」、已完成 1）：请认领核子 agent/长跑存活，活着由 owner team progress 上报进度续心跳；已死或超时先看租约判读：stale 后 claim --takeover 接管，派单保护期内催 owner progress/落指名行（ops#969）收口；禁止只刷 updated 销账（ops#594）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
     "excluded": [],
@@ -644,7 +646,7 @@
     "id": "e0f0a9d92df7",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -653,8 +655,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   }
  },
  "facts": {
@@ -11200,7 +11202,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[新工具 Phase 4 子单 4E] BRIEF 删 7/10/18、删旧清单与 Phase 4 验收收口",
-    "updated_at": "2026-12-25T02:26:44Z",
+    "updated_at": "2026-12-25T04:36:13Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/310"
    },
    {
@@ -85185,12 +85187,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798173222,
+  "as_of": 1798173594,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798173222,
- "generated_at_iso": "2026-12-25T04:33:42Z",
+ "generated_at": 1798173594,
+ "generated_at_iso": "2026-12-25T04:39:54Z",
  "heartbeats": {
   "bai0": {
    "at": 1798171478,
@@ -85204,11 +85206,11 @@
    "used_pct": 100
   },
   "bai1": {
-   "at": 1798172643,
+   "at": 1798173543,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4632,
+   "quota_rem": 4466,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
@@ -85226,11 +85228,11 @@
    "used_pct": 79
   },
   "bai11": {
-   "at": 1798172416,
+   "at": 1798173260,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4798,
+   "quota_rem": 4972,
    "reason": "",
    "reset_at": 1798474980,
    "team_ver": "v121",
@@ -85270,22 +85272,22 @@
    "used_pct": 74
   },
   "bai15": {
-   "at": 1798172507,
+   "at": 1798173401,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4645,
+   "quota_rem": 4959,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
    "used_pct": 93
   },
   "bai16": {
-   "at": 1798172405,
+   "at": 1798173264,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4802,
+   "quota_rem": 4489,
    "reason": "",
    "reset_at": 1798720980,
    "team_ver": "v121",
@@ -85314,11 +85316,11 @@
    "used_pct": 89
   },
   "bai3": {
-   "at": 1798172657,
+   "at": 1798173569,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4783,
+   "quota_rem": 4943,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -85369,11 +85371,11 @@
    "used_pct": 98
   },
   "bai8": {
-   "at": 1798172695,
+   "at": 1798173592,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4631,
+   "quota_rem": 4939,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -85394,11 +85396,11 @@
  "rest": {
   "by_kind": {
    "check-runs": 1,
-   "comments": 2,
-   "commits": 2,
+   "comments": 1,
+   "commits": 1,
    "contents": 8,
    "issues": 8,
-   "pulls": 33
+   "pulls": 31
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
@@ -85406,30 +85408,30 @@
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 36,
-   "by940528-sudo/muse-trpg": 7,
+   "by940528-sudo/muse-trpg": 3,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 47,
+   "200": 43,
    "403": 1,
    "404": 6
   },
   "changed": {
-   "issues": 2,
-   "prs": 2
+   "issues": 1,
+   "prs": 1
   },
-  "elapsed_ms": 18204,
+  "elapsed_ms": 19031,
   "errors": 0,
-  "total": 54
+  "total": 50
  },
- "snapshot_id": "world@1798173222#051baaf90c89",
+ "snapshot_id": "world@1798173594#2f4fde85957a",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-25T04:31:56Z",
+  "by940528-sudo/muse-ops": "2026-12-25T04:36:13Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-25T04:33:03Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
