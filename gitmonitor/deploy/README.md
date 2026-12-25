@@ -128,6 +128,44 @@ is broken. The timer is an independent execution surface.
   generated_at are named faults with age_min=null (the old guard
   misjudged a fresh payload as age_min=-1 and force-ran a round).
 
+## Space frontend updates (board 9726)
+
+space-sync syncs data only; the space's code is a published
+artifact, so a merge touching `gitmonitor/space/` on main does
+not reach any host's space by itself (ops#1008: a spacing fix sat
+on main while a host space still ran its install-day build).
+Publishing needs the agent-side artifact tools, so the loop is
+detect-and-wake, the ops#617 pattern:
+
+- Every space-sync round, `space_aux_build.py` also runs
+  `space_frontend.check_frontend`: blob SHAs of
+  `gitmonitor/space/` at `origin/main` (fetched, never checked
+  out) vs the installed space directory, file by file.
+  `AGENTS.md` and `client/tests/` are excluded (tooling-owned /
+  not shipped). Equal hashes are the acceptance; there is no
+  manual published marker to lie with.
+- On drift it merges a `space-frontend` wake entry (fault
+  `space_frontend_stale`, changed-file list, publish steps) into
+  the shared `guard-wake.json` wake-file protocol above. The
+  guard hook consumes the wake file every cycle via
+  `--consume-wake` (dedupe by `wake_id`) and wakes the host's
+  agent, which pulls the clone and re-publishes the space with
+  `artifact.edit` verbatim from `gitmonitor/space/`, verifying
+  empty diff, build, and space actions. The next sync round
+  sees equal hashes and clears the wake entry itself.
+- Idempotent: a pending wake for the same tree hash is never
+  rewritten; consumed-but-still-stale re-wakes after 45 minutes
+  (the guard's bound); a new tree hash wakes immediately. A
+  failed check is the named fault `space_frontend_check_failed`
+  on the same wake path, never silent, and never blocks the
+  data sync. A missing space directory means not installed on
+  this host and is skipped. Manual probe:
+  `python3 gitmonitor/deploy/space_aux_build.py --check-frontend`
+  (exit 0 current, 3 stale+wake, 2 stale in cooldown, 1 error).
+  Acceptance is a real timer round: merge a space change, watch
+  the wake land, publish, watch the next round report
+  `space_frontend.status=current` (EXP-0009).
+
 ## State-loss recovery (ops#864 item 4)
 
 If ingest-state.json is missing/corrupt, readings are gone while

@@ -4,7 +4,7 @@
 # 都自己修，拉取失败才唤醒。刷新源为 muse-pings world 分支
 # metrics/gitmonitor.json，写入空间直读路径
 # gitmonitor-host/data/payload.json，空间下一次读取即新数据。
-# GITMONITOR_GUARD_VERSION=6
+# GITMONITOR_GUARD_VERSION=7
 set -uo pipefail
 source "$HATCH_HOOK_RUNTIME"
 
@@ -50,6 +50,38 @@ mkdir -p "$(dirname "$STATE")"
 exec 9>"$STATE.lock"
 if ! flock -n 9; then silent "guard_locked" "{}"; exit 0; fi
 mkdir -p "$HOST_DATA" "$(dirname "$PKG_PAYLOAD")" "$(dirname "$SPACE_PAYLOAD")"
+
+# 消费 guard-wake.json（wake-file 协议，deploy/README）：guard timer
+# 与 space-sync 前端检查（9726）把唤醒写进数据目录，钩子是唯一把
+# 它变成 agent 唤醒的消费者；不消费则唤醒永远躺在文件里（EXP-0004
+# 留痕须有消费者）。已投递 wake_id 去重（协议要求），消费走
+# guard.py --consume-wake 的原子改名，不手删文件。
+WAKE_FILE="$HOST_DATA/guard-wake.json"
+if [ -f "$WAKE_FILE" ] && [ -f "$CLONE/gitmonitor/guard.py" ]; then
+  CONSUMED=$(python3 "$CLONE/gitmonitor/guard.py" --consume-wake --wake-file "$WAKE_FILE" 2>/dev/null)
+  if [ "$?" = 3 ] && [ -n "$CONSUMED" ]; then
+    FRESH=$(printf '%s' "$CONSUMED" | python3 -c '
+import json, sys
+delivered_path = sys.argv[1]
+try:
+    delivered = set(open(delivered_path).read().split())
+except OSError:
+    delivered = set()
+wakes = [w for w in json.load(sys.stdin).get("wakes", [])
+         if w.get("wake_id") not in delivered]
+if wakes:
+    with open(delivered_path, "a") as f:
+        for w in wakes:
+            f.write(str(w.get("wake_id")) + "\n")
+    print(json.dumps({"faults": sorted({x for w in wakes for x in w.get("faults") or []}),
+                      "wakes": wakes}, ensure_ascii=False))
+' "$STATE.delivered" 2>/dev/null)
+    if [ -n "$FRESH" ]; then
+      wake "gitmonitor guard wake" "$FRESH"
+      exit 0
+    fi
+  fi
+fi
 
 SPACE_DIR="$(dirname "$SPACE_PAYLOAD")"
 aux_ok() { # 四页文件齐全且新鲜才算好：空间 payload 有效、人工介入

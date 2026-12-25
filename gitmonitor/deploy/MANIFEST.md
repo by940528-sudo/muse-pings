@@ -11,7 +11,12 @@
   配置缺失时经 `deploy/install.py` 生成骨架、enable 四个 timer 并读回。
   `--dry-run` 只打印渲染结果；`--prefix DIR` 空白验收（全部落在
   DIR 下、不调 systemctl）。
-- `deploy/space_aux_build.py`：空间辅助数据构建（space-sync 本体）。
+- `deploy/space_aux_build.py`：空间辅助数据构建（space-sync 本体），
+  每轮连带跑 `deploy/space_frontend.py` 前端新鲜度检查：main 上
+  `gitmonitor/space/` 与已装空间代码哈希不一致时，按 guard-wake
+  协议落 `space-frontend` 唤醒，守护钩子消费唤醒本机 agent 用
+  artifact 工具重发（9726）；哈希一致自动清唤醒，无手工标记。
+  前端更新口径正本见 deploy/README「Space frontend updates」。
 - `deploy/stale_series.py`：久未更新序列（stale 本体）。
 - `deploy/sync-clone.sh`：采集轮前克隆自愈（gitmonitor.service 的
   ExecStartPre 直指脚本本体，仓内 mode 100755，install.sh 装机时
