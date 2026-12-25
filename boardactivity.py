@@ -502,3 +502,63 @@ def fix_inflight_suppression(rows, archive_rows, key, finding, now):
             if best is None or r["id"] > best:
                 best = r["id"]
     return best
+
+
+def apply_correct_ref(rows, me, tid, value, reason, t, error,
+                      row_or_raise, stamp):
+    """correct-meta ref 订正：改行 ref 列。
+
+    只许未 done 行（done 行 ref 是历史证据、不改写）；新值须可
+    解析 ref 并归一落行（完整 URL/仓全名同 add 口径）；no-op
+    硬拒；审查行新 ref 与标题 PR 号不一致硬拒（同 add/retype
+    守卫 teamlib.review_ref_title_mismatch）；订正后成一审行且
+    同新 ref 已有未 done 一审行硬拒（同 add/retype 去重，不许
+    靠改 ref 造第二张一审行）。meta origin 若原等于旧 ref（落
+    行机械带入）同动作改新 ref；非显式 idem 按新 ref 重派生
+    （obligation_key 单点），显式 idem 不动。corrected_* 留痕
+    同 correct-meta 口径（ref 不进 meta）。owner/state/gen/
+    blocked_by/kind/title 不动——订正不是转球。"""
+    value = (value or "").strip()
+    if teamlib.parse_ref(value) is None:
+        raise error(
+            f"correct-meta ref 新值非法：{value!r}（须仓短名#号"
+            "形态，如 tssl#195；完整 URL/仓全名可认并归一）")
+    new = teamlib.normalize_ref(value)
+    r = row_or_raise(rows, tid)
+    if r["state"] == "done":
+        raise error(
+            f"#{tid} 已 done，ref 是历史证据不订正，硬拒"
+            "（续办请落新行带正确 ref）")
+    old = teamlib.normalize_ref(r.get("ref") or "")
+    if old == new:
+        raise error(
+            f"#{tid} ref 已是 {new}（no-op），correct-meta 硬拒")
+    _rr_err = teamlib.review_ref_title_mismatch(
+        r.get("kind") or "", new, r.get("title") or "")
+    if _rr_err:
+        raise error(f"correct-meta refused: #{tid} {_rr_err}")
+    if teamlib.is_first_review_row({**r, "ref": new}):
+        same_ref = teamlib.live_first_review_rows(
+            rows, new, exclude_ids={tid})
+        if same_ref:
+            ids = "、".join(
+                f"#{x['id']}（owner {x['owner']}、{x['state']}）"
+                for x in same_ref)
+            raise error(
+                f"correct-meta 合并提示：ref {new} 已有未 done "
+                f"一审行 {ids}，#{tid} 不改成第二张一审行"
+                "（防双认领双审）——先催原行，或 cancel 本行后"
+                "用 --supersedes 取代原行")
+    meta = teamlib.parse_meta(r.get("meta") or "")
+    if teamlib.normalize_ref(meta.get("origin") or "") == old and old:
+        meta["origin"] = new
+    if meta.get("idem") and not teamlib.row_idem_explicit(r):
+        meta["idem"] = teamlib.obligation_key(
+            r.get("owner") or "", new, r.get("title") or "",
+            r.get("kind") or "")
+    r["ref"] = new
+    stamp(r, meta, "ref", old, new, me, t, reason)
+    meta = teamlib.parse_meta(r["meta"])
+    meta.pop("ref", None)  # ref 是列，meta 只留 corrected_* 留痕
+    r["meta"] = teamlib.fmt_meta(meta)
+    return r, old, new, False

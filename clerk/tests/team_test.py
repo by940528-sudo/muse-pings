@@ -3187,6 +3187,70 @@ class CorrectMetaTest(unittest.TestCase):
             team.apply_correct_meta(rows, "bai1", 2761, "supersedes",
                                     "2650", reason=self.REASON, t=T)
 
+    def test_correct_ref_wrong_repo_review_row_9926(self):
+        # 板行 9926/9860 复刻：审查行 ref 写错仓 sw#195（旧仓
+        # 404、claim 死行），实物 tssl#195。订正改 ref 列＋
+        # origin/idem 同步＋corrected_* 留痕，owner/state/gen 不动，
+        # ref 不进 meta。
+        rows = [mkrow(id=9860, owner="pool", state="ready", gen=1,
+                      ref="sw#195", kind="review",
+                      title="[SW2.5][F59] PR #195 審査",
+                      meta=teamlib.fmt_meta(
+                          {"origin": "sw#195",
+                           "idem": teamlib.obligation_key(
+                               "pool", "sw#195",
+                               "[SW2.5][F59] PR #195 審査", "review")}))]
+        r, old, new, waived = team.apply_correct_meta(
+            rows, "bai16", 9860, "ref",
+            "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/195",
+            reason=self.REASON, t=T)
+        self.assertEqual((old, new, waived), ("sw#195", "tssl#195", False))
+        self.assertEqual((r["ref"], r["owner"], r["state"], r["gen"]),
+                         ("tssl#195", "pool", "ready", 1))
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertNotIn("ref", meta)
+        self.assertEqual(meta["origin"], "tssl#195")
+        self.assertEqual(meta["idem"], teamlib.obligation_key(
+            "pool", "tssl#195", r["title"], "review"))
+        self.assertEqual((meta["corrected_key"], meta["corrected_from"],
+                          meta["corrected_by"]),
+                         ("ref", "sw#195", "bai16"))
+
+    def test_correct_ref_guards_leave_rows_untouched(self):
+        base = [mkrow(id=9860, owner="pool", state="ready", gen=1,
+                      ref="sw#195", kind="review",
+                      title="[SW2.5][F59] PR #195 審査"),
+                mkrow(id=10109, owner="pool", state="ready", gen=1,
+                      ref="tssl#196", kind="review",
+                      title="[SW2.5] PR #196 審査")]
+        cases = [
+            (9860, "sw#195"),          # no-op
+            (9860, "not-a-ref"),       # 认不出
+            (9860, "tssl#196"),        # 标题 PR 号不一致＋同 ref 一审
+            (9999, "tssl#195"),        # 行不存在
+        ]
+        for tid, value in cases:
+            rows = [dict(r) for r in base]
+            before = [dict(r) for r in rows]
+            with self.assertRaises(team.BusinessError,
+                                   msg=f"{tid} ref={value}"):
+                team.apply_correct_meta(rows, "bai16", tid, "ref",
+                                        value, reason=self.REASON, t=T)
+            self.assertEqual(rows, before)
+        # done 行 ref 是历史证据，不订正
+        rows = [dict(base[0], state="done")]
+        with self.assertRaises(team.BusinessError):
+            team.apply_correct_meta(rows, "bai16", 9860, "ref",
+                                    "tssl#195", reason=self.REASON, t=T)
+        # 同新 ref 已有未 done 一审行：标题号一致也拒造第二张
+        rows = [dict(base[0]),
+                mkrow(id=10110, owner="pool", state="ready", gen=1,
+                      ref="tssl#195", kind="review",
+                      title="[SW2.5][F59] PR #195 審査")]
+        with self.assertRaises(team.BusinessError):
+            team.apply_correct_meta(rows, "bai16", 9860, "ref",
+                                    "tssl#195", reason=self.REASON, t=T)
+
     def test_archived_target_rejected_explicitly(self):
         rows = self.rows()
         with self.assertRaises(team.BusinessError) as cm:
