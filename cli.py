@@ -278,7 +278,10 @@ class Registry:
                               if spec.name == "ready" else
                               "usage: team merge <仓>#<PR号> "
                               "[--dry-run] [--exempt user-direct "
-                              "--basis <依据指针>] --as <代号>")
+                              "--basis <依据指针>] "
+                              "[--self-merge-conflict --old-head "
+                              "<旧头sha> [--whitelist-file <路径>]...] "
+                              "--as <代号>")
             return None
         if kind == "query":
             if not rest:
