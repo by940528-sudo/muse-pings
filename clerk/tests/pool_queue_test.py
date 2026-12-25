@@ -379,6 +379,64 @@ class ResolvedStockExitTest(unittest.TestCase):
             [target]))
 
 
+class CarriedStockDispatchTest(unittest.TestCase):
+    """已被聚合承接的存量归因行派发面（板行 9991）：
+    聚合 gap 已登记＋目标终结后 next/claim 共用派生不再
+    派发；未登记/目标未终结/已登记 gap 的存量行不藏。"""
+
+    def stock(self, **kw):
+        base = dict(kind="check", src="patrol-stale-row:9819",
+                    meta="stale_owner=pool;detected_at=%d" % NOW,
+                    title="[行级久未动归因] 板行 #9819")
+        base.update(kw)
+        return mkrow(9991, **base)
+
+    def agg(self, gap_at=None):
+        meta = "pool_queue=1"
+        if gap_at is not None:
+            meta += (";gap_category=missing_state"
+                     ";gap_at=%d" % gap_at)
+        return mkrow(10204, kind="check", state="done",
+                     src=teamlib.POOL_QUEUE_SRC, meta=meta,
+                     title="[pool 队列聚合归因]")
+
+    def test_carried_after_gap_registered(self):
+        target = mkrow(9819, owner="bai16", state="done")
+        rows = [self.stock(), self.agg(NOW + 3600)]
+        # 目标在归档集（9991 形态）与活板 done 同判
+        self.assertEqual(
+            poolqueue.carried_stock_carriers(rows, [target]),
+            {9991: 10204})
+        self.assertEqual(
+            poolqueue.carried_stock_carriers(
+                rows + [target], []),
+            {9991: 10204})
+
+    def test_not_carried_keeps_dispatch(self):
+        target = mkrow(9819, owner="bai16", state="done")
+        # 聚合未登记 gap：归因未实际承接，不藏行
+        self.assertEqual(poolqueue.carried_stock_carriers(
+            [self.stock(), self.agg()], [target]), {})
+        # 旧轮次 gap 早于检出：不销新行
+        self.assertEqual(poolqueue.carried_stock_carriers(
+            [self.stock(), self.agg(NOW - 3600)], [target]), {})
+        # 目标未终结：逐行归因保留
+        live = mkrow(9819, owner="bai16", state="doing")
+        self.assertEqual(poolqueue.carried_stock_carriers(
+            [self.stock(), self.agg(NOW + 3600), live], []), {})
+        # 本行已登记 gap：patrol 不自动收尾，不藏行防永生
+        noted = self.stock(
+            meta="stale_owner=pool;detected_at=%d;"
+                 "gap_category=missing_derivation" % NOW)
+        self.assertEqual(poolqueue.carried_stock_carriers(
+            [noted, self.agg(NOW + 3600)], [target]), {})
+        # 具名静默（stale_owner 非 pool）：不借聚合销账
+        named = self.stock(
+            meta="stale_owner=bai9;detected_at=%d" % NOW)
+        self.assertEqual(poolqueue.carried_stock_carriers(
+            [named, self.agg(NOW + 3600)], [target]), {})
+
+
 class NoWaitScanTest(unittest.TestCase):
     def test_wait_feature_scan_still_red(self):
         self.assertEqual(mech_gates.check_no_wait_feature(ROOT), [])

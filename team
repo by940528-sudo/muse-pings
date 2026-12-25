@@ -54,7 +54,7 @@ _GH = gh.Client(lambda *a, **k: localfacts.api(*a, **k))
 import teamlib
 from teamsession import (  # noqa: E402,F401 会话号单点转出
     _stable_session, my_holder, resolve_session, session_id)
-import mergegate, render, stuckloop
+import mergegate, poolqueue, render, stuckloop
 from rules.harddep import work_done_downstream_notice  # noqa: E402 下游改挂义务派生（出处见 rules.registry）
 
 REPO = "by940528-sudo/muse-pings"
@@ -1190,11 +1190,10 @@ def pool_contract_deciders(pool_rows):
 
 
 def pool_split(pool_rows, me, qn, t, members=None,
-               contract_deciders=None, contract_errors=None):
-    """池行按查看者适格分段（纯函数）：返回 (可接列表, [(行, 原因)])。
-    可接段按已等时长降序（等最久第一），同等时长按行号升序（确定性，
-    测试可断言）；接不了段同序。只影响呈现，不改任何行数据。
-    接不了判据（复用 teamlib 口径）：
+               contract_deciders=None, contract_errors=None, carried=None):
+    """池行按查看者适格分段（纯函数）：返回 (可接列表, [(行, 原因)])，
+    两段均按已等时长降序、同等时长按行号升序。只影响呈现，不改行数据。
+    接不了判据（复用 teamlib 口径；carried＝已被聚合承接的存量归因行）：
     - me 在 teamlib.AUTO_ASSIGN_EXCLUDED（bai0 不接池行，只走点名行）；
     - 审查行且作者＝me（防自审，作者机械键见 row_author）；
     - 查看者已超 √t 软线（qn 为 teamlib.quota_numbers 的四数；
@@ -1205,7 +1204,8 @@ def pool_split(pool_rows, me, qn, t, members=None,
         reason = None
         _dec = teamlib.effective_decider(
             r, (contract_deciders or {}).get(r["id"], ""))
-        if (contract_errors or {}).get(r["id"]) and not _dec:
+        if (carried or {}).get(r["id"]) is not None: reason = f"已被 pool 队列聚合行 #{carried[r['id']]} 承接（gap 已登记、目标已终结），勿认领重复归因，patrol 下轮自动收尾"
+        elif (contract_errors or {}).get(r["id"]) and not _dec:
             reason = (f"{contract_errors[r['id']]}，decide 行暂不呈现"
                       "可认领（fail-closed，稍后重试）")
         if reason:
@@ -1394,7 +1394,7 @@ def cmd_next(me):
         _pool_ok, _pool_no = pool_split(
             pool_ready, me, qn, t,
             members=teamlib.derive_members(rows, stamps),
-            contract_deciders=_cdec, contract_errors=_cerr)
+            contract_deciders=_cdec, contract_errors=_cerr, carried=poolqueue.carried_stock_carriers_live(rows, _archived_rows))
         _extra = []  # 坏板文件警告已在上方恒打印，不重复进 extra
         _prev_epoch = BEGIN_INFO.get("prev_epoch")
         if _prev_epoch:
@@ -1594,7 +1594,7 @@ def cmd_next(me):
     pool_ok, pool_no = pool_split(
         pool_ready, me, qn, t,
         members=teamlib.derive_members(rows, stamps),
-        contract_deciders=_cdec, contract_errors=_cerr)
+        contract_deciders=_cdec, contract_errors=_cerr, carried=poolqueue.carried_stock_carriers_live(rows, _archived_rows))
     print("-- 池里可认领（新活入口；按已等时长降序，等最久的先接） --")
     for r in pool_ok:
         print(f"  [已等 {wait_minutes(r, t)} 分钟] "
@@ -2350,11 +2350,11 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
         # 批次标记复核（板行 4187）：commit 快照行面标记须与
         # claim 前预留一致；新认领（非本人 doing 续办）必须已经
         # 过台账互斥预留，快照陈旧/标记被改一律拒认领稍后重试， 不许绕过互斥直领。
-        batch_recheck_row(me, r, _batch, _batch_strict,
-                          reserved_tid=tid)
+        batch_recheck_row(me, r, _batch, _batch_strict, reserved_tid=tid)
+        _cblock = poolqueue.carried_claim_block(rows, tid, _archived_rows)
+        if _cblock: raise BusinessError(_cblock)
         dblock = teamlib.decide_block(r, me, _contract_decider)
-        if dblock:
-            raise BusinessError(dblock)
+        if dblock: raise BusinessError(dblock)
         # 广播行 claim 硬拒（板行 3597）：默认拒绝、仅全员齐
         # 关行时显式 --close-broadcast 放行；已是本人 doing
         # （带 flag 认领关行中/误认领收口）续办不拦。

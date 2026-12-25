@@ -1490,6 +1490,17 @@ class PoolSplitTest(unittest.TestCase):
         self.assertEqual(ok, [])
         self.assertIn("bai0", no[0][1])
 
+    def test_carried_stock_row_not_claimable(self):
+        # 板行 9991：已被聚合行承接的存量归因行移入接不了段
+        # 并写明承接行号，未承接行照常可接。
+        rows = [mkrow(id=9991, kind="check", updated=T - 3600),
+                mkrow(id=2, updated=T - 60)]
+        ok, no = team.pool_split(rows, "bai4", self.UNDER, T,
+                                 carried={9991: 10204})
+        self.assertEqual([r["id"] for r in ok], [2])
+        self.assertEqual(len(no), 1)
+        self.assertIn("聚合行 #10204 承接", no[0][1])
+
 
 class LeaseExpiredTest(unittest.TestCase):
     def test_expired_doing_returns_ready_owner_kept(self):
