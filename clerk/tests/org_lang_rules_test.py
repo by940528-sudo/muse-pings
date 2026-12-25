@@ -273,5 +273,14 @@ class DoctorTsslShimTest(unittest.TestCase):
                 os.path.exists(tssl + ".pre-connector-gh.2"))
 
 
+class OrgPermissionScopeTest(unittest.TestCase):
+    def test_block_scopes_permission_to_issue_and_mention(self):
+        block = "".join(langrules.ORG_RULE_BLOCK)
+        self.assertIn("组织仓 issue 与 @ 真人须用户逐次许可", block)
+        self.assertIn("PR（开 PR、PR 内评论／verdict、合入）"
+                      "不须逐次许可", block)
+        self.assertNotIn("发帖", block)
+
+
 if __name__ == "__main__":
     unittest.main()
