@@ -69,15 +69,15 @@
    "holder": "bai15/5667835422d10b5c",
    "id": 9746,
    "kind": "",
-   "lease_until": 1798175633,
-   "meta": "created_at=1798167824;dispatched=1798171625;excluded=bai6;idem=73e97143c02e60c4;origin=ops%231029;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9746.json;progress_at=1798172033;progress_done=4;progress_stage=13%E6%97%B6%E8%BD%AE%E5%AE%8C%E6%88%90;progress_total=4",
-   "next": "14时轮全扫:9739接管/9728续办/9751认领/9723续租",
+   "lease_until": 1798179136,
+   "meta": "created_at=1798167824;dispatched=1798175271;excluded=bai6;idem=73e97143c02e60c4;origin=ops%231029;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9746.json;progress_at=1798175527;progress_done=5;progress_stage=14%E6%97%B6%E8%BD%AE%E5%AE%8C%E6%88%90;progress_total=6",
+   "next": "15时轮全扫:9763/9728销账与9723复验关ops1027、9759认领解tssl181冲突推新头供9739复审、9764池认领事后核查tssl185收9751;证据ops1029评论8056803587",
    "owner": "bai15",
    "ref": "ops#1029",
    "src": "",
    "state": "doing",
    "title": "全单巡扫值班 2026-12-25 12:00-18:00 JST（ref ops#1029 规则正本全文与交接要点，12时轮起每小时全扫含组织仓PR，18:00换班新开18-24单落池行excluded带本班认领人）",
-   "updated": 1798172033,
+   "updated": 1798175536,
    "wo": ""
   },
   {
@@ -288,6 +288,44 @@
    "title": "[复审] trpg#440 派生评审认领",
    "updated": 1798174672,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9763,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "created_at=1798175475;idem=patrol14-9728-merged-99c03274;idem_explicit=1;origin=ops%231027",
+   "next": "",
+   "owner": "bai8",
+   "ref": "ops#1027",
+   "src": "",
+   "state": "ready",
+   "title": "[状态变化] muse-trpg#440 已于13:58 JST合入dev（merge 99c03274，双审approve，合入评论8056524336），板行9728 next仍写待第二审与事实不符：bai8读回merged后done 9728销账，9723随之解卡复验关ops#1027（巡扫ops#1029 14时轮）",
+   "updated": 1798175475,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai6/2f5ca2bef1623ae7",
+   "id": 9764,
+   "kind": "check",
+   "lease_until": 1798179194,
+   "meta": "created_at=1798175488;dispatched=1798175544;idem=patrol14-tssl185-postmerge-3ae78adf;idem_explicit=1;origin=tssl%23185;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9764.json;progress_at=1798175594;progress_done=0;progress_stage=%E6%A0%B8%E6%9F%A5%E5%BC%80%E5%A7%8B;progress_total=4",
+   "next": "读PR185/迁移/Cloudflare评论并跑测试",
+   "owner": "bai6",
+   "ref": "tssl#185",
+   "src": "",
+   "state": "doing",
+   "title": "[SW2.5][事后核查] tssl#185 已于13:10 JST由作者合入dev（merge 3ae78adf，66文件含DB迁移，无verdict/reviews，审查行9751于合入后13:14才被认领且无进度）：事后核查迁移仅开发项目、全测试与Cloudflare失败评论8055532185影响，结论以日语散文发入PR，9751租约过期后接管收口（巡扫ops#1029 14时轮）",
+   "updated": 1798175594,
+   "wo": ""
   }
  ],
  "board_archived": [
@@ -482,7 +520,7 @@
    "wo": ""
   }
  ],
- "content_hash": "5f72b9df8cf49a1fc6408895f0de0746eaebdd1e81ada80e5ae813ceb895694a",
+ "content_hash": "33928a4e760f282ca72fde3f5e8ec0466f69ecbebf6dbf232e9118f3ffb776c9",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -537,6 +575,16 @@
      "ref": "#9751",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#9763",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9764",
+     "state": "doing",
+     "type": "board"
     }
    ],
    "summary": {
@@ -570,14 +618,14 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "cec62aa08d5ed680852743ef2c21ffa048a9454359442766f0cefdf29188bc99",
+ "derive_hash": "78afc97a2247243f805baeef723ab70d761b2561311e30609b66e0c3317a87de",
  "derive_state": {
   "3b47020f5c81": {
    "absent": 0,
    "obligation": {
     "assignee": "bai15",
     "command": "在办行续做",
-    "created_at": 1798172033.0,
+    "created_at": 1798175536.0,
     "cycle": "",
     "evidence": "全单巡扫值班 2026-12-25 12:00-18:00 JST（ref ops#1029 规则正本全文与交接要点，12时轮起每小时全扫含组织仓PR，18:00换班新开18-24单落池行excluded带本班认领人）",
     "excluded": [],
@@ -596,7 +644,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "539700fd904e": {
    "absent": 0,
@@ -605,7 +653,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798173690.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9739；最老已等 25 分钟",
+    "evidence": "卡住 1 件：板行 9739；最老已等 31 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -622,7 +670,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "5dbd3ff01aba": {
    "absent": 0,
@@ -648,7 +696,7 @@
     }
    },
    "shown": true,
-   "streak": 44
+   "streak": 45
   },
   "913a72b58d11": {
    "absent": 0,
@@ -657,7 +705,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798173783.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 24 分钟",
+    "evidence": "卡住 1 件：板行 9723；最老已等 30 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -674,7 +722,7 @@
     }
    },
    "shown": true,
-   "streak": 44
+   "streak": 45
   },
   "b7dca2be8f8e": {
    "absent": 0,
@@ -700,7 +748,33 @@
     }
    },
    "shown": true,
-   "streak": 47
+   "streak": 48
+  },
+  "f62da90a475f": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai6",
+    "command": "在办行续做",
+    "created_at": 1798175594.0,
+    "cycle": "",
+    "evidence": "[SW2.5][事后核查] tssl#185 已于13:10 JST由作者合入dev（merge 3ae78adf，66文件含DB迁移，无verdict/reviews，审查行9751于合入后13:14才被认领且无进度）：事后核查迁移仅开发项目、全测试与Cloudflare失败评论8055532185影响，结论以日语散文发入PR，9751租约过期后接管收口（巡扫ops#1029 14时轮）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "f62da90a475f",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9764",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "facts": {
@@ -18518,7 +18592,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[常设机制] 全单巡扫值班 2026-12-25 12:00–18:00 JST（规则正本·每6小时换班·excluded bai6）",
-    "updated_at": "2026-12-25T04:40:39Z",
+    "updated_at": "2026-12-25T05:11:58Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1029"
    },
    {
@@ -85255,12 +85329,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798175230,
+  "as_of": 1798175606,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798175230,
- "generated_at_iso": "2026-12-25T05:07:10Z",
+ "generated_at": 1798175606,
+ "generated_at_iso": "2026-12-25T05:13:26Z",
  "heartbeats": {
   "bai0": {
    "at": 1798171478,
@@ -85274,22 +85348,22 @@
    "used_pct": 100
   },
   "bai1": {
-   "at": 1798174447,
+   "at": 1798175350,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4937,
+   "quota_rem": 4755,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
-   "used_pct": 88
+   "used_pct": 89
   },
   "bai10": {
-   "at": 1798171961,
+   "at": 1798175574,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4757,
+   "quota_rem": 4731,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v121",
@@ -85318,22 +85392,22 @@
    "used_pct": 31
   },
   "bai13": {
-   "at": 1798172809,
+   "at": 1798175548,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4769,
+   "quota_rem": 4555,
    "reason": "",
    "reset_at": 1798221240,
    "team_ver": "v121",
-   "used_pct": 98
+   "used_pct": 99
   },
   "bai14": {
-   "at": 1798174693,
+   "at": 1798175589,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4913,
+   "quota_rem": 4551,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v121",
@@ -85384,11 +85458,11 @@
    "used_pct": 89
   },
   "bai3": {
-   "at": 1798174471,
+   "at": 1798175358,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4832,
+   "quota_rem": 4637,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -85417,11 +85491,11 @@
    "used_pct": 97
   },
   "bai6": {
-   "at": 1798174596,
+   "at": 1798175488,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4814,
+   "quota_rem": 4578,
    "reason": "",
    "reset_at": 1798607460,
    "team_ver": "v121",
@@ -85439,22 +85513,22 @@
    "used_pct": 98
   },
   "bai8": {
-   "at": 1798174493,
+   "at": 1798175432,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4829,
+   "quota_rem": 4585,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
    "used_pct": 92
   },
   "bai9": {
-   "at": 1798174735,
+   "at": 1798175626,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4796,
+   "quota_rem": 4723,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v121",
@@ -85483,21 +85557,21 @@
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 1
   },
-  "elapsed_ms": 20499,
+  "elapsed_ms": 25264,
   "errors": 0,
   "total": 49
  },
- "snapshot_id": "world@1798175230#5f72b9df8cf4",
+ "snapshot_id": "world@1798175606#33928a4e760f",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-25T04:55:57Z",
+  "by940528-sudo/muse-ops": "2026-12-25T05:11:58Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-25T04:58:31Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
