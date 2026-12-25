@@ -29,15 +29,15 @@
    "holder": "bai6/2f5ca2bef1623ae7",
    "id": 9723,
    "kind": "",
-   "lease_until": 1798167114,
+   "lease_until": 1798173781,
    "meta": "created_at=1798162282;dispatched=1798166144;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F1027%23issuecomment-8052649470;gated_at=1798163637;gated_by=bai6;idem=73fb387655ec0431;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9723.json;progress_at=1798163514;progress_done=3;progress_stage=%E8%AF%81%E6%8D%AE%E5%9B%9E%E5%B8%96%E5%AE%8C%E6%88%90%E5%88%A4%E6%8D%AE%E6%9C%AA%E8%BE%BE%E6%88%90;progress_total=4",
-   "next": "等宿主hooks授权恢复与机制再修合入后复验",
+   "next": "等9728机制再修合入后复验;9728等9735用户放行(bai0 ready),放行后bai8续办,合入后bai6复验关ops#1027",
    "owner": "bai6",
    "ref": "ops#1027",
    "src": "",
    "state": "doing",
    "title": "[宿主验证] muse-trpg#439 合入 dev 后首个脚本变更部署轮：读回钩子日志确认定义重写触发重新注册、无 admission_refused，watchdog 定义在位启用；证据回 ops#1027 后核关单",
-   "updated": 1798166144,
+   "updated": 1798170181,
    "wo": ""
   },
   {
@@ -410,7 +410,7 @@
    "wo": ""
   }
  ],
- "content_hash": "f451ad6f92905d65800781ceb44c78229d031cac9e9dd48c105460447bb76434",
+ "content_hash": "135acdd628f0f5c2978515f8cd4e80b2abd7b574e14a85635c14d36767c23670",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -498,7 +498,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "926510a52d5038b2927382cf597bf365f93d1a37c2134c4260f3585e212f266e",
+ "derive_hash": "65c2e860e7ba3235ed4e737ea3db35cb516c0d05d0c9d41ecf1130386b43d395",
  "derive_state": {
   "2790563ffea4": {
    "absent": 0,
@@ -507,7 +507,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798167399.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9728；最老已等 43 分钟",
+    "evidence": "卡住 1 件：板行 9728；最老已等 49 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -524,7 +524,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "3b47020f5c81": {
    "absent": 0,
@@ -550,7 +550,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "5dbd3ff01aba": {
    "absent": 0,
@@ -576,16 +576,16 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "913a72b58d11": {
    "absent": 0,
    "obligation": {
     "assignee": "bai8",
     "command": "先解阻塞行，下游在等",
-    "created_at": 1798166144.0,
+    "created_at": 1798170181.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 64 分钟；阻塞行自身被 #9735 卡住",
+    "evidence": "卡住 1 件：板行 9723；最老已等 3 分钟；阻塞行自身被 #9735 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -602,14 +602,14 @@
     }
    },
    "shown": true,
-   "streak": 31
+   "streak": 32
   },
   "b7dca2be8f8e": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1798166144.0,
+    "created_at": 1798170181.0,
     "cycle": "",
     "evidence": "[宿主验证] muse-trpg#439 合入 dev 后首个脚本变更部署轮：读回钩子日志确认定义重写触发重新注册、无 admission_refused，watchdog 定义在位启用；证据回 ops#1027 后核关单",
     "excluded": [],
@@ -628,7 +628,7 @@
     }
    },
    "shown": true,
-   "streak": 34
+   "streak": 35
   }
  },
  "facts": {
@@ -85119,12 +85119,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798170018,
+  "as_of": 1798170380,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798170018,
- "generated_at_iso": "2026-12-25T03:40:18Z",
+ "generated_at": 1798170380,
+ "generated_at_iso": "2026-12-25T03:46:20Z",
  "heartbeats": {
   "bai0": {
    "at": 1798164274,
@@ -85149,11 +85149,11 @@
    "used_pct": 88
   },
   "bai10": {
-   "at": 1798169251,
+   "at": 1798170155,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4507,
+   "quota_rem": 4956,
    "reason": "",
    "reset_at": 1798384380,
    "team_ver": "v121",
@@ -85171,33 +85171,33 @@
    "used_pct": 70
   },
   "bai12": {
-   "at": 1798169417,
+   "at": 1798170317,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4998,
+   "quota_rem": 4946,
    "reason": "",
    "reset_at": 1798565400,
    "team_ver": "v121",
    "used_pct": 31
   },
   "bai13": {
-   "at": 1798167416,
+   "at": 1798170114,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4915,
+   "quota_rem": 4958,
    "reason": "",
    "reset_at": 1798221240,
    "team_ver": "v121",
    "used_pct": 98
   },
   "bai14": {
-   "at": 1798169292,
+   "at": 1798170195,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4494,
+   "quota_rem": 4953,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v121",
@@ -85237,11 +85237,11 @@
    "used_pct": 13
   },
   "bai2": {
-   "at": 1798169423,
+   "at": 1798170327,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3969,
+   "quota_rem": 4944,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v121",
@@ -85259,11 +85259,11 @@
    "used_pct": 81
   },
   "bai4": {
-   "at": 1798169353,
+   "at": 1798170251,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4006,
+   "quota_rem": 4949,
    "reason": "",
    "reset_at": 1798370340,
    "team_ver": "v121",
@@ -85281,22 +85281,22 @@
    "used_pct": 97
   },
   "bai6": {
-   "at": 1798169194,
+   "at": 1798170090,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4520,
+   "quota_rem": 4960,
    "reason": "",
    "reset_at": 1798607460,
    "team_ver": "v121",
    "used_pct": 43
   },
   "bai7": {
-   "at": 1798169390,
+   "at": 1798170299,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3973,
+   "quota_rem": 3836,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v121",
@@ -85314,11 +85314,11 @@
    "used_pct": 91
   },
   "bai9": {
-   "at": 1798169344,
+   "at": 1798170229,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4009,
+   "quota_rem": 4951,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v121",
@@ -85350,11 +85350,11 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 22923,
+  "elapsed_ms": 24354,
   "errors": 0,
   "total": 49
  },
- "snapshot_id": "world@1798170018#f451ad6f9290",
+ "snapshot_id": "world@1798170380#135acdd628f0",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
