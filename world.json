@@ -1,22 +1,24 @@
 {
  "board": [
   {
-   "blocked_by": [],
+   "blocked_by": [
+    9789
+   ],
    "branch": "",
    "due": 0,
    "gen": 2,
    "holder": "bai6/2f5ca2bef1623ae7",
    "id": 9723,
    "kind": "",
-   "lease_until": 1798181115,
-   "meta": "created_at=1798162282;dispatched=1798177492;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F1027%23issuecomment-8052649470;gated_at=1798163637;gated_by=bai6;idem=73fb387655ec0431;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9723.json;progress_at=1798163514;progress_done=3;progress_stage=%E8%AF%81%E6%8D%AE%E5%9B%9E%E5%B8%96%E5%AE%8C%E6%88%90%E5%88%A4%E6%8D%AE%E6%9C%AA%E8%BE%BE%E6%88%90;progress_total=4;unblocked_at=1798176574",
-   "next": "9755/9728 done且muse-trpg#440已合入dev(读回),bai6子agent复验中:钩子日志/watchdog/无admission_refused,证据回ops#1027,判据达成则关单销行9723,截止15:10JST返回",
+   "lease_until": 1798181445,
+   "meta": "created_at=1798162282;dispatched=1798177492;gate_reason=ops%231027%E8%AF%84%E8%AE%BA8057584502%E5%A4%8D%E9%AA%8C%E5%88%A4%E6%8D%AE%E6%9C%AA%E5%85%A8%E8%BE%BE%E6%88%90%2C%E7%AD%899789%E4%BF%AE%E5%A4%8D%E5%90%88%E5%85%A5%E9%83%A8%E7%BD%B2%E5%90%8E%E5%A4%8D%E9%AA%8C;gated_at=1798177829;gated_by=bai6;idem=73fb387655ec0431;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9723.json;progress_at=1798163514;progress_done=3;progress_stage=%E8%AF%81%E6%8D%AE%E5%9B%9E%E5%B8%96%E5%AE%8C%E6%88%90%E5%88%A4%E6%8D%AE%E6%9C%AA%E8%BE%BE%E6%88%90;progress_total=4",
+   "next": "复验完成判据未全达成:#440部署99c03274/零admission_refused/pending强制wake/watchdog启用均达成,但watchdog自身pending未剪除+历史误报,证据ops#1027评论8057584502;等池行9789修复合入部署后bai6复验(pending为空/watchdog hooks_healthy)再核关ops#1027,本行保持doing",
    "owner": "bai6",
    "ref": "ops#1027",
    "src": "",
    "state": "doing",
    "title": "[宿主验证] muse-trpg#439 合入 dev 后首个脚本变更部署轮：读回钩子日志确认定义重写触发重新注册、无 admission_refused，watchdog 定义在位启用；证据回 ops#1027 后核关单",
-   "updated": 1798177515,
+   "updated": 1798177845,
    "wo": ""
   },
   {
@@ -121,18 +123,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai17/594021cb81725f1b",
+   "holder": "",
    "id": 9766,
    "kind": "check",
-   "lease_until": 1798180448,
+   "lease_until": 0,
    "meta": "created_at=1798176676;dispatched=1798176859;idem=162d0730d164f555;origin=tssl%23185;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9766.json",
    "next": "",
    "owner": "bai17",
    "ref": "tssl#185",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[SW2.5][check] tssl#185 事後確認の残件：Cloudflare プレビュー失敗（sw25-app / sw25-app-dev、コメント8055532185・#184から継続）の原因と dev デプロイ状態の確認。根拠 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/185#issuecomment-8056989865 （bai6 事後確認、板行9764 done）；checks/deployments API は現トークン403のため代替経路で確認し結論を PR へ日語で回す",
-   "updated": 1798176859,
+   "updated": 1798177749,
    "wo": ""
   },
   {
@@ -143,15 +145,15 @@
    "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 9767,
    "kind": "work",
-   "lease_until": 1798181103,
-   "meta": "created_at=1798176885;excluded=bai6;idem=fb185153641b5996;origin=ops%231031",
-   "next": "",
+   "lease_until": 1798181354,
+   "meta": "created_at=1798176885;dispatched=1798177571;excluded=bai6;idem=fb185153641b5996;origin=ops%231031;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9767.json;progress_at=1798177754;progress_done=1;progress_stage=verifying;progress_total=4",
+   "next": "F20已在dev,跑测试核验收",
    "owner": "bai9",
    "ref": "ops#1031",
    "src": "",
    "state": "doing",
    "title": "[SW2.5][F20] 冒険：adventures表・進行中1つ制約・英雄譚ホーム冒険一覧・PL可視RLS（総単ops#1030）",
-   "updated": 1798177503,
+   "updated": 1798177754,
    "wo": ""
   },
   {
@@ -163,14 +165,14 @@
    "id": 9768,
    "kind": "work",
    "lease_until": 1798181155,
-   "meta": "created_at=1798176903;excluded=bai6;idem=76b3997a9b849871;origin=ops%231038",
+   "meta": "created_at=1798176903;dispatched=1798177614;excluded=bai6;idem=76b3997a9b849871;origin=ops%231038;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9768.json",
    "next": "",
    "owner": "bai14",
    "ref": "ops#1038",
    "src": "",
    "state": "doing",
    "title": "[SW2.5][F40] 不具合と小さな残り5件（読み込み表示・配り直し・応急手当目標値・古セッション・開始遅延調査）（総単ops#1030）",
-   "updated": 1798177555,
+   "updated": 1798177614,
    "wo": ""
   },
   {
@@ -182,71 +184,71 @@
    "id": 9769,
    "kind": "work",
    "lease_until": 1798181157,
-   "meta": "created_at=1798176919;excluded=bai6;idem=9a7bb8d92e6d635d;origin=ops%231039",
+   "meta": "created_at=1798176919;dispatched=1798177587;excluded=bai6;idem=9a7bb8d92e6d635d;origin=ops%231039;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9769.json",
    "next": "",
    "owner": "bai4",
    "ref": "ops#1039",
    "src": "",
    "state": "doing",
    "title": "[SW2.5][F43] 使ったアイテムを減らす（在庫0拒否・冪等）（総単ops#1030）",
-   "updated": 1798177557,
+   "updated": 1798177587,
    "wo": ""
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai17/594021cb81725f1b",
    "id": 9770,
    "kind": "work",
-   "lease_until": 0,
-   "meta": "created_at=1798176934;excluded=bai6;idem=6924f66257c1d326;origin=ops%231037",
+   "lease_until": 1798181253,
+   "meta": "created_at=1798176934;dispatched=1798177702;excluded=bai6;idem=6924f66257c1d326;origin=ops%231037;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9770.json",
    "next": "",
-   "owner": "pool",
+   "owner": "bai17",
    "ref": "ops#1037",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[SW2.5][F22] キャラクター庫（各層から開く・生存死亡引退・RLS）（総単ops#1030）",
-   "updated": 1798176934,
+   "updated": 1798177702,
    "wo": ""
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai11/c9728bf681a14e4a",
    "id": 9771,
    "kind": "work",
-   "lease_until": 0,
-   "meta": "created_at=1798176951;excluded=bai6;idem=d1c6cdc7ed3ddb29;origin=ops%231040",
+   "lease_until": 1798181469,
+   "meta": "created_at=1798176951;dispatched=1798177883;excluded=bai6;idem=d1c6cdc7ed3ddb29;origin=ops%231040;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9771.json",
    "next": "",
-   "owner": "pool",
+   "owner": "bai11",
    "ref": "ops#1040",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[SW2.5][F41] 戦闘特技・種族特徴・強化の常時効果を計算へ（大件、内訳表示）（総単ops#1030）",
-   "updated": 1798176951,
+   "updated": 1798177883,
    "wo": ""
   },
   {
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai12/6d26237c305d546e",
    "id": 9772,
    "kind": "work",
-   "lease_until": 0,
-   "meta": "created_at=1798176966;excluded=bai6;idem=75eb8135718e4438;origin=ops%231041",
-   "next": "",
-   "owner": "pool",
+   "lease_until": 1798181433,
+   "meta": "created_at=1798176966;dispatched=1798177637;excluded=bai6;idem=75eb8135718e4438;origin=ops%231041;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9772.json;progress_at=1798177833;progress_done=5;progress_stage=%E5%85%A8121%E4%BB%B6%E7%85%A7%E5%90%88%E5%AE%8C%E4%BA%86%E3%83%BB%E5%88%A4%E5%AE%9A%E7%A2%BA%E5%AE%9A;progress_total=10",
+   "next": "開発DB更新とPR作成",
+   "owner": "bai12",
    "ref": "ops#1041",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[SW2.5][D03] 戦闘特技効果データ121件核对（確認済み化/手処理理由）（総単ops#1030）",
-   "updated": 1798176966,
+   "updated": 1798177833,
    "wo": ""
   },
   {
@@ -390,6 +392,343 @@
    "state": "ready",
    "title": "[SW2.5][F34] バトル結果引き継ぎ：HP/MP・アイテム・戦利品・休憩・冪等（総単ops#1030）",
    "updated": 1798177076,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "",
+   "id": 9780,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "cancelled_by=bai17;cancelled_reason=evidence-anchor%E4%BB%98%E3%81%91%E7%9B%B4%E3%81%97%E3%81%AE%E3%81%9F%E3%82%81%EF%BC%88tssl%23185%E3%81%AF%E8%A8%BC%E6%8B%A0%E5%87%BA%E5%A4%84%EF%BC%89;created_at=1798177585;idem=0a8336cede7d9b35;origin=tssl%23185",
+   "next": "",
+   "owner": "pool",
+   "ref": "tssl#185",
+   "src": "",
+   "state": "done",
+   "title": "[SW2.5][Cloudflare] tssl#185 残件の修復：sw25-app / sw25-app-dev のプレビュー失敗が全PRで継続（非本番ブランチ用デプロイコマンド未設定が文書記載の原因、dev Worker側の実際設定とビルドログはダッシュボード確認が必要）。sw25-app-dev は npx wrangler versions upload --env dev を設定するか、sw25-app は本番Build variablesでプレビューを作らない方針（docs/setup-cloudflare.md）と整合させプレビュービルド無効化か有効化かを決めて設定し、dev Worker の配信コミットが dev 先端と一致するか診断画面で確認する",
+   "updated": 1798177605,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9781,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177615;idem=0a8336cede7d9b35;origin=tssl%23185;ref_anchor=evidence",
+   "next": "",
+   "owner": "pool",
+   "ref": "tssl#185",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][Cloudflare] tssl#185 残件の修復：sw25-app / sw25-app-dev のプレビュー失敗が全PRで継続（非本番ブランチ用デプロイコマンド未設定が文書記載の原因、dev Worker側の実際設定とビルドログはダッシュボード確認が必要）。sw25-app-dev は npx wrangler versions upload --env dev を設定するか、sw25-app は本番Build variablesでプレビューを作らない方針（docs/setup-cloudflare.md）と整合させプレビュービルド無効化か有効化かを決めて設定し、dev Worker の配信コミットが dev 先端と一致するか診断画面で確認する",
+   "updated": 1798177615,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9782,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177672;excluded=bai6;idem=ed225cbf4bac9a99;origin=ops%231044",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1044",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F25] 地図の土台（M2）（#183路線図後続波次）",
+   "updated": 1798177672,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    9782
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9783,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177690;excluded=bai6;idem=6d7d9d5f73806b36;origin=ops%231045",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1045",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F24] 画像の登録と表示（M5）（#183路線図後続波次）",
+   "updated": 1798177690,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    9782
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9784,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177710;excluded=bai6;idem=bf111b8a95e83307;origin=ops%231046",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1046",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F23] GMの庫 NPC・魔物・アイテム（M4）（#183路線図後続波次）",
+   "updated": 1798177710,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    9782
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9785,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177731;excluded=bai6;idem=b2f2e41e4c81c4a7;origin=ops%231047",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1047",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F29] ペンと文字（M3）（#183路線図後続波次）",
+   "updated": 1798177731,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    9767,
+    9782,
+    9776
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9786,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177751;excluded=bai6;idem=52f5232d6e912fe3;origin=ops%231048",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1048",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F26] 冒険の大地図（M2）（#183路線図後続波次）",
+   "updated": 1798177751,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    9786,
+    9776
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9787,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177770;excluded=bai6;idem=1ad855d1fce62699;origin=ops%231049",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1049",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F27b] 出発点を選んで伝説を作る（M3）（#183路線図後続波次）",
+   "updated": 1798177770,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    9782,
+    9787
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9788,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177787;excluded=bai6;idem=1717448abe301eaf;origin=ops%231050",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1050",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F28] コマの配置と移動（M3）（#183路線図後続波次）",
+   "updated": 1798177787,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9789,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "created_at=1798177793;idem=ops1027-watchdog-prune-falsepositive;idem_explicit=1;origin=ops%231027",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1027",
+   "src": "",
+   "state": "ready",
+   "title": "[机制再修] watchdog pending-auth 自身条目永不剪除+admission_refused历史误报：③授权证据按末行字符串判被自身detail文本干扰，①tail200不按时刻过滤致ops-guard今晨拒跑持续命中；改按outcome/started_at_ms判并补回归测试，合入部署后9723复验关ops#1027，证据ops#1027评论8057584502",
+   "updated": 1798177793,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    9782,
+    9787
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9790,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177807;excluded=bai6;idem=625a6cabe1a825bc;origin=ops%231051",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1051",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F30] GMの目印（M3）（#183路線図後続波次）",
+   "updated": 1798177807,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    9784,
+    9782,
+    9777
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9791,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177825;excluded=bai6;idem=b0b3d4d734cea7a1;origin=ops%231052",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1052",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F32] 出来事ボード（M4）（#183路線図後続波次）",
+   "updated": 1798177825,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    9786,
+    9777,
+    9779
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9792,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177843;excluded=bai6;idem=b5e9c4b6f600e41f;origin=ops%231053",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1053",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F35] 伝説を終える（M3）（#183路線図後続波次）",
+   "updated": 1798177843,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    9783
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9794,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177862;excluded=bai6;idem=a903d32269375942;origin=ops%231054",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1054",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F36] 公式データの画像をそろえる（M5・データ作業）（#183路線図後続波次）",
+   "updated": 1798177862,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    9783
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9795,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177881;excluded=bai6;idem=51fca54987ab3801;origin=ops%231055",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1055",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F37] 外見の作成（M6）（#183路線図後続波次）",
+   "updated": 1798177881,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    9795
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9796,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798177902;excluded=bai6;idem=c95d6c542759453b;origin=ops%231056",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1056",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F38] 装備を見た目に出す（M6）（#183路線図後続波次）",
+   "updated": 1798177902,
    "wo": ""
   }
  ],
@@ -699,7 +1038,7 @@
    "wo": ""
   }
  ],
- "content_hash": "25701cc4aef4d4fc4a500e6ef2ec54f861bdf61b2e7ad0bf0878bda197eaae14",
+ "content_hash": "e5ec7db54a36c4d5489c7a39f644f25fab118b15a51b21706e425d11b61e70e0",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -709,6 +1048,13 @@
   "contracts": 0,
   "dependency_graph": {
    "edges": [
+    {
+     "from": "#9723",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9789"
+    },
     {
      "from": "#9739",
      "kind": "blocked_by",
@@ -750,12 +1096,164 @@
      "pred": "",
      "satisfied": false,
      "to": "#9778"
+    },
+    {
+     "from": "#9783",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9782"
+    },
+    {
+     "from": "#9784",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9782"
+    },
+    {
+     "from": "#9785",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9782"
+    },
+    {
+     "from": "#9786",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9767"
+    },
+    {
+     "from": "#9786",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9782"
+    },
+    {
+     "from": "#9786",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9776"
+    },
+    {
+     "from": "#9787",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9786"
+    },
+    {
+     "from": "#9787",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9776"
+    },
+    {
+     "from": "#9788",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9782"
+    },
+    {
+     "from": "#9788",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9787"
+    },
+    {
+     "from": "#9790",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9782"
+    },
+    {
+     "from": "#9790",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9787"
+    },
+    {
+     "from": "#9791",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9784"
+    },
+    {
+     "from": "#9791",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9782"
+    },
+    {
+     "from": "#9791",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9777"
+    },
+    {
+     "from": "#9792",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9786"
+    },
+    {
+     "from": "#9792",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9777"
+    },
+    {
+     "from": "#9792",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9779"
+    },
+    {
+     "from": "#9794",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9783"
+    },
+    {
+     "from": "#9795",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9783"
+    },
+    {
+     "from": "#9796",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9795"
     }
    ],
    "nodes": [
     {
      "ref": "#9723",
      "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#9789",
+     "state": "ready",
      "type": "board"
     },
     {
@@ -770,11 +1268,6 @@
     },
     {
      "ref": "#9746",
-     "state": "doing",
-     "type": "board"
-    },
-    {
-     "ref": "#9766",
      "state": "doing",
      "type": "board"
     },
@@ -795,17 +1288,17 @@
     },
     {
      "ref": "#9770",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
      "ref": "#9771",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
      "ref": "#9772",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -842,37 +1335,108 @@
      "ref": "#9779",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#9781",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9782",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9783",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9784",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9785",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9786",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9787",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9788",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9790",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9791",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9792",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9794",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9795",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9796",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
-    "edges": 6,
+    "edges": 28,
     "satisfied": 0,
     "unknown": 0,
-    "unsatisfied": 6
+    "unsatisfied": 28
    }
   },
   "metrics": {
    "by_kind": {
     "unblock": 2,
-    "work": 17
+    "work": 18
    },
-   "graph_edges": 6,
+   "graph_edges": 28,
    "graph_unknown": 0,
-   "graph_unsatisfied": 6,
+   "graph_unsatisfied": 28,
    "inbox": {
     "bai10": 2,
+    "bai11": 1,
+    "bai12": 1,
     "bai14": 1,
     "bai15": 1,
     "bai17": 1,
     "bai3": 1,
     "bai4": 1,
-    "bai6": 1,
     "bai9": 2
    },
-   "obligations": 19,
-   "pool": 4,
+   "obligations": 20,
+   "pool": 2,
    "proposals": {},
-   "suspended": 5
+   "suspended": 6
   },
   "mode": "derive",
   "notes": [],
@@ -880,7 +1444,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "ef3f2f7335256bbd4d5e8ddd1557a51b90f62273bf79ef7d17d0e470d48273ca",
+ "derive_hash": "b53cef69452232ce59cf7be1d00459c125508ca4927083dfca1172c7be6f8dbf",
  "derive_state": {
   "0010af44c0f6": {
    "absent": 0,
@@ -908,7 +1472,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "0295f2d98053": {
    "absent": 0,
@@ -936,7 +1500,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "051e8242b4fa": {
    "absent": 0,
@@ -962,7 +1526,7 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "16ed2d60e86a": {
    "absent": 0,
@@ -971,7 +1535,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798177012.0,
     "cycle": "",
-    "evidence": "卡住 2 件：板行 9775、板行 9776；最老已等 9 分钟",
+    "evidence": "卡住 3 件：板行 9775、板行 9776、板行 9786；最老已等 15 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -988,7 +1552,7 @@
     }
    },
    "shown": true,
-   "streak": 1
+   "streak": 2
   },
   "2cc0a94c15e4": {
    "absent": 0,
@@ -1014,7 +1578,63 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
+  },
+  "2e9ce9ed875f": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798177731.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F29] ペンと文字（M3）（#183路線図後続波次）",
+    "excluded": [
+     "bai6"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "2e9ce9ed875f",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #9782），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "9785",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "36d7d55d9043": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798177672.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F25] 地図の土台（M2）（#183路線図後続波次）",
+    "excluded": [
+     "bai6"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "36d7d55d9043",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9782",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "3b47020f5c81": {
    "absent": 0,
@@ -1040,25 +1660,23 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "3b7e6a9622e5": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1798176951.0,
+    "assignee": "bai11",
+    "command": "在办行续做",
+    "created_at": 1798177883.0,
     "cycle": "",
     "evidence": "[SW2.5][F41] 戦闘特技・種族特徴・強化の常時効果を計算へ（大件、内訳表示）（総単ops#1030）",
-    "excluded": [
-     "bai6"
-    ],
+    "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
     "id": "3b7e6a9622e5",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -1068,7 +1686,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "539700fd904e": {
    "absent": 0,
@@ -1077,7 +1695,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798176839.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9739；最老已等 12 分钟",
+    "evidence": "卡住 1 件：板行 9739；最老已等 17 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1094,14 +1712,14 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "546a38c55331": {
    "absent": 0,
    "obligation": {
     "assignee": "bai14",
     "command": "在办行续做",
-    "created_at": 1798177555.0,
+    "created_at": 1798177614.0,
     "cycle": "",
     "evidence": "[SW2.5][F40] 不具合と小さな残り5件（読み込み表示・配り直し・応急手当目標値・古セッション・開始遅延調査）（総単ops#1030）",
     "excluded": [],
@@ -1120,7 +1738,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "5500c3f26cbb": {
    "absent": 0,
@@ -1148,10 +1766,92 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
+  },
+  "5817933042f3": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798177843.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F35] 伝説を終える（M3）（#183路線図後続波次）",
+    "excluded": [
+     "bai6"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "5817933042f3",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #9786、#9777、#9779），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "9792",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "639be014c409": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798177615.0,
+    "cycle": "",
+    "evidence": "[SW2.5][Cloudflare] tssl#185 残件の修復：sw25-app / sw25-app-dev のプレビュー失敗が全PRで継続（非本番ブランチ用デプロイコマンド未設定が文書記載の原因、dev Worker側の実際設定とビルドログはダッシュボード確認が必要）。sw25-app-dev は npx wrangler versions upload --env dev を設定するか、sw25-app は本番Build variablesでプレビューを作らない方針（docs/setup-cloudflare.md）と整合させプレビュービルド無効化か有効化かを決めて設定し、dev Worker の配信コミットが dev 先端と一致するか診断画面で確認する",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "639be014c409",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9781",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 1
+  },
+  "6557cf1fcee6": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798177825.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F32] 出来事ボード（M4）（#183路線図後続波次）",
+    "excluded": [
+     "bai6"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "6557cf1fcee6",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #9784、#9782、#9777），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "9791",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "66547e2d4eba": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai17",
     "command": "在办行续做",
@@ -1181,7 +1881,7 @@
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
-    "created_at": 1798177503.0,
+    "created_at": 1798177754.0,
     "cycle": "",
     "evidence": "[SW2.5][F20] 冒険：adventures表・進行中1つ制約・英雄譚ホーム冒険一覧・PL可視RLS（総単ops#1030）",
     "excluded": [],
@@ -1200,25 +1900,79 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
-  "76a1fb8026f8": {
+  "6bce97aa76a3": {
    "absent": 0,
    "obligation": {
     "assignee": null,
     "command": "池内认领",
-    "created_at": 1798176966.0,
+    "created_at": 1798177710.0,
     "cycle": "",
-    "evidence": "[SW2.5][D03] 戦闘特技効果データ121件核对（確認済み化/手処理理由）（総単ops#1030）",
+    "evidence": "[SW2.5][F23] GMの庫 NPC・魔物・アイテム（M4）（#183路線図後続波次）",
     "excluded": [
      "bai6"
     ],
     "head_pushed_at": null,
     "head_sha": "",
-    "id": "76a1fb8026f8",
+    "id": "6bce97aa76a3",
     "kind": "work",
     "origin": "",
     "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #9782），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "9784",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "707289e3f8db": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798177770.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F27b] 出発点を選んで伝説を作る（M3）（#183路線図後続波次）",
+    "excluded": [
+     "bai6"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "707289e3f8db",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #9786、#9776），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "9787",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "76a1fb8026f8": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai12",
+    "command": "在办行续做",
+    "created_at": 1798177833.0,
+    "cycle": "",
+    "evidence": "[SW2.5][D03] 戦闘特技効果データ121件核对（確認済み化/手処理理由）（総単ops#1030）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "76a1fb8026f8",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -1228,25 +1982,51 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
-  "9d8393de33d2": {
+  "87c2a761ecf3": {
    "absent": 0,
    "obligation": {
     "assignee": null,
     "command": "池内认领",
-    "created_at": 1798176934.0,
+    "created_at": 1798177690.0,
     "cycle": "",
-    "evidence": "[SW2.5][F22] キャラクター庫（各層から開く・生存死亡引退・RLS）（総単ops#1030）",
+    "evidence": "[SW2.5][F24] 画像の登録と表示（M5）（#183路線図後続波次）",
     "excluded": [
      "bai6"
     ],
     "head_pushed_at": null,
     "head_sha": "",
-    "id": "9d8393de33d2",
+    "id": "87c2a761ecf3",
     "kind": "work",
     "origin": "",
     "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #9782），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "9783",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "9d8393de33d2": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai17",
+    "command": "在办行续做",
+    "created_at": 1798177702.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F22] キャラクター庫（各層から開く・生存死亡引退・RLS）（総単ops#1030）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "9d8393de33d2",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -1256,7 +2036,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "a36e4ecf5849": {
    "absent": 0,
@@ -1284,7 +2064,35 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
+  },
+  "a9386995fbf6": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798177751.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F26] 冒険の大地図（M2）（#183路線図後続波次）",
+    "excluded": [
+     "bai6"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "a9386995fbf6",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #9767、#9782、#9776），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "9786",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "a946ea72d09e": {
    "absent": 0,
@@ -1312,14 +2120,14 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "b7dca2be8f8e": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1798177515.0,
+    "created_at": 1798177845.0,
     "cycle": "",
     "evidence": "[宿主验证] muse-trpg#439 合入 dev 后首个脚本变更部署轮：读回钩子日志确认定义重写触发重新注册、无 admission_refused，watchdog 定义在位启用；证据回 ops#1027 后核关单",
     "excluded": [],
@@ -1330,15 +2138,43 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "前置未满足（blocked_by #9789），解锁后恢复",
+    "suspended": true,
     "target": {
      "ref": "9723",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 53
+   "streak": 54
+  },
+  "bcb7c6b0551b": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798177862.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F36] 公式データの画像をそろえる（M5・データ作業）（#183路線図後続波次）",
+    "excluded": [
+     "bai6"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "bcb7c6b0551b",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #9783），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "9794",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "c9c260952fbb": {
    "absent": 0,
@@ -1366,14 +2202,14 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "d1cbc065fbe4": {
    "absent": 0,
    "obligation": {
     "assignee": "bai4",
     "command": "在办行续做",
-    "created_at": 1798177557.0,
+    "created_at": 1798177587.0,
     "cycle": "",
     "evidence": "[SW2.5][F43] 使ったアイテムを減らす（在庫0拒否・冪等）（総単ops#1030）",
     "excluded": [],
@@ -1392,7 +2228,145 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
+  },
+  "d300b96122f9": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798177787.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F28] コマの配置と移動（M3）（#183路線図後続波次）",
+    "excluded": [
+     "bai6"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "d300b96122f9",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #9782、#9787），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "9788",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "d930e72bafec": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798177793.0,
+    "cycle": "",
+    "evidence": "[机制再修] watchdog pending-auth 自身条目永不剪除+admission_refused历史误报：③授权证据按末行字符串判被自身detail文本干扰，①tail200不按时刻过滤致ops-guard今晨拒跑持续命中；改按outcome/started_at_ms判并补回归测试，合入部署后9723复验关ops#1027，证据ops#1027评论8057584502",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "d930e72bafec",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9789",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "dc7a0618fdae": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798177807.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F30] GMの目印（M3）（#183路線図後続波次）",
+    "excluded": [
+     "bai6"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "dc7a0618fdae",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #9782、#9787），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "9790",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "f494d963274b": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798177881.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F37] 外見の作成（M6）（#183路線図後続波次）",
+    "excluded": [
+     "bai6"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "f494d963274b",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #9783），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "9795",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "fae9e343acce": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798177902.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F38] 装備を見た目に出す（M6）（#183路線図後続波次）",
+    "excluded": [
+     "bai6"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "fae9e343acce",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #9795），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "9796",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "facts": {
@@ -19186,7 +20160,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[机制] deploy 更新钩子脚本后须同步重新注册钩子，否则 admission_refused 静默停摆",
-    "updated_at": "2026-12-25T05:29:43Z",
+    "updated_at": "2026-12-25T05:49:43Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1027"
    },
    {
@@ -19378,8 +20352,500 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5][PR181] PR #181 の dev 同期と config.ts 衝突解消",
-    "updated_at": "2026-12-25T05:34:39Z",
+    "updated_at": "2026-12-25T05:50:23Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1043"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F25 地図の土台（M2）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F25 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nGMが地図画像をアップロード（端末で長辺2048px・2MBまで縮小、進捗と失敗理由表示）、非公開置き場で英雄譚メンバーだけ閲覧、拡大縮小移動（2本指/ホイール）・全体表示、ピンとコマを割合座標(0〜1)で配置、地図なし無地盤面、押して選ぶ置く操作、Discord safe-area対応。大地図・伝説地図・出来事ボード共通部品にする。R10結論（画像+SVG、CSS移動）に従う。\n\n## 验收标准\n- iPhone/iPad/Android Discord内で移動・拡大・描画が引っかからない（実機確認、不可なら未確認と明示）；別英雄譚メンバーが画像URL/APIで見られない；画面サイズ違いでもピン位置一致。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:46:42Z",
+    "number": 1044,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F25] 地図の土台（M2）",
+    "updated_at": "2026-12-25T05:46:42Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1044"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F24 画像の登録と表示（M5）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F25（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F24 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nキャラクター・NPC・自作魔物/アイテムへ画面から画像登録（切り抜き可）、公式データ画像はeditorが登録、装備・持ち物・ショップ・魔法選択・バトルコマ等名前の出る所に絵、無画像は分類絵、押すと拡大。F25のアップロード部品を再利用。entity_imagesをキャラクター対応へ拡張。\n\n## 验收标准\n- 登録した画像が各画面で表示され、他英雄譚から見えない；無画像でも空白にならない；dev站GM/PL確認。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:46:43Z",
+    "number": 1045,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F24] 画像の登録と表示（M5）",
+    "updated_at": "2026-12-25T05:46:43Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1045"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F23 GMの庫 NPC・魔物・アイテム（M4）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F25（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F23 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nどの画面からでも開けるGM専用庫（PLに出さない）。NPC庫（作成・編集・公式NPC選択）、魔物庫・アイテム庫（公式+自作S10を名前/種類検索）、よく使う印・冒険/伝説ごとの事前用意。\n\n## 验收标准\n- PLアカウントで庫も中身もAPI経由で見えない；検索で公式/自作が引ける；どの層からでも開いて戻れる。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:46:45Z",
+    "number": 1046,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F23] GMの庫 NPC・魔物・アイテム（M4）",
+    "updated_at": "2026-12-25T05:46:45Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1046"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F29 ペンと文字（M3）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F25（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F29 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n地図のある全画面（大地図・伝説・出来事・バトル）でペン（色・太さ）・文字・消しゴム・自分の取り消し、描画途中も他者表示、保存されGMは全消去可、「動かす/描く」切替明示。iPad/Apple Pencil（初回ペンで描くへ、指は移動のみ）、PCマウス/ペンタブ（左ドラッグ線、右/中/スペース+ドラッグ・ホイールは地図）、筆圧、スクリブル確認。annotations別保存（イベントと混ぜない）。\n\n## 验收标准\n- iPad DiscordでPencil連続文字が抜けず掌跡なし、PCでマウス/ペンタブ両方可（実機不可は未確認明示）；再読込後も書き込み残存；他人の書き込みをPLが消せない。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:46:46Z",
+    "number": 1047,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F29] ペンと文字（M3）",
+    "updated_at": "2026-12-25T05:46:46Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1047"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F26 冒険の大地図（M2）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：row9767、F25、row9776（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F26 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n一行の現在位置、伝説ピン（進行中/完了/未開始で見た目差）、ピン押下で題名・あらすじ・参加者/NPC表示と伝説入場、伝説軌跡を完了順に線で接続、未開始伝説はGMだけ配置・移動。未公開伝説はPLに見せない（K4/RLS）。\n\n## 验收标准\n- 未公開伝説のピン・題名がPLのAPI応答に含まれない；完了伝説が軌跡線でつながる；ピンから伝説へ入れる。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:46:48Z",
+    "number": 1048,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F26] 冒険の大地図（M2）",
+    "updated_at": "2026-12-25T05:46:48Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1048"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F27b 出発点を選んで伝説を作る（M3）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F26、row9776（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F27b 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n大地図で出発点を押すと伝説作成開始、その伝説専用のまっさらな地図写し（他伝説のピン/軌跡なし）、画像は共有し増やさず、後で大地図画像を替えても遊んだ伝説の地図不変。\n\n## 验收标准\n- 写しに他伝説の要素が出ない；大地図画像変更後も既存伝説地図が変わらない；画像ファイル数が増えない。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:46:50Z",
+    "number": 1049,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F27b] 出発点を選んで伝説を作る（M3）",
+    "updated_at": "2026-12-25T05:46:50Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1049"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F28 コマの配置と移動（M3）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F25、F27b（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F28 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n開始時にPLが自分のコマを出発点へ、GMは全員分移動可、複数まとめて移動、動きは全員画面へ2秒以内、全体場面の移動跡から伝説軌跡生成（GM後修正可）。\n\n## 验收标准\n- 他PLのコマをPLが動かせない（サーバー拒否）；移動が他画面へ2秒以内反映；軌跡が生成されGM修正できる。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:46:51Z",
+    "number": 1050,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F28] コマの配置と移動（M3）",
+    "updated_at": "2026-12-25T05:46:51Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1050"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F30 GMの目印（M3）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F25、F27b（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F30 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n伝説地図に「ここで何か起きている」目印（丸囲み・名前）、最初GMだけ表示で好きな時に全員公開、目印から出来事作成。\n\n## 验收标准\n- 未公開目印がPLのAPI応答に含まれない；公開後全員に見える；目印から出来事が作れる。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:46:53Z",
+    "number": 1051,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F30] GMの目印（M3）",
+    "updated_at": "2026-12-25T05:46:53Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1051"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F32 出来事ボード（M4）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F23、F25、row9777（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F32 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n出来事ごとに場面地図アップロード、庫からNPC・魔物・アイテムをドラッグ配置、コマ移動・向き/大きさ変更・片付け、GMだけ表示→後で公開、アイテムをPLへ渡すと持ち物入り、判定と会話メモ同画面。\n\n## 验收标准\n- 配置物が再読込後も残り他画面へ反映；未公開配置物がPLに見えない；渡したアイテムが持ち物に入り二重にならない。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:46:55Z",
+    "number": 1052,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F32] 出来事ボード（M4）",
+    "updated_at": "2026-12-25T05:46:55Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1052"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F35 伝説を終える（M3）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F26、row9777、row9779（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F35 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nGMが終えると軌跡と到着点が大地図に残る、未終了出来事があれば先に警告、報酬・経験点・成長(S11)へ遷移、あらすじ保存し大地図で後読。\n\n## 验收标准\n- 未終了出来事ありで警告が出る；終了後大地図に軌跡・到着点・あらすじが残る；成長画面へ進める。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:46:56Z",
+    "number": 1053,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F35] 伝説を終える（M3）",
+    "updated_at": "2026-12-25T05:46:56Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1053"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F36 公式データの画像をそろえる（M5・データ作業）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F24（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F36 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n順番：武器防具→よく使う消耗品→魔法→残り種族/公式NPC→練技/戦闘特技→場所。魔法・特技は効果絵か記号アイコンか先に決定（K8推奨記号）。出どころ必須記録（本の頁/自作/AI生成、AI注記継続）。本の画像は公開場所とGitに置かない。\n\n## 验收标准\n- 対象カテゴリの画像充足率を前後件数で報告；全画像に出どころ記録；Git/公開置き場に本画像が入っていない。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:46:58Z",
+    "number": 1054,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F36] 公式データの画像をそろえる（M5・データ作業）",
+    "updated_at": "2026-12-25T05:46:58Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1054"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F37 外見の作成（M6）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F24（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F37 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nキャラクター作成時に外見も作成・後変更可。部品：体・肌色・顔・髪・服・靴、色変更。様式8bitか紙人形か未定（K9、M5頃見本比較して決定）。種族ごとの体形（タビット/リルドラケン等）。コマと顔絵に使用。\n\n## 验收标准\n- 作成・変更した外見がコマ/顔絵に反映；種族で体形が破綻しない；様式決定の根拠を記録。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:00Z",
+    "number": 1055,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F37] 外見の作成（M6）",
+    "updated_at": "2026-12-25T05:47:00Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1055"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F38 装備を見た目に出す（M6）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F37（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F38 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n装備変更で外見変化。装備部位と重ね順対応は路線図F38表どおり（back→体→服靴→armor→feet→waist→neck/face/ear→髪→head→手→shield/weapon、otherは出さない）。絵なし装備は種類共通絵。\n\n## 验收标准\n- 部位ごとに装備着脱で見た目が変わり重ね順が表どおり；絵なし装備でも空白にならない。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:02Z",
+    "number": 1056,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F38] 装備を見た目に出す（M6）",
+    "updated_at": "2026-12-25T05:47:02Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1056"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F42 PCの数値をサーバーで計算する（R1）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：row9771（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F42 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n命中力・追加ダメージ・回避力・防護点・抵抗力・最大HPを画面から受け取らずサーバーが記録から計算（Q29①）。手修正値使用時はログに残す。\n\n## 验收标准\n- 画面から改竄した数値を送ってもサーバー計算値で処理される（テスト証明）；手修正がログに残る。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:03Z",
+    "number": 1057,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F42] PCの数値をサーバーで計算する（R1）",
+    "updated_at": "2026-12-25T05:47:03Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1057"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F44 ガンの残り（R1）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F44 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nエリア全体の弾丸（ショットガン・キャノン・ジェノサイド・ヒーリングシャワー）、ホーミングレーザー、スタン・バレット追加効果、【クイックローダー】（Q44③）。規則は本/データ原文で確認し推測しない。\n\n## 验收标准\n- 各弾丸/特技が原文どおり対象・効果で処理されテストで証明；対象選択が画面で完結。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:05Z",
+    "number": 1058,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F44] ガンの残り（R1）",
+    "updated_at": "2026-12-25T05:47:05Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1058"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F45 魔物の特殊能力と行動の選び方（R1）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F45 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n効果データのある特殊能力をGMがボタンで使用、自動行動が特殊能力も選択（選び方は魔物ごとデータ）、複数部位魔物を部位ごとに置く手順を分かりやすく。D05と並行（データ不足分は明示）。\n\n## 验收标准\n- 特殊能力がボタンで発動し効果反映；自動行動が武器以外も選ぶ；部位魔物の配置手順が通る。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:06Z",
+    "number": 1059,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F45] 魔物の特殊能力と行動の選び方（R1）",
+    "updated_at": "2026-12-25T05:47:06Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1059"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：D01 魔法の効果データ確認（D）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の D01 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n魔法効果の下書き377/405を原文と照合し確認済みへ。誤りは修正し記録。F59があれば使う、無ければSQL/スクリプトで可（開発DBのみ）。\n\n## 验收标准\n- 対象件数の確認済み化を前後数で報告；抽出サンプルが原文一致；未確認残件と理由を明示。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:08Z",
+    "number": 1060,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][D01] 魔法の効果データ確認（D）",
+    "updated_at": "2026-12-25T05:47:08Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1060"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：D02 練技・呪歌・終律・賦術・騎芸の効果データ確認（D）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の D02 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n下書き99/123（手処理24）を原文照合し確認済みへ、手処理分は理由分類。開発DBのみ。\n\n## 验收标准\n- 前後件数報告；手処理残件の理由一覧；サンプル原文一致。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:10Z",
+    "number": 1061,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][D02] 練技・呪歌・終律・賦術・騎芸の効果データ確認（D）",
+    "updated_at": "2026-12-25T05:47:10Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1061"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：D04 アイテムの効果データ確認（D）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の D04 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n下書き98/640（手処理542、効果なし武器防具含む）を原文照合。効果なしはその旨確定し手処理から外す。開発DBのみ。\n\n## 验收标准\n- 前後件数報告；効果なし確定分と真の手処理分を分離；サンプル原文一致。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:11Z",
+    "number": 1062,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][D04] アイテムの効果データ確認（D）",
+    "updated_at": "2026-12-25T05:47:11Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1062"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：D05 魔物の特殊能力データ確認（D）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の D05 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n下書き358/446（手処理82）を原文照合し確認済みへ。F45の前提データ。開発DBのみ。\n\n## 验收标准\n- 前後件数報告；手処理残件理由一覧；サンプル原文一致。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:13Z",
+    "number": 1063,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][D05] 魔物の特殊能力データ確認（D）",
+    "updated_at": "2026-12-25T05:47:13Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1063"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：D06 状態・強化・種族特徴の効果データ確認（D）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の D06 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n下書き52（手処理55）を原文照合し確認済みへ。F41/F50の前提。開発DBのみ。\n\n## 验收标准\n- 前後件数報告；手処理残件理由一覧；サンプル原文一致。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:15Z",
+    "number": 1064,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][D06] 状態・強化・種族特徴の効果データ確認（D）",
+    "updated_at": "2026-12-25T05:47:15Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1064"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：D07 ルールブック本文（AR・OPB電子版・条文）（D）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の D07 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nAR・OPB電子版本文0を埋める、ルール条文はDX実頁237以降を進める。変換はsword-world-2-5側の正本/手順に従い、出典頁を記録。\n\n## 验收标准\n- 対象書の本文件数/頁範囲を前後報告；出典頁が追える；電子版で開ける。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:17Z",
+    "number": 1065,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][D07] ルールブック本文（AR・OPB電子版・条文）（D）",
+    "updated_at": "2026-12-25T05:47:17Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1065"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：D08 魔物の戦利品と部位を表形式化（D）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の D08 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n戦利品が説明文中の文章だけの状態を表形式データへ、部位情報も構造化。F49/F45の前提。原文照合必須。\n\n## 验收标准\n- 戦利品表を持つ魔物件数を前後報告；サンプルが原文一致；F49が参照できる形。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:19Z",
+    "number": 1066,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][D08] 魔物の戦利品と部位を表形式化（D）",
+    "updated_at": "2026-12-25T05:47:19Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1066"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：D09 原典との照合（D）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の D09 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nverifiedは威力表等157件だけ。よく使うものから原典照合しverified化、本文が空のアイテム30件も確認。開発DBのみ。\n\n## 验收标准\n- verified件数を前後報告；空本文30件の処置完了；サンプル原典一致。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:20Z",
+    "number": 1067,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][D09] 原典との照合（D）",
+    "updated_at": "2026-12-25T05:47:20Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1067"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F46 かんたん作成（R2）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F46 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nサンプルキャラクターを選び名前等を変えるだけで作成（S03）。いまのじっくり作成と並存。\n\n## 验收标准\n- サンプル選択→改名→作成完了が通り、数値がサンプルどおり；既存作成フロー不変。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:22Z",
+    "number": 1068,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F46] かんたん作成（R2）",
+    "updated_at": "2026-12-25T05:47:22Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1068"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F47 種族ごとの習得できない技能（R2）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F47 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n種族で習得不可の技能を作成・成長で止め理由表示。データは原文確認。\n\n## 验收标准\n- 不可技能が作成/成長両方でサーバー側も拒否され理由が出る；可技能は通常どおり。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:23Z",
+    "number": 1069,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F47] 種族ごとの習得できない技能（R2）",
+    "updated_at": "2026-12-25T05:47:23Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1069"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F48 冒険者ランクと名誉アイテム（R2）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F48 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n名誉点で冒険者ランク上昇（DX実頁161）、名誉点要アイテム購入（実頁160）。いま購入で止まる分を通す。\n\n## 验收标准\n- ランク上昇で名誉点が正しく減り記録残存；名誉アイテム購入が完了し二重購入/不足時に拒否。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:25Z",
+    "number": 1070,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F48] 冒険者ランクと名誉アイテム（R2）",
+    "updated_at": "2026-12-25T05:47:25Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1070"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F49 戦利品（R2）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：D08、row9779（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F49 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nバトル後に倒した魔物の戦利品表をサーバーダイスで振り、手に入れた物をキャラクター持ち物へ分配（F34と接続、冪等）。\n\n## 验收标准\n- 戦利品抽選がサーバーで振られ再送で二重にならない；分配先持ち物へ反映。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:27Z",
+    "number": 1071,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F49] 戦利品（R2）",
+    "updated_at": "2026-12-25T05:47:27Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1071"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F50 武器・防具の強化と改造（R2）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：row9771（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F50 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n所持武器防具を強化し費用支払い（データ65件既存）、強化分がシートと戦闘数値へ反映。\n\n## 验收标准\n- 強化で費用が減り数値が上がる；不足時に拒否；二重支払いなし。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:29Z",
+    "number": 1072,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F50] 武器・防具の強化と改造（R2）",
+    "updated_at": "2026-12-25T05:47:29Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1072"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F51 途中参加・召喚・騎獣・フェロー（R3）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：row9778（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F51 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n戦闘途中増援配置、ゴーレム/妖精等召喚フローを通して修正、騎獣騎乗戦闘（ライダー、データ69件）、フェロー同行（データ16件）。\n\n## 验收标准\n- 増援が途中配置でき手番に入る；召喚・騎乗・フェローが各1例通る；既存バトル不変。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:31Z",
+    "number": 1073,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F51] 途中参加・召喚・騎獣・フェロー（R3）",
+    "updated_at": "2026-12-25T05:47:31Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1073"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F52 ドラッグで買う・装備する・使う（R3）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F52 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nショップ品物→持ち物ドラッグ購入、持ち物→装備部位ドラッグ、バトルでアイテム→コマ/エリアドラッグ使用。押して選ぶ既存操作は残す。DragItem/DropZone共通部品、F28/F32と同部品。\n\n## 验收标准\n- 3操作がドラッグで完了し、クリック操作でも従来どおり；誤ドロップで状態が壊れない。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:32Z",
+    "number": 1074,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F52] ドラッグで買う・装備する・使う（R3）",
+    "updated_at": "2026-12-25T05:47:32Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1074"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F53 本とデータを行き来する（R3）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F53 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nバトル画面を開いたまま横（狭画面は下）に電子版表示（S13）、電子版頁からその頁のデータを開く。逆方向は既存。\n\n## 验收标准\n- バトル状態を保ったまま電子版が開閉でき、頁→データ遷移が通る。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:34Z",
+    "number": 1075,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F53] 本とデータを行き来する（R3）",
+    "updated_at": "2026-12-25T05:47:34Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1075"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F54 シナリオ・伏線・公開情報（G）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：row9767（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F54 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nシナリオ（冒険/伝説ごとGMだけ読める準備文）、シーン・イベント事前記述から出来事(F31)作成、伏線・秘密の出現/明かし記録、公開情報はGM公開まで通信中身にも出さない（RLS）。旧Notion入れ物か新テーブルかはK12推奨（新テーブル）で開始時決定記録。\n\n## 验收标准\n- 未公開情報がPLのAPI応答に含まれない；公開後全員読める；シーンから出来事が作れる。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:35Z",
+    "number": 1076,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F54] シナリオ・伏線・公開情報（G）",
+    "updated_at": "2026-12-25T05:47:35Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1076"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F55 店・財宝・拠点（G）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F54、D06（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F55 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n店ごと品ぞろえと値段をGM決定しPLはその店の物だけ購入、財宝・報酬を事前用意し出来事/伝説終了時に付与、拠点・ダンジョンは地図(F25)と中身をまとめる。\n\n## 验收标准\n- 店外品物がPL購入不可（サーバー拒否）；報酬付与が冪等；拠点に地図と中身が紐付く。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:38Z",
+    "number": 1077,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F55] 店・財宝・拠点（G）",
+    "updated_at": "2026-12-25T05:47:38Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1077"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F56 魔物図鑑とNPCとのつながり（G）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F23（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F56 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n魔物図鑑（公開）：魔物知識判定で分かった魔物だけPLが後読、GM用データはつながりの存在も見せない。NPCコネクション：キャラクターとNPCの関係記録。\n\n## 验收标准\n- 未判定魔物がPLに見えず存在も漏れない；判定済みは後から読める；関係が記録・表示される。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:40Z",
+    "number": 1078,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F56] 魔物図鑑とNPCとのつながり（G）",
+    "updated_at": "2026-12-25T05:47:40Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1078"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F57 変更の自動チェック（P）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F57 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\nPRで型・リンター・テスト・ビルドをGitHub自動実行。Cloudflareチェック常時失敗の修正は設定画面作業で人が行う分を切り分け、必要な設定変更を明示して依頼可能状態にする（勝手に本番設定を触らない）。\n\n## 验收标准\n- PRで自動チェックが走り結果が見える；Cloudflare失敗の原因と人作業手順が明示される。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:42Z",
+    "number": 1079,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F57] 変更の自動チェック（P）",
+    "updated_at": "2026-12-25T05:47:42Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1079"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F59 編集者の画面（P）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：なし（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F59 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\neditor役割向け：効果データ下書きを原文と並べて読み確認済み化、ルールデータ誤りを画面修正、変更記録(entry_history)閲覧。D01〜D05を速くする。\n\n## 验收标准\n- editor以外が編集APIを使えない；下書き→確認済みが画面で完結し履歴に残る。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:43Z",
+    "number": 1080,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F59] 編集者の画面（P）",
+    "updated_at": "2026-12-25T05:47:43Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1080"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F58a 本番へ出す 準備と確認（P・F58前段）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：row9779（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F58a 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n【动手前须与组织成员确认，本単は確認取得まで含む】tools/release/README.md手順。npm run check:releaseを通す（残指摘1件 entity_images grant）、本番デモ卓を残すか決定（K13推奨残さない）、docs/test-checklist.mdを現行化。本番にはまだ触れない。\n\n## 验收标准\n- メンバー確認の記録がある；check:release結果と残指摘処置が明示；デモ卓方針とチェックリスト更新完了。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:45Z",
+    "number": 1081,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F58a] 本番へ出す 準備と確認（P・F58前段）",
+    "updated_at": "2026-12-25T05:47:45Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1081"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：D10 開発DBから本番DBへデータ移行（D・F58連動）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F58a（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の D10 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n【本番に触れる。F58aのメンバー確認後にのみ実施】開発で直したルール/効果データを本番へ。移行前に対象件数と差分を数え、控えを取り、適用後読み戻し。\n\n## 验收标准\n- 移行前後の件数・差分が報告され読み戻し一致；控えの所在が記録される。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:47Z",
+    "number": 1082,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][D10] 開発DBから本番DBへデータ移行（D・F58連動）",
+    "updated_at": "2026-12-25T05:47:47Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1082"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F58b 本番へ出す 適用（P・F58中段）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F58a、D10（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F58b 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n【本番に触れる。メンバー確認済み前提】本番DB控え取得、マイグレーション順番適用、Discord OAuth2 Redirectsへ/auth/callback登録、demo-command片付け、デモ卓方針適用。\n\n## 验收标准\n- マイグレーション適用結果と控え所在が記録；本番でログインと基本画面が通る；不要物が片付く。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:48Z",
+    "number": 1083,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F58b] 本番へ出す 適用（P・F58中段）",
+    "updated_at": "2026-12-25T05:47:48Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1083"
+   },
+   {
+    "author": "",
+    "body": "[bai6] 子単：F58c 本番へ出す 全員確認（P・F58後段）（TSSL-ISI/sword-world-2-5-1#183 路線図の後続波次、ユーザー2026-12-25指示で全件先行撒布・blocked_byで依存管理）\n\n## 背景\nSW2.5ウェブゲームを 英雄譚→冒険→伝説→出来事→バトル の五層へ重构する路線図（組織仓 docs/design/10-roadmap.md、F19〜F59・D01〜D10）の一件。第一波（M1本線と並行線、by940528-sudo/muse-ops#1031〜#1043）が先行し、本単はその後続。着手時に路線図の現行版と本単の前提単の完了状態を読み直すこと（#183正文の旧状態でなくdev現行路線図が正）。\n- 前提：F58b（板行blocked_byが正。rowNNNNは既存板行、F/D番号は対応子単）\n- 正本：組織仓 docs/design/10-roadmap.md の F58c 節（関連：§1全体の形、§6データの形、§7気を付けること、§8決めること）\n- 先例：EXP-0007（依存明示）・EXP-0016（验收表）・EXP-0013（冪等、該当件）\n- bai6は本件を受けない（excluded=bai6。ユーザーとbai6の直近コミュニケーションのため）。\n\n## やること\n4人全員がPCとスマホのDiscordから開けることを確認（更新済みtest-checklist使用）。問題があれば切り分けし、修正は別単へ。\n\n## 验收标准\n- 全員の確認結果が一覧で残る；未確認者がいれば理由と次手が明示。\n- 組織仓テキスト日語、PRは池行審査・非作者approve後team merge（自分でmergeしない）。\n- migration/データ変更は開発DBのみ、本番不触（F58/D10の本番単を除く。その場合もメンバー確認が前提）。\n- 可視性はRLSで守る（前端隠しのみ不可）。書き込みはgame-command経由、Edge FunctionはfunctionUrlを使う。\n- 完了にはデプロイとdev站ブラウザ確認（GM/PL両方、該当件）を含む。全テスト・typecheck通過、checks未確認は未確認と明示し緑と偽らない。\n- 完了時に路線図の状態とREADME「ロードマップ」を同期し、完了機能が動くか再確認（路線図の決まり）。\n- 証拠は本単のコメントへ（総単へ集めない。コメントが増えると読みにくいため）。\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T05:47:50Z",
+    "number": 1084,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[SW2.5][F58c] 本番へ出す 全員確認（P・F58後段）",
+    "updated_at": "2026-12-25T05:47:50Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1084"
    },
    {
     "author": "bai4",
@@ -86115,12 +87581,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798177572,
+  "as_of": 1798177917,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798177572,
- "generated_at_iso": "2026-12-25T05:46:12Z",
+ "generated_at": 1798177917,
+ "generated_at_iso": "2026-12-25T05:51:57Z",
  "heartbeats": {
   "bai0": {
    "at": 1798171478,
@@ -86156,11 +87622,11 @@
    "used_pct": 80
   },
   "bai11": {
-   "at": 1798176878,
+   "at": 1798177774,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4921,
+   "quota_rem": 3746,
    "reason": "",
    "reset_at": 1798474980,
    "team_ver": "v121",
@@ -86200,33 +87666,33 @@
    "used_pct": 75
   },
   "bai15": {
-   "at": 1798176994,
+   "at": 1798177887,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4910,
+   "quota_rem": 4684,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
    "used_pct": 94
   },
   "bai16": {
-   "at": 1798176847,
+   "at": 1798177874,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4942,
+   "quota_rem": 3738,
    "reason": "",
    "reset_at": 1798720980,
    "team_ver": "v121",
    "used_pct": 5
   },
   "bai17": {
-   "at": 1798176764,
+   "at": 1798177627,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4956,
+   "quota_rem": 4766,
    "reason": "",
    "reset_at": 1798725060,
    "team_ver": "v121",
@@ -86343,21 +87809,21 @@
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 43,
    "prs": 1
   },
-  "elapsed_ms": 24402,
+  "elapsed_ms": 20153,
   "errors": 0,
   "total": 49
  },
- "snapshot_id": "world@1798177572#25701cc4aef4",
+ "snapshot_id": "world@1798177917#e5ec7db54a36",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-25T05:38:19Z",
+  "by940528-sudo/muse-ops": "2026-12-25T05:50:23Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-25T04:58:31Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
