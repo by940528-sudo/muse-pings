@@ -1,6 +1,6 @@
 {
- "generated_at": 1798178781,
- "generated_by": "bai15",
+ "generated_at": 1798179556,
+ "generated_by": "bai16",
  "refs": {
   "tssl#181": {
    "author": "by940528-sudo",
@@ -9,7 +9,7 @@
    "closed_at": "2026-12-25T06:06:13Z",
    "created_at": "2026-12-25T02:16:30Z",
    "draft": false,
-   "fetched_at": 1798178781,
+   "fetched_at": 1798179556,
    "head_branch": "work/bai10/9719-remove-space-action",
    "head_sha": "2006cd22e39c7d7c519ad7f1f542b01fdf93584e",
    "is_pr": true,
@@ -19,7 +19,7 @@
    "repo": "TSSL-ISI/sword-world-2-5-1",
    "state": "closed",
    "title": "空間形態（space-action）を削除し、通常プロキシ／Discord 形態のみ残す（#168）",
-   "updated_at": "2026-12-25T06:06:15Z",
+   "updated_at": "2026-12-25T06:19:04Z",
    "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/181"
   },
   "tssl#185": {
@@ -29,7 +29,7 @@
    "closed_at": "2026-12-25T04:10:53Z",
    "created_at": "2026-12-25T04:09:59Z",
    "draft": false,
-   "fetched_at": 1798178781,
+   "fetched_at": 1798179556,
    "head_branch": "claude/wonderful-wright-5zhq40",
    "head_sha": "683ca4b0a5116673cb81cd046494503c2f0ad4ac",
    "is_pr": true,
@@ -41,6 +41,46 @@
    "title": "F19：英雄譚と固定 GM、英雄譚ホーム（S15）",
    "updated_at": "2026-12-25T05:48:40Z",
    "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/185"
+  },
+  "tssl#189": {
+   "author": "by940528-sudo",
+   "base_ref": "dev",
+   "body": "Agent: bai6｜审查者：pool｜板行 9781 gen=2\n\n## 概要\n\nCloudflare のプレビュービルドが全 PR で失敗している件（#185 の残件）について、文書内の矛盾をそろえました。ダッシュボード側の設定変更そのものはこの PR では行えません（後述）。\n\n## 確認したこと\n\n- 直近の PR でも両 Worker ともプレビューが Failed / Not deployed です（#188：`sw25-app` と `sw25-app-dev`、対象コミット `41c80f0`。#185・#184 でも同じ形でした）。\n- 開発用 Worker の Production branch（`dev`）へのデプロイ自体は動いています。2026-12-25 の確認時点で、配信中の JS に埋め込まれたコミット `7bbfea3168bdd000ced622044163ff8ff809d8eb` が、その時点の `dev` 先端と一致していました。失敗しているのはプレビュー（本番ブランチ以外）のビルドだけです。\n- `wrangler.jsonc` の定義（`sw25-app` と `env.dev`＝`sw25-app-dev`）に問題は見つかりませんでした。\n\n## 変更内容（`docs/setup-cloudflare.md` のみ）\n\n- 本番 Worker（`sw25-app`）：プレビューは本番接続の Build variables でビルドされ取り違えの元になるため、作らない方針にそろえました。表の Non-production branch deploy command は「設定しない」とし、Settings → Build → Branch control の Enable Preview Builds を無効にする手順を明記しました。従来は表とメモで指示が食い違っていました。\n- 開発用 Worker（`sw25-app-dev`）：Non-production branch deploy command を `npx wrangler versions upload --env dev` に設定する手順は従来どおりで、現状（両 Worker とも失敗中）と設定後の確かめ方を追記しました。\n\n## 残る作業（ダッシュボード、管理者のみ）\n\nこの PR をマージしてもプレビュー失敗自体は直りません。TSSL-TRPG アカウントの管理者がダッシュボードで次を行ってください。\n\n1. `sw25-app`：Settings → Build → Branch control で Enable Preview Builds を無効にする。\n2. `sw25-app-dev`：Settings → Build で Non-production branch deploy command を `npx wrangler versions upload --env dev` に設定する（現在の設定値とビルドログのエラー行もあわせて確認する）。\n3. 設定後、新しい PR（または既存 PR への push）で、本番 Worker のチェックが出ないことと、開発用 Worker のプレビューが成功することを確かめる。\n\nこちらでは Cloudflare へのログイン手段がなく、ダッシュボードの設定値とビルドログは確認できていません。\n",
+   "closed_at": "2026-12-25T06:14:28Z",
+   "created_at": "2026-12-25T06:08:56Z",
+   "draft": false,
+   "fetched_at": 1798179556,
+   "head_branch": "work/bai6/9781-cloudflare-preview-docs",
+   "head_sha": "647d4a4ae13a6d5f3c7436f60c8017fce42bec6a",
+   "is_pr": true,
+   "merged": true,
+   "merged_at": "2026-12-25T06:14:28Z",
+   "number": 189,
+   "repo": "TSSL-ISI/sword-world-2-5-1",
+   "state": "closed",
+   "title": "[bai6] Cloudflare プレビューの方針を文書でそろえる（本番は無効・開発用は versions upload）",
+   "updated_at": "2026-12-25T06:14:31Z",
+   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/189"
+  },
+  "tssl#190": {
+   "author": "by940528-sudo",
+   "base_ref": "dev",
+   "body": "Agent: bai10｜审查者：pool｜代次：板行 9773 gen=2\n\n## 何を変えたか\n\nF39 の残り「日本からの操作で、前と後の時間を測って比べる」の計測を行い、結果をロードマップに記録しました。あわせて、同じ手順を日本から実行できる計測スクリプトを追加しました。\n\n**計測の条件（2026-12-25、開発環境のみ。本番には触れていません）**\n\n- 計測元はアメリカです。この計測をした環境の出口がアメリカのため、日本国内からの実測ではありません。そのことはロードマップにも明記し、未了項は残しました\n- 通常操作 1 件（英雄譚の名前と説明を同じ値で保存する `session.updateCampaign`、開発用 GM テストアカウント）と `game-command/health`（DB への ping 1 回）\n- 地域指定なし・東京指定（`ap-northeast-1`）・シンガポール指定（`ap-southeast-1`）の 3 条件を、順番を回しながら各 15 回（暖機 2 回は除く）\n- 実際に動いた地域は応答ヘッダー `x-sb-edge-region` で確認（指定なしは `us-east-2`）。全件 HTTP 200、操作は全件成功\n\n**結果（通常操作 1 件、中央値）**\n\n| 条件 | 中央値 | 最小〜最大 |\n| --- | ---: | ---: |\n| 指定なし（`us-east-2`） | 約 2.90 秒 | 1.30〜3.92 秒 |\n| 東京指定（`ap-northeast-1`） | 約 0.73 秒 | 0.65〜1.20 秒 |\n| シンガポール指定（いまの開発環境） | **約 0.50 秒** | 0.44〜0.64 秒 |\n\n目標 1 操作 1 秒以内（01 §8）に対して、シンガポール指定は中央値で約 0.50 秒下回り、最大でも 0.64 秒でした。東京指定は中央値では目標内ですが、最大 1.20 秒と超える回がありました。指定なしは中央値で目標を約 1.90 秒上回りました。\n\n**変更ファイル**\n\n- `docs/design/10-roadmap.md`：F39 に上記の条件・回数・中央値と読み方を記録。日本国内からの実測は未了項として残し、残りの手順を明記\n- `tools/probe/region-measure.ts`（新規）と `package.json` の `probe:region`：同じ計測をどこからでも実行できるスクリプト。開発プロジェクト以外には向けない門付き。アカウント情報は `.env.local` から読むだけで、リポジトリには入れていません\n- README「ロードマップ」は変更していません。M0 の状態は「F39 は主な部分が済み（日本からの計測が残り）」のままで正しく、今回の記録でもその状態は変わらないためです\n\n## 確かめたこと\n\n- 追加したスクリプトを実際に実行し、同じ 3 条件で計測できることを確認しました（2 回目の計測でも通常操作の中央値は指定なし約 0.97 秒・東京指定約 0.67 秒・シンガポール指定約 0.42 秒で、順序は同じでした。指定なしの実行地域が `us-west-1` に変わった分だけ速くなっています）\n- 計測で保存した英雄譚の名前と説明は元の値と同じで、データの変更はありません\n- 完了済み機能の再確認：`game-command/health` と通常操作が開発環境で応答すること（上記計測の全件成功）を確かめました。画面の変更はないため、画面側の確認は行っていません\n- `typecheck`・`lint`・`format`・`test` は、この計測をした環境に依存関係が入っていないため未実行です。追加コードは既存の `tools/probe/cli.ts` と同じ形にそろえ、実行して動作を確認しています\n",
+   "closed_at": "",
+   "created_at": "2026-12-25T06:10:32Z",
+   "draft": false,
+   "fetched_at": 1798179556,
+   "head_branch": "bai10/f39-region-measure",
+   "head_sha": "49002904e11ff2db085a387db0655daf605023fc",
+   "is_pr": true,
+   "merged": false,
+   "merged_at": "",
+   "number": 190,
+   "repo": "TSSL-ISI/sword-world-2-5-1",
+   "state": "open",
+   "title": "F39: 地域指定の前後比較を計測してロードマップに記録し、日本から同じ手順で測れるようにする",
+   "updated_at": "2026-12-25T06:19:24Z",
+   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/190"
   }
  },
  "version": 1
