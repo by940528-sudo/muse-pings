@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+"""poolqueue — pool 队列容量聚合判读与聚合义务落行单点
+（出处见 rules.registry）。
+
+产能受限时同根因排队项（pool stale 原行＋行级归因行＋
+blocker 为 ready pool 行的 blocker_idle 下游）合并为一个
+队列容量根因计数：检出逐项保留，只派生一条聚合归因义务，
+不逐行派生归因行、不对同一稳定指纹逐轮重复落巡查行。
+容量只作派生聚合信号呈现（pool ready 深度/可派人数/
+over 人数/最老排队年龄），不给单行设等待期、不抑制认领
+呈现、不挂门控。真卡死逐项照报。判读零 I/O（annotate），
+落行只写板目录（apply_row/close_stock），patrol 消费。"""
+import json
+import os
+
+import stuckloop
+import teamgraph
+import teamlib
+from rules.policy import (  # noqa: E402 阈值单点
+    POOL_QUEUE_DEPTH_PER_ASSIGNABLE, POOL_QUEUE_MIN_DEPTH,
+    POOL_QUEUE_REREPORT_SEC)
+
+def pool_queue_capacity(rows, stamp_epochs, stamp_meta, now, ages=None):
+    """pool 队列容量派生信号单点（出处见 rules.registry）：pool ready 可认领深度、可派人数（load_assignable
+    同口径：戳新鲜＋额度 ok＋负载不高于中位）、额度 over
+    人数、最老排队年龄。深度达下限且超过可派人数倍数判
+    产能受限。容量只作聚合信号呈现：不给单行设等待期、
+    不抑制认领呈现、不挂门控（防复活口径见 rules.registry）。无戳数据
+    时 known=False 且不受限——容量未知不聚合，真卡死逐项
+    照报，不拿缺失数据当排队根因。"""
+    by_id = {r["id"]: r for r in rows or ()}
+    queue = [r for r in rows or ()
+             if r.get("owner") == "pool" and r.get("state") == "ready"
+             and teamgraph._unblocked(r, by_id, ())
+             and not teamlib.is_broadcast(r)
+             and not teamlib.is_held(r)]
+    members = [m for m in teamlib.derive_members(
+        rows, (stamp_epochs or {}).keys()) if m != "pool"]
+    entries = {}
+    for name in members:
+        ep = (stamp_epochs or {}).get(name)
+        stamp = ({"epoch": ep,
+                  "raw": (stamp_meta or {}).get(name) or {}}
+                 if ep else None)
+        entries[name] = teamgraph.load_breakdown(rows, name, stamp, now, ages)
+    teamgraph.load_assignable(entries)
+    assignable = sorted(n for n, e in entries.items()
+                        if e["assignable"])
+    over = sorted(n for n, e in entries.items()
+                  if e["quota"]["state"] == "over")
+    oldest_id, oldest_age = None, None
+    for r in queue:
+        basis = (ages or {}).get(r["id"]) or r.get("updated") or 0
+        if basis and 0 < basis <= now:
+            age = now - basis
+            if oldest_age is None or age > oldest_age:
+                oldest_id, oldest_age = r["id"], age
+    known = bool(stamp_epochs)
+    depth = len(queue)
+    constrained = bool(
+        known and depth >= POOL_QUEUE_MIN_DEPTH
+        and depth > POOL_QUEUE_DEPTH_PER_ASSIGNABLE
+        * max(len(assignable), 1))
+    return {"known": known, "constrained": constrained,
+            "pool_ready_depth": depth,
+            "assignable_count": len(assignable),
+            "assignable": assignable,
+            "over_count": len(over), "over": over,
+            "member_count": len(members),
+            "oldest_row_id": oldest_id,
+            "oldest_queue_age_sec": oldest_age}
+
+
+def _queue_row_blocked(row, members, bad_row_ids):
+    """pool 行是否属真卡死面（不进队列聚合、逐项照报）：
+    呈现/数据异常——ref 损坏、被全员 excluded、门控误挂
+    （title_gate/dangling 同行命中）、个人绑定只许本人认领、
+    pool ready 却带 holder、kind 不在登记表。"""
+    if row["id"] in bad_row_ids:
+        return True
+    ref = row.get("ref") or ""
+    if ref and teamlib.ref_target(ref) is None:
+        return True
+    kind = row.get("kind") or ""
+    if kind and kind not in teamlib.ROW_KINDS:
+        return True
+    if row.get("holder"):
+        return True
+    meta = teamlib.parse_meta(row.get("meta") or "")
+    if meta.get("personal_owner"):
+        return True
+    excluded = set(teamlib.row_excluded(row))
+    claimants = {m for m in members if m != "bai0"}
+    if claimants and claimants <= excluded:
+        return True
+    return False
+
+
+def annotate(findings, rows, stamp_epochs, stamp_meta,
+                         now, ages=None):
+    """产能受限时标同根因排队 finding（queue_aggregated=1，
+    逐项清单不删）：stale_unblocked 的 pool 原行与其行级
+    归因 check 行、blocker 为 ready pool 行的 blocker_idle
+    下游。具名 owner、closed_issue_open_rows、
+    progress_stalled、真卡死面 pool 行不标，逐项照报；
+    产能充足/未知不标，长期未认领照旧逐行归因。返回容量
+    信号 dict（含聚合项稳定键 items：类别/行号/owner/ref/
+    blocker/blocked_by，去分钟数与静默时长易变量）。"""
+    cap = pool_queue_capacity(rows, stamp_epochs, stamp_meta,
+                              now, ages)
+    cap["aggregated_count"] = 0
+    cap["items"] = []
+    if not cap["constrained"]:
+        return cap
+    by_id = {r["id"]: r for r in rows or ()}
+    members = [m for m in teamlib.derive_members(
+        rows, (stamp_epochs or {}).keys()) if m != "pool"]
+    bad = {f["row_id"] for f in findings
+           if f.get("category") in ("title_gate_mismatch",
+                                    "dangling_block")}
+    items = []
+    for f in findings:
+        cat = f.get("category")
+        row = by_id.get(f.get("row_id")) or {}
+        target = None
+        if cat == "stale_unblocked" and f.get("owner") == "pool":
+            target = row
+        elif cat == "blocker_idle" and not f.get("relay_pending"):
+            blocker = by_id.get(f.get("blocker_id")) or {}
+            if blocker.get("owner") == "pool" \
+                    and blocker.get("state") == "ready" \
+                    and teamgraph._unblocked(blocker, by_id, ()):
+                target = blocker
+        if not target or _queue_row_blocked(target, members, bad):
+            continue
+        f["queue_aggregated"] = 1
+        items.append([cat, f.get("row_id"), f.get("owner") or "",
+                      f.get("ref") or "", f.get("blocker_id"),
+                      sorted(b for b in target.get("blocked_by")
+                             or () if isinstance(b, int))])
+    cap["items"] = sorted(items)
+    cap["aggregated_count"] = len(items)
+    return cap
+
+def apply_row(board_dir, archive_rows, payload, now,
+              latest_verified_done):
+    """pool 队列容量聚合义务落行（出处见 rules.registry）：同根因排队项
+    只落一条 kind=check 聚合归因行（src=patrol-pool-queue）。
+    指纹只含稳定键 items（去分钟数/静默时长/容量易变量）：
+    活行已在不重落；已核销同指纹 24h 内不重落，超 24h
+    同项仍在再报；指纹变化（新增行/计数或下游恶化/owner·
+    blocked_by·ref 变化）落新行。无聚合项（产能恢复或队列
+    消解）自动收尾未认领聚合行，doing 不抢——产能恢复后
+    仍未认领的 pool 行由逐行 stale 归因照旧承接。返回动作
+    dict。"""
+    queue = (payload.get("disclosures") or {}).get("pool_queue") or {}
+    items = queue.get("items") or []
+    rows = teamlib.load_board_dir(board_dir)
+    open_rows = [r for r in rows
+                 if r.get("src") == teamlib.POOL_QUEUE_SRC
+                 and r["state"] != "done"]
+    if not items:
+        closed = []
+        for r in open_rows:
+            if r["state"] != "ready":
+                continue
+            r["state"] = "done"
+            r["gen"] = int(r.get("gen") or 1) + 1
+            r["updated"] = now
+            r["lease_until"] = 0
+            meta = teamlib.parse_meta(r.get("meta") or "")
+            meta["patrol_closed"] = "pool_queue_resolved"
+            r["meta"] = teamlib.fmt_meta(meta)
+            with open(os.path.join(board_dir, f"{r['id']}.tsv"),
+                      "w", encoding="utf-8") as fh:
+                fh.write(teamlib.dump_row(r))
+            closed.append(r["id"])
+        return {"action": "closed" if closed else "none",
+                "row_ids": closed}
+    if open_rows:
+        return {"action": "exists", "row_id": open_rows[0]["id"],
+                "owner": open_rows[0]["owner"]}
+    fp, canon = teamlib.conclusion_fingerprint(
+        "patrol-pool-queue", {"items": items})
+    prev = latest_verified_done(
+        rows, archive_rows, {teamlib.POOL_QUEUE_SRC}).get(
+            teamlib.POOL_QUEUE_SRC)
+    prev_meta = teamlib.parse_meta((prev or {}).get("meta") or "")
+    if prev is not None and prev_meta.get("queue_fp") == fp:
+        basis = max(prev.get("updated") or 0,
+                    int(prev_meta.get("detected_at") or 0)
+                    if str(prev_meta.get("detected_at") or "").isdigit()
+                    else 0)
+        if now - basis < POOL_QUEUE_REREPORT_SEC:
+            return {"action": "suppressed_fp",
+                    "row_id": prev["id"], "fp": fp[:12]}
+    arch = {r["id"] for r in archive_rows or ()}
+    row_ids = sorted({i[1] for i in items if i[1] is not None})
+    meta = {"pool_queue": "1", "attribution": "1",
+            "queue_fp": fp, "queue_count": str(len(items)),
+            "queue_row_ids": ",".join(str(i) for i in row_ids),
+            "pool_ready_depth": str(queue.get("pool_ready_depth")),
+            "assignable_count": str(queue.get("assignable_count")),
+            "over_count": str(queue.get("over_count")),
+            "oldest_row_id": str(queue.get("oldest_row_id")),
+            "oldest_queue_age_sec": str(
+                queue.get("oldest_queue_age_sec")),
+            "detected_at": now}
+    blob = json.dumps(canon, ensure_ascii=False, sort_keys=True)
+    if len(blob) <= 1200:
+        meta["queue_inputs"] = blob
+    title = teamlib.with_advance_duty(
+        f"[pool 队列聚合归因] 产能受限同根因排队 {len(items)} 项"
+        f"合并一条义务（pool ready 深度 "
+        f"{queue.get('pool_ready_depth')}／可派 "
+        f"{queue.get('assignable_count')} 人／额度 over "
+        f"{queue.get('over_count')} 人／最老排队行 "
+        f"#{queue.get('oldest_row_id')}）：逐项清单见 world "
+        "分支 inbox/patrol.md，请认领核呈现正常与真卡死拆出、"
+        "归因登记 gap_category（队列容量缺状态表达登记 "
+        "missing_state）；不逐行派生归因行，新增/恶化/超 24h/"
+        "产能恢复后仍未认领再报（出处见 rules.registry）")
+    nxt = ("核 inbox/patrol.md 逐项清单与容量信号，登记 "
+           "gap_category；真卡死项拆逐行处置；"
+           + stuckloop.CHECKER_NORM)
+    row = {"id": teamlib.next_row_id(rows, arch), "owner": "pool",
+           "state": "ready", "blocked_by": [], "lease_until": 0,
+           "gen": 1, "ref": "ops#286", "title": title,
+           "updated": now, "kind": "check",
+           "src": teamlib.POOL_QUEUE_SRC, "holder": "",
+           "meta": teamlib.fmt_meta(meta), "due": 0,
+           "branch": "", "next": nxt, "wo": "ops#286"}
+    teamlib.with_origin_meta(row, now)
+    os.makedirs(board_dir, exist_ok=True)
+    path = os.path.join(board_dir, f"{row['id']}.tsv")
+    if os.path.exists(path):
+        return {"action": "id_taken", "row_id": row["id"]}
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(teamlib.dump_row(row))
+    return {"action": "added", "row_id": row["id"],
+            "owner": row["owner"]}
+
+
+def decide_reason(queue):
+    """巡查结论里聚合义务一句话（无聚合返回 None）。"""
+    if not (queue or {}).get("aggregated_count"):
+        return None
+    return ("其中 pool 队列同根因 %d 项合并一条聚合义务"
+            "（pool ready 深度 %s／可派 %s 人／额度 over %s 人"
+            "／最老排队 %s 秒）" % (
+                queue["aggregated_count"],
+                queue.get("pool_ready_depth"),
+                queue.get("assignable_count"),
+                queue.get("over_count"),
+                queue.get("oldest_queue_age_sec")))
+
+
+def inbox_lines(queue):
+    """巡查收件箱聚合段（逐项清单在卡住段，本段只给计数）。"""
+    if not (queue or {}).get("aggregated_count"):
+        return []
+    return ["", "## pool 队列容量聚合（一条聚合义务）", "",
+            f"- 同根因排队 {queue['aggregated_count']} 项合并计数"
+            f"（pool ready 深度 {queue.get('pool_ready_depth')}"
+            f"／可派 {queue.get('assignable_count')} 人"
+            f"／额度 over {queue.get('over_count')} 人"
+            f"／最老排队行 #{queue.get('oldest_row_id')}"
+            f" 年龄 {queue.get('oldest_queue_age_sec')} 秒）；"
+            "逐项清单见上卡住段，不逐行派生归因行；"
+            "新增/恶化/超 24h/产能恢复后仍未认领再报。"]
+
+
+def stuck_line(queue):
+    """team stuck 文本面聚合一句话（无聚合返回 None）。"""
+    if not (queue or {}).get("aggregated_count"):
+        return None
+    return (f"pool 队列容量聚合：同根因排队 "
+            f"{queue['aggregated_count']} 项合并一条义务"
+            f"（pool ready 深度 {queue.get('pool_ready_depth')}"
+            f"／可派 {queue.get('assignable_count')} 人"
+            f"／额度 over {queue.get('over_count')} 人"
+            f"／最老排队行 #{queue.get('oldest_row_id')} "
+            f"年龄 {queue.get('oldest_queue_age_sec')} 秒）；"
+            "逐项清单保留，新增/恶化/超 24h/产能恢复再报")
+
+
+def close_stock(board_dir, row, key, now):
+    """存量同根归因行由聚合义务承接收尾：ready 未认领且未
+    登记 gap_category 才关，doing/已登记不抢。返回动作
+    dict 或 None。"""
+    if row["state"] != "ready" or teamlib.parse_meta(
+            row.get("meta") or "").get("gap_category"):
+        return None
+    row["state"] = "done"
+    row["gen"] = int(row.get("gen") or 1) + 1
+    row["updated"] = now
+    row["lease_until"] = 0
+    meta = teamlib.parse_meta(row.get("meta") or "")
+    meta["patrol_closed"] = "pool_queue_aggregated"
+    row["meta"] = teamlib.fmt_meta(meta)
+    with open(os.path.join(board_dir, f"{row['id']}.tsv"),
+              "w", encoding="utf-8") as fh:
+        fh.write(teamlib.dump_row(row))
+    return {"action": "closed", "ref": key, "row_id": row["id"]}
+
+
+def split_findings(payload, category, key_fn):
+    """一类 finding 分聚合/逐行：返回 (逐行 findings,
+    聚合键集)。聚合项不逐行落归因行，存量同根行收尾。"""
+    agg = {key_fn(f) for f in payload.get("findings") or ()
+           if category == "stale_unblocked"
+           and f.get("category") == category
+           and f.get("queue_aggregated") and key_fn(f)}
+    rows = [f for f in payload.get("findings") or ()
+            if f.get("category") == category
+            and not f.get("queue_aggregated") and key_fn(f)]
+    return rows, agg
