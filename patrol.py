@@ -656,9 +656,7 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
     # 结论指纹销账（ops#592）：同对象已核销行指纹未变不重落，
     # 变了落新行并回明变化项。指纹输入定版：类别＋对象键＋
     # ref＋关联行号集＋entity_updated_at（detected_at 不入集）。
-    verified = _latest_verified_done(
-        rows, archive_rows,
-        {prefix + spec["key"](f) for f in findings})
+    verified = _latest_verified_done(rows, archive_rows, {prefix + spec["key"](f) for f in findings})
     actions = []
     seen_keys, merged_host_ids = set(), set()
     for f in findings:
@@ -677,8 +675,7 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
         # stale_entity 静默段以板面活动分段（ops#650 板行 4698）：活动后
         # 新一段与活动前已核销段指纹须不同；无活动不入集，存量指纹不变。
         if f.get("board_activity_at"): fp_inputs["board_activity_at"] = f["board_activity_at"]
-        fp, canon = teamlib.conclusion_fingerprint(
-            f"patrol-{category}", fp_inputs)
+        fp, canon = teamlib.conclusion_fingerprint(f"patrol-{category}", fp_inputs)
         prev = verified.get(prefix + key)
         prev_meta = teamlib.parse_meta((prev or {}).get("meta") or "")
         # 已归因行 done 后同段再命中是复发不抑制（出处见 rules.registry）
@@ -725,8 +722,7 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
             fh.write(teamlib.dump_row(row))
         rows.append(row)
         live_checks[key] = row
-        actions.append({"action": "added", "ref": key,
-                        "row_id": row["id"]})
+        actions.append({"action": "added", "ref": key, "row_id": row["id"]})
     if spec["close_ok"](payload):
         for key, r in sorted(live_checks.items()):
             if key in aggregated_keys:
@@ -735,19 +731,10 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
                 continue
             if key in seen_keys or r["state"] != "ready":
                 continue  # 仍未消解，或 doing 已被认领者接手
-            if category == "stale_unblocked" and \
-                    poolqueue.resolved_stock_closeable(
-                        payload, r, key,
-                        {x["id"]: x for x in rows}):
-                # 目标已终结的存量归因行出口（板行 9897）：
-                # 目标在聚合落地前已 done、key 永不进聚合集，
-                # 产能受限聚合承接中由聚合义务收尾，不再只
-                # 标注 resolved_at 无限挂 ready 派生二阶行。
-                act = poolqueue.close_stock(board_dir, r, key, now)
-                if act: actions.append(act)
-                continue
             if spec.get("attribution"):
-                if stuckloop.annotate_resolved(board_dir, r, now, merged_host_ids):
+                act = poolqueue.close_resolved_stock(board_dir, payload, r, key, now, rows, archive_rows) if category == "stale_unblocked" else None
+                if act: actions.append(act)
+                elif act is None and stuckloop.annotate_resolved(board_dir, r, now, merged_host_ids):
                     actions.append({"action": "resolved_annotated", "ref": key, "row_id": r["id"]})
                 continue
             r["state"] = "done"
