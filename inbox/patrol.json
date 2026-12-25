@@ -1,53 +1,108 @@
 {
  "schema": 1,
- "generated_at": 1798176587,
- "generated_jst": "2026-12-25 14:29",
+ "generated_at": 1798179827,
+ "generated_jst": "2026-12-25 15:23",
  "wake": true,
  "reasons": [
-  "卡住 1 项（progress_stalled×1）"
+  "卡住 5 项（board_gh_conflict×2、progress_stalled×3）",
+  "GitHub 侧 1 处读不到（unknown 不当干净）"
  ],
- "hash": "c2546e765a82ad94",
- "count": 1,
+ "hash": "f6edb8fb8a5ce450",
+ "count": 5,
  "findings": [
   {
    "category": "progress_stalled",
-   "row_id": 9751,
-   "owner": "bai10",
-   "ref": "tssl#185",
-   "waiting_on": "#9751（owner bai10）进度停滞：最后进度 1798172052（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/9751.json",
-   "since": 1798172052,
+   "row_id": 9768,
+   "owner": "bai14",
+   "ref": "ops#1038",
+   "waiting_on": "#9768（owner bai14）进度停滞：最后进度 1798177614（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/9768.json",
+   "since": 1798177614,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/9751.json",
-   "progress_at": 1798172052,
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/9768.json",
+   "progress_at": 1798177614,
    "progress_stage": "",
    "progress_done": null,
    "progress_total": null
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 9769,
+   "owner": "bai4",
+   "ref": "ops#1039",
+   "waiting_on": "#9769（owner bai4）进度停滞：最后进度 1798177587（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/9769.json",
+   "since": 1798177587,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/9769.json",
+   "progress_at": 1798177587,
+   "progress_stage": "",
+   "progress_done": null,
+   "progress_total": null
+  },
+  {
+   "category": "progress_stalled",
+   "row_id": 9770,
+   "owner": "bai17",
+   "ref": "ops#1037",
+   "waiting_on": "#9770（owner bai17）进度停滞：最后进度 1798177702（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/9770.json",
+   "since": 1798177702,
+   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/9770.json",
+   "progress_at": 1798177702,
+   "progress_stage": "",
+   "progress_done": null,
+   "progress_total": null
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 9739,
+   "owner": "bai17",
+   "ref": "tssl#181",
+   "closed_at_unknown": false,
+   "waiting_on": "tssl#181 已合入但行 #9739 未 done",
+   "since": 1798178773,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 9833,
+   "owner": "bai0",
+   "ref": "tssl#189",
+   "closed_at_unknown": false,
+   "waiting_on": "tssl#189 已合入但行 #9833 未 done",
+   "since": 1798179268,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"
   }
  ],
  "disclosures": {
   "bad_board_files": 0,
   "bad_files": [],
-  "unknown_segments": [],
+  "unknown_segments": [
+   "local:ages"
+  ],
   "budget_sec": 55.0,
-  "elapsed_sec": 27.6
+  "elapsed_sec": 39.8,
+  "gh_unknown_detail": {
+   "tssl#191": "issues/191 HTTP 404: TSSL-ISI/sword-world-2-5-1#191 不在组织仓状态发布面（generated_at=1798179556）"
+  },
+  "gh_unknown_refs": 1
  },
  "error": null,
  "rest": {
-  "delta": 3,
-  "used_before": 362,
-  "used_after": 365,
-  "remaining_after": 4635,
-  "reset": 1798176620
+  "delta": 6,
+  "used_before": 842,
+  "used_after": 848,
+  "remaining_after": 4152,
+  "reset": 1798180222
  },
  "whole_skip": {
   "members": {
    "bai11": {
-    "count_24h": 0,
-    "detected_24h": 4,
+    "count_24h": 1,
+    "detected_24h": 5,
     "verified_24h": 4,
-    "last_epoch": 1798172393,
-    "last_gap_min": 45.5,
-    "last_multiple": 3,
+    "last_epoch": 1798179587,
+    "last_gap_min": 30.2,
+    "last_multiple": 2,
     "last_interval_min": 15,
     "last_verified_row_id": 9757,
     "open_row_id": null
