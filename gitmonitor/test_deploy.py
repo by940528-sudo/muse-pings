@@ -9,13 +9,25 @@ import subprocess
 import tempfile
 import unittest
 
-from .aggregate import publish
-from .collector import Store
-from .hostconfig import validate_config
-from .model import AttributionStamp, Reading
-from .rebuild import (
-    detect_state_loss, quarantine_orphan_stamps,
-    rebuild_ingest_state, rebuild_readings_from_mirror)
+try:
+    from .aggregate import publish
+    from .collector import Store
+    from .hostconfig import validate_config
+    from .model import AttributionStamp, Reading
+    from .rebuild import (
+        detect_state_loss, quarantine_orphan_stamps,
+        rebuild_ingest_state, rebuild_readings_from_mirror)
+except ImportError:  # direct: python3 gitmonitor/test_deploy.py
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))))
+    from gitmonitor.aggregate import publish
+    from gitmonitor.collector import Store
+    from gitmonitor.hostconfig import validate_config
+    from gitmonitor.model import AttributionStamp, Reading
+    from gitmonitor.rebuild import (
+        detect_state_loss, quarantine_orphan_stamps,
+        rebuild_ingest_state, rebuild_readings_from_mirror)
 
 HOME = "/home/tester"
 RESET = 1_800_000_000
@@ -205,7 +217,7 @@ class SymlinkAndInstall(unittest.TestCase):
                             home=self.home)
 
     def test_install_write_target_and_overwrite(self):
-        from .deploy.install import main
+        from gitmonitor.deploy.install import main
         target = os.path.join(self.home, ".config", "gitmonitor",
                               "config.json")
         self.assertEqual(
@@ -296,7 +308,7 @@ class CallerHomeIgnored(unittest.TestCase):
                 + self.config + "\n"), 4)
 
     def test_derive_home_from_clone_location(self):
-        from .deploy.install import derive_home
+        from gitmonitor.deploy.install import derive_home
         self.assertEqual(derive_home(self.clone), self.home)
         self.assertEqual(
             derive_home("/home/tester/workspace/worktrees/8953"),
@@ -529,6 +541,134 @@ class SyncCloneFailLoud(unittest.TestCase):
             clone=os.path.join(self.tmp.name, "missing"))
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("sync-clone:", proc.stderr)
+
+
+class OneClickGaps(unittest.TestCase):
+    """一键安装四缺口：布局判定/host_id/钩子参数/验收判定。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(
+            dir=os.path.expanduser("~/workspace"))
+        self.home = os.path.join(self.tmp.name, "home")
+        self.clone = os.path.join(
+            self.home, "workspace", "muse-pings")
+        repo_root = os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__)))
+        shutil.copytree(
+            os.path.join(repo_root, "gitmonitor"),
+            os.path.join(self.clone, "gitmonitor"),
+            ignore=shutil.ignore_patterns("__pycache__"))
+        self.script = os.path.join(
+            self.clone, "gitmonitor", "deploy",
+            "install-one-click.sh")
+        self.env = {"PATH": os.environ["PATH"], "HOME": self.home}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_script(self, *args):
+        return subprocess.run(
+            ["bash", self.script, *args], env=self.env,
+            capture_output=True, text=True)
+
+    def test_repo_layout_dry_run_without_packaged_data(self):
+        # 仓内布局无 data//payload.json，dry-run 不再报错退出。
+        proc = self.run_script("--dry-run")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("布局: repo", proc.stdout)
+        self.assertIn("跳过打包数据检查", proc.stdout)
+
+    def test_refuses_install_without_host_id(self):
+        proc = self.run_script()
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("--host-id", proc.stderr)
+
+    def test_prefix_writes_host_id(self):
+        prefix = os.path.join(self.tmp.name, "prefix")
+        proc = self.run_script(
+            "--prefix", prefix, "--host-id", "bai16",
+            "--primary-host", "bai0")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        with open(os.path.join(prefix, "config.json")) as f:
+            cfg = json.load(f)
+        self.assertEqual(cfg["host_id"], "bai16")
+        self.assertEqual(cfg["primary_host"], "bai0")
+
+    def test_install_py_write_and_set_host(self):
+        from gitmonitor.deploy.install import main as install_main
+        cfg_path = os.path.join(
+            self.home, ".config", "gitmonitor", "config.json")
+        os.makedirs(os.path.dirname(cfg_path))
+        self.assertEqual(install_main(
+            ["--write", cfg_path, "--host-id", "bai16"],
+            home=self.home), 0)
+        with open(cfg_path) as f:
+            self.assertEqual(json.load(f)["host_id"], "bai16")
+        self.assertEqual(install_main(
+            ["--set-host", cfg_path, "--host-id", "bai6",
+             "--primary-host", "bai0"], home=self.home), 0)
+        with open(cfg_path) as f:
+            cfg = json.load(f)
+        self.assertEqual(
+            (cfg["host_id"], cfg["primary_host"]), ("bai6", "bai0"))
+        self.assertEqual(install_main(
+            ["--set-host", cfg_path], home=self.home), 1)
+
+    def test_check_payload_acceptance(self):
+        from gitmonitor.deploy.install import check_payload
+        now = 1_800_000_000
+        good = {"schema": 2, "generated_at": now - 60,
+                "pools": {"account": {}},
+                "collector_code": {"code_stale": False}}
+        self.assertEqual(
+            check_payload(good, host_id="bai16", now=now), [])
+        # 备机 out_path 是主镜像副本，host_id 可为 primary/缺失。
+        self.assertEqual(check_payload(
+            dict(good, host_id="bai0"), host_id="bai16",
+            now=now), [])
+        for bad in (dict(good, schema=1),
+                    dict(good, pools={"members": {}}),
+                    dict(good, generated_at=now - 7200),
+                    dict(good, collector_code={"code_stale": True})):
+            self.assertTrue(
+                check_payload(bad, host_id="bai16", now=now), bad)
+
+    def test_check_payload_rejects_pre_install_payload(self):
+        # 装前已存在的新鲜 payload 不验收，装后新 payload 才通过。
+        from gitmonitor.deploy.install import check_payload
+        now = 1_800_000_000
+        install_start = now - 120
+        stale_but_fresh = {
+            "schema": 2, "generated_at": install_start - 60,
+            "pools": {"account": {}},
+            "collector_code": {"code_stale": False}}
+        problems = check_payload(
+            stale_but_fresh, host_id="bai16", now=now,
+            not_before=install_start)
+        self.assertTrue(
+            any("not after install start" in p for p in problems),
+            problems)
+        after = dict(stale_but_fresh,
+                     generated_at=install_start + 60)
+        self.assertEqual(check_payload(
+            after, host_id="bai16", now=now,
+            not_before=install_start), [])
+
+    def test_prefix_rerun_updates_host_id(self):
+        prefix = os.path.join(self.tmp.name, "prefix")
+        proc = self.run_script(
+            "--prefix", prefix, "--host-id", "bai16",
+            "--primary-host", "bai0")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        proc = self.run_script(
+            "--prefix", prefix, "--host-id", "bai6",
+            "--primary-host", "bai9")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        with open(os.path.join(prefix, "config.json")) as f:
+            cfg = json.load(f)
+        self.assertEqual(cfg["host_id"], "bai6")
+        self.assertEqual(cfg["primary_host"], "bai9")
+
 
 
 if __name__ == "__main__":

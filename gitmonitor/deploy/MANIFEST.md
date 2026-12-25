@@ -51,7 +51,7 @@
 1. 克隆 muse-pings 到 `~/workspace/muse-pings`。
 2. 空间：用 artifact 工具从 `gitmonitor/space/` 建置空间
    git-jian-kong（`space.json` 不在仓内，建置时由工具生成）。
-3. `bash gitmonitor/deploy/install.sh`，读回四 timer enabled+active。
+3. `bash gitmonitor/deploy/install-one-click.sh --host-id <本机代号>`：装四 timer、host_id 写入配置、钩子薄壳就位并打印注册参数、等一轮 timer 验收读回（`--no-wait` 跳过但明示未验收）。无 host_id 拒绝装机（空值是旧版主发布模式）。
 4. guard 唤醒钩子（team-quota-timer-guard）不在本包内，另行装齐
    并实测整链（见 deploy/README.md 的 wake-file 协议）。
 5. 验收以真实 timer 触发轮次读回为准（EXP-0009）：payload 新鲜、
