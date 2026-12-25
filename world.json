@@ -89,14 +89,14 @@
    "id": 9751,
    "kind": "review",
    "lease_until": 1798175590,
-   "meta": "created_at=1798171906;dispatched=1798172052;idem=5f75f8f109215f1f;origin=tssl%23185;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9751.json",
+   "meta": "created_at=1798171906;dispatched=1798172052;escape_proposal_at=1798176100;escape_proposal_by=bai6;escape_proposal_mode=close;escape_proposal_reason=https%3A%2F%2Fgithub.com%2FTSSL-ISI%2Fsword-world-2-5-1%2Fpull%2F185%23issuecomment-8056989865;idem=5f75f8f109215f1f;origin=tssl%23185;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9751.json",
    "next": "",
    "owner": "bai10",
    "ref": "tssl#185",
    "src": "",
    "state": "doing",
    "title": "[SW2.5][审查] TSSL-ISI/sword-world-2-5-1#185 F19 英雄譚と固定GM（作者 Ciara-Li，头 683ca4b0，base dev）：审查 verdict 以日语发入 PR 内，合入 dev 并读回；验收须覆盖 Cloudflare checks 失败评论 8055532185、DB 迁移仅开发项目与全测试声明核对（tssl#185，巡扫 ops#1029 13时轮补落）",
-   "updated": 1798172052,
+   "updated": 1798176100,
    "wo": ""
   },
   {
@@ -313,18 +313,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai6/2f5ca2bef1623ae7",
+   "holder": "",
    "id": 9764,
    "kind": "check",
-   "lease_until": 1798179356,
-   "meta": "created_at=1798175488;dispatched=1798175544;idem=patrol14-tssl185-postmerge-3ae78adf;idem_explicit=1;origin=tssl%23185;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9764.json;progress_at=1798175756;progress_done=1;progress_stage=%E8%BF%81%E7%A7%BB%E4%B8%8ECloudflare%E5%B7%B2%E6%A0%B8;progress_total=4",
-   "next": "本地全测试+typecheck+build",
+   "lease_until": 0,
+   "meta": "created_at=1798175488;dispatched=1798175544;idem=patrol14-tssl185-postmerge-3ae78adf;idem_explicit=1;origin=tssl%23185;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9764.json;progress_at=1798176127;progress_done=4;progress_stage=%E6%94%B6%E5%8F%A3;progress_total=4",
+   "next": "done9764并读回9751/9764",
    "owner": "bai6",
    "ref": "tssl#185",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[SW2.5][事后核查] tssl#185 已于13:10 JST由作者合入dev（merge 3ae78adf，66文件含DB迁移，无verdict/reviews，审查行9751于合入后13:14才被认领且无进度）：事后核查迁移仅开发项目、全测试与Cloudflare失败评论8055532185影响，结论以日语散文发入PR，9751租约过期后接管收口（巡扫ops#1029 14时轮）",
-   "updated": 1798175756,
+   "updated": 1798176142,
    "wo": ""
   }
  ],
@@ -520,7 +520,7 @@
    "wo": ""
   }
  ],
- "content_hash": "447658eb1c13a117d88e438ee04c9d208541c91baea4e744e42b4771bbc66804",
+ "content_hash": "06b86c07c37e7ad32a52b9bfe284c8cd479531c421a6f17bf17909d3b22aa4f1",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -580,11 +580,6 @@
      "ref": "#9763",
      "state": "ready",
      "type": "board"
-    },
-    {
-     "ref": "#9764",
-     "state": "doing",
-     "type": "board"
     }
    ],
    "summary": {
@@ -597,18 +592,17 @@
   "metrics": {
    "by_kind": {
     "unblock": 2,
-    "work": 4
+    "work": 5
    },
    "graph_edges": 2,
    "graph_unknown": 0,
    "graph_unsatisfied": 2,
    "inbox": {
-    "bai10": 1,
+    "bai10": 2,
     "bai15": 1,
-    "bai6": 1,
     "bai8": 2
    },
-   "obligations": 6,
+   "obligations": 7,
    "pool": 0,
    "proposals": {},
    "suspended": 1
@@ -619,7 +613,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "f10baaebe1f87bfccc2f31195ce01bd990083de516fc0ad94849b9cdf718762b",
+ "derive_hash": "f0024abab83a3da3899dae92dee1f080ca32e3300900b8226a178a0c3f154be1",
  "derive_state": {
   "051e8242b4fa": {
    "absent": 0,
@@ -644,8 +638,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "3b47020f5c81": {
    "absent": 0,
@@ -671,7 +665,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "539700fd904e": {
    "absent": 0,
@@ -680,7 +674,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798173690.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9739；最老已等 38 分钟",
+    "evidence": "卡住 1 件：板行 9739；最老已等 45 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -697,7 +691,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   },
   "5dbd3ff01aba": {
    "absent": 0,
@@ -723,7 +717,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "913a72b58d11": {
    "absent": 0,
@@ -732,7 +726,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798173783.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 37 分钟",
+    "evidence": "卡住 1 件：板行 9723；最老已等 44 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -749,7 +743,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "b7dca2be8f8e": {
    "absent": 0,
@@ -775,10 +769,10 @@
     }
    },
    "shown": true,
-   "streak": 49
+   "streak": 50
   },
   "f62da90a475f": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
@@ -85356,12 +85350,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798176015,
+  "as_of": 1798176449,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798176015,
- "generated_at_iso": "2026-12-25T05:20:15Z",
+ "generated_at": 1798176449,
+ "generated_at_iso": "2026-12-25T05:27:29Z",
  "heartbeats": {
   "bai0": {
    "at": 1798171478,
@@ -85375,11 +85369,11 @@
    "used_pct": 100
   },
   "bai1": {
-   "at": 1798175350,
+   "at": 1798176243,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4755,
+   "quota_rem": 4386,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
@@ -85441,15 +85435,15 @@
    "used_pct": 75
   },
   "bai15": {
-   "at": 1798175186,
+   "at": 1798176090,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4730,
+   "quota_rem": 4676,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
-   "used_pct": 93
+   "used_pct": 94
   },
   "bai16": {
    "at": 1798175956,
@@ -85485,11 +85479,11 @@
    "used_pct": 89
   },
   "bai3": {
-   "at": 1798175358,
+   "at": 1798176276,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4637,
+   "quota_rem": 4666,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -85518,11 +85512,11 @@
    "used_pct": 97
   },
   "bai6": {
-   "at": 1798175488,
+   "at": 1798176389,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4578,
+   "quota_rem": 4660,
    "reason": "",
    "reset_at": 1798607460,
    "team_ver": "v121",
@@ -85540,11 +85534,11 @@
    "used_pct": 98
   },
   "bai8": {
-   "at": 1798175432,
+   "at": 1798176293,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4585,
+   "quota_rem": 4664,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -85587,11 +85581,11 @@
    "issues": 0,
    "prs": 1
   },
-  "elapsed_ms": 15744,
+  "elapsed_ms": 24005,
   "errors": 0,
   "total": 49
  },
- "snapshot_id": "world@1798176015#447658eb1c13",
+ "snapshot_id": "world@1798176449#06b86c07c37e",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
