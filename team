@@ -1524,10 +1524,10 @@ def cmd_next(me):
     print("  戳三数来源：门铃脚本心跳本轮机械取数（team next 不写戳）")
     print("  " + teamlib.quota_numbers_line(
         me, BEGIN_INFO.get("report") or {}, t))
-    # 间隔按用量档位切换（用户 2026-12-24 亲令）：其余 15↔45 分钟
-    # u>√t 切慢档、bai0 45 分钟↔2 小时 u>t 切慢档；本轮机算本档。
+    # 间隔：其余成员恒定 15 分钟、不随用量切换；bai0 按用量
+    # 档位切换 45 分钟↔2 小时（u>t 切慢档）；本轮机算本档。
     _interval = teamlib.wake_interval_min(me, BEGIN_INFO.get("report") or {}, t)
-    print(f"  预定任务间隔：本档 {_interval} 分钟一轮（按用量档位切换，与门铃 interval_min 同判据；"
+    print(f"  预定任务间隔：本档 {_interval} 分钟一轮（其余成员恒定 15 分钟、bai0 按用量档位 45↔120 分钟，与门铃 interval_min 同判据；"
           f"与本机 schedule 不一致时当轮改 schedule 并 cron.view 读回）。存活戳由门铃脚本每轮写，不靠 LLM 轮落戳。")
     prev_epoch = BEGIN_INFO.get("prev_epoch")
     if prev_epoch:

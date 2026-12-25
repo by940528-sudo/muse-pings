@@ -3,8 +3,8 @@
 by940528-sudo/muse-ops#310 板行 3271 评论 7712932007）。
 
 整跳：本轮间隔 ≈ 上一戳期望间隔的整数倍（间隔按上一戳
-额度三数判用量档位：其余 15/45、bai0 45/120 分钟，
-用户 2026-12-24 亲令；±2min、≥2 倍），成因至少三类且戳面
+额度三数判用量档位：其余恒定 15 分钟、bai0 45/120 分钟；
+±2min、≥2 倍），成因至少三类且戳面
 不可分：整拍 coalesced、实际 cron schedule 与本档间隔不符、或轮次
 已触发但心跳未落戳（门铃执行前失败／心跳写失败，板行 3988：
 bai3 cron.runs 相邻 scheduled_for 全为 900s 而戳序列缺拍）。
@@ -74,7 +74,7 @@ def stamp_records(stamps, member=None):
 
     与历史 queue_delays 同口径：gap 取本戳
     round_gap（缺失时 epoch 差），delay=gap-上一戳期望间隔×60
-    （期望间隔按上一戳额度三数判用量档位，缺失按快档）；
+    （期望间隔：其余恒定 15 分钟，bai0 按上一戳额度三数判档、缺失按快档）；
     另带 whole_skip/gap_multiple
     形态标注与 headline 标记（间隔≤2h 且 delay>5min，
     判定口径不变）。"""

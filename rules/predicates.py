@@ -377,9 +377,8 @@ SILENCE_REF = "ops#198"
 
 
 def _silence_threshold(st, name=None):
-    """静默阈值（秒）与来源文案：期望间隔＋宽限，间隔按用量
-    档位（其余 15/45、bai0 45/120，用户 2026-12-24 亲令；
-    戳 raw 带额度字段才判慢档）。"""
+    """静默阈值（秒）与来源文案：期望间隔＋宽限（其余恒定
+    15 分钟、bai0 按用量档位 45/120，戳 raw 带额度字段才判慢档）。"""
     raw = (st or {}).get("raw") if isinstance(st, dict) else None
     at = (st or {}).get("epoch") if isinstance(st, dict) else None
     interval = teamlib.wake_interval_min(name, raw, at)

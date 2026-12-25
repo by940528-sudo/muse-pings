@@ -1806,9 +1806,9 @@ def clear_progress_meta(meta):
 
 
 def heartbeat_stale_sec(member, hb=None, now=None):
-    """心跳过期时限：随唤醒档位放宽，TTL=2×(间隔+15 分钟)——其余
-    15/45 分钟档 1/2 小时，bai0 45 分钟/2 小时档 2/4.5 小时（用户
-    2026-12-24 亲令）。hb 带 used_pct/reset_at 时按档位判读，缺失按快档。"""
+    """心跳过期时限：TTL=2×(间隔+15 分钟)——其余成员恒定
+    15 分钟档 1 小时，bai0 45 分钟/2 小时档 2/4.5 小时。hb 带
+    used_pct/reset_at 时 bai0 按档位判读，缺失按快档。"""
     return 2 * (wake_interval_min(member, hb, now) + 15) * 60
 
 
@@ -2014,34 +2014,31 @@ def ref_target(ref):
 
 
 def stamp_ttl_sec(meta, t, member):
-    """戳过期时限（秒）：随唤醒档位放宽，TTL=2×(间隔+15 分钟)——其余 15/45 分钟档
-    1/2 小时，bai0 45 分钟/2 小时档 2/4.5 小时（用户 2026-12-24 亲令）。一切戳新鲜
-    判读共用本函数，meta 带额度字段时按档位判读，缺失按快档。"""
+    """戳过期时限（秒）：TTL=2×(间隔+15 分钟)——其余成员恒定 15 分钟档
+    1 小时，bai0 45 分钟/2 小时档 2/4.5 小时。一切戳新鲜判读共用本函数，
+    meta 带额度字段时 bai0 按档位判读，缺失按快档。"""
     return heartbeat_stale_sec(member, meta, t)
 
 
-# team next 预定任务间隔（用户 2026-12-24 亲令）：按用量档位切换——
-# 其余成员 15↔45 分钟判据 u>√t（与 claim 额度门同线）；bai0 45 分钟↔2 小时
-# 判据 u>t（线性不用 √t）。额度缺失/unknown 按快档，门铃每轮机算本档。
+# team next 预定任务间隔：其余成员恒定 15 分钟，不随用量切换
+# （√t 只作 claim 额度门判据）；bai0 按用量档位切换 45 分钟↔2 小时，
+# 判据 u>t（线性不用 √t），额度缺失/unknown 按快档，门铃每轮机算本档。
 WAKE_INTERVAL_MIN = 15
-WAKE_INTERVAL_SLOW_MIN = 45
 WAKE_INTERVAL_BAI0_MIN = 45
 WAKE_INTERVAL_BAI0_SLOW_MIN = 120
 
 
 def wake_interval_min(member, meta=None, now=None):
-    """本人 team-next 预定任务间隔（分钟）：其余成员 u>√t 切 45、否则
-    15；bai0 u>t 切 120、否则 45。meta 带 used_pct/reset_at 才判档，缺失
-    按快档。唯一实现，模板/安装/指标/戳过期共用。"""
-    bai0 = member in AUTO_ASSIGN_EXCLUDED
-    fast = WAKE_INTERVAL_BAI0_MIN if bai0 else WAKE_INTERVAL_MIN
-    slow = WAKE_INTERVAL_BAI0_SLOW_MIN if bai0 else WAKE_INTERVAL_SLOW_MIN
+    """本人 team-next 预定任务间隔（分钟）：其余成员恒定 15；
+    bai0 u>t 切 120、否则 45。meta 带 used_pct/reset_at 才判 bai0 档位，
+    缺失按快档。唯一实现，模板/安装/指标/戳过期共用。"""
+    if member not in AUTO_ASSIGN_EXCLUDED:
+        return WAKE_INTERVAL_MIN
     qn = quota_numbers(meta, now) if meta and now is not None else None
     if qn is None:
-        return fast
-    u, t, limit, _qr = qn
-    over = u > t if bai0 else u > limit
-    return slow if over else fast
+        return WAKE_INTERVAL_BAI0_MIN
+    u, t, _limit, _qr = qn
+    return WAKE_INTERVAL_BAI0_SLOW_MIN if u > t else WAKE_INTERVAL_BAI0_MIN
 
 
 def lease_sec(member, meta=None, now=None, base_sec=3600):
