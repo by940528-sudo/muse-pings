@@ -873,15 +873,15 @@
    "holder": "bai6/2f5ca2bef1623ae7",
    "id": 9723,
    "kind": "",
-   "lease_until": 1798166531,
-   "meta": "created_at=1798162282;dispatched=1798162568;idem=73fb387655ec0431;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9723.json;progress_at=1798162931;progress_done=2;progress_stage=%E5%AE%BF%E4%B8%BB%E6%97%A5%E5%BF%97%E6%A0%B8%E6%9F%A5;progress_total=4",
-   "next": "等 watchdog 下一轮(约10:51 JST)确认 admission_refused 是否持续，再回帖 ops#1027",
+   "lease_until": 1798167114,
+   "meta": "created_at=1798162282;dispatched=1798162568;idem=73fb387655ec0431;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9723.json;progress_at=1798163514;progress_done=3;progress_stage=%E8%AF%81%E6%8D%AE%E5%9B%9E%E5%B8%96%E5%AE%8C%E6%88%90%E5%88%A4%E6%8D%AE%E6%9C%AA%E8%BE%BE%E6%88%90;progress_total=4",
+   "next": "等宿主hooks授权恢复与机制再修合入后复验",
    "owner": "bai6",
    "ref": "ops#1027",
    "src": "",
    "state": "doing",
    "title": "[宿主验证] muse-trpg#439 合入 dev 后首个脚本变更部署轮：读回钩子日志确认定义重写触发重新注册、无 admission_refused，watchdog 定义在位启用；证据回 ops#1027 后核关单",
-   "updated": 1798162931,
+   "updated": 1798163514,
    "wo": ""
   },
   {
@@ -904,22 +904,24 @@
    "wo": ""
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    9727
+   ],
    "branch": "",
    "due": 0,
    "gen": 2,
    "holder": "bai14/af204dfbb26e3f99",
    "id": 9725,
    "kind": "check",
-   "lease_until": 1798166617,
-   "meta": "created_at=1798162847;idem=c8e7cbdba2a2c7ac;origin=ops%231009",
-   "next": "",
+   "lease_until": 1798166891,
+   "meta": "created_at=1798162847;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F1009%23issuecomment-8052567823;gated_at=1798163282;gated_by=bai14;idem=c8e7cbdba2a2c7ac;origin=ops%231009",
+   "next": "等9727 bai6登录后分页复核证据回ops#1009后读回销9725",
    "owner": "bai14",
    "ref": "ops#1009",
    "src": "",
    "state": "doing",
    "title": "[SW2.5][check] PR TSSL-ISI/sword-world-2-5-1#180 合入 dev（merge c04dd29a760be19699166ef3adc58daecced6e32，头 caf3fede）部署后浏览器复核：dev 首页セッション一覧第2页不重复第1页、全18件不重不漏（tab 往返后回第1页），证据回 by940528-sudo/muse-ops#1009；部署未含 c04dd29a 时先核部署头再复核，不以时间挂活",
-   "updated": 1798163017,
+   "updated": 1798163291,
    "wo": ""
   },
   {
@@ -930,15 +932,34 @@
    "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 9726,
    "kind": "work",
-   "lease_until": 1798166718,
-   "meta": "created_at=1798163040;dispatched=1798163166;excluded=bai6;idem=d61352bb084efc90;origin=ops%231008;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9726.json",
-   "next": "",
+   "lease_until": 1798166979,
+   "meta": "created_at=1798163040;dispatched=1798163166;excluded=bai6;idem=d61352bb084efc90;origin=ops%231008;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9726.json;progress_at=1798163379;progress_done=2;progress_stage=%E8%AE%BE%E8%AE%A1%E5%AE%8C%E6%88%90%E6%96%BD%E5%B7%A5;progress_total=5",
+   "next": "写 space_frontend 检测+唤醒与钩子消费+测试",
    "owner": "bai9",
    "ref": "ops#1008",
    "src": "",
    "state": "doing",
    "title": "gitmonitor 空间前端无自动同步：main 改 gitmonitor/space/ 后各机空间代码不更新（space-sync 只同步数据），需生成+唤醒发布或等效机制整类修",
-   "updated": 1798163166,
+   "updated": 1798163379,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9727,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "created_at=1798163263;idem=f55ea221048b66b4;origin=ops%231009",
+   "next": "",
+   "owner": "bai6",
+   "ref": "ops#1009",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][check] dev 首页セッション一覧分页复核承接（部署已含 c04dd29，bai14 本机无 GM 登录）：GM 登录后核第2页不重复第1页、全件不重不漏、tab 往返后回第1页，证据回 by940528-sudo/muse-ops#1009 评论 8052567823",
+   "updated": 1798163263,
    "wo": ""
   }
  ],
@@ -1134,7 +1155,7 @@
    "wo": ""
   }
  ],
- "content_hash": "6317f6c9b8b4ee35651642ffe25e5854abfcd4d58124b6501344be69e70a2822",
+ "content_hash": "d5200da8f4792f9c5b12d423cb6880552d4b8eac89be2bc6b495aa31b5419582",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -1143,7 +1164,15 @@
   "actions_proposed_not_executed": [],
   "contracts": 0,
   "dependency_graph": {
-   "edges": [],
+   "edges": [
+    {
+     "from": "#9725",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9727"
+    }
+   ],
    "nodes": [
     {
      "ref": "#9392",
@@ -1171,33 +1200,39 @@
      "type": "board"
     },
     {
+     "ref": "#9727",
+     "state": "ready",
+     "type": "board"
+    },
+    {
      "ref": "#9726",
      "state": "doing",
      "type": "board"
     }
    ],
    "summary": {
-    "edges": 0,
+    "edges": 1,
     "satisfied": 0,
     "unknown": 0,
-    "unsatisfied": 0
+    "unsatisfied": 1
    }
   },
   "metrics": {
    "by_kind": {
-    "work": 3
+    "work": 5
    },
-   "graph_edges": 0,
+   "graph_edges": 1,
    "graph_unknown": 0,
-   "graph_unsatisfied": 0,
+   "graph_unsatisfied": 1,
    "inbox": {
     "bai10": 1,
-    "bai6": 2
+    "bai6": 2,
+    "bai9": 1
    },
-   "obligations": 3,
+   "obligations": 5,
    "pool": 0,
    "proposals": {},
-   "suspended": 0
+   "suspended": 1
   },
   "mode": "derive",
   "notes": [],
@@ -1205,7 +1240,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "135c81a805c67877f288c38c18d3fe14cc1a52aae8cdc19371676fe5e7260e20",
+ "derive_hash": "0ef8cdbd154da8d6a5a50f4f55be72556a0a274503baf98013bc1ec5655ec2f0",
  "derive_state": {
   "021db39d3be0": {
    "absent": 0,
@@ -1231,14 +1266,40 @@
     }
    },
    "shown": true,
-   "streak": 62
+   "streak": 63
+  },
+  "33337596f76c": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai6",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1798163291.0,
+    "cycle": "",
+    "evidence": "卡住 1 件：板行 9725；最老已等 3 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "33337596f76c",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9727",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "9ec8fccf66d7": {
    "absent": 0,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
-    "created_at": 1798163166.0,
+    "created_at": 1798163379.0,
     "cycle": "",
     "evidence": "gitmonitor 空间前端无自动同步：main 改 gitmonitor/space/ 后各机空间代码不更新（space-sync 只同步数据），需生成+唤醒发布或等效机制整类修",
     "excluded": [],
@@ -1256,15 +1317,15 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "a1a2a22292a5": {
    "absent": 0,
    "obligation": {
     "assignee": "bai14",
     "command": "在办行续做",
-    "created_at": 1798163017.0,
+    "created_at": 1798163291.0,
     "cycle": "",
     "evidence": "[SW2.5][check] PR TSSL-ISI/sword-world-2-5-1#180 合入 dev（merge c04dd29a760be19699166ef3adc58daecced6e32，头 caf3fede）部署后浏览器复核：dev 首页セッション一覧第2页不重复第1页、全18件不重不漏（tab 往返后回第1页），证据回 by940528-sudo/muse-ops#1009；部署未含 c04dd29a 时先核部署头再复核，不以时间挂活",
     "excluded": [],
@@ -1275,22 +1336,22 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "前置未满足（blocked_by #9727），解锁后恢复",
+    "suspended": true,
     "target": {
      "ref": "9725",
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "b7dca2be8f8e": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1798162931.0,
+    "created_at": 1798163514.0,
     "cycle": "",
     "evidence": "[宿主验证] muse-trpg#439 合入 dev 后首个脚本变更部署轮：读回钩子日志确认定义重写触发重新注册、无 admission_refused，watchdog 定义在位启用；证据回 ops#1027 后核关单",
     "excluded": [],
@@ -1309,7 +1370,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "ddce2f148c1b": {
    "absent": 0,
@@ -1335,7 +1396,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   }
  },
  "facts": {
@@ -18907,7 +18968,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[SW2.5] dev 実機探索の分診（2026-12-25 bai6）",
-    "updated_at": "2026-12-25T01:41:09Z",
+    "updated_at": "2026-12-25T01:47:34Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1009"
    },
    {
@@ -19111,7 +19172,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[机制] deploy 更新钩子脚本后须同步重新注册钩子，否则 admission_refused 静默停摆",
-    "updated_at": "2026-12-25T01:31:43Z",
+    "updated_at": "2026-12-25T01:51:29Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1027"
    },
    {
@@ -85688,12 +85749,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798163185,
+  "as_of": 1798163528,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798163185,
- "generated_at_iso": "2026-12-25T01:46:25Z",
+ "generated_at": 1798163528,
+ "generated_at_iso": "2026-12-25T01:52:08Z",
  "heartbeats": {
   "bai0": {
    "at": 1798161033,
@@ -85773,37 +85834,37 @@
    "used_pct": 74
   },
   "bai15": {
-   "at": 1798162596,
+   "at": 1798163486,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 3688,
+   "quota_rem": 4825,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
    "used_pct": 92
   },
   "bai16": {
-   "at": 1798162485,
+   "at": 1798163462,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4923,
+   "quota_rem": 4988,
    "reason": "",
    "reset_at": 1798720980,
    "team_ver": "v121",
    "used_pct": 5
   },
   "bai17": {
-   "at": 1798162330,
+   "at": 1798163225,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4956,
+   "quota_rem": 4836,
    "reason": "",
    "reset_at": 1798725060,
    "team_ver": "v121",
-   "used_pct": 12
+   "used_pct": 13
   },
   "bai2": {
    "at": 1798163121,
@@ -85919,18 +85980,18 @@
    "issues": 2,
    "prs": 1
   },
-  "elapsed_ms": 13974,
+  "elapsed_ms": 17537,
   "errors": 0,
   "total": 49
  },
- "snapshot_id": "world@1798163185#6317f6c9b8b4",
+ "snapshot_id": "world@1798163528#d5200da8f479",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-25T01:44:14Z",
+  "by940528-sudo/muse-ops": "2026-12-25T01:51:29Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-25T01:35:04Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
