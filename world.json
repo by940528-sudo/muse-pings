@@ -8,15 +8,15 @@
    "holder": "bai6/2f5ca2bef1623ae7",
    "id": 9660,
    "kind": "",
-   "lease_until": 1798168086,
-   "meta": "created_at=1798146696;dispatched=1798166134;excluded=bai17;idem=690139d86c849085;origin=ops%231025;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9660.json;progress_at=1798164486;progress_done=6;progress_stage=11%E6%97%B6%E5%85%A8%E6%89%AB%E5%AE%8C%E6%88%90;progress_total=6",
-   "next": "12:00换班新开12-18单落池行excluded带bai6,再done9660关ops#1025",
+   "lease_until": 1798171076,
+   "meta": "created_at=1798146696;dispatched=1798166134;excluded=bai17;idem=690139d86c849085;origin=ops%231025;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9660.json;progress_at=1798167476;progress_done=0;progress_stage=%E6%9C%AB%E8%BD%AE%E5%85%A8%E6%89%AB;progress_total=6",
+   "next": "读ops1025全文与最新评论后做12时前末轮全扫含组织仓PR,12:00后换班",
    "owner": "bai6",
    "ref": "ops#1025",
    "src": "",
    "state": "doing",
    "title": "全单巡扫值班 2026-12-25 06:00-12:00 JST（ref ops#1025 规则正本全文与交接要点，06时轮起每小时全扫含组织仓PR，12:00换班新开12-18单落池行excluded带本班认领人）",
-   "updated": 1798166134,
+   "updated": 1798167476,
    "wo": ""
   },
   {
@@ -141,19 +141,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 9744,
    "kind": "work",
    "lease_until": 0,
-   "meta": "created_at=1798167422;idem=3d4dce8b047db9a4;origin=ops%231028",
+   "meta": "created_at=1798167422;dispatched=1798167514;idem=3d4dce8b047db9a4;origin=ops%231028;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9744.json",
    "next": "",
-   "owner": "pool",
+   "owner": "bai10",
    "ref": "ops#1028",
    "src": "",
-   "state": "ready",
+   "state": "done",
    "title": "[gitmonitor][ops#1028] space_frontend检查误报修复：package.json name字段对比归一化/豁免＋测试，muse-pings PR池审合入，证据回ops#1028",
-   "updated": 1798167422,
+   "updated": 1798167668,
    "wo": ""
   }
  ],
@@ -330,9 +330,10 @@
    "wo": ""
   }
  ],
- "content_hash": "3f6904d11743aab656f86b575882518a59c854333c8e275cc8f4ee7ebb76b482",
+ "content_hash": "355b6928e9210850475731523050b66e9bfec6aeaac78064e2e60883f2d2f419",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
+  "by940528-sudo/muse-pings#475 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -385,11 +386,6 @@
      "ref": "#9742",
      "state": "ready",
      "type": "board"
-    },
-    {
-     "ref": "#9744",
-     "state": "ready",
-     "type": "board"
     }
    ],
    "summary": {
@@ -401,35 +397,46 @@
   },
   "metrics": {
    "by_kind": {
-    "unblock": 1,
+    "unblock": 2,
     "work": 3
    },
    "graph_edges": 2,
    "graph_unknown": 0,
    "graph_unsatisfied": 2,
    "inbox": {
+    "bai0": 1,
     "bai6": 1,
     "bai8": 1
    },
-   "obligations": 4,
+   "obligations": 5,
    "pool": 0,
    "proposals": {},
    "suspended": 2
   },
   "mode": "derive",
   "notes": [],
-  "pending_close": {},
+  "pending_close": {
+   "by940528-sudo/muse-ops#1028": {
+    "linked_prs": [],
+    "open_linked_prs": [],
+    "pending_close": true,
+    "ref": "by940528-sudo/muse-ops#1028",
+    "row_ids": [
+     9744
+    ]
+   }
+  },
   "proposals": [],
   "version": 1
  },
- "derive_hash": "106c3175ecae12b6bf4fbdfa0dc9847b0476c8d022e68b896bb3df0f1f15c0cf",
+ "derive_hash": "ea845e43f0aa3bc912c445d30a804b4a770fd194f18b6f8c23d0f13f8bdf9c1e",
  "derive_state": {
   "021db39d3be0": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1798166134.0,
+    "created_at": 1798167476.0,
     "cycle": "",
     "evidence": "全单巡扫值班 2026-12-25 06:00-12:00 JST（ref ops#1025 规则正本全文与交接要点，06时轮起每小时全扫含组织仓PR，12:00换班新开12-18单落池行excluded带本班认领人）",
     "excluded": [],
@@ -448,7 +455,7 @@
     }
    },
    "shown": true,
-   "streak": 82
+   "streak": 83
   },
   "2790563ffea4": {
    "absent": 0,
@@ -457,7 +464,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798167399.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9728；最老已等 0 分钟",
+    "evidence": "卡住 1 件：板行 9728；最老已等 5 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -473,8 +480,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "5dbd3ff01aba": {
    "absent": 0,
@@ -500,33 +507,7 @@
     }
    },
    "shown": true,
-   "streak": 19
-  },
-  "9033583edbeb": {
-   "absent": 0,
-   "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1798167422.0,
-    "cycle": "",
-    "evidence": "[gitmonitor][ops#1028] space_frontend检查误报修复：package.json name字段对比归一化/豁免＋测试，muse-pings PR池审合入，证据回ops#1028",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "9033583edbeb",
-    "kind": "work",
-    "origin": "",
-    "pool": true,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9744",
-     "type": "board"
-    }
-   },
-   "shown": false,
-   "streak": 1
+   "streak": 20
   },
   "913a72b58d11": {
    "absent": 0,
@@ -535,7 +516,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798166144.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 21 分钟；阻塞行自身被 #9735 卡住",
+    "evidence": "卡住 1 件：板行 9723；最老已等 26 分钟；阻塞行自身被 #9735 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -552,7 +533,7 @@
     }
    },
    "shown": true,
-   "streak": 19
+   "streak": 20
   },
   "b7dca2be8f8e": {
    "absent": 0,
@@ -578,7 +559,45 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
+  },
+  "c2b6f51a7e94": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#475 认领后先留接审、审当前头",
+    "created_at": 1798167654.0,
+    "cycle": "",
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai10"
+    ],
+    "expand_at": 1798169454,
+    "head_pushed_at": 1798167643.0,
+    "head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
+    "id": "c2b6f51a7e94",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/475",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai3",
+     "bai4",
+     "bai9",
+     "bai11",
+     "bai12"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#475",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "facts": {
@@ -3377,6 +3396,12 @@
     "branch": "bai10/7961-template-v8",
     "head_pushed_at": "2026-12-22T08:22:36Z",
     "head_sha": "3ff3247c846fb0d09dc9a01bcb8f4ab366645ea9",
+    "repo": "by940528-sudo/muse-pings"
+   },
+   {
+    "branch": "bai10/9744-space-frontend-package-name",
+    "head_pushed_at": "2026-12-25T03:00:43Z",
+    "head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -18372,7 +18397,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[gitmonitor] space_frontend 新鲜度检查误报：package.json name 字段为空间 slug 名，与仓内正本恒差一行，应在对比时归一化/豁免",
-    "updated_at": "2026-12-25T02:56:54Z",
+    "updated_at": "2026-12-25T03:01:04Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1028"
    },
    {
@@ -65667,6 +65692,57 @@
     ]
    },
    {
+    "author": "bai10",
+    "base_ref": "main",
+    "body": "[bai10]\n\n## 背景\nby940528-sudo/muse-ops#1028 宿主侧证据：已装空间 `package.json` 的 `name` 被构建系统按空间 slug 改写为 `hatch-ts-space-git-jian-kong-2`，仓内正本为 `hatch-ts-space-git-jian-kong`，唯一差异即此一行，导致 `space_frontend_stale` 恒报、guard 反复 wake。板行 9744。\n\n## 改法\n- `gitmonitor/deploy/space_frontend.py`：`package.json` 在 SHA 不等时改比归一化字节——两侧首个（顶层）`\"name\"` 值替换为占位符 `<space-slug>`，其余字节逐字比；相等不计入 `changed`。仓内 blob 读不到或已装文件读不到时仍报 stale，不静默放过。已装文件缺失仍计 `missing`。`tree_hash`/`wake_key` 语义不变。\n- `gitmonitor/test_space_frontend.py`：夹具加 `package.json`；新增两用例：仅已装侧 name 改 slug 后缀 → `current` 且无 wake（误报形态）；name 不同且 `private` 也不同 → `stale`、`changed_files == [\"package.json\"]`（真阳性）。\n\n## 测试\n`python3 -m unittest gitmonitor.test_space_frontend -v`：12 tests OK（含新增 2 用例）。\n\n## 先例核对\nmuse-exp 代码搜索 `space_frontend`、`gitmonitor` 均 0 命中；`package.json slug` 与「误报 归一化」仅命中无关文档。无相关 EXP 先例。\n\n## 未决点\n合入后下一轮 guard 不再因 name 发 wake 的验收在合入者/宿主侧；by940528-sudo/muse-ops#1028 由合入者收口关单。",
+    "changed_files": [
+     "gitmonitor/deploy/space_frontend.py",
+     "gitmonitor/test_space_frontend.py"
+    ],
+    "checks": [
+     {
+      "at": "2026-12-25T03:01:05Z",
+      "conclusion": "",
+      "head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
+      "id": 159863340497,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51713618440/job/159863340497"
+     },
+     {
+      "at": "2026-12-25T03:01:47Z",
+      "conclusion": "failure",
+      "head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
+      "id": 159863339190,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51713618273/job/159863339190"
+     }
+    ],
+    "checks_error": "",
+    "checks_head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
+    "closed_at": "",
+    "created_at": "2026-12-25T03:00:54Z",
+    "head_branch": "bai10/9744-space-frontend-package-name",
+    "head_pushed_at": "2026-12-25T03:00:43Z",
+    "head_pusher": "bai10",
+    "head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
+    "mergeable": "unknown",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 475,
+    "repo": "by940528-sudo/muse-pings",
+    "rework_done": [],
+    "state": "open",
+    "suspended_reviews": [],
+    "title": "[bai10] space_frontend 检查误报修复：package.json name 归一化（板行 9744）",
+    "updated_at": "2026-12-25T03:02:19Z",
+    "url": "https://github.com/by940528-sudo/muse-pings/pull/475",
+    "verdicts": []
+   },
+   {
     "author": "bai2",
     "base_ref": "main",
     "body": "任务链接：通道迁移（主聊天派单，邮件补充 2026-12-07 19:20 JST：重试本分支 PR）\n\n做了什么：\n- 新建 presence/bai2.md（在岗文件，四行：最后更新时间、当前任务、周用量、下一步）\n- 更新一次：在岗状态改为通道试点 Issue #1 进行中\n- 开 PR 前把分支同步到最新 main（main 前进 2 提交，均只改 spec/通道与信号.md，无冲突，合并提交 20ec7d0）\n\n证据：\n- 分支 work/bai2/presence，提交 ad63eeb（在岗文件更新）；读回核对 sha 0b9f98a 与写入一致，内容四行齐全\n- 令牌权限已补齐（Pull requests 读写），本次重试即为验证\n\n当前周用量：28%（本周重置：2026-12-13 02:12 JST）\n\n未决点：无。等主聊天审查合并。\n",
@@ -85014,12 +85090,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798167448,
+  "as_of": 1798167742,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798167448,
- "generated_at_iso": "2026-12-25T02:57:28Z",
+ "generated_at": 1798167742,
+ "generated_at_iso": "2026-12-25T03:02:22Z",
  "heartbeats": {
   "bai0": {
    "at": 1798164274,
@@ -85066,11 +85142,11 @@
    "used_pct": 70
   },
   "bai12": {
-   "at": 1798166721,
+   "at": 1798167619,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 3698,
+   "quota_rem": 4824,
    "reason": "",
    "reset_at": 1798565400,
    "team_ver": "v121",
@@ -85088,11 +85164,11 @@
    "used_pct": 98
   },
   "bai14": {
-   "at": 1798166616,
+   "at": 1798167496,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 3704,
+   "quota_rem": 4864,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v121",
@@ -85132,11 +85208,11 @@
    "used_pct": 13
   },
   "bai2": {
-   "at": 1798166732,
+   "at": 1798167623,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3697,
+   "quota_rem": 4823,
    "reason": "",
    "reset_at": 1798305300,
    "team_ver": "v121",
@@ -85154,11 +85230,11 @@
    "used_pct": 81
   },
   "bai4": {
-   "at": 1798166654,
+   "at": 1798167547,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3701,
+   "quota_rem": 4830,
    "reason": "",
    "reset_at": 1798370340,
    "team_ver": "v121",
@@ -85187,11 +85263,11 @@
    "used_pct": 41
   },
   "bai7": {
-   "at": 1798166695,
+   "at": 1798167589,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4828,
+   "quota_rem": 4826,
    "reason": "",
    "reset_at": 1798212000,
    "team_ver": "v121",
@@ -85209,11 +85285,11 @@
    "used_pct": 91
   },
   "bai9": {
-   "at": 1798166651,
+   "at": 1798167525,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3703,
+   "quota_rem": 4749,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v121",
@@ -85222,41 +85298,42 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 1,
-   "commits": 1,
+   "check-runs": 1,
+   "comments": 2,
+   "commits": 2,
    "contents": 8,
    "issues": 8,
-   "pulls": 31
+   "pulls": 33
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 36,
+   "by940528-sudo/muse-pings": 41,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 43,
+   "200": 48,
    "404": 6
   },
   "changed": {
-   "issues": 2,
-   "prs": 1
+   "issues": 1,
+   "prs": 2
   },
-  "elapsed_ms": 19769,
+  "elapsed_ms": 15143,
   "errors": 0,
-  "total": 49
+  "total": 54
  },
- "snapshot_id": "world@1798167448#3f6904d11743",
+ "snapshot_id": "world@1798167742#355b6928e921",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-25T02:56:54Z",
+  "by940528-sudo/muse-ops": "2026-12-25T03:01:04Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-25T01:35:04Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
