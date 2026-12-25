@@ -774,10 +774,6 @@ class AttributionLoopTest(unittest.TestCase):
         self.assertIn("stale_entity:issue:no-actionable-row ×1", md)
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
-
-
 class RelayPendingFingerprintTest(unittest.TestCase):
     """板行 9681 裁定/9684：bai0 blocker relay-pending 不进
     聚合巡查唤醒（finding 保留收件箱单列）；结论指纹去
@@ -848,3 +844,7 @@ class RelayPendingFingerprintTest(unittest.TestCase):
                 base, patrol.findings_hash(self._payload([v])), v)
         self.assertNotEqual(
             base, patrol.findings_hash(self._payload([])))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
