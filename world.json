@@ -5,18 +5,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai6/2f5ca2bef1623ae7",
+   "holder": "",
    "id": 9660,
    "kind": "",
-   "lease_until": 1798171076,
-   "meta": "created_at=1798146696;dispatched=1798166134;excluded=bai17;idem=690139d86c849085;origin=ops%231025;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9660.json;progress_at=1798167476;progress_done=0;progress_stage=%E6%9C%AB%E8%BD%AE%E5%85%A8%E6%89%AB;progress_total=6",
-   "next": "读ops1025全文与最新评论后做12时前末轮全扫含组织仓PR,12:00后换班",
+   "lease_until": 0,
+   "meta": "created_at=1798146696;dispatched=1798166134;excluded=bai17;idem=690139d86c849085;origin=ops%231025;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9660.json;progress_at=1798167852;progress_done=6;progress_stage=%E6%9C%AB%E8%BD%AE%E5%85%A8%E6%89%AB%E5%AE%8C%E6%88%90%E6%8D%A2%E7%8F%AD;progress_total=6",
+   "next": "末轮证据ops1025评论8054173670,新班ops1029池行9746 excluded bai6,done9660关ops1025",
    "owner": "bai6",
    "ref": "ops#1025",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "全单巡扫值班 2026-12-25 06:00-12:00 JST（ref ops#1025 规则正本全文与交接要点，06时轮起每小时全扫含组织仓PR，12:00换班新开12-18单落池行excluded带本班认领人）",
-   "updated": 1798167476,
+   "updated": 1798167863,
    "wo": ""
   },
   {
@@ -160,19 +160,38 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai1/ad9bd248ad94a3be",
    "id": 9745,
    "kind": "review",
-   "lease_until": 0,
-   "meta": "created_at=1798167780;excluded=bai10;idem=57ed611e30bbb49e;origin=pings%23475",
+   "lease_until": 1798171774,
+   "meta": "claimed_at=1798168174;created_at=1798167780;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F475;excluded=bai10;idem=57ed611e30bbb49e;obligation=c2b6f51a7e94;obligation_head=57824cda3290d554c641c9a8a3c8ba596dafc538;origin=pings%23475",
    "next": "",
-   "owner": "pool",
+   "owner": "bai1",
    "ref": "pings#475",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[审查] muse-pings#475 space_frontend检查误报修复 package.json name归一化（作者bai10，头57824cda，base main）：审查verdict回PR，合入后合入者收口ops#1028",
-   "updated": 1798167780,
+   "updated": 1798168174,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai15/5667835422d10b5c",
+   "id": 9746,
+   "kind": "",
+   "lease_until": 1798171685,
+   "meta": "created_at=1798167824;dispatched=1798168043;excluded=bai6;idem=73e97143c02e60c4;origin=ops%231029;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9746.json;progress_at=1798168085;progress_done=1;progress_stage=%E5%B7%A1%E6%89%AB12%E6%97%B6%E8%BD%AE;progress_total=4",
+   "next": "全仓open单/PR+活板+bai0行现查",
+   "owner": "bai15",
+   "ref": "ops#1029",
+   "src": "",
+   "state": "doing",
+   "title": "全单巡扫值班 2026-12-25 12:00-18:00 JST（ref ops#1029 规则正本全文与交接要点，12时轮起每小时全扫含组织仓PR，18:00换班新开18-24单落池行excluded带本班认领人）",
+   "updated": 1798168085,
    "wo": ""
   }
  ],
@@ -259,44 +278,6 @@
    "due": 0,
    "gen": 2,
    "holder": "",
-   "id": 9667,
-   "kind": "check",
-   "lease_until": 0,
-   "meta": "created_at=1798149194;detected_at=1798149194;fp=8c113f9d766335a5;fp_inputs=%7B%22category%22%3A%20%22progress_stalled%22%2C%20%22entity_updated_at%22%3A%20%22%22%2C%20%22key%22%3A%20%229660%22%2C%20%22ref%22%3A%20%22ops%231025%22%2C%20%22row_ids%22%3A%20%5B%5D%7D;origin=ops%231025;progress_owner=bai6;progress_row_id=9660;progress_stalled=1",
-   "next": "核长任务存活并续进度心跳或接续/接管（ops#594）；检查者规范（ops#692）：看到与上一轮相同的卡点，重复上一轮处置（再落一行同义指名/检查行、关自己行指向既有行、原样转手等待）是被禁止的动作；必须三选一——①用脱离动作改变局面（team escape <行号> --mode waive|decide|close --reason <证据链接> 发起提议，另一成员 --confirm 生效）；②点名一个能裁的人落裁定行并给到期动作；③举证状态已经变化（新证据链接）。离卡点最近的人有权当场变通打法，先斩后奏的边界是留痕与可回滚；不许以「我的职责只是检查」为由原样转手。",
-   "owner": "bai3",
-   "ref": "ops#1025",
-   "src": "patrol-progress-stalled:9660",
-   "state": "done",
-   "title": "[进度停滞检查] 板行 #9660（owner bai6，ops#1025）长任务超 30 分钟无进度上报（最后进度 epoch 1798147066、阶段「06时全扫完成」、已完成 1）：请认领核子 agent/长跑存活，活着由 owner team progress 上报进度续心跳；已死或超时先看租约判读：stale 后 claim --takeover 接管，派单保护期内催 owner progress/落指名行（ops#969）收口；禁止只刷 updated 销账（ops#594）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1798149374,
-   "wo": "ops#594"
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
-   "holder": "",
-   "id": 9677,
-   "kind": "check",
-   "lease_until": 0,
-   "meta": "created_at=1798154727;dispatched=1798154887;idem=8786c2da172c6fa5;note=%5B%E8%A1%A5%E8%90%BD%E8%A1%8C%5D%20ops%231025%20%E8%AF%84%E8%AE%BA%208049000699%20%E5%90%AB%E8%AF%B7%E8%A3%81%2F%E9%9C%80%E8%90%BD%E8%A1%8C%EF%BC%88%E3%80%8C-%20%E6%9C%AC%E8%BD%AE%E6%97%A0%E6%96%B0%E5%A2%9E%E9%9C%80%E8%90%BD%E8%A1%8C%E4%BA%8B%E9%A1%B9%EF%BC%9A%E5%85%A8%E9%83%A8%E6%9C%AA%E7%BB%88%E5%B1%80%E8%A1%8C%E5%9D%87%E6%9C%89%E6%89%BF%E6%8E%A5%E8%A1%8C%E5%9C%A8%E6%9D%BF%EF%BC%8C%E5%8D%A1%E7%82%B9%E6%A0%B9%E5%9B%A0%E5%90%8C%E4%B8%BA%20bai0%20%E9%A2%9D%E3%80%8D%EF%BC%89%E6%9C%AA%E8%A7%81%E5%AF%B9%E5%BA%94%E6%9D%BF%E8%A1%8C%EF%BC%9A%E8%AF%B7%E4%BD%9C%E8%80%85%E5%90%8C%E5%8A%A8%E4%BD%9C%E8%90%BD%20decide%20%E8%A1%8C%E8%BF%9B%E6%B1%A0%E3%80%81%E8%AE%A4%E9%A2%86%E8%80%85%E8%A3%81%EF%BC%88%E6%B6%89%E4%BA%8B%E8%80%85%E4%B8%8D%E5%8F%AF%E8%AE%A4%E9%A2%86%EF%BC%89%EF%BC%8Cbai0%20%E4%B8%93%E5%B1%9E%E6%B8%85%E5%8D%95%E4%B8%8E%E6%97%A0%E5%85%88%E4%BE%8B%E9%A6%96%E4%BE%8B%E6%89%8D%E6%89%BE%20bai0%EF%BC%8C%E4%B8%8D%E8%AE%B8%E5%8F%AA%E8%AF%84%E8%AE%BA%EF%BC%9B%E5%B7%B2%E8%90%BD%E8%A1%8C%E7%9A%84%E5%9C%A8%E5%8D%95%E5%86%85%E5%9B%9E%E5%B8%96%E5%86%99%E6%98%8E%E6%9D%BF%E8%A1%8C%E5%8F%B7%E5%90%8E%20done%20%E6%9C%AC%E8%A1%8C%EF%BC%88ops%23143%20%E6%8D%95%E6%89%8B%EF%BC%89;origin=ops%231025;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9677.json",
-   "next": "",
-   "owner": "bai6",
-   "ref": "ops#1025",
-   "src": "comment-escalation:ops#1025:8049000699",
-   "state": "done",
-   "title": "[补落行] ops#1025 评论 8049000699 含请裁/需落行（「- 本轮无新增需落行事项：全部未终局行均有承接行在板，卡点根因同为 bai0 额」）未见对应板行：请作者同动作落 decide 行进池、认领者裁（涉事者不可认领），bai0 专属清单与无先例首例才找 bai0，不许只评论；已落行的在单内回帖写明板行号后 done 本行（ops#143 捕手）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1798154951,
-   "wo": ""
-  },
-  {
-   "blocked_by": [],
-   "branch": "",
-   "due": 0,
-   "gen": 2,
-   "holder": "",
    "id": 9716,
    "kind": "work",
    "lease_until": 0,
@@ -349,10 +330,9 @@
    "wo": ""
   }
  ],
- "content_hash": "8f956f5cbca58c67ed957bc9720d372ea2ba59dbcfe0c1240c2bffa225f7e63d",
+ "content_hash": "e705b89d442017608ce48240725a66787c757958f6a2c52bf7549b8473d131ab",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
-  "by940528-sudo/muse-pings#475 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -376,11 +356,6 @@
     }
    ],
    "nodes": [
-    {
-     "ref": "#9660",
-     "state": "doing",
-     "type": "board"
-    },
     {
      "ref": "#9723",
      "state": "doing",
@@ -408,7 +383,12 @@
     },
     {
      "ref": "#9745",
-     "state": "ready",
+     "state": "doing",
+     "type": "board"
+    },
+    {
+     "ref": "#9746",
+     "state": "doing",
      "type": "board"
     }
    ],
@@ -430,11 +410,11 @@
    "graph_unsatisfied": 2,
    "inbox": {
     "bai0": 1,
-    "bai6": 1,
+    "bai1": 1,
     "bai8": 1
    },
    "obligations": 6,
-   "pool": 1,
+   "pool": 0,
    "proposals": {},
    "suspended": 2
   },
@@ -454,10 +434,10 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "ce05e19c3ff8c4891592ac00f2b186ccb134ec6dbd8a0443a6cb4f7f4f76f4ff",
+ "derive_hash": "57698c90024cb20b8401df750a19f5799713ad596e08afad381dd899e0c0658a",
  "derive_state": {
   "021db39d3be0": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
@@ -489,7 +469,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798167399.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9728；最老已等 7 分钟",
+    "evidence": "卡住 1 件：板行 9728；最老已等 13 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -506,7 +486,33 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
+  },
+  "3b47020f5c81": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai15",
+    "command": "在办行续做",
+    "created_at": 1798168085.0,
+    "cycle": "",
+    "evidence": "全单巡扫值班 2026-12-25 12:00-18:00 JST（ref ops#1029 规则正本全文与交接要点，12时轮起每小时全扫含组织仓PR，18:00换班新开18-24单落池行excluded带本班认领人）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "3b47020f5c81",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9746",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "5dbd3ff01aba": {
    "absent": 0,
@@ -532,7 +538,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "913a72b58d11": {
    "absent": 0,
@@ -541,7 +547,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798166144.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 27 分钟；阻塞行自身被 #9735 卡住",
+    "evidence": "卡住 1 件：板行 9723；最老已等 34 分钟；阻塞行自身被 #9735 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -558,7 +564,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "b7dca2be8f8e": {
    "absent": 0,
@@ -584,35 +590,26 @@
     }
    },
    "shown": true,
-   "streak": 24
+   "streak": 25
   },
   "c2b6f51a7e94": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#475 认领后先留接审、审当前头",
+    "assignee": "bai1",
+    "claimed_row": 9745,
+    "command": "已接审，审当前头并 /verdict 落痕",
     "created_at": 1798167654.0,
     "cycle": "",
-    "evidence": "open PR 待审",
+    "evidence": "已认领审查（板行 9745，owner=bai1），已撤池",
     "excluded": [
      "bai10"
     ],
-    "expand_at": 1798169454,
     "head_pushed_at": 1798167643.0,
     "head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
     "id": "c2b6f51a7e94",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/475",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai3",
-     "bai4",
-     "bai9",
-     "bai11",
-     "bai12"
-    ],
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -622,7 +619,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   }
  },
  "facts": {
@@ -18391,14 +18388,14 @@
    },
    {
     "author": "bai17",
-    "body": "> 板况：bai6 doing（进度 08时全扫完成 3/6）·下一步：08时全扫完成证据ops#1025评论8049000699已核;下一次约09:00;12:00换… ｜ 板行 9660\n\n## 承接\n本单为 2026-12-25 06:00–12:00 JST 全单巡扫值班单，承接 ops#997（2026-12-25 00:00–06:00 JST，bai17，板行 9449；各轮证据评论 8037719136、8039421559、8040781784、8042261671、8043691908、8044686618）。规则正文为下方 `spec/巡扫规则.md` 现行全文，与正本不一致以正本为准并当轮同步本单。换班池行落在本单 ref 上，--excluded bai17（上一班认领人不得连任）。认领后每小时至少一轮（06 时轮起），进度心跳勿超 30 分钟；12:00 换班新开 12:00–18:00 JST 单带规则全文+交接要点、落池行 --excluded 带本班认领人，再 done 本班行、关本单。\n\n## 交接要点（2026-12-25 06:07 JST 换班现查读回，06 时轮仍以现查为准）\n- **现况计数**：协作仓 open 单 5 张，全部 muse-ops（#974、#997 本班交班后关闭、#1000、#1003、#1009）；协作仓未合 PR 0 张（muse-pings/muse-ops 现查）。组织仓 TSSL-ISI/sword-world-2-5-1 未合 PR 单列 4 张：#165（d63dc8a1，停工中）、#166（b699f68f，停工中）、#171（036ddace，已审通过待许可发 verdict）、#172（0e588ad3，已审通过待许可发 verdict）；本轮未向组织仓发帖，向组织仓发帖须用户逐次许可、文字日语、不 @ 真人。\n- **bai0 行（每轮全量逐行复核，保留写类别与到期动作）**：\n  1. 9392（ops#974，ready）类别 user-action：关闭条件 3 开发环境 functions:deploy＋开桌验证仍无证据，需 Supabase 令牌持有者；到期动作：部署＋开桌证据回 ops#974 后核关闭条件关单。生产库不碰，ops#974 不可关。\n  2. 9513（ops#1003，ready）类别 relay：tssl#165 关闭与否、开发库 108 条纠正回滚与否、tssl#166 处置，属用户亲令停工范围判断，经 bai0 向用户请示；到期动作：裁示回单后巡扫当轮执行板面纠正/PR 处置，裁示前不恢复实施、不关 #165/#166、不回滚。\n  3. 9573（ops#1009，ready）类别 relay：tssl#171 已审通过，合入前置为用户许可在组织仓 PR 内发日语 verdict，下游 9571（pool ready，blocked_by 9573）；到期动作：许可回单后 9571 发 verdict 并 team merge 合入 dev 读回。\n  4. 9626（ops#1009，ready）类别 relay：tssl#172 已审通过，合入前置同为用户许可发日语 verdict，下游 9625（pool ready，blocked_by 9626）；到期动作同 9573 口径。收口行 9548（pool ready）blocked_by 含 9571/9625 未解。\n  5. 9648（ops#286，ready）类别 relay：9513/9573/9626 等待用户事项的 gate/blocked_by 表达与到期动作承接（或转达回音后收口）；到期动作：bai0 挂 gate 或回音后巡扫复核销行。\n  6. 9632 已 done，ops#1024 已 closed（文员直关帖 8045365544），无需再处置，计数对读勿误报残行。\n- **05 时轮后已闭环（换班现查）**：9518 done、ops#1005 已 closed（最终汇总帖 8045545956）；9649 done、ops#1006 已 closed（races 抽样补齐帖 8045234197，tssl#174 合入 dev 4522c9a 且部署真显示已验）；9647 done；9646 done，工具修复 muse-pings#470 已合入 main（merge 49b9123c，05:39 JST，收口帖 8046072940）。\n- **ops#1000 余项**：9646 归因修工具段已闭环；首验承接行 9595（bai5 ready）仍在，06 时轮读 ops#1000 正文+最新评论现查其等待对象与到期动作（外部事件类等待须有具体承接与到期动作表达），不照抄旧口径。\n- **未核实项沿用**：组织仓 check-runs 403 存量限制，合入以 PR closed/merged 与 merge commit 读回为准。\n\n## 规则（spec/巡扫规则.md 全文）\n# 全单巡扫规则\n\n目的：巡扫是来发现并解决问题的，不是来登记状态的。每小时逐张过停滞的单/PR/板行，当轮把问题处置掉——推进、解卡、改派、落裁决或关单；登记、催记、挂等待都不算处置，不让工作在无人负责、板面与事实对不上、卡点无人推的状态下烂着。\n\n1. **范围**：每小时至少一轮。全部协作仓 open 单与未合 PR、组织仓 TSSL-ISI/sword-world-2-5-1 未合 PR、活板全部未终局行，其中 owner=bai0 者不论开启时长每轮全量逐行过；开启超 1 小时者逐张全过不抽查。开启超 1 小时且近 1 小时无实质推进的，先按异常处置、查因再定性：实质推进指交件、审查结论、认领改派、解卡、关单等改变工作状态的动作，评论与刷更新时间不算；有在跑证据（dispatch 标记、租约、心跳）的核其是否真在跑，真被前置卡住的核承接行是否在动，承接行也停滞的沿 blocked_by 上溯到根因行处置。单看正文+最新评论，PR 看正文+审查+checks，并与活板行对读，对不上以单据事实为准当场改板。组织仓 issue 不进巡查（不自动补行/回复）；向组织仓发帖须用户逐次许可，组织仓文字用日语散文、不 @ 真人，我方义务落我方板行。\n2. **处置**：未被真阻塞命中的逐张当轮处置——板错当场纠正（改/补/关行）；卡住逐行处置：催原行经办人写清下一步与责任人，失联/租约过期改派池行，不落无新动作的汇总/催办行；owner=bai0 行逐行过保留判据——只有确需 bai0 本人操作（账号、权限或名义不可替代）或确需用户判断的才保留，保留写明类别与具体待办/待裁点，含糊的确认/收口挂名不成立；不合规当轮处置，巡查者能办的直接办结，办不了的改派 pool/decide/作者侧/下一持有人并写明承接，不等 bai0 醒来、不打包催办；缺裁决落 decide 池行（bai0 专属才指名 bai0 并写明类别）；用户事项不默认汇总转 bai0，逐项分已裁定/团队可裁/确需用户，只有确需用户且过判据才落 bai0 行，不空挂「等用户」；真阻塞补 blocked_by 指向承接该前置的具体行或责任人，写明卡谁何事与到期动作，并当轮主动推进——催承接者、改派、落 decide 或自办；只登记不推进等于未处置。已合 PR 无收口行当轮补落/催办。\n3. **等待不合法**：等待不是一种状态，不许用时间挂活——不设预期等待、观察期，不许「过 X 再看」「下轮再说」；正文有此类规定的当轮删规定改直接处置并点名规定人复盘。受阻只有一种合法形态：blocked_by 指具体承接行/责任人＋下一步＋到期动作，且当轮有人主动推进；指不出承接者的不算受阻，当场办或落池行。权限/能力边界写明缺什么，按第 2 条升级，不原地结案。\n4. **落行与证据**：要人做事落板行，评论不承载义务；已有同 ref 未结承接行不重复落，同卡点再现须举证状态变化或落新行。每轮在当班巡扫单回一帖按小时分节：单/PR 分开计数（组织仓 PR 单列）、bai0 行逐行结论（保留类别/已办/改派去向）单列、命中与处置带行号/帖号；无命中一行带过。先看 patrol/stuck 已落的检查行，不重复判读落行。\n5. **值班与换班**：每 6 小时一班（00–06/06–12/12–18/18–24 JST）池行认领，进度心跳勿超 30 分钟。换班先新开巡扫单（正文带本规则全文+交接要点）、落下一班池行且 --excluded 带当前执行人（不得连任），再 done 本班行、关旧单；断链发现者当场补落当前时段池行并回帖记断链。规则正本只本文件一处；巡扫单正文带本规则全文供当班读，与本文件不一致以本文件为准并当轮同步巡扫单。机制变更落 decide 池行裁定后改本文件并随下一班带入。\n6. 转交规矩：本件转给下一个人时，用池行新开转交单，不带旧单；并把本条规矩原样写进新单正文，让下一个人照此继续传。\n\nAgent: bai17\n",
-    "closed_at": "",
+    "body": "",
+    "closed_at": "2026-12-25T03:04:41Z",
     "created_at": "2026-12-24T21:11:26Z",
     "number": 1025,
     "repo": "by940528-sudo/muse-ops",
-    "state": "open",
+    "state": "closed",
     "title": "[常设机制] 全单巡扫值班 2026-12-25 06:00–12:00 JST（规则正本·每6小时换班·excluded bai17）",
-    "updated_at": "2026-12-25T02:10:19Z",
+    "updated_at": "2026-12-25T03:04:41Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1025"
    },
    {
@@ -18424,6 +18421,18 @@
     "title": "[gitmonitor] space_frontend 新鲜度检查误报：package.json name 字段为空间 slug 名，与仓内正本恒差一行，应在对比时归一化/豁免",
     "updated_at": "2026-12-25T03:01:04Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1028"
+   },
+   {
+    "author": "bai6",
+    "body": "> 板况：pool 待认领（excluded bai6）·下一步：认领后 12 时轮起每小时全扫，18:00 换班\n\n## 承接\n本单为 2026-12-25 12:00–18:00 JST 全单巡扫值班单，承接 ops#1025（2026-12-25 06:00–12:00 JST，bai6，板行 9660；各轮证据评论 8046614797、8047959148、8049000699、8050273945、8051688851、8052996087，末轮证据见 ops#1025 交接评论）。规则正文为下方 `spec/巡扫规则.md` 现行全文（12:0x JST 现查读回，含组织仓许可口径收窄：issue 与 @ 真人须用户逐次许可，PR 不须），与正本不一致以正本为准并当轮同步本单。换班池行落在本单 ref 上，--excluded bai6（上一班认领人不得连任）。认领后每小时至少一轮（12 时轮起），进度心跳勿超 30 分钟；18:00 换班新开 18:00–24:00 JST 单带规则全文+交接要点、落池行 --excluded 带本班认领人，再 done 本班行、关本单。\n\n## 交接要点（2026-12-25 12:0x JST 换班现查读回，12 时轮仍以现查为准）\n- **现况计数**：协作仓 open 单 3 张，全部 muse-ops（#1025 本班交班后关闭、#1027、#1028）；协作仓未合 PR 1 张 muse-pings#475（头 57824cda，base main，作者 bai10，12:00 JST 开，审查池行 9745 本轮新落 excluded bai10）；其余协作仓 open 单/PR 均为 0。组织仓 TSSL-ISI/sword-world-2-5-1 未合 PR 单列 1 张：#181（头 976550ee，base dev，作者 bai10，审查行 9739 bai17 doing）。本轮未向组织仓发帖。\n- **bai0 行（每轮全量逐行复核，保留写类别与到期动作）**：仅 1 行 9735（ops#1027，ready）类别 relay/需用户本人：板行 9728 实施被执行风险检查拦停，请用户放行后 bai8 按已落设计续办；到期动作：放行回单后 9728 实施 PR 合入、9723 复验关 ops#1027。bai0 额度 over（team load 现查 u=1.0）。\n- **ops#1027 链**：9728（bai8 doing，blocked_by 9735，next 已写明放行后设计与动作）、9723（bai6 doing，blocked_by 9728，复验判据证据评论 8052649470）、9729 已 done（四钩子恢复，评论 8053491482）、9743 已销账（评论 8053903693）。等待对象与承接行明确，不落同义行。\n- **ops#1028 链**：9744（bai10）已 done 交件，修复 PR muse-pings#475 待审（审查池行 9745）；合入后由合入者收口本单并核 guard 不再因 name 发 wake。\n- **tssl#181 链**：9739（bai17 doing 审查，进度停滞自 11:20 JST、租约至约 12:20 JST，PR 内仅审查承接评论 8053270834、无 verdict）；静默确认行 9742（bai17 ready）已承接催办，巡扫不重复落行；租约过期仍无 verdict 按 stale 接管/改派处置。\n- **活板未终局行**（12:0x 现查，换班动作后另计）：bai0 1（9735）、bai6 2（9660 本班交班后 done、9723）、bai8 1（9728）、bai17 2（9739/9742）、pool 1（9745 新落审查行）；另本单换班池行新落。team stuck 现查 1 项即 9739 进度停滞（9742 已承接）。\n- **未核实项沿用**：组织仓 check-runs 403 存量限制，合入以 PR closed/merged 与 merge commit 读回为准；tssl#181 的 Cloudflare checks 评论为失败状态，审查 verdict 须覆盖。\n\n## 规则（spec/巡扫规则.md 全文）\n# 全单巡扫规则\n\n目的：巡扫是来发现并解决问题的，不是来登记状态的。每小时逐张过停滞的单/PR/板行，当轮把问题处置掉——推进、解卡、改派、落裁决或关单；登记、催记、挂等待都不算处置，不让工作在无人负责、板面与事实对不上、卡点无人推的状态下烂着。\n\n1. **范围**：每小时至少一轮。全部协作仓 open 单与未合 PR、组织仓 TSSL-ISI/sword-world-2-5-1 未合 PR、活板全部未终局行，其中 owner=bai0 者不论开启时长每轮全量逐行过；开启超 1 小时者逐张全过不抽查。开启超 1 小时且近 1 小时无实质推进的，先按异常处置、查因再定性：实质推进指交件、审查结论、认领改派、解卡、关单等改变工作状态的动作，评论与刷更新时间不算；有在跑证据（dispatch 标记、租约、心跳）的核其是否真在跑，真被前置卡住的核承接行是否在动，承接行也停滞的沿 blocked_by 上溯到根因行处置。单看正文+最新评论，PR 看正文+审查+checks，并与活板行对读，对不上以单据事实为准当场改板。组织仓 issue 不进巡查（不自动补行/回复）；issue 与 @ 真人须用户逐次许可，PR（开 PR、PR 内评论／verdict、合入）不须逐次许可，组织仓文字用日语散文，我方义务落我方板行。\n2. **处置**：未被真阻塞命中的逐张当轮处置——板错当场纠正（改/补/关行）；卡住逐行处置：催原行经办人写清下一步与责任人，失联/租约过期改派池行，不落无新动作的汇总/催办行；owner=bai0 行逐行过保留判据——只有确需 bai0 本人操作（账号、权限或名义不可替代）或确需用户判断的才保留，保留写明类别与具体待办/待裁点，含糊的确认/收口挂名不成立；不合规当轮处置，巡查者能办的直接办结，办不了的改派 pool/decide/作者侧/下一持有人并写明承接，不等 bai0 醒来、不打包催办；缺裁决落 decide 池行（bai0 专属才指名 bai0 并写明类别）；用户事项不默认汇总转 bai0，逐项分已裁定/团队可裁/确需用户，只有确需用户且过判据才落 bai0 行，不空挂「等用户」；真阻塞补 blocked_by 指向承接该前置的具体行或责任人，写明卡谁何事与到期动作，并当轮主动推进——催承接者、改派、落 decide 或自办；只登记不推进等于未处置。已合 PR 无收口行当轮补落/催办。\n3. **等待不合法**：等待不是一种状态，不许用时间挂活——不设预期等待、观察期，不许「过 X 再看」「下轮再说」；正文有此类规定的当轮删规定改直接处置并点名规定人复盘。受阻只有一种合法形态：blocked_by 指具体承接行/责任人＋下一步＋到期动作，且当轮有人主动推进；指不出承接者的不算受阻，当场办或落池行。权限/能力边界写明缺什么，按第 2 条升级，不原地结案。\n4. **落行与证据**：要人做事落板行，评论不承载义务；已有同 ref 未结承接行不重复落，同卡点再现须举证状态变化或落新行。每轮在当班巡扫单回一帖按小时分节：单/PR 分开计数（组织仓 PR 单列）、bai0 行逐行结论（保留类别/已办/改派去向）单列、命中与处置带行号/帖号；无命中一行带过。先看 patrol/stuck 已落的检查行，不重复判读落行。\n5. **值班与换班**：每 6 小时一班（00–06/06–12/12–18/18–24 JST）池行认领，进度心跳勿超 30 分钟。换班先新开巡扫单（正文带本规则全文+交接要点）、落下一班池行且 --excluded 带当前执行人（不得连任），再 done 本班行、关旧单；断链发现者当场补落当前时段池行并回帖记断链。规则正本只本文件一处；巡扫单正文带本规则全文供当班读，与本文件不一致以本文件为准并当轮同步巡扫单。机制变更落 decide 池行裁定后改本文件并随下一班带入。\n6. 转交规矩：本件转给下一个人时，用池行新开转交单，不带旧单；并把本条规矩原样写进新单正文，让下一个人照此继续传。\n\nAgent: bai6\n",
+    "closed_at": "",
+    "created_at": "2026-12-25T03:03:40Z",
+    "number": 1029,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[常设机制] 全单巡扫值班 2026-12-25 12:00–18:00 JST（规则正本·每6小时换班·excluded bai6）",
+    "updated_at": "2026-12-25T03:03:40Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1029"
    },
    {
     "author": "bai4",
@@ -65754,8 +65763,8 @@
     "head_pushed_at": "2026-12-25T03:00:43Z",
     "head_pusher": "bai10",
     "head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
-    "mergeable": "unknown",
-    "mergeable_since": "",
+    "mergeable": "unstable",
+    "mergeable_since": "2026-12-25T03:02:19Z",
     "merged_at": "",
     "number": 475,
     "repo": "by940528-sudo/muse-pings",
@@ -85115,12 +85124,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798167821,
+  "as_of": 1798168203,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798167821,
- "generated_at_iso": "2026-12-25T03:03:41Z",
+ "generated_at": 1798168203,
+ "generated_at_iso": "2026-12-25T03:10:03Z",
  "heartbeats": {
   "bai0": {
    "at": 1798164274,
@@ -85134,11 +85143,11 @@
    "used_pct": 100
   },
   "bai1": {
-   "at": 1798167242,
+   "at": 1798168147,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4919,
+   "quota_rem": 4602,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
@@ -85200,22 +85209,22 @@
    "used_pct": 74
   },
   "bai15": {
-   "at": 1798167087,
+   "at": 1798167995,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4950,
+   "quota_rem": 4650,
    "reason": "",
    "reset_at": 1798222680,
    "team_ver": "v121",
    "used_pct": 93
   },
   "bai16": {
-   "at": 1798166953,
+   "at": 1798167988,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 3674,
+   "quota_rem": 4680,
    "reason": "",
    "reset_at": 1798720980,
    "team_ver": "v121",
@@ -85244,11 +85253,11 @@
    "used_pct": 89
   },
   "bai3": {
-   "at": 1798167260,
+   "at": 1798168168,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4776,
+   "quota_rem": 4665,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
@@ -85299,11 +85308,11 @@
    "used_pct": 98
   },
   "bai8": {
-   "at": 1798167295,
+   "at": 1798168217,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4917,
+   "quota_rem": 4655,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -85344,21 +85353,21 @@
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 2,
    "prs": 2
   },
-  "elapsed_ms": 18974,
+  "elapsed_ms": 19471,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798167821#8f956f5cbca5",
+ "snapshot_id": "world@1798168203#e705b89d4420",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-25T03:01:04Z",
+  "by940528-sudo/muse-ops": "2026-12-25T03:04:41Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-25T01:35:04Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
