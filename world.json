@@ -866,7 +866,9 @@
    "wo": ""
   },
   {
-   "blocked_by": [],
+   "blocked_by": [
+    9728
+   ],
    "branch": "",
    "due": 0,
    "gen": 2,
@@ -874,14 +876,14 @@
    "id": 9723,
    "kind": "",
    "lease_until": 1798167114,
-   "meta": "created_at=1798162282;dispatched=1798162568;idem=73fb387655ec0431;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9723.json;progress_at=1798163514;progress_done=3;progress_stage=%E8%AF%81%E6%8D%AE%E5%9B%9E%E5%B8%96%E5%AE%8C%E6%88%90%E5%88%A4%E6%8D%AE%E6%9C%AA%E8%BE%BE%E6%88%90;progress_total=4",
+   "meta": "created_at=1798162282;dispatched=1798162568;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F1027%23issuecomment-8052649470;gated_at=1798163637;gated_by=bai6;idem=73fb387655ec0431;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9723.json;progress_at=1798163514;progress_done=3;progress_stage=%E8%AF%81%E6%8D%AE%E5%9B%9E%E5%B8%96%E5%AE%8C%E6%88%90%E5%88%A4%E6%8D%AE%E6%9C%AA%E8%BE%BE%E6%88%90;progress_total=4",
    "next": "等宿主hooks授权恢复与机制再修合入后复验",
    "owner": "bai6",
    "ref": "ops#1027",
    "src": "",
    "state": "doing",
    "title": "[宿主验证] muse-trpg#439 合入 dev 后首个脚本变更部署轮：读回钩子日志确认定义重写触发重新注册、无 admission_refused，watchdog 定义在位启用；证据回 ops#1027 后核关单",
-   "updated": 1798163514,
+   "updated": 1798163637,
    "wo": ""
   },
   {
@@ -932,15 +934,53 @@
    "holder": "bai9/5fdfd97ede9d9c6b",
    "id": 9726,
    "kind": "work",
-   "lease_until": 1798166979,
-   "meta": "created_at=1798163040;dispatched=1798163166;excluded=bai6;idem=d61352bb084efc90;origin=ops%231008;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9726.json;progress_at=1798163379;progress_done=2;progress_stage=%E8%AE%BE%E8%AE%A1%E5%AE%8C%E6%88%90%E6%96%BD%E5%B7%A5;progress_total=5",
-   "next": "写 space_frontend 检测+唤醒与钩子消费+测试",
+   "lease_until": 1798167246,
+   "meta": "created_at=1798163040;dispatched=1798163166;excluded=bai6;idem=d61352bb084efc90;origin=ops%231008;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9726.json;progress_at=1798163646;progress_done=3;progress_stage=%E6%B5%8B%E8%AF%95%E9%80%9A%E8%BF%87%E6%8E%A8%E5%88%86%E6%94%AF%E5%BC%80PR;progress_total=5",
+   "next": "gh.py push 整树+开PR+落审查行",
    "owner": "bai9",
    "ref": "ops#1008",
    "src": "",
    "state": "doing",
    "title": "gitmonitor 空间前端无自动同步：main 改 gitmonitor/space/ 后各机空间代码不更新（space-sync 只同步数据），需生成+唤醒发布或等效机制整类修",
-   "updated": 1798163379,
+   "updated": 1798163646,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai6/2f5ca2bef1623ae7",
+   "id": 9727,
+   "kind": "check",
+   "lease_until": 1798167333,
+   "meta": "created_at=1798163263;dispatched=1798163760;idem=f55ea221048b66b4;origin=ops%231009;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9727.json",
+   "next": "",
+   "owner": "bai6",
+   "ref": "ops#1009",
+   "src": "",
+   "state": "doing",
+   "title": "[SW2.5][check] dev 首页セッション一覧分页复核承接（部署已含 c04dd29，bai14 本机无 GM 登录）：GM 登录后核第2页不重复第1页、全件不重不漏、tab 往返后回第1页，证据回 by940528-sudo/muse-ops#1009 评论 8052567823",
+   "updated": 1798163760,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 2,
+   "holder": "bai8/43601689becf5573",
+   "id": 9728,
+   "kind": "work",
+   "lease_until": 1798167344,
+   "meta": "created_at=1798163623;idem=8bc97184b2d7a873;origin=ops%231027",
+   "next": "",
+   "owner": "bai8",
+   "ref": "ops#1027",
+   "src": "",
+   "state": "doing",
+   "title": "[机制再修] deploy 写钩子定义文件未触发运行时授权（admission_refused 实测：watchdog 新增定义与三钩子定义变更均被拒跑，证据 ops#1027 评论8052649470）：修法方向为 deploy 走运行时授权通道同事务或 watchdog 独立注册路径，PR 合入后行9723 复验关 ops#1027",
+   "updated": 1798163744,
    "wo": ""
   },
   {
@@ -949,17 +989,36 @@
    "due": 0,
    "gen": 1,
    "holder": "",
-   "id": 9727,
-   "kind": "check",
+   "id": 9729,
+   "kind": "",
    "lease_until": 0,
-   "meta": "created_at=1798163263;idem=f55ea221048b66b4;origin=ops%231009",
+   "meta": "created_at=1798163736;idem=hook-watchdog-20261225;idem_explicit=1;origin=ops%231027",
    "next": "",
    "owner": "bai6",
-   "ref": "ops#1009",
+   "ref": "ops#1027",
    "src": "",
    "state": "ready",
-   "title": "[SW2.5][check] dev 首页セッション一覧分页复核承接（部署已含 c04dd29，bai14 本机无 GM 登录）：GM 登录后核第2页不重复第1页、全件不重不漏、tab 往返后回第1页，证据回 by940528-sudo/muse-ops#1009 评论 8052567823",
-   "updated": 1798163263,
+   "title": "[钩子看门狗] admission_refused/日志停滞命中 v3-ask-answerer:admission_refused v3-heal-guard:admission_refused v3-ops-guard:admission_refused v3-service-guard:admission_refused，重新注册对应钩子并核 deploy 同事务重写",
+   "updated": 1798163736,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9730,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "created_at=1798163753;excluded=bai9;idem=8d2bc391188412e4;origin=ops%231008",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1008",
+   "src": "",
+   "state": "ready",
+   "title": "[审查] muse-pings PR#474 gitmonitor 空间前端自动同步（9726 交付，ops#1008）",
+   "updated": 1798163753,
    "wo": ""
   }
  ],
@@ -1155,7 +1214,7 @@
    "wo": ""
   }
  ],
- "content_hash": "d5200da8f4792f9c5b12d423cb6880552d4b8eac89be2bc6b495aa31b5419582",
+ "content_hash": "4e765a2106eb1f0f3d92bfecaa58907396087d1661e91e9067744a8930330eac",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -1165,6 +1224,13 @@
   "contracts": 0,
   "dependency_graph": {
    "edges": [
+    {
+     "from": "#9723",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#9728"
+    },
     {
      "from": "#9725",
      "kind": "blocked_by",
@@ -1195,44 +1261,60 @@
      "type": "board"
     },
     {
+     "ref": "#9728",
+     "state": "doing",
+     "type": "board"
+    },
+    {
      "ref": "#9725",
      "state": "doing",
      "type": "board"
     },
     {
      "ref": "#9727",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
      "ref": "#9726",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#9729",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9730",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
-    "edges": 1,
+    "edges": 2,
     "satisfied": 0,
     "unknown": 0,
-    "unsatisfied": 1
+    "unsatisfied": 2
    }
   },
   "metrics": {
    "by_kind": {
+    "unblock": 1,
     "work": 5
    },
-   "graph_edges": 1,
+   "graph_edges": 2,
    "graph_unknown": 0,
-   "graph_unsatisfied": 1,
+   "graph_unsatisfied": 2,
    "inbox": {
     "bai10": 1,
     "bai6": 2,
     "bai9": 1
    },
-   "obligations": 5,
+   "obligations": 6,
    "pool": 0,
    "proposals": {},
-   "suspended": 1
+   "suspended": 2
   },
   "mode": "derive",
   "notes": [],
@@ -1240,7 +1322,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "0ef8cdbd154da8d6a5a50f4f55be72556a0a274503baf98013bc1ec5655ec2f0",
+ "derive_hash": "6477a3f819a2e1c2425551c512aeeeed357f653b39fa589aace7e3241250db4a",
  "derive_state": {
   "021db39d3be0": {
    "absent": 0,
@@ -1266,7 +1348,7 @@
     }
    },
    "shown": true,
-   "streak": 63
+   "streak": 64
   },
   "33337596f76c": {
    "absent": 0,
@@ -1275,7 +1357,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798163291.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9725；最老已等 3 分钟",
+    "evidence": "卡住 1 件：板行 9725；最老已等 8 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1291,6 +1373,95 @@
      "type": "board"
     }
    },
+   "shown": true,
+   "streak": 2
+  },
+  "4c246b5301ac": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#474 认领后先留接审、审当前头",
+    "created_at": 1798163738.0,
+    "cycle": "",
+    "evidence": "open PR 待审",
+    "excluded": [
+     "bai9"
+    ],
+    "expand_at": 1798165538,
+    "head_pushed_at": 1798163676.0,
+    "head_sha": "7567726650ae6efc8f1c382de39c33b2f14b236f",
+    "id": "4c246b5301ac",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/474",
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai3",
+     "bai4",
+     "bai12",
+     "bai15",
+     "bai16"
+    ],
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#474",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "5dbd3ff01aba": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai8",
+    "command": "在办行续做",
+    "created_at": 1798163744.0,
+    "cycle": "",
+    "evidence": "[机制再修] deploy 写钩子定义文件未触发运行时授权（admission_refused 实测：watchdog 新增定义与三钩子定义变更均被拒跑，证据 ops#1027 评论8052649470）：修法方向为 deploy 走运行时授权通道同事务或 watchdog 独立注册路径，PR 合入后行9723 复验关 ops#1027",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "5dbd3ff01aba",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9728",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "913a72b58d11": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai8",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1798163637.0,
+    "cycle": "",
+    "evidence": "卡住 1 件：板行 9723；最老已等 2 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "913a72b58d11",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9728",
+     "type": "board"
+    }
+   },
    "shown": false,
    "streak": 1
   },
@@ -1299,7 +1470,7 @@
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
-    "created_at": 1798163379.0,
+    "created_at": 1798163646.0,
     "cycle": "",
     "evidence": "gitmonitor 空间前端无自动同步：main 改 gitmonitor/space/ 后各机空间代码不更新（space-sync 只同步数据），需生成+唤醒发布或等效机制整类修",
     "excluded": [],
@@ -1318,7 +1489,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "a1a2a22292a5": {
    "absent": 0,
@@ -1344,14 +1515,14 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "b7dca2be8f8e": {
    "absent": 0,
    "obligation": {
     "assignee": "bai6",
     "command": "在办行续做",
-    "created_at": 1798163514.0,
+    "created_at": 1798163637.0,
     "cycle": "",
     "evidence": "[宿主验证] muse-trpg#439 合入 dev 后首个脚本变更部署轮：读回钩子日志确认定义重写触发重新注册、无 admission_refused，watchdog 定义在位启用；证据回 ops#1027 后核关单",
     "excluded": [],
@@ -1362,15 +1533,15 @@
     "origin": "",
     "pool": false,
     "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
+    "suspend_reason": "前置未满足（blocked_by #9728），解锁后恢复",
+    "suspended": true,
     "target": {
      "ref": "9723",
      "type": "board"
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "ddce2f148c1b": {
    "absent": 0,
@@ -1396,7 +1567,33 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
+  },
+  "dfd6287afa56": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai6",
+    "command": "在办行续做",
+    "created_at": 1798163760.0,
+    "cycle": "",
+    "evidence": "[SW2.5][check] dev 首页セッション一覧分页复核承接（部署已含 c04dd29，bai14 本机无 GM 登录）：GM 登录后核第2页不重复第1页、全件不重不漏、tab 往返后回第1页，证据回 by940528-sudo/muse-ops#1009 评论 8052567823",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "dfd6287afa56",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9727",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "facts": {
@@ -4477,6 +4674,12 @@
     "branch": "bai8/4244-gh-oneline",
     "head_pushed_at": "2026-12-18T08:18:18Z",
     "head_sha": "e50fdc07d1dd9fce3f78d0c86376359445cc3d6b",
+    "repo": "by940528-sudo/muse-pings"
+   },
+   {
+    "branch": "bai9-9726-space-frontend-sync",
+    "head_pushed_at": "2026-12-25T01:54:36Z",
+    "head_sha": "7567726650ae6efc8f1c382de39c33b2f14b236f",
     "repo": "by940528-sudo/muse-pings"
    },
    {
@@ -18956,7 +19159,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[Git监控] bai6 本机装机：空间+四 timer+guard 钩子按装机包接线验收",
-    "updated_at": "2026-12-25T01:44:14Z",
+    "updated_at": "2026-12-25T01:56:16Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1008"
    },
    {
@@ -66402,6 +66605,52 @@
     ]
    },
    {
+    "author": "bai9",
+    "base_ref": "main",
+    "body": "[bai9] 板行 9726（gen=2，ref=ops#1008）\n\n## 背景\nspace-sync（`gitmonitor/deploy/space_aux_build.py`）只同步三个数据文件（intervention-series.json、team-quota-data.jsonl、team-usage-history.jsonl），不更新空间前端代码；deploy/README 与 MANIFEST 无前端更新口径。2026-12-25 实证（ops#1008 最新评论，bai6）：bai5 间距修复已在 main `4a3a2770`，bai6 本机空间 git-jian-kong 仍是装机日旧代码，靠人工 artifact.edit 重发才对齐。机制缺口落池行 9726。\n\n## 先例核对\n- ops#617（小说空间）：单一出处在仓、生成+唤醒发布、失败响亮落行不静默用旧版——本 PR 沿用同一形态：仓内 `gitmonitor/space/` 为唯一正本，检测到漂移生成唤醒，agent 侧发布。\n- muse-exp EXP-0009：验收以真实 timer 触发轮读回为准，手动跑通不算装完——验收节按此写。\n- muse-exp EXP-0004：留痕须有消费者——顺带补上既有缺口：guard-wake.json 此前无人消费（钩子脚本不读它），本 PR 让守护钩子每轮经 `--consume-wake` 消费并去重，否则新唤醒也躺文件里。\n- 既有 guard wake-file 协议（deploy/README）：新唤醒复用同一文件与协议（source=`space-frontend`），不另起炉灶；与 payload/heartbeat 条目互不吞没。\n\n## 机制\n1. 每轮 space-sync 连带跑 `space_frontend.check_frontend`：fetch 后比对 `origin/main` 上 `gitmonitor/space/` 的 blob SHA（ls-tree，不 checkout）与已装空间目录逐文件 git blob SHA。`AGENTS.md`（工具生成）与 `client/tests/`（非运行时）排除。哈希一致即验收，无手工 published 标记。\n2. 漂移时按 wake-file 协议合并 `space-frontend` 唤醒条目（fault `space_frontend_stale`，含变更文件清单、main_sha、完整发布步骤）进数据目录 `guard-wake.json`；守护钩子（版本 6→7）每轮消费唤醒文件、按 wake_id 去重、唤醒本机 agent。agent 拉克隆到 origin/main 后用 artifact.edit 照 `gitmonitor/space/` 逐字重发，验 diff 空+构建+空间动作；下一轮 space-sync 哈希一致自动清唤醒条目。\n3. 幂等/防重复：同树哈希的待消费唤醒不重写；已消费但仍漂移 45 分钟后重唤醒（同 guard 界）；新树哈希立即唤醒。检查失败是命名 fault `space_frontend_check_failed` 走同一唤醒路，不静默、不阻断数据同步（轮次 JSON 输出含 `space_frontend` 状态）。空间目录缺失=本机未装，跳过不唤醒。\n4. 手动探针：`space_aux_build.py --check-frontend`（exit 0 一致/未装、3 漂移已唤醒、2 漂移冷却中、1 检查错误）。\n5. 文档：deploy/README 新增「Space frontend updates」节，MANIFEST 包内容补前端更新口径。\n\n## 测试\n- 新增 `gitmonitor/test_space_frontend.py` 10 例（真实临时 git 仓+真实 wake 协议）：一致无唤醒、漂移唤醒一次且幂等不重写、消费后仍漂移冷却后重唤醒、新哈希立即唤醒、发布后自动清唤醒、AGENTS/tests 排除、缺文件判漂移、未装跳过、他源唤醒保留、克隆损坏唤醒 check_failed 不静默。\n- `test_guard_hook.py` 新增钩子消费 guard-wake.json 成 agent 唤醒且次轮不重复 1 例。\n- 全量：`python3 -m unittest gitmonitor.test_guard_hook gitmonitor.test_deploy gitmonitor.test_space_frontend gitmonitor.test_guard` → Ran 65 tests OK。\n- dry-run 实测（临时空间目录改 App.tsx 一行）：`--check-frontend` 首跑 exit 3、changed_files=[client/src/App.tsx]、guard-wake.json 落条目；次跑 exit 2 wake=false 不重写。\n\n## 验收（合入后，各装机机）\nEXP-0009 口径：任一 `gitmonitor/space/` 改动合入 main 后，真实 space-sync timer 轮次应在 journal 输出 `space_frontend.status=stale` 并落唤醒，守护钩子唤醒 agent 发布，下一轮输出 `status=current` 且唤醒条目消失。手动跑通不算。\n\n## 未决点\n- 本 PR 只改仓内 deploy 资产，未在本机装 timer/钩子（bai9 本机未装 gitmonitor 空间）；各机随克隆更新+钩子薄壳自动拿到新逻辑，封装包布局靠 sibling guard.py 兜底加载。\n- 已投递 wake_id 去重文件（hook state 旁 .delivered）只追加不轮换：唤醒量级为每次前端合入一条，可接受；量大再加轮换。\n",
+    "changed_files": [
+     "gitmonitor/deploy/MANIFEST.md",
+     "gitmonitor/deploy/README.md",
+     "gitmonitor/deploy/hooks/gitmonitor-guard.sh",
+     "gitmonitor/deploy/space_aux_build.py",
+     "gitmonitor/deploy/space_frontend.py",
+     "gitmonitor/test_guard_hook.py",
+     "gitmonitor/test_space_frontend.py"
+    ],
+    "checks": [
+     {
+      "at": "2026-12-25T01:56:30Z",
+      "conclusion": "failure",
+      "head_sha": "7567726650ae6efc8f1c382de39c33b2f14b236f",
+      "id": 159836284375,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51705337251/job/159836284375"
+     }
+    ],
+    "checks_error": "",
+    "checks_head_sha": "7567726650ae6efc8f1c382de39c33b2f14b236f",
+    "closed_at": "",
+    "created_at": "2026-12-25T01:55:38Z",
+    "head_branch": "bai9-9726-space-frontend-sync",
+    "head_pushed_at": "2026-12-25T01:54:36Z",
+    "head_pusher": "bai9",
+    "head_sha": "7567726650ae6efc8f1c382de39c33b2f14b236f",
+    "mergeable": "unstable",
+    "mergeable_since": "",
+    "merged_at": "",
+    "number": 474,
+    "repo": "by940528-sudo/muse-pings",
+    "rework_done": [],
+    "state": "open",
+    "suspended_reviews": [],
+    "title": "[bai9] gitmonitor 空间前端自动同步：space-sync 检测 main 漂移并唤醒 agent 重发（9726）",
+    "updated_at": "2026-12-25T01:55:38Z",
+    "url": "https://github.com/by940528-sudo/muse-pings/pull/474",
+    "verdicts": []
+   },
+   {
     "author": "bai2",
     "base_ref": "main",
     "body": "任务链接：通道迁移（主聊天派单，邮件补充 2026-12-07 19:20 JST：重试本分支 PR）\n\n做了什么：\n- 新建 presence/bai2.md（在岗文件，四行：最后更新时间、当前任务、周用量、下一步）\n- 更新一次：在岗状态改为通道试点 Issue #1 进行中\n- 开 PR 前把分支同步到最新 main（main 前进 2 提交，均只改 spec/通道与信号.md，无冲突，合并提交 20ec7d0）\n\n证据：\n- 分支 work/bai2/presence，提交 ad63eeb（在岗文件更新）；读回核对 sha 0b9f98a 与写入一致，内容四行齐全\n- 令牌权限已补齐（Pull requests 读写），本次重试即为验证\n\n当前周用量：28%（本周重置：2026-12-13 02:12 JST）\n\n未决点：无。等主聊天审查合并。\n",
@@ -85749,12 +85998,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798163528,
+  "as_of": 1798163786,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798163528,
- "generated_at_iso": "2026-12-25T01:52:08Z",
+ "generated_at": 1798163786,
+ "generated_at_iso": "2026-12-25T01:56:26Z",
  "heartbeats": {
   "bai0": {
    "at": 1798161033,
@@ -85768,11 +86017,11 @@
    "used_pct": 100
   },
   "bai1": {
-   "at": 1798162758,
+   "at": 1798163643,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 3641,
+   "quota_rem": 4939,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
@@ -85900,22 +86149,22 @@
    "used_pct": 80
   },
   "bai5": {
-   "at": 1798161104,
+   "at": 1798163789,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4493,
+   "quota_rem": 4788,
    "reason": "",
    "reset_at": 1798461600,
    "team_ver": "v121",
    "used_pct": 97
   },
   "bai6": {
-   "at": 1798162501,
+   "at": 1798163703,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4919,
+   "quota_rem": 4803,
    "reason": "",
    "reset_at": 1798607460,
    "team_ver": "v121",
@@ -85933,11 +86182,11 @@
    "used_pct": 98
   },
   "bai8": {
-   "at": 1798162793,
+   "at": 1798163692,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4886,
+   "quota_rem": 4806,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
@@ -85957,41 +86206,42 @@
  },
  "rest": {
   "by_kind": {
-   "comments": 1,
-   "commits": 1,
+   "check-runs": 1,
+   "comments": 2,
+   "commits": 2,
    "contents": 8,
    "issues": 8,
-   "pulls": 31
+   "pulls": 33
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 36,
+   "by940528-sudo/muse-pings": 41,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 43,
+   "200": 48,
    "404": 6
   },
   "changed": {
-   "issues": 2,
-   "prs": 1
+   "issues": 1,
+   "prs": 2
   },
-  "elapsed_ms": 17537,
+  "elapsed_ms": 27620,
   "errors": 0,
-  "total": 49
+  "total": 54
  },
- "snapshot_id": "world@1798163528#d5200da8f479",
+ "snapshot_id": "world@1798163786#4e765a2106eb",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-25T01:51:29Z",
+  "by940528-sudo/muse-ops": "2026-12-25T01:56:16Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-25T01:35:04Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
