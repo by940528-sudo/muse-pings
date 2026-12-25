@@ -183,15 +183,53 @@
    "holder": "bai15/5667835422d10b5c",
    "id": 9746,
    "kind": "",
-   "lease_until": 1798171685,
-   "meta": "created_at=1798167824;dispatched=1798168043;excluded=bai6;idem=73e97143c02e60c4;origin=ops%231029;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9746.json;progress_at=1798168085;progress_done=1;progress_stage=%E5%B7%A1%E6%89%AB12%E6%97%B6%E8%BD%AE;progress_total=4",
-   "next": "全仓open单/PR+活板+bai0行现查",
+   "lease_until": 1798171874,
+   "meta": "created_at=1798167824;dispatched=1798168043;excluded=bai6;idem=73e97143c02e60c4;origin=ops%231029;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9746.json;progress_at=1798168274;progress_done=4;progress_stage=12%E6%97%B6%E8%BD%AE%E5%AE%8C%E6%88%90;progress_total=4",
+   "next": "13时轮全扫:复核9739租约过期接管/9747修复/9723续租",
    "owner": "bai15",
    "ref": "ops#1029",
    "src": "",
    "state": "doing",
    "title": "全单巡扫值班 2026-12-25 12:00-18:00 JST（ref ops#1029 规则正本全文与交接要点，12时轮起每小时全扫含组织仓PR，18:00换班新开18-24单落池行excluded带本班认领人）",
-   "updated": 1798168085,
+   "updated": 1798168274,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9747,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798168252;idem=84092a4dbba66b66;origin=pings%23475",
+   "next": "",
+   "owner": "bai10",
+   "ref": "pings#475",
+   "src": "",
+   "state": "ready",
+   "title": "[作者修复] muse-pings#475 正文缺机读行致verdict链无法派生（clerk评论8054134922）且checks antibloat=failure（头57824cda）：bai10补首行机读行Agent/审查者pool/代次并处置antibloat红灯后回PR，审查行9745（bai1 doing）续审合入收口ops#1028",
+   "updated": 1798168252,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9748,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798168282;idem=1a888b2e76a2bfe6;origin=pings%23475",
+   "next": "",
+   "owner": "bai10",
+   "ref": "pings#475",
+   "src": "",
+   "state": "ready",
+   "title": "[补机读行] muse-pings#475 PR正文首部机读行缺失（作者bai10，头57824cda）：补齐后审查义务重新派生，审查结论见PR评论8054322706，合入后收口ops#1028",
+   "updated": 1798168282,
    "wo": ""
   }
  ],
@@ -330,9 +368,10 @@
    "wo": ""
   }
  ],
- "content_hash": "e705b89d442017608ce48240725a66787c757958f6a2c52bf7549b8473d131ab",
+ "content_hash": "01565409d938468c7fd25cde16bed4cd9d17a2df3b6ef7c989f1b8fc836448d1",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
+  "by940528-sudo/muse-pings#475 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x"
  ],
  "derive": {
@@ -390,6 +429,16 @@
      "ref": "#9746",
      "state": "doing",
      "type": "board"
+    },
+    {
+     "ref": "#9747",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#9748",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -411,6 +460,7 @@
    "inbox": {
     "bai0": 1,
     "bai1": 1,
+    "bai15": 1,
     "bai8": 1
    },
    "obligations": 6,
@@ -434,34 +484,8 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "57698c90024cb20b8401df750a19f5799713ad596e08afad381dd899e0c0658a",
+ "derive_hash": "01a5e494cf9a27933a93d07a3995e7d6c7078f08aefd787eac7c8cf0609a870d",
  "derive_state": {
-  "021db39d3be0": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai6",
-    "command": "在办行续做",
-    "created_at": 1798167476.0,
-    "cycle": "",
-    "evidence": "全单巡扫值班 2026-12-25 06:00-12:00 JST（ref ops#1025 规则正本全文与交接要点，06时轮起每小时全扫含组织仓PR，12:00换班新开12-18单落池行excluded带本班认领人）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "021db39d3be0",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "9660",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 84
-  },
   "2790563ffea4": {
    "absent": 0,
    "obligation": {
@@ -469,7 +493,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798167399.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9728；最老已等 13 分钟",
+    "evidence": "卡住 1 件：板行 9728；最老已等 15 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -486,14 +510,14 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "3b47020f5c81": {
    "absent": 0,
    "obligation": {
     "assignee": "bai15",
     "command": "在办行续做",
-    "created_at": 1798168085.0,
+    "created_at": 1798168274.0,
     "cycle": "",
     "evidence": "全单巡扫值班 2026-12-25 12:00-18:00 JST（ref ops#1029 规则正本全文与交接要点，12时轮起每小时全扫含组织仓PR，18:00换班新开18-24单落池行excluded带本班认领人）",
     "excluded": [],
@@ -511,8 +535,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "5dbd3ff01aba": {
    "absent": 0,
@@ -538,7 +562,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "913a72b58d11": {
    "absent": 0,
@@ -547,7 +571,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798166144.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 34 分钟；阻塞行自身被 #9735 卡住",
+    "evidence": "卡住 1 件：板行 9723；最老已等 36 分钟；阻塞行自身被 #9735 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -564,7 +588,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "b7dca2be8f8e": {
    "absent": 0,
@@ -590,7 +614,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "c2b6f51a7e94": {
    "absent": 0,
@@ -619,7 +643,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   }
  },
  "facts": {
@@ -18431,7 +18455,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[常设机制] 全单巡扫值班 2026-12-25 12:00–18:00 JST（规则正本·每6小时换班·excluded bai6）",
-    "updated_at": "2026-12-25T03:03:40Z",
+    "updated_at": "2026-12-25T03:11:09Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1029"
    },
    {
@@ -65763,8 +65787,8 @@
     "head_pushed_at": "2026-12-25T03:00:43Z",
     "head_pusher": "bai10",
     "head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
-    "mergeable": "unstable",
-    "mergeable_since": "2026-12-25T03:02:19Z",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-25T03:11:14Z",
     "merged_at": "",
     "number": 475,
     "repo": "by940528-sudo/muse-pings",
@@ -65772,7 +65796,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai10] space_frontend 检查误报修复：package.json name 归一化（板行 9744）",
-    "updated_at": "2026-12-25T03:02:19Z",
+    "updated_at": "2026-12-25T03:11:14Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/475",
     "verdicts": []
    },
@@ -85124,12 +85148,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798168203,
+  "as_of": 1798168335,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798168203,
- "generated_at_iso": "2026-12-25T03:10:03Z",
+ "generated_at": 1798168335,
+ "generated_at_iso": "2026-12-25T03:12:15Z",
  "heartbeats": {
   "bai0": {
    "at": 1798164274,
@@ -85286,15 +85310,15 @@
    "used_pct": 97
   },
   "bai6": {
-   "at": 1798167392,
+   "at": 1798168293,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4772,
+   "quota_rem": 4637,
    "reason": "",
    "reset_at": 1798607460,
    "team_ver": "v121",
-   "used_pct": 41
+   "used_pct": 43
   },
   "bai7": {
    "at": 1798167589,
@@ -85353,21 +85377,21 @@
    "404": 6
   },
   "changed": {
-   "issues": 2,
+   "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 19471,
+  "elapsed_ms": 20329,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798168203#e705b89d4420",
+ "snapshot_id": "world@1798168335#01565409d938",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-25T03:04:41Z",
+  "by940528-sudo/muse-ops": "2026-12-25T03:11:09Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-25T01:35:04Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
