@@ -1,17 +1,18 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-25 11:47 JST（epoch 1798166870）
+- 生成：2026-12-25 13:31 JST（epoch 1798173118）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：0（used 183→183，remaining 4817）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 13→15，remaining 4985）
 - 卡住 1 项（progress_stalled×1）
 
 ## 卡住 1 项
 
-- [progress_stalled] 板行 9728 （ops#1027）#9728（owner bai8）进度停滞：最后进度 1798163783（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/9728.json（owner bai8）
+- [progress_stalled] 板行 9739 （tssl#181）#9739（owner bai17）进度停滞：最后进度 1798168687（epoch）、阶段「審査開始」、已完成 1/4，指针 /home/hatch/workspace/team-next/progress/9739.json（owner bai17）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
+- bai11：未核销整跳 4 次/24h，最近间隔 45.5min≈3×15min 档；建议：核本机 team-next cron schedule 与本档间隔（门铃 interval_min）一致并读回，证据回帖 by940528-sudo/muse-ops#310
 - bai3：未核销整跳 1 次/24h，已核销 9 次（核销行 #9734），未达落行阈值、无新义务，不落核查行、不指名当事人
 - bai4：未核销整跳 1 次/24h，已核销 3 次（核销行 #9387），未达落行阈值、无新义务，不落核查行、不指名当事人
 

@@ -1,27 +1,27 @@
 {
  "schema": 1,
- "generated_at": 1798166870,
- "generated_jst": "2026-12-25 11:47",
+ "generated_at": 1798173118,
+ "generated_jst": "2026-12-25 13:31",
  "wake": true,
  "reasons": [
   "卡住 1 项（progress_stalled×1）"
  ],
- "hash": "9d4aa512698817da",
+ "hash": "f9e7f2fc3826b3a3",
  "count": 1,
  "findings": [
   {
    "category": "progress_stalled",
-   "row_id": 9728,
-   "owner": "bai8",
-   "ref": "ops#1027",
-   "waiting_on": "#9728（owner bai8）进度停滞：最后进度 1798163783（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/9728.json",
-   "since": 1798163783,
+   "row_id": 9739,
+   "owner": "bai17",
+   "ref": "tssl#181",
+   "waiting_on": "#9739（owner bai17）进度停滞：最后进度 1798168687（epoch）、阶段「審査開始」、已完成 1/4，指针 /home/hatch/workspace/team-next/progress/9739.json",
+   "since": 1798168687,
    "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/9728.json",
-   "progress_at": 1798163783,
-   "progress_stage": "",
-   "progress_done": null,
-   "progress_total": null
+   "progress_pointer": "/home/hatch/workspace/team-next/progress/9739.json",
+   "progress_at": 1798168687,
+   "progress_stage": "審査開始",
+   "progress_done": 1,
+   "progress_total": 4
   }
  ],
  "disclosures": {
@@ -31,18 +31,29 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 32.3
+  "elapsed_sec": 39.6
  },
  "error": null,
  "rest": {
-  "delta": 0,
-  "used_before": 183,
-  "used_after": 183,
-  "remaining_after": 4817,
-  "reset": 1798169414
+  "delta": 2,
+  "used_before": 13,
+  "used_after": 15,
+  "remaining_after": 4985,
+  "reset": 1798176620
  },
  "whole_skip": {
   "members": {
+   "bai11": {
+    "count_24h": 4,
+    "detected_24h": 4,
+    "verified_24h": 0,
+    "last_epoch": 1798172393,
+    "last_gap_min": 45.5,
+    "last_multiple": 3,
+    "last_interval_min": 15,
+    "last_verified_row_id": null,
+    "open_row_id": null
+   },
    "bai3": {
     "count_24h": 1,
     "detected_24h": 10,
