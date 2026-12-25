@@ -265,9 +265,9 @@ def add_title_wait_guard(title, blocked_by, owner=""):
 # 点名 bai0 入口门类别：owner=bai0 且落行人非 bai0 本人时必须
 # 以 --bai0-reason 写明非 bai0 不可类别，类别存 meta 留痕供
 # 审计；写不出类别即非 bai0 不可不成立，改 pool decide 或
-# 自办。规范变更裁决已移出 bai0 专属、改池裁（ops#1087，
-# 板行 9955），故无 rule-change 类别：试图用它点名 bai0
-# 拒落并指引 pool decide。bai0 自派不带类别不经本门；
+# 自办。规范变更裁决已移出 bai0 专属、改池裁，故无
+# rule-change 类别：试图用它点名 bai0 拒落并指引
+# pool decide。bai0 自派不带类别不经本门；
 # 带类别则无论落行人是谁
 # 都须在合法值域内，落盘前拒（非法类别存 meta 会污染审计，
 # 落行后 print 查本表亦会 KeyError）。本模块未达体量上限，
@@ -319,7 +319,7 @@ def add_bai0_reason_guard(me, owner, bai0_reason, error,
             "未落行（板行 9386，ops#933 评论 8034543144）")
     cats = "、".join(f"{k}（{v}）" for k, v in BAI0_REASONS.items())
     # rule-change 已删：试图用它点名 bai0 时拒绝提示直说改
-    # pool decide，不只列合法类别让人猜（ops#1087）。
+    # pool decide，不只列合法类别让人猜。
     rule_hint = ("规范变更裁决已移出 bai0 专属、改池裁"
                  "（by940528-sudo/muse-ops#1087）：改落 pool "
                  "decide（--owner pool --kind decide "
