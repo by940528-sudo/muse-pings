@@ -12,6 +12,7 @@ sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "clerk"))
 import teamlib  # noqa: E402
 import derive as _derive  # noqa: E402 唯一派生引擎
+import selfmerge as _selfmerge  # noqa: E402 自合判据单点
 from schema import parse_machine_line, parse_verdict  # noqa: E402
 from rules.predicates import _members  # noqa: E402
 from rules.mergeboard import (  # noqa: E402
@@ -70,13 +71,41 @@ def _merged_verdict_violations(fact, chain, trace, head, exempt_gap,
             violations.append(
                 f"merge-trace 头 {trace['head'][:8]} 与合入头 "
                 f"{head[:8]} 不符")
-        if not trace.get("exempt"):
+        _sm_valid, sm_gap = _selfmerge.self_merge_trace_valid(trace)
+        if trace.get("self_merge"):
+            # 自合痕迹：认旧头 approve 链＋等价核痕迹，不按
+            # 当前头链判；痕迹缺环/旧链不齐/缺声明帖照落。
+            if sm_gap:
+                violations.append(sm_gap)
+            else:
+                old_chain = _selfmerge.old_head_chain(
+                    fact, trace["old_head"],
+                    trace.get("old_pusher") or "")
+                if not old_chain["ok"]:
+                    violations += [
+                        f"自合旧头链缺环：{m}"
+                        for m in old_chain["missing"]]
+                if not set(trace["approvers"]) <= set(
+                        old_chain["approvers"]):
+                    violations.append(
+                        "merge-trace 自合 approvers 与旧头链不符")
+                gap = _selfmerge.declaration_gap(
+                    fact.get("comment_bodies") or [],
+                    trace["old_head"], head,
+                    trace.get("whitelist") or [])
+                if gap:
+                    violations.append(f"自合声明缺环：{gap}")
+            # 当前头链缺环由自合通道覆盖，不计违规
+            violations = [v for v in violations
+                          if v not in chain["missing"]]
+        elif not trace.get("exempt"):
             merger_chain = _derive.verdict_chain(
                 fact, merger=trace["merger"])
             for m in merger_chain["missing"]:
                 if m not in violations:
                     violations.append(m)
-        if not trace_approvers_consistent(chain, trace):
+        if not trace.get("self_merge") and \
+                not trace_approvers_consistent(chain, trace):
             violations.append(
                 f"merge-trace approvers "
                 f"{'、'.join(trace['approvers']) or '无'} 与现查"
@@ -246,6 +275,12 @@ def _merged_pr_fact(repo, pr, id_rows):
             "machine_line_valid": bool(parse_machine_line(
                 pr.get("body") or "",
                 _members(id_rows)).get("valid")),
+            "comment_bodies": [
+                c.get("body") or ""
+                for c in pr.get("comments") or []
+                if isinstance(c, dict)
+                and (_derive.parse_time(c.get("created_at")) or 0)
+                <= merged_epoch],
             "verdicts": verdicts}
     return fact, verdicts, None
 
@@ -368,6 +403,59 @@ def _superseded_carrier(repo, pr, merged, id_rows, seen=()):
             return info
     return None
 
+def _self_merge_sample_action(repo, n, ref, trace, head):
+    """自合抽查动作：机械抽中或带白名单偏差全数抽查时
+    落 check 行进池（非自合者认领），否则 None。"""
+    if not trace or not trace.get("self_merge"):
+        return None
+    whitelisted = trace.get("whitelist") or []
+    if not _selfmerge.self_merge_sampled(repo, n, whitelisted):
+        return None
+    why = ("带白名单偏差全数抽查" if whitelisted
+           else "机械抽中（sha256 mod 3）")
+    return needs_human(
+        f"自合抽查落 check 行进池：{ref}",
+        f"{ref} 解冲突自合（旧头 "
+        f"{(trace.get('old_head') or '')[:8]}，"
+        f"approvers {'、'.join(trace['approvers'])}，"
+        f"equiv=pass，白名单偏差 "
+        f"{'、'.join(whitelisted) or '无'}）{why}，"
+        "请非自合者认领抽查等价核复算与冲突处置。",
+        "pool", ref,
+        _merge_audit_key(
+            f"self-merge-sample-{repo}-{n}-{head[:8]}"),
+        kind="check",
+        title=(f"[抽查] {ref} 解冲突自合等价核复算"
+               "（非自合者认领）"),
+        meta=teamlib.fmt_meta({
+            "parties": trace["merger"], "no_default": "1"}))
+
+
+def _carrier_noop(repo, ref, pr, head, carrier_info):
+    """superseded/union 被并 PR 经载体合入的知悉动作。"""
+    carrier = carrier_info["carrier"]
+    carrier_ref = teamlib.make_ref(repo, carrier.get("number"))
+    via = "".join(
+        f"（经载体 {teamlib.make_ref(repo, num)}）"
+        for num in carrier_info["via"])
+    return noop(
+        f"verdict 链对账知悉 {ref}：superseded/union "
+        f"被并 PR，内容随载体 {carrier_ref}{via} 合入"
+        f"（本头 {head[:8]} 为载体头 "
+        f"{carrier_info['head'][:8]} 父链祖先，本 PR "
+        f"merge_commit_sha="
+        f"{(pr.get('merge_commit_sha') or '')[:8]}，"
+        f"载体 merge commit "
+        f"{carrier_info['merge_commit_sha'][:8]}，"
+        f"approvers："
+        f"{'、'.join(carrier_info['approvers']) or '无'}"
+        + (f"，exempt={carrier_info['exempt']}"
+           if carrier_info["exempt"] else "")
+        + f"，合入者 {carrier_info['merger'] or '未知'}）"
+        "，载体 verdict 链与 merge-trace 合规，"
+        "不落 decide")
+
+
 def reconcile_merged_verdict_audit(repo, data, rows, ev):
     """已合入 PR verdict 链对账（板行 3554 裁定旁门/板行 3555）：
     全队共用账号，merge 接口无法对个人封死，team merge 正门可
@@ -449,6 +537,11 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
                 "by940528-sudo/muse-pings#181）"))
             continue
         if not violations:
+            act = _self_merge_sample_action(
+                repo, n, ref, trace, head)
+            if act:
+                actions.append(act)
+                known_srcs.add(src)
             continue
         dedup = _merged_verdict_dedup_actions(
             ref, rows, ev.get("archived_rows") or ())
@@ -458,28 +551,8 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
         carrier_info = _superseded_carrier(
             repo, pr, data.get("merged_prs") or [], id_rows)
         if carrier_info:
-            carrier = carrier_info["carrier"]
-            carrier_ref = teamlib.make_ref(
-                repo, carrier.get("number"))
-            via = "".join(
-                f"（经载体 {teamlib.make_ref(repo, num)}）"
-                for num in carrier_info["via"])
-            actions.append(noop(
-                f"verdict 链对账知悉 {ref}：superseded/union "
-                f"被并 PR，内容随载体 {carrier_ref}{via} 合入"
-                f"（本头 {head[:8]} 为载体头 "
-                f"{carrier_info['head'][:8]} 父链祖先，本 PR "
-                f"merge_commit_sha="
-                f"{(pr.get('merge_commit_sha') or '')[:8]}，"
-                f"载体 merge commit "
-                f"{carrier_info['merge_commit_sha'][:8]}，"
-                f"approvers："
-                f"{'、'.join(carrier_info['approvers']) or '无'}"
-                + (f"，exempt={carrier_info['exempt']}"
-                   if carrier_info["exempt"] else "")
-                + f"，合入者 {carrier_info['merger'] or '未知'}）"
-                "，载体 verdict 链与 merge-trace 合规，"
-                "不落 decide"))
+            actions.append(_carrier_noop(
+                repo, ref, pr, head, carrier_info))
             continue
         # 当事人全集（板行 4116）：作者、推头者、合入前全部
         # verdict 作者（不限当前头/适格——旧头打回首审同为

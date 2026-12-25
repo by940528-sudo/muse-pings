@@ -38,7 +38,7 @@ decide/stale-lease/conflict/degraded。斜杠命令（by940528-sudo/muse-ops#302
 import hashlib
 import json
 import re
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 from datetime import datetime, timezone
 
 import teamlib  # noqa: E402 degraded 判据唯一正本（纯函数，无 IO）
@@ -517,26 +517,26 @@ def exempt_basis_ok(basis):
 
 
 _MERGE_TRACE_RE = re.compile(
-    r"^merge-trace:\s*head=([0-9a-f]{7,40})\s+merger=(bai\d+)\s+"
-    r"approvers=([\w,-]+)\s+big=(yes|no|unknown)"
-    r"(?:\s+exempt=([\w-]+)(?:\s+basis=(\S+))?)?\s*$", re.M)
+    r"^merge-trace:\s*head=([0-9a-f]{7,40})\s+merger=(bai\d+)\s+approvers=([\w,-]+)\s+big=(yes|no|unknown)"
+    r"(?:\s+exempt=([\w-]+)(?:\s+basis=(\S+))?)?(?:\s+self_merge=([\w-]+)(?:\s+old_head=([0-9a-f]{7,40}))?"
+    r"(?:\s+equiv=(\w+))?(?:\s+whitelist=(\S+))?(?:\s+old_pusher=([\w-]+))?)?\s*$", re.M)
 
 
-def merge_trace_line(pr, merger, chain, exempt=None, basis=None):
+def merge_trace_line(pr, merger, chain, exempt=None, basis=None, self_merge_old_head=None, equiv=None, whitelist=(), old_pusher=None):
     """team merge 合规合入的机读痕迹行（写进 merge commit
     message，与合入原子同生，供文员对账区分正门/绕过）。
     豁免形态（板行 3673）追加 exempt/basis 字段；approvers
     为空写 '-' 占位（豁免合入可无 approver，字段不缺位）；
     big 判不准（None）写 unknown，不谎报 no。"""
     big = chain.get("big")
-    line = (f"merge-trace: head={pr.get('head_sha') or ''} "
-            f"merger={merger} "
+    line = (f"merge-trace: head={pr.get('head_sha') or ''} merger={merger} "
             f"approvers={','.join(chain.get('approvers') or []) or '-'} "
             f"big={'unknown' if big is None else 'yes' if big else 'no'}")
     if exempt:
-        line += f" exempt={exempt}"
-        if basis:
-            line += f" basis={basis}"
+        line += f" exempt={exempt}" + (f" basis={basis}" if basis else "")
+    if self_merge_old_head:
+        wl = ",".join(quote(str(p), safe="/._-") for p in whitelist or []) or "-"
+        line += f" self_merge=conflict-resolution old_head={self_merge_old_head} equiv={equiv or 'unknown'} whitelist={wl} old_pusher={old_pusher or '-'}"
     return line
 
 
@@ -546,14 +546,14 @@ def parse_merge_trace(message):
     None；exempt 在而 basis 缺位照样解析得出（对账据此专判
     「豁免缺依据指针」，不与无痕混同）。"""
     m = _MERGE_TRACE_RE.search(message or "")
-    if not m:
-        return None
+    if not m: return None
     return {"head": m.group(1), "merger": m.group(2),
-            "approvers": [x for x in m.group(3).split(",")
-                          if x and x != "-"],
-            "big": m.group(4) == "yes",
-            "big_unknown": m.group(4) == "unknown",
-            "exempt": m.group(5), "basis": m.group(6)}
+            "approvers": [x for x in m.group(3).split(",") if x and x != "-"],
+            "big": m.group(4) == "yes", "big_unknown": m.group(4) == "unknown",
+            "exempt": m.group(5), "basis": m.group(6),
+            "self_merge": m.group(7), "old_head": m.group(8), "equiv": m.group(9),
+            "whitelist": (None if m.group(10) is None else [] if m.group(10) == "-" else [unquote(p) for p in m.group(10).split(",") if p]),
+            "old_pusher": (None if m.group(11) is None else "" if m.group(11) == "-" else m.group(11))}
 
 
 def merge_exempt_valid(trace):
