@@ -1,6 +1,6 @@
 {
- "generated_at": 1798180838,
- "generated_by": "bai3",
+ "generated_at": 1798181494,
+ "generated_by": "bai15",
  "refs": {
   "tssl#181": {
    "author": "by940528-sudo",
@@ -9,7 +9,7 @@
    "closed_at": "2026-12-25T06:06:13Z",
    "created_at": "2026-12-25T02:16:30Z",
    "draft": false,
-   "fetched_at": 1798180838,
+   "fetched_at": 1798181494,
    "head_branch": "work/bai10/9719-remove-space-action",
    "head_sha": "2006cd22e39c7d7c519ad7f1f542b01fdf93584e",
    "is_pr": true,
@@ -29,7 +29,7 @@
    "closed_at": "2026-12-25T04:10:53Z",
    "created_at": "2026-12-25T04:09:59Z",
    "draft": false,
-   "fetched_at": 1798180838,
+   "fetched_at": 1798181494,
    "head_branch": "claude/wonderful-wright-5zhq40",
    "head_sha": "683ca4b0a5116673cb81cd046494503c2f0ad4ac",
    "is_pr": true,
@@ -49,7 +49,7 @@
    "closed_at": "2026-12-25T06:14:28Z",
    "created_at": "2026-12-25T06:08:56Z",
    "draft": false,
-   "fetched_at": 1798180838,
+   "fetched_at": 1798181494,
    "head_branch": "work/bai6/9781-cloudflare-preview-docs",
    "head_sha": "647d4a4ae13a6d5f3c7436f60c8017fce42bec6a",
    "is_pr": true,
@@ -61,6 +61,26 @@
    "title": "[bai6] Cloudflare プレビューの方針を文書でそろえる（本番は無効・開発用は versions upload）",
    "updated_at": "2026-12-25T06:14:31Z",
    "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/189"
+  },
+  "tssl#191": {
+   "author": "by940528-sudo",
+   "base_ref": "dev",
+   "body": "Agent: bai12｜审查者：pool｜代次：板行 9782 gen=2\n\n## 背景\n\n路線図（`docs/design/10-roadmap.md`）M2 の F25「地図の土台」。前提は R10（完了。結論：画像の上に SVG を重ね、CSS で動かす）。大地図・伝説の地図・出来事ボードで同じ部品を使うための土台を作り、冒険の画面（S16）の大地図として出します。伝説のピンと軌跡は F26、コマの配置は F28、ペンは F29 で、この部品の上に乗ります。\n\n## やったこと\n\n- **共通部品 `MapCanvas`**（`apps/web/src/shared/ui/`）：画像は `<img>`、その上に SVG を重ね、包む要素を CSS `transform` で動かす（R10・09 §6-2 どおり。Canvas は使わない）\n  - 拡大・縮小・移動：スマホは 2 本指（ピンチ＋移動）、1 本指ドラッグで移動、PC はホイール（カーソル中心）・右／中ボタンでも移動、ボタンで拡大・縮小・全体表示\n  - ピンとコマは画像に対する割合（0〜1）で置き、画面の大きさが違っても同じ場所に出る。大きさは拡大しても一定\n  - 押して選ぶ・押して置く（ドラッグだけにしない。矢印キーでも置ける）\n  - 地図が無いときは無地の盤面（格子）で同じ操作ができる\n  - Discord の safe-area（`--discord-safe-area-inset-*`）に操作ボタンを合わせる。`touch-action: none` は地図の要素だけ、`will-change` は触れている間だけ\n- **アップロード（GM だけ）**：端末の中で長い辺 2048px・WebP・2 MB まで縮めてから送り、進み具合（縮小しています→送っています→記録しています）と失敗の理由を画面に出す。本の地図や絵をそのまま上げない注意も出す\n- **置き場と可視性（RLS）**：非公開バケット `map-images`（2 MB まで、WebP/PNG/JPEG だけ）。置き場所は `<campaign_id>/<map_id>/<ファイル名>`\n  - 置く・替える・消すのは、その英雄譚の GM だけ（storage の RLS）\n  - 読めるのは、その地図が見える人だけ（GM、または見える冒険が使う地図のメンバー）。まだ見せていない冒険の地図は GM だけ（K4）。別の英雄譚の人は URL や API でも見られない\n  - `maps` の行への記録（場所・幅・高さ・題名）は `map.setImage` コマンド経由で、`set_map_image` 関数（service role だけ）が書く。置き場所がその地図のものでなければ断る。再送は冪等\n  - 記録に失敗したら、置いた画像を消してから知らせる（誰も指していない画像を残さない）。差し替えで記録が済んだら、前の画像も消す（掃除に失敗して残った分も、次回の差し替えでまとめて消える）\n- **マイグレーション** `20261225210000_map_images.sql`：`maps` に `storage_path`・`width`・`height`・`title`・`updated_at`、バケットと政策、`set_map_image`。PGlite のテスト用 stub に、本物の Supabase にある `storage.buckets` の列と storage の grant を足した\n- **文書の同期**：路線図 F25 の状態と項目、README「ロードマップ」M2、`03-data-model.md` の `maps` と RLS の表\n- Edge Function の `_bundled` を再生成（`map.setImage` を含む）\n\n## 確かめたこと\n\n- `npm run typecheck` / `npm run lint` / `npm run format` / `npm run lint:styles` / `npm run dead`（knip）：通過\n- `npm run check`：format / lint / styles / types / deps / dead / dupname / test は OK（全 129 ファイルのテスト通過）。dup と release は NG だが、どちらも今回の変更と無関係な既存のもの（dup の 6 件は触っていないファイル同士、release は既存の `20261224163100_entity_images.sql` の表級 grant）。この PR では直していない\n- 新しいテスト：\n  - `supabase/tests/maps.test.ts`（PGlite）：バケットが非公開・2 MB・画像だけ／置けるのはその英雄譚の GM だけ／見せていない冒険の地図は GM だけ、見せたらメンバーは読め、別の英雄譚の人は地図の行も画像も読めない／`set_map_image` は置き場所違いを断り、再送は冪等、ログインした人は直接呼べない\n  - `packages/app-services/src/adventure.test.ts`：`map.setImage` は GM だけ、置き場所違いと 2048px 超えは断る、再送は冪等\n  - `map-canvas-model.test.ts`：割合→点→割合が画面の大きさと拡大率によらず戻る、拡大は中心を動かさず上限で止まる、移動は端で止まる\n  - `map-canvas.test.tsx`：無地の盤面、ピンとコマの割合位置、押して選ぶ、拡大・縮小・全体のボタン\n  - `map-image-model.test.ts`：長い辺 2048px への縮小の計算\n- `npm run build`：通過（chunk サイズの警告は前からあるもの）\n\n## まだ確かめていないこと（未確認と明示）\n\n- **実機確認は未実施**：iPhone・iPad・Android の Discord の中で、移動・拡大が引っかからないか。線を描く操作は F29\n- **開発 DB へのマイグレーション適用と、開発版（dev 站）での GM／PL 両方のブラウザ確認は未実施**。合入後に、開発 DB へ適用し、`game-command` をデプロイしてから確かめる必要があります（本番 DB には触れていません）\n- そのため路線図 F25 は「実装済み（実機確認が残り）」とし、できたと言える条件は未達のまま書いています\n",
+   "closed_at": "",
+   "created_at": "2026-12-25T06:17:58Z",
+   "draft": false,
+   "fetched_at": 1798181494,
+   "head_branch": "bai12/f25-map-foundation",
+   "head_sha": "88ecc031cf9d0278f684a291662c96fa0e7315e5",
+   "is_pr": true,
+   "merged": false,
+   "merged_at": "",
+   "number": 191,
+   "repo": "TSSL-ISI/sword-world-2-5-1",
+   "state": "open",
+   "title": "F25 地図の土台：共通部品・非公開バケット・GM アップロード",
+   "updated_at": "2026-12-25T06:39:03Z",
+   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/191"
   }
  },
  "version": 1
