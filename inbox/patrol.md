@@ -1,18 +1,16 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-25 08:25 JST（epoch 1798154739）
+- 生成：2026-12-25 09:05 JST（epoch 1798157106）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 191→193，remaining 4807）
-- 卡住 3 项（blocker_idle×2、held_only_issue×1）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 215→217，remaining 4783）
+- 卡住 2 项（blocker_idle×2）
 
-## 卡住 3 项
+## 卡住 2 项
 
-- [blocker_idle] 板行 9571 #9571（owner pool）等 #9573（owner bai0，ready）已 351 分钟，#9573 自 updated 起静默 352 分钟；下游共 2 行受影响（#9548、#9571）（owner bai0）
+- [blocker_idle] 板行 9571 #9571（owner pool）等 #9573（owner bai0，ready）已 390 分钟，#9573 自 updated 起静默 391 分钟；下游共 2 行受影响（#9548、#9571）（owner bai0）
   - 建议：催 bai0 推进或收口 #9573（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 9625 #9625（owner pool）等 #9626（owner bai0，ready）已 289 分钟，#9626 自 updated 起静默 290 分钟；下游共 2 行受影响（#9548、#9625）（owner bai0）
+- [blocker_idle] 板行 9625 #9625（owner pool）等 #9626（owner bai0，ready）已 329 分钟，#9626 自 updated 起静默 329 分钟；下游共 2 行受影响（#9548、#9625）（owner bai0）
   - 建议：催 bai0 推进或收口 #9626（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [held_only_issue] 板行 9595 （ops#1000）ops#1000 实质行已有 6 行终结、剩余活行 #9595 全为 /hold 暂停且超 1.5 小时，单仍 open 无人被提醒「[事故复盘] 用户核查时先给摘要不给红绿具体：根因与机制落点」（owner pool）
-  - 建议：认领处置：核关闭条件与关联 PR 合入证据，证据齐即关单并把 held 复测行 done/取消（复测独立成行/成单、坏了走事故落单重开，关单不许挂未来时间窗，ops#526 禁等待期）；确等事件（非日历）就 gate 挂 blocked_by 写明等谁与到期动作并 /ready 解除 hold；禁止续 /hold 无限挂起销账（by940528-sudo/muse-ops#571）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 

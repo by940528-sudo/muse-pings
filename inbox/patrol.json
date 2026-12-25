@@ -1,19 +1,19 @@
 {
  "schema": 1,
- "generated_at": 1798154739,
- "generated_jst": "2026-12-25 08:25",
+ "generated_at": 1798157106,
+ "generated_jst": "2026-12-25 09:05",
  "wake": true,
  "reasons": [
-  "卡住 3 项（blocker_idle×2、held_only_issue×1）"
+  "卡住 2 项（blocker_idle×2）"
  ],
- "hash": "de87b3e69aa518cb",
- "count": 3,
+ "hash": "503140845c8f4bc2",
+ "count": 2,
  "findings": [
   {
    "category": "blocker_idle",
    "row_id": 9571,
    "owner": "bai0",
-   "waiting_on": "#9571（owner pool）等 #9573（owner bai0，ready）已 351 分钟，#9573 自 updated 起静默 352 分钟；下游共 2 行受影响（#9548、#9571）",
+   "waiting_on": "#9571（owner pool）等 #9573（owner bai0，ready）已 390 分钟，#9573 自 updated 起静默 391 分钟；下游共 2 行受影响（#9548、#9571）",
    "since": 1798133676,
    "action": "催 bai0 推进或收口 #9573（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
@@ -25,27 +25,13 @@
    "category": "blocker_idle",
    "row_id": 9625,
    "owner": "bai0",
-   "waiting_on": "#9625（owner pool）等 #9626（owner bai0，ready）已 289 分钟，#9626 自 updated 起静默 290 分钟；下游共 2 行受影响（#9548、#9625）",
+   "waiting_on": "#9625（owner pool）等 #9626（owner bai0，ready）已 329 分钟，#9626 自 updated 起静默 329 分钟；下游共 2 行受影响（#9548、#9625）",
    "since": 1798137383,
    "action": "催 bai0 推进或收口 #9626（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
     9548,
     9625
    ]
-  },
-  {
-   "category": "held_only_issue",
-   "row_id": 9595,
-   "row_ids": [
-    9595
-   ],
-   "owner": "pool",
-   "ref": "ops#1000",
-   "entity_title": "[事故复盘] 用户核查时先给摘要不给红绿具体：根因与机制落点",
-   "hold_since": 1798148033,
-   "waiting_on": "ops#1000 实质行已有 6 行终结、剩余活行 #9595 全为 /hold 暂停且超 1.5 小时，单仍 open 无人被提醒「[事故复盘] 用户核查时先给摘要不给红绿具体：根因与机制落点」",
-   "since": 1798148033,
-   "action": "认领处置：核关闭条件与关联 PR 合入证据，证据齐即关单并把 held 复测行 done/取消（复测独立成行/成单、坏了走事故落单重开，关单不许挂未来时间窗，ops#526 禁等待期）；确等事件（非日历）就 gate 挂 blocked_by 写明等谁与到期动作并 /ready 解除 hold；禁止续 /hold 无限挂起销账（by940528-sudo/muse-ops#571）"
   }
  ],
  "disclosures": {
@@ -55,15 +41,15 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 30.8
+  "elapsed_sec": 28.2
  },
  "error": null,
  "rest": {
   "delta": 2,
-  "used_before": 191,
-  "used_after": 193,
-  "remaining_after": 4807,
-  "reset": 1798154993
+  "used_before": 215,
+  "used_after": 217,
+  "remaining_after": 4783,
+  "reset": 1798158599
  },
  "whole_skip": {
   "members": {
