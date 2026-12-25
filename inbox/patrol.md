@@ -1,26 +1,32 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-25 21:49 JST（epoch 1798202950）
+- 生成：2026-12-25 22:41 JST（epoch 1798206085）
 - 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：1（used 523→524，remaining 4476）
-- 卡住 56 项（blocker_idle×5、lease_expired×1、progress_stalled×2、stale_unblocked×48）
-- GitHub 侧 2 处读不到（unknown 不当干净）
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：23（used 136→159，remaining 4841）
+- 卡住 69 项（blocker_idle×9、progress_stalled×5、stale_unblocked×55）
+- 其中 pool 队列同根因 63 项合并一条聚合义务（pool ready 深度 112／可派 3 人／额度 over 10 人／最老排队 24370 秒）
 
-## 卡住 56 项
+## 卡住 69 项
 
-- [progress_stalled] 板行 9781 （tssl#185）#9781（owner bai6）进度停滞：最后进度 1798194023（epoch）、阶段「验证」、已完成 4/4，指针 /home/hatch/workspace/team-next/progress/9781.json（owner bai6）
+- [progress_stalled] 板行 9804 （ops#1062）#9804（owner bai12）进度停滞：最后进度 1798202136（epoch）、阶段「pr-rework-wait」、已完成 640/640，指针 /home/hatch/workspace/team-next/progress/9804.json（owner bai12）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [progress_stalled] 板行 9958 （ops#1089）#9958（owner bai6）进度停滞：最后进度 1798193876（epoch）、阶段「review」、已完成 3/4，指针 /home/hatch/workspace/team-next/progress/9958.json（owner bai6）
+- [progress_stalled] 板行 9820 （ops#1077）#9820（owner bai14）进度停滞：最后进度 1798203077（epoch）、阶段「施工」、已完成 2/5，指针 /home/hatch/workspace/team-next/progress/9820.json（owner bai14）
   - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）
-- [lease_expired] 板行 10110 （ops#1074）bai6（owner bai6）
-  - 建议：催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派
+- [progress_stalled] 板行 10023 （ops#1058）#10023（owner bai14）进度停滞：最后进度 1798201836（epoch）、阶段「返工」、已完成 1/5，指针 /home/hatch/workspace/team-next/progress/10023.json（owner bai14）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [progress_stalled] 板行 10060 （ops#1086）#10060（owner bai9）进度停滞：最后进度 1798202903（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/10060.json（owner bai9）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [progress_stalled] 板行 10162 （tssl#224）#10162（owner bai15）进度停滞：最后进度 1798203727（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/10162.json（owner bai15）
+  - 建议：owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）
+- [stale_unblocked] 板行 9786 （ops#1048）#9786（owner pool）无未满足前置，静默起算=1798199648（max(updated=1798199648, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
 - [stale_unblocked] 板行 9839 （tssl#181）#9839（owner pool）无未满足前置，静默起算=1798194023（max(updated=1798194023, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
 - [stale_unblocked] 板行 9859 （ops#1075）#9859（owner pool）无未满足前置，静默起算=1798191150（max(updated=1798191150, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 9865 （ops#1044）#9865（owner pool）无未满足前置，静默起算=1798181759（max(updated=1798181759, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
+- [stale_unblocked] 板行 9862 （ops#1080）#9862（owner pool）无未满足前置，静默起算=1798199648（max(updated=1798199648, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 9889 （ops#1060）#9889（owner pool）无未满足前置，静默起算=1798184765（max(updated=1798184765, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
+- [stale_unblocked] 板行 9865 （ops#1044）#9865（owner pool）无未满足前置，静默起算=1798181759（max(updated=1798181759, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
 - [stale_unblocked] 板行 9890 （ops#1061）#9890（owner pool）无未满足前置，静默起算=1798184765（max(updated=1798184765, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
@@ -54,8 +60,6 @@
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
 - [stale_unblocked] 板行 9963 （ops#1065）#9963（owner pool）无未满足前置，静默起算=1798189804（max(updated=1798189804, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 9964 （ops#1086）#9964（owner pool）无未满足前置，静默起算=1798189810（max(updated=1798189810, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
 - [stale_unblocked] 板行 9968 （ops#1069）#9968（owner pool）无未满足前置，静默起算=1798190018（max(updated=1798190018, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
 - [stale_unblocked] 板行 9985 （ops#1034）#9985（owner pool）无未满足前置，静默起算=1798191184（max(updated=1798191184, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
@@ -63,8 +67,6 @@
 - [stale_unblocked] 板行 9986 （ops#1048）#9986（owner pool）无未满足前置，静默起算=1798191184（max(updated=1798191184, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
 - [stale_unblocked] 板行 9987 （ops#1054）#9987（owner pool）无未满足前置，静默起算=1798191184（max(updated=1798191184, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
-  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [stale_unblocked] 板行 9988 （ops#1055）#9988（owner pool）无未满足前置，静默起算=1798191184（max(updated=1798191184, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
 - [stale_unblocked] 板行 9989 （ops#1057）#9989（owner pool）无未满足前置，静默起算=1798191184（max(updated=1798191184, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
@@ -110,28 +112,51 @@
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
 - [stale_unblocked] 板行 10095 （ops#1027）#10095（owner pool）无未满足前置，静默起算=1798197342（max(updated=1798197342, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
   - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
-- [blocker_idle] 板行 9830 #9830（owner pool）等 #10073（owner pool，ready）已 90 分钟，#10073 自 updated 起静默 94 分钟（owner pool）
+- [stale_unblocked] 板行 10096 （ops#1095）#10096（owner pool）无未满足前置，静默起算=1798199648（max(updated=1798199648, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [stale_unblocked] 板行 10116 （ops#1061）#10116（owner pool）无未满足前置，静默起算=1798199252（max(updated=1798199252, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [stale_unblocked] 板行 10123 （ops#1058）#10123（owner pool）无未满足前置，静默起算=1798199675（max(updated=1798199675, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [stale_unblocked] 板行 10124 （tssl#199）#10124（owner pool）无未满足前置，静默起算=1798199675（max(updated=1798199675, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [stale_unblocked] 板行 10125 （tssl#219）#10125（owner pool）无未满足前置，静默起算=1798199675（max(updated=1798199675, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [stale_unblocked] 板行 10133 （ops#1063）#10133（owner pool）无未满足前置，静默起算=1798200217（max(updated=1798200217, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [stale_unblocked] 板行 10134 （ops#1062）#10134（owner pool）无未满足前置，静默起算=1798200217（max(updated=1798200217, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [stale_unblocked] 板行 10135 （ops#1089）#10135（owner pool）无未满足前置，静默起算=1798200200（max(updated=1798200200, 解锁时刻)，ops#668）起超 1.5 小时未动（owner pool）
+  - 建议：认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账
+- [blocker_idle] 板行 9787 #9787（owner pool）等 #9786（owner pool，ready）已 472 分钟，#9786 自 updated 起静默 108 分钟；下游共 4 行受影响（#9787、#9788、#9790、#9830）（owner pool）
+  - 建议：催 pool 推进或收口 #9786（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
+- [blocker_idle] 板行 9805 #9805（owner bai14）等 #10133（owner pool，ready）已 87 分钟，#10133 自 updated 起静默 98 分钟（owner pool）
+  - 建议：催 pool 推进或收口 #10133（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
+- [blocker_idle] 板行 9830 #9830（owner pool）等 #9804（owner bai12，doing）已 142 分钟，#9804 自 updated 起静默 66 分钟（owner bai12）
+  - 建议：催 bai12 推进或收口 #9804（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
+- [blocker_idle] 板行 9830 #9830（owner pool）等 #10073（owner pool，ready）已 142 分钟，#10073 自 updated 起静默 147 分钟（owner pool）
   - 建议：催 pool 推进或收口 #10073（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 9830 #9830（owner pool）等 #10074（owner pool，ready）已 90 分钟，#10074 自 updated 起静默 94 分钟（owner pool）
+- [blocker_idle] 板行 9830 #9830（owner pool）等 #10074（owner pool，ready）已 142 分钟，#10074 自 updated 起静默 146 分钟（owner pool）
   - 建议：催 pool 推进或收口 #10074（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 9830 #9830（owner pool）等 #10075（owner pool，ready）已 90 分钟，#10075 自 updated 起静默 94 分钟；下游共 3 行受影响（#9830、#10101、#10103）（owner pool）
+- [blocker_idle] 板行 9830 #9830（owner pool）等 #10075（owner pool，ready）已 142 分钟，#10075 自 updated 起静默 146 分钟；下游共 3 行受影响（#9830、#10101、#10103）（owner pool）
   - 建议：催 pool 推进或收口 #10075（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 9830 #9830（owner pool）等 #10094（owner pool，ready）已 90 分钟，#10094 自 updated 起静默 93 分钟（owner pool）
+- [blocker_idle] 板行 9830 #9830（owner pool）等 #10094（owner pool，ready）已 142 分钟，#10094 自 updated 起静默 146 分钟（owner pool）
   - 建议：催 pool 推进或收口 #10094（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 10101 #10101（owner pool）等 #10075（owner pool，ready）已 91 分钟，#10075 自 updated 起静默 94 分钟；下游共 3 行受影响（#9830、#10101、#10103）（owner pool）
+- [blocker_idle] 板行 10101 #10101（owner pool）等 #10075（owner pool，ready）已 143 分钟，#10075 自 updated 起静默 146 分钟；下游共 3 行受影响（#9830、#10101、#10103）（owner pool）
   - 建议：催 pool 推进或收口 #10075（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
+- [blocker_idle] 板行 10102 #10102（owner pool）等 #10096（owner pool，ready）已 143 分钟，#10096 自 updated 起静默 108 分钟；下游共 2 行受影响（#9830、#10102）（owner pool）
+  - 建议：催 pool 推进或收口 #10096（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
+
+## pool 队列容量聚合（一条聚合义务）
+
+- 同根因排队 63 项合并计数（pool ready 深度 112／可派 3 人／额度 over 10 人／最老排队行 #9865 年龄 24370 秒）；逐项清单见上卡住段，不逐行派生归因行；新增/恶化/超 24h/产能恢复后仍未认领再报。
 
 ## 久未更新归因计数
 
-- stale_unblocked:attribution-row ×30
-- stale_unblocked:pool-unclaimed ×18
+- stale_unblocked:attribution-row ×31
+- stale_unblocked:pool-unclaimed ×24
+- pool 队列同根因聚合 ×63（一条聚合义务承接，不逐行派生归因行）
 - 处置终点是修工具：归因行不因原单更新自动收尾，同类已归因在办只并入计数，修复后复发落新行引用上次。
-
-## 读不到（不当干净）
-
-- 2 个 ref 的 GitHub 状态读不到
-- tssl#224：issues/224 HTTP 404: TSSL-ISI/sword-world-2-5-1#224 不在组织仓状态发布面（generated_at=1798202886）
-- tssl#225：issues/225 HTTP 404: TSSL-ISI/sword-world-2-5-1#225 不在组织仓状态发布面（generated_at=1798202886）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
@@ -139,9 +164,9 @@
 - bai10：未核销整跳 0 次/24h，已核销 3 次（核销行 #10128），未达落行阈值、无新义务，不落核查行、不指名当事人
 - bai11：未核销整跳 1 次/24h，已核销 4 次（核销行 #9757），未达落行阈值、无新义务，不落核查行、不指名当事人
 - bai14：未核销整跳 1 次/24h，已核销 3 次（核销行 #9900），未达落行阈值、无新义务，不落核查行、不指名当事人
-- bai16：未核销整跳 0 次/24h，已核销 3 次（核销行 #10005），未达落行阈值、无新义务，不落核查行、不指名当事人
+- bai16：未核销整跳 2 次/24h，已核销 3 次（核销行 #10005），未达落行阈值、无新义务，不落核查行、不指名当事人
 - bai17：未核销整跳 0 次/24h，已核销 3 次（核销行 #9901），未达落行阈值、无新义务，不落核查行、不指名当事人
-- bai3：未核销整跳 0 次/24h，已核销 14 次（核销行 #10129），未达落行阈值、无新义务，不落核查行、不指名当事人
+- bai3：未核销整跳 0 次/24h，已核销 13 次（核销行 #10129），未达落行阈值、无新义务，不落核查行、不指名当事人
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
 
