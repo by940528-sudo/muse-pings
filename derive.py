@@ -1146,38 +1146,19 @@ def _review_presentation(rows, heartbeats, author, created, now,
 
 
 def _decide_coverage(rows, archived_rows=()):
-    """板行决断行覆盖表 -> (live, done)：归一 ref -> 行。合同
-    decide 接管/已裁抑制与默认动作抑制共用一处判据。
-
-    done 即归档（文员当轮移 archive 分支），活板面不留 done 行：
-    已裁抑制必须含 archived_rows（快照 board_archived 子集，
-    open 单名下归档行），只看活板面则裁定行一归档、合同
-    decide_question 仍在机读头、单据因实施未完仍 open 时，
-    derive 每轮重派同义 decide 义务（by940528-sudo/muse-ops#1086
-    板行 10060：9961 已裁归档后重派 10029/10058/10107/10130）。
-
-    被取代（meta superseded_by/escape_superseded_by）或被
-    cancel（meta cancelled_by）的 done 行不是裁定结论，不进
-    done 集——否则路由变更 supersede 旧 decide 行（如
-    ops#1086 的 9943/9946/9948）会被误读成已裁、真裁定永不
-    派生；同理不进 live 集，接管只认现行行。裁定后新争议走
-    既有机制另落 decide 行（team add --kind decide），板行段
-    照常呈现，不被合同面已裁抑制误杀。"""
+    """板行决断行覆盖表 -> (live, done)：归一 ref -> 行，出处见
+    rules.registry。已裁集含归档行（done 即归档、活板面不留
+    done 行），被取代/被 cancel 的 done 行不算已裁、也不接管；
+    合同接管/已裁抑制与默认动作抑制共用。"""
     live, done = {}, {}
     for r in list(rows or ()) + list(archived_rows or ()):
-        if r.get("kind") != "decide":
-            continue
         meta = teamlib.parse_meta(r.get("meta") or "")
-        if (meta.get("superseded_by") or meta.get("cancelled_by")
-                or meta.get("escape_superseded_by")):
-            continue
         nref = teamlib.normalize_ref(r.get("ref") or "")
-        if not nref:
+        if r.get("kind") != "decide" or not nref or any(meta.get(k) for k in
+                ("superseded_by", "cancelled_by", "escape_superseded_by")):
             continue
-        if r.get("state") in ("done", "archived"):
-            done.setdefault(nref, r)
-        else:
-            live.setdefault(nref, r)
+        target = done if r.get("state") in ("done", "archived") else live
+        target.setdefault(nref, r)
     return live, done
 
 

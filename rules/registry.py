@@ -171,5 +171,6 @@ REGISTRY = [
     {'id': 'threshold:teamlib.py:CORE_LOW_REMAINING', 'kind': 'threshold', 'params': {'CORE_LOW_REMAINING': 100}, 'since': '未考', 'note': '核心配额低余量阈值', 'impl': 'teamlib.py:CORE_LOW_REMAINING'},
     {'id': 'threshold:rules/close.py:REJECT_MIN_SAMPLE', 'kind': 'threshold', 'params': {'REJECT_MIN_SAMPLE': 10}, 'since': '未考', 'note': '驳回率判读最小样本', 'impl': 'rules/close.py:REJECT_MIN_SAMPLE'},
     {'id': 'threshold:wholeskip.py:THRESHOLD', 'kind': 'threshold', 'params': {'THRESHOLD': 3}, 'since': '未考', 'note': '整跳检出阈值', 'impl': 'wholeskip.py:THRESHOLD'},
+    {'id': 'criterion:_decide_coverage', 'kind': 'criterion', 'params': {}, 'since': 'ops#1086', 'note': 'decide 已裁判读单点：覆盖表合并活板面与归档行（done 即归档、活板面不留 done 行，只看活板面则裁定归档后合同 decide 每轮重派同义义务，板行 10060）；被取代（superseded_by/escape_superseded_by）或被 cancel（cancelled_by）的 done 行不进已裁集也不接管，路由变更旧行不误读成已裁；derive 合同派生/到期默认与文员 reconcile_decide_default 三处共用', 'impl': 'derive.py:_decide_coverage'},
     {'id': 'criterion:check_no_wait_feature', 'kind': 'criterion', 'params': {}, 'since': 'ops#979', 'note': '等待不合法：不许用时间挂活，预期等待功能已删且禁止复活（clerk/tests/no_wait_feature_test.py 全仓扫描钉死，拒绝桩与钉死测试自身除外）；受阻只认 blocked_by 指具体承接行/责任人并主动推进，单子超一小时无实质推进先按异常查因，巡查目的是发现并解决问题不是登记状态', 'impl': 'gates/mech_gates.py:check_no_wait_feature'},
 ]
