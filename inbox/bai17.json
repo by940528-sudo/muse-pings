@@ -1,27 +1,50 @@
 {
- "generated_at": 1798232517,
+ "generated_at": 1798232881,
  "member": "bai17",
  "obligations": [
   {
    "assignee": "bai17",
    "command": "先解阻塞行，下游在等",
-   "created_at": 1798231985.0,
+   "created_at": 1798227112.0,
    "cycle": "",
    "dissolving": false,
-   "evidence": "卡住 1 件：板行 10100；最老已等 8 分钟",
+   "evidence": "卡住 1 件：板行 10392；最老已等 96 分钟",
    "excluded": [],
    "head_pushed_at": null,
    "head_sha": "",
-   "id": "c512498dec00",
+   "id": "977c02c19160",
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 2,
+   "streak": 1,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
-    "ref": "10416",
+    "ref": "10390",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai17",
+   "command": "在办行续做",
+   "created_at": 1798232864.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "[返工][SW2.5][F50] tssl#255 差し戻し対応（head 863bbecef3717e1593e7c76d8bf760b05316463b、審査 bai9）：rowId一意性をサーバーで守る（購入command.rowId・装備equippedRowIdの重なり拒否、character.itemEnhanced再生は1行だけ、旧行legacy rowId重なり含む）＋購入時強化は銀製のみに制限するか理由とテスト明記。テスト追加後、非作者審査行を新たに落として再審査・team merge、合入後game-command再デプロイ依頼と開発版確認（GM/PL）。出典 ops#1072・板行10385・verdict https://github.com/TSSL-ISI/sword-world-2-5-1/pull/255#issuecomment-8074637188",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "889e17555f4f",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 28,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "10390",
     "type": "board"
    }
   }
