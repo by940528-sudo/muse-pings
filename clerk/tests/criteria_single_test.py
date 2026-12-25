@@ -28,6 +28,7 @@ from rules.lease import lease_verdict  # noqa: E402
 # 判据类 -> 登记单点（文件相对仓根）。新增判据先登记 spec 清单 §3，
 # 再在此加一行；同名定义出现在登记文件外即红。
 SINGLE_POINTS = {
+    "pool_queue_capacity": "poolqueue.py",  # pool 队列容量聚合判读
     "obligation_key": "teamlib.py",          # 义务幂等键
     "same_obligation_rows": "teamlib.py",    # 义务去重
     "second_review_obligation": "derive.py",  # 第二审选义务

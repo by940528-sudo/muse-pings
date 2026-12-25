@@ -72,8 +72,7 @@ import boardio  # 活板孤儿分支机器面读板/物化/提交
 import inbox as inbox_mod  # world 分支文件读（判据层）
 import store  # world 发布单点（ops#647）
 from gh import transport
-import stuckloop  # 检查者规范单点
-import teamlib
+import poolqueue, stuckloop, teamlib  # noqa: E401 队列聚合/检查者规范单点
 import wholeskip
 
 _DIR = os.path.dirname(os.path.abspath(__file__))
@@ -128,6 +127,7 @@ def decide(payload):
         for f in active:
             cats[f.get("category") or "?"] = cats.get(f.get("category") or "?", 0) + 1
         reasons.append("卡住 %d 项（%s）" % (len(active), "、".join(f"{k}×{v}" for k, v in sorted(cats.items()))))
+        reasons += [r] if (r := poolqueue.decide_reason((payload.get("disclosures") or {}).get("pool_queue"))) else []
     unk = unknown_count(payload.get("disclosures"))
     if unk:
         reasons.append(f"GitHub 侧 {unk} 处读不到（unknown 不当干净）")
@@ -143,9 +143,8 @@ def aggregate_wake(payload):
         return True
     if unknown_count(payload.get("disclosures")):
         return True
-    return any(f.get("category") not in ROW_CATEGORIES
-               and not _relay_pending(f)
-               for f in payload.get("findings") or ())
+    return any(f.get("category") not in ROW_CATEGORIES and not _relay_pending(f)
+               and not f.get("queue_aggregated") for f in payload.get("findings") or ())
 
 
 def findings_inputs(payload, whole_skip=None):
@@ -159,7 +158,7 @@ def findings_inputs(payload, whole_skip=None):
         [f.get("category") or "", f.get("row_id"), f.get("owner") or "", f.get("ref") or "",
          f.get("blocker_id"), f.get("blocker_owner") or "",
          sorted(f.get("affected_row_ids") or ()), sorted(f.get("row_ids") or ()),
-         bool(f.get("relay_pending"))] for f in payload.get("findings") or ())
+         bool(f.get("relay_pending"))] for f in payload.get("findings") or () if not f.get("queue_aggregated"))
     ws = whole_skip or {}
     ws_items = sorted(
         [m, v.get("count_24h")] for m, v in
@@ -171,7 +170,7 @@ def findings_inputs(payload, whole_skip=None):
         [str(k), str(v)] for k, v in
         list((disc.get("xrepo_errors") or {}).items())
         + list((disc.get("gh_unknown_detail") or {}).items()))
-    return {"findings": items,
+    return {"findings": items, "pool_queue_items": ((payload.get("disclosures") or {}).get("pool_queue") or {}).get("items") or [],
             "unknown": unknown_count(payload.get("disclosures")),
             "unknown_errors": err_items,
             "whole_skip": ws_items,
@@ -260,7 +259,7 @@ def render_md(inbox):
                   "（blocker owner=bai0，聚合巡查不唤醒；"
                   "blocker 静默超 24h 恢复聚合报告）", ""]
         for f in relay: emit(f)
-    lines += stuckloop.attribution_count_lines(findings)
+    lines += poolqueue.inbox_lines((inbox.get("disclosures") or {}).get("pool_queue")) + stuckloop.attribution_count_lines(findings)
     d = inbox.get("disclosures") or {}
     notes = []
     if d.get("gh_unknown_refs"):
@@ -646,9 +645,7 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
     """
     spec = _finding_row_specs()[category]
     prefix = spec["prefix"]
-    findings = [f for f in payload.get("findings") or ()
-                if f.get("category") == category
-                and spec["key"](f)]
+    findings, aggregated_keys = poolqueue.split_findings(payload, category, spec["key"])
     rows = teamlib.load_board_dir(board_dir)
     arch = {r["id"] for r in archive_rows or ()}
     live_checks = {}
@@ -732,6 +729,10 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
                         "row_id": row["id"]})
     if spec["close_ok"](payload):
         for key, r in sorted(live_checks.items()):
+            if key in aggregated_keys:
+                act = poolqueue.close_stock(board_dir, r, key, now)
+                if act: actions.append(act)
+                continue
             if key in seen_keys or r["state"] != "ready":
                 continue  # 仍未消解，或 doing 已被认领者接手
             if spec.get("attribution"):
@@ -953,6 +954,7 @@ def main(argv=None):
                 payload, now, cat)
             if row_actions[cat]:
                 print(f"{cat} 检查行动作：{row_actions[cat]}")
+        print(f"pool 队列聚合行动作：{poolqueue.apply_row(os.path.join(args.root, 'board'), archive_rows, payload, now, _latest_verified_done)}")
         zombie_cleanup = cleanup_zombie_issue_rows(
             os.path.join(args.root, "board"), now)
         if zombie_cleanup:
