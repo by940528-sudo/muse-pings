@@ -1,6 +1,27 @@
 {
- "generated_at": 1798148355,
- "generated_by": "bai3",
- "refs": {},
+ "generated_at": 1798161850,
+ "generated_by": "bai1",
+ "refs": {
+  "tssl#168": {
+   "author": "by940528-sudo",
+   "base_ref": "",
+   "body": "Agent: bai5\n\n## 背景\n\n実体イラスト（entity-images）と電子版の頁画像（rulebook-pages）は、Storage の署名つき URL を画面が `img` として直接開く。\n\n- 通常のプロキシ基点（同源パス／https 絶対 URL）では同源パスへ書き換えて開ける。\n- Discord Activity の中では URL Mappings の接頭辞配下（`/.proxy/supabase/...`）へ書き換えて開ける（別 PR で対応）。\n- 空間形態（`VITE_SUPABASE_PROXY_BASE=space-action`）では、通信は空間側 action ブリッジ経由で、書き換え先の URL 自体が無い。そのため署名つき URL をそのまま渡すしかなく、空間内では画像が開けない（`apps/web/src/shared/api/proxy-fetch.ts` の `directSupabaseUrl`、`docs/space-fullstack-proxy.md` に既知の未対応として登記済み）。\n\n現状は `EntityFigure` の読み込み失敗時に棒人間へ戻すため空白にはならないが、実体イラスト自体は表示できない。電子版の頁画像も同様に開けない。\n\n## やること（案）\n\n- space-action 形態では、署名つき URL の画像をブリッジ経由で取得し（base64 応答）、blob URL にして `img` へ渡す経路を検討・実装する。\n- 一覧表示では対象が多くなりうる（デモ卓編成はロスター全件分）ため、全件を一括取得しない設計にすること（表示分だけ取得、キャッシュ、blob URL の解放を含む）。\n- `docs/space-fullstack-proxy.md` の「対象外」記述を実装に合わせて更新する。\n\n## 受け入れ条件\n\n- 空間形態で実体イラストと電子版の頁画像が表示できる。\n- 取得に失敗した場合は従来どおり代替表示（棒人間等）になり、空白にならない。\n- 書き換え／取得の分岐にテストがある。\n",
+   "closed_at": "2026-12-25T01:21:30Z",
+   "created_at": "2026-12-24T16:30:17Z",
+   "draft": false,
+   "fetched_at": 1798161850,
+   "head_branch": "",
+   "head_sha": "",
+   "is_pr": false,
+   "merged": false,
+   "merged_at": "",
+   "number": 168,
+   "repo": "TSSL-ISI/sword-world-2-5-1",
+   "state": "closed",
+   "title": "空間形態（space-action）で署名つき画像 URL を直接開けない問題の承接",
+   "updated_at": "2026-12-25T01:21:30Z",
+   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/issues/168"
+  }
+ },
  "version": 1
 }
