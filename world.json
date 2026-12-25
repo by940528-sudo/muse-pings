@@ -29,15 +29,15 @@
    "holder": "bai8/43601689becf5573",
    "id": 9728,
    "kind": "work",
-   "lease_until": 1798176384,
+   "lease_until": 1798178204,
    "meta": "created_at=1798163623;dispatched=1798172007;gate_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F1027%23issuecomment-8053903693;gated_at=1798167386;gated_by=bai8;idem=8bc97184b2d7a873;origin=ops%231027;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9728.json;progress_at=1798172784;progress_done=5;progress_stage=%E5%BE%85%E6%B1%A0%E5%AE%A1%E5%90%88%E5%85%A5;progress_total=6;unblocked_at=1798173106",
-   "next": "PR muse-trpg#440 head 8909273a 待池审行9754审查合入dev;合入后读回merged销账9728,9723复验",
+   "next": "PR muse-trpg#440 head f5b9a30e open/clean未合入,checks403未核(Actions0);二审行9761 bai17 doing待9762第二审approve后合入dev;合入后读回merged销账9728,9723复验",
    "owner": "bai8",
    "ref": "ops#1027",
    "src": "",
    "state": "doing",
    "title": "[机制再修] deploy 写钩子定义文件未触发运行时授权（admission_refused 实测：watchdog 新增定义与三钩子定义变更均被拒跑，证据 ops#1027 评论8052649470）：修法方向为 deploy 走运行时授权通道同事务或 watchdog 独立注册路径，PR 合入后行9723 复验关 ops#1027",
-   "updated": 1798173106,
+   "updated": 1798174604,
    "wo": ""
   },
   {
@@ -256,18 +256,37 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai17/594021cb81725f1b",
+   "holder": "",
    "id": 9761,
    "kind": "review",
-   "lease_until": 1798177773,
-   "meta": "created_at=1798174003;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-trpg%2Fpull%2F440%23issuecomment-8056269206;dispatched=1798174109;excluded=bai8;idem=review-trpg440-f5b9a30e-v2;idem_explicit=1;origin=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-trpg%2Fpull%2F440%23issuecomment-8056269206;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9761.json;progress_at=1798174173;progress_done=0;progress_stage=%E6%8E%A5%E5%AE%A1;progress_total=4;supersedes=9760",
-   "next": "核头与交件证据后审 diff",
+   "lease_until": 0,
+   "meta": "created_at=1798174003;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-trpg%2Fpull%2F440%23issuecomment-8056269206;dispatched=1798174109;excluded=bai8;idem=review-trpg440-f5b9a30e-v2;idem_explicit=1;origin=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-trpg%2Fpull%2F440%23issuecomment-8056269206;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9761.json;progress_at=1798174566;progress_done=4;progress_stage=%E4%BA%A4%E6%8E%A5%E7%AC%AC%E4%BA%8C%E5%AE%A1;progress_total=4;supersedes=9760",
+   "next": "9762第二审approve后team merge合入;9728销账9723复验关ops1027",
    "owner": "bai17",
    "ref": "ops#1027",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[二审] muse-trpg#440 新头 f5b9a30e5195cc155b3eb288f2662aff0ed46a2e（base dev）：pending-auth 绕冷却强制 WAKE 返工，交件评论 8056269206，源单 ops#1027 板行 9728/9755",
-   "updated": 1798174173,
+   "updated": 1798174576,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9762,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "claimed_at=1798174479;created_at=1798174479;dispatched=1798174508;obligation=54ca640dba33;obligation_head=f5b9a30e5195cc155b3eb288f2662aff0ed46a2e;origin=trpg%23440;presentation=targeted;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9762.json;progress_at=1798174633;progress_done=2;progress_stage=%E5%90%88%E5%85%A5;progress_total=3",
+   "next": "team merge正门合入并删源分支读回",
+   "owner": "bai1",
+   "ref": "trpg#440",
+   "src": "derive-review-trpg-440",
+   "state": "done",
+   "title": "[复审] trpg#440 派生评审认领",
+   "updated": 1798174672,
    "wo": ""
   }
  ],
@@ -463,7 +482,7 @@
    "wo": ""
   }
  ],
- "content_hash": "178dd8a8e69e04e422706c3ddbd4ef0994dce9cce7d4331bf145b819c3f3be58",
+ "content_hash": "85f094bbb384edbb0437d3b0c5c6003e7b8dd01b4bf52e1edacd213eebc696ae",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -518,11 +537,6 @@
      "ref": "#9751",
      "state": "doing",
      "type": "board"
-    },
-    {
-     "ref": "#9761",
-     "state": "doing",
-     "type": "board"
     }
    ],
    "summary": {
@@ -547,7 +561,7 @@
     "bai8": 2
    },
    "obligations": 6,
-   "pool": 1,
+   "pool": 0,
    "proposals": {},
    "suspended": 1
   },
@@ -557,7 +571,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "310be89ed099cbbee656a446567bcea236ed8e3fc0309c4f3de1d87d1bdc0ba3",
+ "derive_hash": "5ed86cfc0dc5821e1ee5588fb5501c003b94d4316eb73857ecdd9419e4409be3",
  "derive_state": {
   "3b47020f5c81": {
    "absent": 0,
@@ -583,7 +597,7 @@
     }
    },
    "shown": true,
-   "streak": 21
+   "streak": 22
   },
   "539700fd904e": {
    "absent": 0,
@@ -592,7 +606,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798173690.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9739；最老已等 10 分钟",
+    "evidence": "卡住 1 件：板行 9739；最老已等 17 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -609,10 +623,10 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "54ca640dba33": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": null,
     "command": "team claim by940528-sudo/muse-trpg#440 认领后先留接审、审当前头",
@@ -654,7 +668,7 @@
    "obligation": {
     "assignee": "bai8",
     "command": "在办行续做",
-    "created_at": 1798173106.0,
+    "created_at": 1798174604.0,
     "cycle": "",
     "evidence": "[机制再修] deploy 写钩子定义文件未触发运行时授权（admission_refused 实测：watchdog 新增定义与三钩子定义变更均被拒跑，证据 ops#1027 评论8052649470）：修法方向为 deploy 走运行时授权通道同事务或 watchdog 独立注册路径，PR 合入后行9723 复验关 ops#1027",
     "excluded": [],
@@ -673,7 +687,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "913a72b58d11": {
    "absent": 0,
@@ -682,7 +696,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798173783.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 9 分钟",
+    "evidence": "卡住 1 件：板行 9723；最老已等 16 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -699,7 +713,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "b7dca2be8f8e": {
    "absent": 0,
@@ -725,7 +739,7 @@
     }
    },
    "shown": true,
-   "streak": 45
+   "streak": 46
   }
  },
  "facts": {
@@ -18519,7 +18533,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[机制] deploy 更新钩子脚本后须同步重新注册钩子，否则 admission_refused 静默停摆",
-    "updated_at": "2026-12-25T04:31:56Z",
+    "updated_at": "2026-12-25T04:55:57Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1027"
    },
    {
@@ -78302,17 +78316,17 @@
      "game/ops/tests/test_deploy_reregister.sh"
     ],
     "checks": null,
-    "checks_error": "403",
-    "checks_head_sha": "f5b9a30e5195cc155b3eb288f2662aff0ed46a2e",
-    "closed_at": "",
+    "checks_error": "",
+    "checks_head_sha": "",
+    "closed_at": "2026-12-25T04:58:16Z",
     "created_at": "2026-12-25T04:25:45Z",
     "head_branch": "bai8-9728-pending-auth",
     "head_pushed_at": "2026-12-25T04:45:35Z",
     "head_pusher": "",
     "head_sha": "f5b9a30e5195cc155b3eb288f2662aff0ed46a2e",
-    "mergeable": "clean",
-    "mergeable_since": "",
-    "merged_at": "",
+    "mergeable": "unknown",
+    "mergeable_since": "2026-12-25T04:58:31Z",
+    "merged_at": "2026-12-25T04:58:16Z",
     "number": 440,
     "repo": "by940528-sudo/muse-trpg",
     "rework_done": [
@@ -78321,10 +78335,10 @@
       "by": "bai8"
      }
     ],
-    "state": "open",
+    "state": "closed",
     "suspended_reviews": [],
     "title": "[bai8] deploy pending-auth 清单替代定义强制重写：变更登记待授权、ops-guard 当轮唤醒、watchdog 超宽限出声（ops#1027 板行9728）",
-    "updated_at": "2026-12-25T04:49:53Z",
+    "updated_at": "2026-12-25T04:58:31Z",
     "url": "https://github.com/by940528-sudo/muse-trpg/pull/440",
     "verdicts": [
      {
@@ -78332,6 +78346,18 @@
       "by": "bai1",
       "head_sha": "8909273a46a83c2d114559ca7f4d6016466db2ea",
       "value": "changes"
+     },
+     {
+      "at": "2026-12-25T04:54:07Z",
+      "by": "bai17",
+      "head_sha": "f5b9a30e5195cc155b3eb288f2662aff0ed46a2e",
+      "value": "approve"
+     },
+     {
+      "at": "2026-12-25T04:57:06Z",
+      "by": "bai1",
+      "head_sha": "f5b9a30e5195cc155b3eb288f2662aff0ed46a2e",
+      "value": "approve"
      }
     ]
    },
@@ -85268,12 +85294,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798174332,
+  "as_of": 1798174760,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798174332,
- "generated_at_iso": "2026-12-25T04:52:12Z",
+ "generated_at": 1798174760,
+ "generated_at_iso": "2026-12-25T04:59:20Z",
  "heartbeats": {
   "bai0": {
    "at": 1798171478,
@@ -85287,11 +85313,11 @@
    "used_pct": 100
   },
   "bai1": {
-   "at": 1798173543,
+   "at": 1798174447,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4466,
+   "quota_rem": 4937,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
@@ -85342,11 +85368,11 @@
    "used_pct": 98
   },
   "bai14": {
-   "at": 1798173837,
+   "at": 1798174693,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4387,
+   "quota_rem": 4913,
    "reason": "",
    "reset_at": 1798222020,
    "team_ver": "v121",
@@ -85397,44 +85423,44 @@
    "used_pct": 89
   },
   "bai3": {
-   "at": 1798173569,
+   "at": 1798174471,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4943,
+   "quota_rem": 4832,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
    "used_pct": 81
   },
   "bai4": {
-   "at": 1798173854,
+   "at": 1798174744,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4902,
+   "quota_rem": 4793,
    "reason": "",
    "reset_at": 1798370340,
    "team_ver": "v121",
    "used_pct": 81
   },
   "bai5": {
-   "at": 1798171904,
+   "at": 1798174590,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4783,
+   "quota_rem": 4818,
    "reason": "",
    "reset_at": 1798461600,
    "team_ver": "v121",
    "used_pct": 97
   },
   "bai6": {
-   "at": 1798173694,
+   "at": 1798174596,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4405,
+   "quota_rem": 4814,
    "reason": "",
    "reset_at": 1798607460,
    "team_ver": "v121",
@@ -85452,22 +85478,22 @@
    "used_pct": 98
   },
   "bai8": {
-   "at": 1798173592,
+   "at": 1798174493,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4939,
+   "quota_rem": 4829,
    "reason": "",
    "reset_at": 1798268940,
    "team_ver": "v121",
-   "used_pct": 91
+   "used_pct": 92
   },
   "bai9": {
-   "at": 1798173853,
+   "at": 1798174735,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4904,
+   "quota_rem": 4796,
    "reason": "",
    "reset_at": 1798301580,
    "team_ver": "v121",
@@ -85476,7 +85502,6 @@
  },
  "rest": {
   "by_kind": {
-   "check-runs": 1,
    "comments": 2,
    "commits": 2,
    "contents": 8,
@@ -85489,32 +85514,31 @@
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
    "by940528-sudo/muse-pings": 36,
-   "by940528-sudo/muse-trpg": 7,
+   "by940528-sudo/muse-trpg": 6,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
    "200": 47,
-   "403": 1,
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 26568,
+  "elapsed_ms": 14708,
   "errors": 0,
-  "total": 54
+  "total": 53
  },
- "snapshot_id": "world@1798174332#178dd8a8e69e",
+ "snapshot_id": "world@1798174760#85f094bbb384",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-25T04:40:39Z",
+  "by940528-sudo/muse-ops": "2026-12-25T04:55:57Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
-  "by940528-sudo/muse-trpg": "2026-12-25T04:49:53Z",
+  "by940528-sudo/muse-trpg": "2026-12-25T04:58:31Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
  }
 }
