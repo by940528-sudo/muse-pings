@@ -6,6 +6,14 @@ team-usage-history.jsonl (page 2), from living sources:
 - muse-pings stamps branch heartbeat heads for member usage.
 Idempotent; safe to run every minute. State in aux-state.json next to
 the gitmonitor data dir.
+
+Also runs the space-frontend freshness check (space_frontend.py,
+board 9726): when gitmonitor/space/ on origin/main drifts from the
+installed space code, a wake entry lands in guard-wake.json so the
+guard hook wakes the agent to re-publish via artifact tools; data
+sync itself never blocks on it. `--check-frontend` runs only that
+check (exit 0 current/not installed, 3 stale+wake issued, 2 stale
+in cooldown, 1 check error).
 """
 import json, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(
@@ -317,7 +325,32 @@ def build_usage(state, now, floor_ts=0):
                     appended += 1
     return len(quota_rows), appended
 
+def _frontend_check(state, now):
+    """Frontend drift check; failure is reported, never raised:
+    a broken check must not block the data sync (the payload copy
+    is the next ExecStart in the same unit), and must not be
+    silent either -- it lands in the round's JSON output."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import space_frontend
+        return space_frontend.check_frontend(
+            CLONE, SPACE, os.path.join(HOST_DATA, "guard-wake.json"),
+            state, now)
+    except Exception as e:
+        return {"status": "error", "error": f"{type(e).__name__}: {e}"}
+
 def main():
+    if "--check-frontend" in sys.argv[1:]:
+        state = load_json(STATE_PATH, {})
+        now = int(datetime.now(tz=timezone.utc).timestamp())
+        result = _frontend_check(state, now)
+        save_json_atomic(STATE_PATH, state)
+        print(json.dumps({"space_frontend": result}))
+        if result.get("status") in ("current", "not_installed"):
+            return
+        if result.get("status") == "error":
+            sys.exit(1)  # error is always 1; wake or not is in the JSON
+        sys.exit(3 if result.get("wake") else 2)
     payload = load_json(os.path.join(HOST_DATA, "payload.json"), {})
     state = load_json(STATE_PATH, {})
     now = int(datetime.now(tz=timezone.utc).timestamp())
@@ -338,13 +371,17 @@ def main():
     try:
         nq, na = build_usage(state, now, floor_ts)
     except SourceUnavailable as e:
+        frontend = _frontend_check(state, now)
         save_json_atomic(STATE_PATH, state)
         print(json.dumps({"intervention_updated": changed_intervention,
-                          "quota_error": str(e)}))
+                          "quota_error": str(e),
+                          "space_frontend": frontend}))
         sys.exit(1)
+    frontend = _frontend_check(state, now)
     save_json_atomic(STATE_PATH, state)
     print(json.dumps({"intervention_updated": changed_intervention,
-                      "quota_rows": nq, "history_appended": na}))
+                      "quota_rows": nq, "history_appended": na,
+                      "space_frontend": frontend}))
 
 if __name__ == "__main__":
     main()

@@ -8,6 +8,7 @@ host 新鲜而封装包缺失时补同步；payload 缺失报 payload_missing。
 """
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -155,6 +156,32 @@ class GuardHook(unittest.TestCase):
         data = json.loads(self.space.read_text())
         self.assertEqual(data["generated_at"], self.now - 60)
         self.assertIn("snapshot", data)
+
+    def test_consumes_guard_wake_file_into_agent_wake(self):
+        # 9726: space-sync 前端检查把唤醒写进 guard-wake.json，钩子
+        # 须消费成 agent 唤醒（此前无人消费，唤醒躺文件里）；消费后
+        # 文件消失、次轮不再重复唤醒。
+        self.write(self.host / "payload.json", self.now - 60)
+        clone = Path(self.env["GITMONITOR_CLONE"])
+        (clone / "gitmonitor").mkdir(parents=True, exist_ok=True)
+        shutil.copy(Path(__file__).parent / "guard.py",
+                    clone / "gitmonitor" / "guard.py")
+        self.host.mkdir(parents=True, exist_ok=True)
+        wake_file = self.host / "guard-wake.json"
+        wake_file.write_text(json.dumps({
+            "at": self.now, "faults": ["space_frontend_stale"],
+            "wake": True, "reason": "publish", "detail": {},
+            "wakes": [{"wake_id": "space-frontend:1:abc",
+                       "source": "space-frontend", "at": self.now,
+                       "faults": ["space_frontend_stale"],
+                       "reason": "publish",
+                       "detail": {"changed_files": ["client/src/App.tsx"]}}]}))
+        out = self.run_guard()
+        self.assertIn("WAKE gitmonitor guard wake", out)
+        self.assertIn("space_frontend_stale", out)
+        self.assertFalse(wake_file.exists())
+        out = self.run_guard()
+        self.assertNotIn("WAKE", out)
 
 
 if __name__ == "__main__":
