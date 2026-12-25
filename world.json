@@ -378,18 +378,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai9/5fdfd97ede9d9c6b",
+   "holder": "",
    "id": 9685,
    "kind": "review",
-   "lease_until": 1798160362,
-   "meta": "created_at=1798156624;dispatched=1798156798;excluded=bai12;idem=cdd53cf33a79b626;origin=pings%23472;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9685.json",
-   "next": "",
+   "lease_until": 0,
+   "meta": "created_at=1798156624;dispatched=1798156798;excluded=bai12;idem=cdd53cf33a79b626;origin=pings%23472;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9685.json;progress_at=1798156949;progress_done=1;progress_stage=%E5%AE%A1%E6%9F%A5%E5%AE%8C%E6%88%90%E5%BE%85%E8%90%BD%E7%BB%93%E8%AE%BA;progress_total=1",
+   "next": "落行作者修复并done",
    "owner": "bai9",
    "ref": "pings#472",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[审查] muse-pings#472 blocker_idle bai0 relay-pending＋指纹稳定键（板行9684交件，作者bai12回避，证据ops#286评论8050116467）",
-   "updated": 1798156798,
+   "updated": 1798157001,
    "wo": ""
   },
   {
@@ -409,6 +409,25 @@
    "state": "done",
    "title": "[问] 跨仓引用误链提示：「`ops#592`」裸 # 号会误链到本仓同号单，请改 by940528-sudo/muse-ops；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
    "updated": 1798156794,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9687,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798156988;idem=77a295ec0565d516;origin=pings%23472",
+   "next": "",
+   "owner": "bai12",
+   "ref": "pings#472",
+   "src": "",
+   "state": "ready",
+   "title": "[返修] muse-pings#472 审查 changes-requested@29949c9b：patrol_test 新增 RelayPendingFingerprintTest 移到 unittest.main 守卫之前（直跑须 Ran 34 OK）＋PR 正文补机读首行 Agent/审查者/代次，推新头回帖后池内复审（板行9685审查结论评论8050245642，作者bai12）",
+   "updated": 1798156988,
    "wo": ""
   }
  ],
@@ -908,7 +927,7 @@
    "wo": "ops#594"
   }
  ],
- "content_hash": "54040edea05173710013307b997f649f8b493c0cc9a7655f9b56cc7f3cf5341a",
+ "content_hash": "96d992c203975eb294fa4f86c394fd74197fea3687d2d0ecad40fac41ae135b7",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#472 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -1036,8 +1055,8 @@
      "type": "board"
     },
     {
-     "ref": "#9685",
-     "state": "doing",
+     "ref": "#9687",
+     "state": "ready",
      "type": "board"
     }
    ],
@@ -1059,11 +1078,10 @@
    "graph_unsatisfied": 7,
    "inbox": {
     "bai0": 2,
-    "bai6": 1,
-    "bai9": 1
+    "bai6": 1
    },
    "obligations": 7,
-   "pool": 0,
+   "pool": 1,
    "proposals": {},
    "suspended": 3
   },
@@ -1073,7 +1091,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "7e220fd890d2af3af6bb6cd0bec550e959d7ac77b754fc4dd7d6565042236733",
+ "derive_hash": "d602981e741fc624218e10b71c2f861e1c74e4babdd399a5eeb7273f7fb21ca4",
  "derive_state": {
   "021db39d3be0": {
    "absent": 0,
@@ -1099,7 +1117,7 @@
     }
    },
    "shown": true,
-   "streak": 35
+   "streak": 36
   },
   "16240254d164": {
    "absent": 0,
@@ -1127,7 +1145,7 @@
     }
    },
    "shown": true,
-   "streak": 78
+   "streak": 79
   },
   "8b783c551cc3": {
    "absent": 0,
@@ -1136,7 +1154,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798133676.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9571；最老已等 387 分钟",
+    "evidence": "卡住 1 件：板行 9571；最老已等 389 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1153,26 +1171,35 @@
     }
    },
    "shown": true,
-   "streak": 92
+   "streak": 93
   },
   "b3df95fe80ad": {
    "absent": 0,
    "obligation": {
-    "assignee": "bai9",
-    "claimed_row": 9685,
-    "command": "已接审，审当前头并 /verdict 落痕",
+    "assignee": null,
+    "command": "team claim by940528-sudo/muse-pings#472 认领后先留接审、审当前头",
     "created_at": 1798156604.0,
     "cycle": "",
-    "evidence": "已认领审查（板行 9685，owner=bai9），已撤池",
+    "evidence": "open PR 待审",
     "excluded": [
      "bai12"
     ],
+    "expand_at": 1798158404,
     "head_pushed_at": 1798156573.0,
     "head_sha": "29949c9bfe35c3971d8dd0a0efad0f239b4c5de3",
     "id": "b3df95fe80ad",
     "kind": "review",
     "origin": "https://github.com/by940528-sudo/muse-pings/pull/472",
-    "pool": false,
+    "pool": true,
+    "presentation": "targeted",
+    "presented_to": [
+     "bai1",
+     "bai3",
+     "bai4",
+     "bai8",
+     "bai9",
+     "bai10"
+    ],
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -1182,7 +1209,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "bb48b7808a79": {
    "absent": 0,
@@ -1191,7 +1218,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798137383.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9625；最老已等 326 分钟",
+    "evidence": "卡住 1 件：板行 9625；最老已等 327 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -1208,7 +1235,7 @@
     }
    },
    "shown": true,
-   "streak": 78
+   "streak": 79
   },
   "d721ece65352": {
    "absent": 0,
@@ -1236,7 +1263,7 @@
     }
    },
    "shown": true,
-   "streak": 94
+   "streak": 95
   },
   "f47cbb21f2e3": {
    "absent": 0,
@@ -1262,7 +1289,7 @@
     }
    },
    "shown": true,
-   "streak": 102
+   "streak": 103
   }
  },
  "facts": {
@@ -66204,7 +66231,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[工具][巡查重复落行修复] blocker_idle bai0 relay-pending 抑制聚合唤醒＋结论指纹稳定键（板行9684）",
-    "updated_at": "2026-12-25T00:01:03Z",
+    "updated_at": "2026-12-25T00:03:01Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/472",
     "verdicts": []
    },
@@ -85504,12 +85531,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798156952,
+  "as_of": 1798157037,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798156952,
- "generated_at_iso": "2026-12-25T00:02:32Z",
+ "generated_at": 1798157037,
+ "generated_at_iso": "2026-12-25T00:03:57Z",
  "heartbeats": {
   "bai0": {
    "at": 1798149889,
@@ -85600,11 +85627,11 @@
    "used_pct": 91
   },
   "bai16": {
-   "at": 1798156159,
+   "at": 1798157036,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4999,
+   "quota_rem": 4726,
    "reason": "",
    "reset_at": 1798720980,
    "team_ver": "v121",
@@ -85736,11 +85763,11 @@
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 18833,
+  "elapsed_ms": 14685,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798156952#54040edea051",
+ "snapshot_id": "world@1798157037#96d992c20397",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
