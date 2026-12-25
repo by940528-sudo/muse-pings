@@ -185,6 +185,14 @@ class CollectTest(unittest.TestCase):
             [(r.reset_at, r.used) for r in result.readings],
             [(RESET, 10), (RESET + 935, 77)])
         self.assertEqual(len(self.store.load_readings()), 2)
+        # Identity recorded at read time (a=/rate_limit,
+        # b=issues probe) and survives the store round-trip:
+        # reset phase drifts, so this is what splits the sets.
+        self.assertEqual([r.counter for r in result.readings],
+                         ["a", "b"])
+        self.assertEqual(
+            [r.counter for r in self.store.load_readings()],
+            ["a", "b"])
 
     def test_failed_pool_read_writes_no_sample(self):
         fetch = fetcher_by_auth({

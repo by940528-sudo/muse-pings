@@ -337,7 +337,7 @@ def _parse_rate_limit(pool, status, payload, observed_at, run_id):
             f"[{reset_at - WINDOW_SECONDS}, {reset_at})")
     return Reading(pool=pool, observed_at=observed_at, reset_at=reset_at,
                    limit=fields["limit"], remaining=fields["remaining"],
-                   used=fields["used"], run_id=run_id)
+                   used=fields["used"], run_id=run_id, counter="a")
 
 
 def _parse_counter_b(pool, probe, observed_at, run_id):
@@ -357,7 +357,7 @@ def _parse_counter_b(pool, probe, observed_at, run_id):
     return Reading(pool=pool, observed_at=at, reset_at=reset_at,
                    limit=fields["limit"],
                    remaining=fields["remaining"],
-                   used=fields["used"], run_id=run_id)
+                   used=fields["used"], run_id=run_id, counter="b")
 
 
 class Collector:

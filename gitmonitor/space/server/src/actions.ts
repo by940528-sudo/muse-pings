@@ -64,6 +64,7 @@
 
 import { defineAction, z, type ActionsModule } from "@hatch/space-sdk";
 import { QuotaContracts } from "@space/privileged";
+import { windowsForCounter, type Counter } from "./counter";
 
 const bucketShape = z.object({
   key: z.string(),
@@ -132,6 +133,7 @@ type PoolWindowData = {
   unattributed: number;
   byActor: Record<string, number>;
   segments: Array<Array<[number, number]>>;
+  counter?: Counter | null;
 };
 
 type PoolData = {
@@ -205,6 +207,7 @@ function mergeLegacyPools(
       byActor: Record<string, number>;
       segA: Array<Array<[number, number]>>;
       segB: Array<Array<[number, number]>>;
+      counter: Counter | null;
     }
   >();
   const add = (w: PoolWindowData, side: "segA" | "segB") => {
@@ -219,6 +222,7 @@ function mergeLegacyPools(
         byActor: { ...w.byActor },
         segA: side === "segA" ? w.segments : [],
         segB: side === "segB" ? w.segments : [],
+        counter: w.counter ?? null,
       });
       return;
     }
@@ -243,6 +247,7 @@ function mergeLegacyPools(
           : w.segB.length === 0
             ? w.segA
             : mergeSegments(w.segA, w.segB),
+      counter: w.counter,
     }));
   const lastReadingAt =
     members.lastReadingAt == null
@@ -276,9 +281,10 @@ export const Actions = {
     privileged: [QuotaContracts.readMonitorPayload],
     request: z.object({
       cycles: z.union([z.literal(8), z.literal(1)]),
-      // 两个偏移重置计数器拆开看：a=/rate_limit core（窗起始
-      // JST 约 :37–:41），b=issues 响应头（约 :15–:24）。相位
-      // 会缓慢漂移，按起始分钟半小时分界分套；缺省 a（widget）。
+      // 两个偏移重置计数器拆开看：a=/rate_limit core，b=issues
+      // 响应头。分套认发布方记录的计数器身份（window.counter），
+      // 无身份的旧窗按相位连续性聚类（counter.ts）；重置相位
+      // 会漂移，起始分钟分界分套会混。缺省 a（widget）。
       counter: z.enum(["a", "b"]).optional(),
     }),
     response: z.object({
@@ -315,14 +321,12 @@ export const Actions = {
         account ??
         mergeLegacyPools(payload.pools.members ?? null, payload.pools.clerk ?? null);
       if (!pool) return { ...empty, generatedAt: payload.generatedAt };
-      // 先按计数器相位分套，再取该套最后 cycles 个窗：两套
-      // 交错混排时 8 档实际只覆盖约 4 小时，分开后每套 8 窗
-      // 即最近约 8 小时。起始分钟（JST）>=30 为 a、<30 为 b。
+      // 先按计数器分套，再取该套最后 cycles 个窗：两套交错
+      // 混排时 8 档实际只覆盖约 4 小时，分开后每套 8 窗即
+      // 最近约 8 小时。身份标记优先、旧窗相位聚类，见
+      // counter.ts（固定分钟线会随相位漂移混套，已退役）。
       const counter = args.counter ?? "a";
-      const counterWindows = pool.windows.filter((w) => {
-        const minute = Math.floor(((w.start * 1000 + JST_OFFSET_MS) / 60_000) % 60);
-        return counter === "a" ? minute >= 30 : minute < 30;
-      });
+      const counterWindows = windowsForCounter(pool.windows, counter);
       const windows = counterWindows.slice(-args.cycles);
       // 负未归因＝测量损坏（归因超过窗口真值总量）：直接抛错、
       // 点名第一个违规窗，错误只进服务端日志；不把错误态或负

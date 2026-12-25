@@ -65,9 +65,20 @@ CATEGORIES = (
 )
 
 
+# The two offset core counters (DESIGN.md section 2): "a" is the
+# counter /rate_limit reports, "b" is the second counter only the
+# issues-endpoint probe sees. Their reset phases drift over time
+# (a window re-anchors after idle), so phase alone cannot identify
+# a counter -- the identity is recorded at read time and carried
+# through to the published window. "" = legacy reading taken
+# before identities were recorded; consumers fall back to phase
+# clustering for those windows only.
+COUNTERS = ("a", "b")
+
+
 @dataclass(frozen=True)
 class Reading:
-    """One authoritative /rate_limit reading for one pool."""
+    """One authoritative counter reading for one pool."""
 
     pool: str
     observed_at: int  # epoch seconds
@@ -76,6 +87,7 @@ class Reading:
     remaining: int
     used: int
     run_id: str = ""  # collection round id (DESIGN.md section 2)
+    counter: str = ""  # "a" | "b" | "" (legacy, unrecorded)
 
 
 @dataclass(frozen=True)
@@ -106,6 +118,11 @@ class Window:
 
     pool: str
     reset_at: int
+    # Counter identity derived from the window's readings at
+    # aggregation: "a"/"b" when every identified reading agrees,
+    # "" when no reading carries an identity (legacy) or the
+    # readings conflict (disclosed as a gate violation there).
+    counter: str = ""
     readings: list[Reading] = field(default_factory=list)
     stamps: list[AttributionStamp] = field(default_factory=list)
     # Filled by aggregation; kept explicit so the publish gate can verify

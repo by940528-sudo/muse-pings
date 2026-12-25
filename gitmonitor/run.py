@@ -438,7 +438,8 @@ def run_round(cfg, now=None):
                 limit=int(clerk_reading["limit"]),
                 remaining=int(clerk_reading["remaining"]),
                 used=int(clerk_reading["used"]),
-                run_id=result.run_id))
+                run_id=result.run_id,
+                counter=str(clerk_reading.get("counter") or "")))
     items = None
     try:
         items = _snapshot_items(cfg)

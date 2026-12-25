@@ -126,8 +126,26 @@ def build_windows(readings, stamps, cutover_epoch=0, now=None):
             type(r)(pool=window.pool, observed_at=r.observed_at,
                     reset_at=window.reset_at, limit=r.limit,
                     remaining=r.remaining, used=r.used,
-                    run_id=r.run_id)
+                    run_id=r.run_id,
+                    counter=getattr(r, "counter", "") or "")
             for r in window.readings]
+        # Counter identity: every identified reading of one window
+        # must agree (the two grids sit ~935s apart, far beyond the
+        # 5s reset cluster tolerance, so a mixed window means an
+        # identity was recorded wrong). Conflict publishes no
+        # identity -- consumers phase-cluster that window -- and
+        # surfaces as a violation instead of a silent guess.
+        identities = {r.counter for r in window.readings
+                      if r.counter in ("a", "b")}
+        if len(identities) == 1:
+            window.counter = identities.pop()
+        elif len(identities) > 1:
+            violations.append(Violation(
+                "counter_identity_conflict", window.pool,
+                window.reset_at,
+                "window readings carry both counter identities "
+                f"{sorted(identities)}; identity withheld"))
+            window.counter = ""
         by_key[(window.pool, window.reset_at)] = window
     for s in stamps:
         if s.ts < cutover_epoch:
@@ -323,6 +341,16 @@ def build_payload(windows_by_pool, generated_at, warnings=(),
             "windows": [{
                 "reset_at": w.reset_at,
                 "start": w.start,
+                # Counter identity ("a" = /rate_limit counter,
+                # "b" = issues-probe counter), additive within
+                # schema 2: absent on legacy windows whose
+                # readings predate identity recording, where
+                # consumers fall back to phase clustering. Reset
+                # phase drifts, so this -- not the start minute --
+                # is what splits the two counters.
+                **({"counter": w.counter}
+                   if getattr(w, "counter", "") in ("a", "b")
+                   else {}),
                 "total": w.total,
                 "unattributed": w.unattributed,
                 "by_actor": dict(sorted(w.by_actor.items())),

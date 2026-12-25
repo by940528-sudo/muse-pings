@@ -182,11 +182,16 @@ def ingest_clerk_doc(store, state, doc, *, cutover_epoch=0,
                 pool_by_label=pool_by_label or DEFAULT_POOL_BY_LABEL)
     state["clerk_segments"] = new_state
     readings = []
-    for key, cursor in (("clerk_reading", "clerk_reading_at"),
-                        ("clerk_reading_b", "clerk_reading_b_at")):
+    for key, cursor, counter in (
+            ("clerk_reading", "clerk_reading_at", "a"),
+            ("clerk_reading_b", "clerk_reading_b_at", "b")):
         reading = (doc or {}).get(key)
         if reading and int(reading.get("at") or 0) > int(
                 state.get(cursor) or 0):
             state[cursor] = int(reading["at"])
-            readings.append(reading)
+            # Identity by transport key: clerk_reading is the
+            # /rate_limit counter (a), clerk_reading_b the issues
+            # probe counter (b) -- recorded here because the
+            # reading dict itself does not carry it.
+            readings.append({**reading, "counter": counter})
     return result, readings

@@ -555,5 +555,65 @@ class PublishGate(unittest.TestCase):
                          [[[RESET - 3600, 0], [RESET - 120, 1827]]])
 
 
+class CounterIdentity(unittest.TestCase):
+    """Window counter identity from readings (phase drifts, so
+    identity -- not start minute -- splits the two counters)."""
+
+    def _windows(self, readings):
+        windows, violations = build_windows(readings, [])
+        return windows["account"], violations
+
+    def test_identity_carried_to_window_and_payload(self):
+        readings = [
+            Reading(pool="account", observed_at=RESET - 60,
+                    reset_at=RESET, limit=5000, remaining=4990,
+                    used=10, run_id="t", counter="a"),
+            Reading(pool="account", observed_at=RESET - 60,
+                    reset_at=RESET + 935, limit=5000,
+                    remaining=4923, used=77, run_id="t",
+                    counter="b"),
+            # Same counter via a second channel, reset 2s apart:
+            # one window, identity unchanged.
+            Reading(pool="account", observed_at=RESET - 30,
+                    reset_at=RESET + 2, limit=5000,
+                    remaining=4980, used=20, run_id="t",
+                    counter="a"),
+        ]
+        windows, violations = self._windows(readings)
+        self.assertEqual(violations, [])
+        self.assertEqual([w.counter for w in windows], ["a", "b"])
+        payload = build_payload({"account": windows},
+                                generated_at=RESET + 100)
+        self.assertEqual(
+            [w.get("counter") for w in
+             payload["pools"]["account"]["windows"]],
+            ["a", "b"])
+        self.assertEqual(payload["schema"], 2)
+
+    def test_legacy_readings_publish_no_identity(self):
+        windows, violations = self._windows(good_readings())
+        self.assertEqual(violations, [])
+        self.assertEqual([w.counter for w in windows], [""])
+        payload = build_payload({"account": windows},
+                                generated_at=RESET + 100)
+        self.assertNotIn(
+            "counter", payload["pools"]["account"]["windows"][0])
+
+    def test_mixed_identity_withheld_and_disclosed(self):
+        readings = [
+            Reading(pool="account", observed_at=RESET - 60,
+                    reset_at=RESET, limit=5000, remaining=4990,
+                    used=10, run_id="t", counter="a"),
+            Reading(pool="account", observed_at=RESET - 30,
+                    reset_at=RESET + 2, limit=5000,
+                    remaining=4980, used=20, run_id="t",
+                    counter="b"),
+        ]
+        windows, violations = self._windows(readings)
+        self.assertEqual([w.counter for w in windows], [""])
+        self.assertEqual([v.code for v in violations],
+                         ["counter_identity_conflict"])
+
+
 if __name__ == "__main__":
     unittest.main()

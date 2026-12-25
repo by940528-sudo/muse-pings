@@ -12,7 +12,8 @@
 //      {"generated_at": epoch seconds,
 //       "pools": {"account" | "members" | "clerk": {
 //         "last_reading_at": epoch seconds,
-//         "windows": [{"reset_at", "start", "total", "unattributed",
+//         "windows": [{"reset_at", "start", "counter"? ("a"|"b",
+//                      absent on legacy windows), "total", "unattributed",
 //                      "by_actor": {actor: count},
 //                      "segments": [[[epoch seconds, cumulative
 //                      used], ...], ...]}]}},
@@ -102,6 +103,11 @@ export const QuotaContracts = definePrivilegedContracts({
                 unattributed: z.number(),
                 byActor: z.record(z.string(), z.number()),
                 segments: z.array(z.array(z.tuple([z.number(), z.number()]))),
+                // 计数器身份（a=/rate_limit、b=issues 探针），
+                // 发布方记录于读数时；旧窗缺席为 null，分套走
+                // 相位聚类（counter.ts）。相位会漂移，身份才是
+                // 分套依据，起始分钟不是。
+                counter: z.enum(["a", "b"]).nullable(),
               }),
             ),
           })
@@ -118,6 +124,11 @@ export const QuotaContracts = definePrivilegedContracts({
                 unattributed: z.number(),
                 byActor: z.record(z.string(), z.number()),
                 segments: z.array(z.array(z.tuple([z.number(), z.number()]))),
+                // 计数器身份（a=/rate_limit、b=issues 探针），
+                // 发布方记录于读数时；旧窗缺席为 null，分套走
+                // 相位聚类（counter.ts）。相位会漂移，身份才是
+                // 分套依据，起始分钟不是。
+                counter: z.enum(["a", "b"]).nullable(),
               }),
             ),
           })
@@ -134,6 +145,11 @@ export const QuotaContracts = definePrivilegedContracts({
                 unattributed: z.number(),
                 byActor: z.record(z.string(), z.number()),
                 segments: z.array(z.array(z.tuple([z.number(), z.number()]))),
+                // 计数器身份（a=/rate_limit、b=issues 探针），
+                // 发布方记录于读数时；旧窗缺席为 null，分套走
+                // 相位聚类（counter.ts）。相位会漂移，身份才是
+                // 分套依据，起始分钟不是。
+                counter: z.enum(["a", "b"]).nullable(),
               }),
             ),
           })
@@ -340,6 +356,7 @@ interface MonitorWindow {
   unattributed: number;
   byActor: Record<string, number>;
   segments: Array<Array<[number, number]>>;
+  counter: "a" | "b" | null;
 }
 
 interface MonitorPool {
@@ -366,6 +383,7 @@ function parseMonitorPool(value: unknown): MonitorPool | null {
       unattributed,
       byActor: parseCountRecord(w.by_actor),
       segments: parseSegments(w.segments),
+      counter: w.counter === "a" || w.counter === "b" ? w.counter : null,
     });
   }
   return { lastReadingAt: numOrNull(row.last_reading_at), windows };

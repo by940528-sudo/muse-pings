@@ -232,6 +232,8 @@ class IngestTest(unittest.TestCase):
         self.assertEqual(r["stamps"], 9)
         self.assertEqual([x["reset"] for x in readings],
                          [RESET, RESET + 935])
+        self.assertEqual([x["counter"] for x in readings],
+                         ["a", "b"])
         seg = {s.segment_reset: s.count
                for s in self.store.load_stamps()}
         self.assertEqual(seg, {RESET: 4, RESET + 935: 5})

@@ -106,8 +106,12 @@ def merge_windows(windows, now):
         for w in group:
             by_actor = _add_into(by_actor, w["by_actor"])
             by_category = _add_into(by_category, w["by_category"])
+        identities = {w.get("counter") for w in group
+                      if w.get("counter") in ("a", "b")}
         merged.append({
             "start": start, "reset_at": reset_at, "total": total,
+            "counter": identities.pop() if len(identities) == 1
+            else None,
             "by_actor": by_actor, "by_category": by_category,
             "segments": [points],
             "unattributed": total - sum(by_actor.values()),
