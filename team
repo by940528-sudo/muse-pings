@@ -3603,8 +3603,9 @@ def cmd_gate(me, tid, add_blocked=(), remove_blocked=(),
 
 CORRECT_META_KEYS = ("superseded_by", "rewired_to", "supersedes",
                      "rewired_from")
-# 出处补登键：origin/design 缺失经 correct-meta 补登，值须 URL 或仓#号。
-CORRECT_META_ORIGIN_KEYS = ("origin", "design")
+# 出处补登键（ops#591）：存量行 origin/design 缺失经 correct-meta
+# 补登，白名单与留痕照 correct-meta 口径；值须 URL 或仓#号。
+CORRECT_META_ORIGIN_KEYS = ("origin", "design", "ref")  # ref 改列，见 boardactivity.apply_correct_ref
 # 个人绑定补登键（出处见 rules.registry）：存量个人行无标记时经
 # correct-meta personal_owner baiN 补登，文员 personal-restore 回绑定人。
 CORRECT_META_PERSONAL_KEYS = ("personal_owner",)
@@ -3682,20 +3683,23 @@ def apply_correct_meta(rows, me, tid, key, value, reason="", t=0,
 
     只订正白名单键 superseded_by/rewired_to/supersedes/rewired_from
     （前两键单行号、后两键行号列表）；done 行可订正、不限 owner（存量
-    残留多在他人 done 行，订正不转球）；不动 owner/state/title/ref/
-    blocked_by/kind/gen，只改该 meta 键＋corrected_* 留痕＋updated。
+    残留多在他人 done 行，订正不转球）；不动 owner/state/title/
+    blocked_by/kind/gen，只改该 meta 键＋corrected_* 留痕＋updated
+    （ref 键例外改 ref 列，boardactivity.apply_correct_ref）。
     护栏全在改行前完成、任一不成立整笔拒绝 rows 不动：reason 必填且须
     http(s) 链接出处；目标行存在；禁自指；取代链/rewired 链禁成环；
     no-op（新值等于旧值）硬拒；互指不满足默认硬拒，显式
     unmirrored_waiver 非空才放行且豁免记 meta。返回
     (被改行, 旧值文本, 新值文本, 是否走了互指豁免)。"""
     if key not in CORRECT_META_ALL:
-        raise BusinessError(f"correct-meta 只许订正白名单键 {'/'.join(CORRECT_META_ALL)}，{key!r} 硬拒（正解：引用型四键填行号，origin/design 填 URL 或仓#号，personal_owner 填 baiN，ref_anchor 只填 evidence，capability 填能力门 slug）")
+        raise BusinessError(f"correct-meta 只许订正白名单键 {'/'.join(CORRECT_META_ALL)}，{key!r} 硬拒（正解：引用型四键填行号，origin/design/ref 填 URL 或仓#号，personal_owner 填 baiN，ref_anchor 只填 evidence，capability 填能力门 slug）")
     reason = (reason or "").strip()
     if not re.fullmatch(r"https?://\S+", reason):
         raise BusinessError(
             "correct-meta 须 --reason <单据/帖子链接出处>（http(s) "
             "链接），无出处不落")
+    if key == "ref":
+        return boardactivity.apply_correct_ref(rows, me, tid, value, reason, t, BusinessError, _row_or_raise, _correct_meta_stamp)
     if key not in CORRECT_META_KEYS:  # 简单键（出处/个人/标记）
         return _apply_correct_meta_simple(rows, me, tid, key, value, reason, t)
     new_ids = _meta_id_list(value)
@@ -3732,9 +3736,7 @@ def apply_correct_meta(rows, me, tid, key, value, reason="", t=0,
     # 互指校验：引用型 meta 两侧应能互相印证；对不上默认拒，
     # 显式豁免才放行（裁定 A 条 4，不许默认放行）。
     def ids_of(row, k):
-        return _meta_id_list(
-            teamlib.parse_meta((row or {}).get("meta") or "").get(k)
-        ) or []
+        return _meta_id_list(teamlib.parse_meta((row or {}).get("meta") or "").get(k)) or []
 
     unmirrored = ""
     if key == "superseded_by":
@@ -5165,8 +5167,8 @@ COMMANDS = cli.Registry([
         example='team gate 4245 --blocked-by 4244 --reason <出处链接>',
         value_flags=('--blocked-by', '--unblocked-by', '--reason', '--not-before', '--not-before-approved'), bool_flags=(),
         mutator=_run_gate, positional='row'),
-    cli.Command('correct-meta', usage='team correct-meta <行号> <key> <行号|URL|仓#号|baiN|evidence|slug> --reason <链接出处> [--unmirrored-waiver <说明>] [--as <代号>]',
-        example='team correct-meta 4245 origin ops#591 --reason <帖子链接>', value_flags=('--reason', '--unmirrored-waiver'), bool_flags=(),
+    cli.Command('correct-meta', usage='team correct-meta <行号> <key> <行号[,行号...]|URL|仓#号|baiN|evidence|slug> --reason <链接出处> [--unmirrored-waiver <说明>] [--as <代号>]',
+        example='team correct-meta 4245 origin ops#591 --reason <帖子链接>；ref 写错仓订正：team correct-meta 4245 ref tssl#195 --reason <帖子链接>', value_flags=('--reason', '--unmirrored-waiver'), bool_flags=(),
         mutator=_run_correct_meta, positional='row+key+value'),
     cli.Command('command', usage='team command <ask|blocked|hold|ready|close|done|handoff|verdict|round> --ref <仓#号> [--idem <键>] [--pr] [参数...]',
         example="team command hold --ref ops#657 --idem c1 '等上游'", mutator=_run_command, positional='',
