@@ -87,7 +87,7 @@ def _expand(path, home):
 
 
 def check_payload(payload, host_id="", primary_host="bai0",
-                  now=None, max_age=900):
+                  now=None, max_age=900, not_before=None):
     """Acceptance verdict for one timer-produced payload.
 
     Returns a list of problems; empty means the round that wrote
@@ -112,6 +112,11 @@ def check_payload(payload, host_id="", primary_host="bai0",
     if not isinstance(generated, (int, float)):
         problems.append("generated_at missing or not a number")
     else:
+        if not_before is not None and generated <= not_before:
+            problems.append(
+                f"payload generated_at {int(generated)} not after "
+                f"install start {int(not_before)}; waiting for a "
+                "timer round produced after install")
         age = (now if now is not None else time.time()) - generated
         if age < -300 or age > max_age:
             problems.append(
@@ -142,6 +147,11 @@ def main(argv=None, home=None):
                              " empty keeps legacy always-publish")
     parser.add_argument("--primary-host", default="",
                         help="publishing host code (default bai0)")
+    parser.add_argument("--not-before-epoch", type=int, default=0,
+                        help="--accept: only a payload generated "
+                             "after this epoch counts (install "
+                             "start); older fresh payloads keep "
+                             "polling")
     parser.add_argument("--wait-secs", type=int, default=0,
                         help="--accept: poll this long for a fresh"
                              " timer-produced payload")
@@ -209,7 +219,8 @@ def main(argv=None, home=None):
                         payload = json.load(f)
                     problems = check_payload(
                         payload, host_id=cfg.get("host_id") or "",
-                        primary_host=cfg.get("primary_host") or "bai0")
+                        primary_host=cfg.get("primary_host") or "bai0",
+                        not_before=args.not_before_epoch or None)
                 except (OSError, ValueError) as e:
                     problems = [f"payload unreadable: {e}"]
                 if not problems or time.time() >= deadline:

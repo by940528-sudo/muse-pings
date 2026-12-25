@@ -99,6 +99,7 @@ fi
 HOST_ARGS=()
 [ -n "$HOST_ID" ] && HOST_ARGS+=(--host-id "$HOST_ID")
 [ -n "$PRIMARY_HOST" ] && HOST_ARGS+=(--primary-host "$PRIMARY_HOST")
+INSTALL_START="$(date +%s)"
 # 1) 部署单元（install.sh 幂等渲染，host_id 写入配置）
 if [ -n "$PREFIX" ]; then
   bash "$ROOT/gitmonitor/deploy/install.sh" --prefix "$PREFIX" "${HOST_ARGS[@]}" $DRY
@@ -158,6 +159,7 @@ elif [ -n "$NO_WAIT" ]; then
 else
   echo "acceptance: 等 timer 触发轮次 payload（最多 ${WAIT_SECS}s）..."
   (cd "$ROOT" && python3 -m gitmonitor.deploy.install --accept "$CONFIG" \
-     --home "$HOME_DIR" --wait-secs "$WAIT_SECS")
+     --home "$HOME_DIR" --wait-secs "$WAIT_SECS" \
+     --not-before-epoch "$INSTALL_START")
 fi
 echo "== 完成 =="

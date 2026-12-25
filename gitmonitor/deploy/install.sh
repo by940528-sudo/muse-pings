@@ -152,6 +152,18 @@ if sys.argv[6]:
     cfg["primary_host"] = sys.argv[6]
 json.dump(cfg, open(sys.argv[2], "w"), ensure_ascii=False, indent=2)
 PY
+  elif [[ -n "$HOST_ID" || -n "$PRIMARY_HOST" ]]; then
+    # prefix 重跑带新 host_id/primary_host 时就地更新已有 config，
+    # 与非 prefix 分支 --set-host 同口径，不静默留旧值。
+    python3 - "$CONFIG" "$HOST_ID" "$PRIMARY_HOST" <<'PYEOF'
+import json, sys
+cfg = json.load(open(sys.argv[1]))
+if sys.argv[2]:
+    cfg["host_id"] = sys.argv[2]
+if sys.argv[3]:
+    cfg["primary_host"] = sys.argv[3]
+json.dump(cfg, open(sys.argv[1], "w"), ensure_ascii=False, indent=2)
+PYEOF
   fi
 else
   if ! HOME_DIR="$(resolve_home_dir)" || [[ -z "$HOME_DIR" ]]; then
