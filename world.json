@@ -374,14 +374,14 @@
    "id": 9741,
    "kind": "review",
    "lease_until": 1798169810,
-   "meta": "created_at=1798166110;dispatched=1798166242;excluded=bai9%2Cbai10;idem=f7f328a9497923ea;origin=pings%23474;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9741.json",
+   "meta": "created_at=1798166110;dispatched=1798166242;done_at=1798166379;done_by=clerk;done_reason=%E6%B4%BE%E7%94%9F%E9%A9%B1%E5%8A%A8%EF%BC%9A%E8%AE%A4%E9%A2%86%E8%A1%8C%20%239741%20%2Fverdict%20approve%20%E6%94%B6%E5%8F%A3%20done%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AD%A5%E4%B9%89%E5%8A%A1%E7%94%B1%20derive%20%E6%B4%BE%E7%94%9F;excluded=bai9%2Cbai10;idem=f7f328a9497923ea;origin=pings%23474;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9741.json;verdict=approve;verdict_by=bai15",
    "next": "",
    "owner": "bai15",
    "ref": "pings#474",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[复核] pings#474 大件第二审：当前头 ad487e056860fecf29f2a9f2039963254eaa7c71，一审 bai10 approve 评论 8053525111，team merge 正门拒合入缺第二审 approve；第二审 verdict 后走 team merge 合入并自收关联单",
-   "updated": 1798166242,
+   "updated": 1798166379,
    "wo": ""
   }
  ],
@@ -539,7 +539,7 @@
    "wo": ""
   }
  ],
- "content_hash": "702136990eabd9d9103c8c37271166239767e45b2163ef34157a6e07396b7e54",
+ "content_hash": "39923e76e20896ca2280cce33fd5cdf03947afd07506f7a35248b9ebcdf6bc63",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#474 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -583,11 +583,6 @@
      "ref": "#9739",
      "state": "doing",
      "type": "board"
-    },
-    {
-     "ref": "#9741",
-     "state": "doing",
-     "type": "board"
     }
    ],
    "summary": {
@@ -607,7 +602,6 @@
    "graph_unknown": 0,
    "graph_unsatisfied": 1,
    "inbox": {
-    "bai15": 1,
     "bai6": 1,
     "bai8": 2
    },
@@ -622,7 +616,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "194bf764639f78ae48af9897d8231d21ad4033a88f80070b15b88121cfe4e60b",
+ "derive_hash": "fb7201b8a26a0d69a58b7955621d72383af791e70d817b73a35633a365428e95",
  "derive_state": {
   "021db39d3be0": {
    "absent": 0,
@@ -648,7 +642,33 @@
     }
    },
    "shown": true,
-   "streak": 77
+   "streak": 78
+  },
+  "1b0e9370c02c": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai15",
+    "command": "审查通过，合入者跑 team merge by940528-sudo/muse-pings#474 合入目标分支（正门机械核 verdict 链并删源分支读回）",
+    "created_at": 1798166331.0,
+    "cycle": "",
+    "evidence": "verdict approve by bai15",
+    "excluded": [],
+    "head_pushed_at": 1798165306.0,
+    "head_sha": "ad487e056860fecf29f2a9f2039963254eaa7c71",
+    "id": "1b0e9370c02c",
+    "kind": "review",
+    "origin": "https://github.com/by940528-sudo/muse-pings/pull/474",
+    "pool": false,
+    "subtype": "merge-ready",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "by940528-sudo/muse-pings#474",
+     "type": "pr"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "5dbd3ff01aba": {
    "absent": 0,
@@ -674,10 +694,10 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "65af027cb074": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai15",
     "claimed_row": 9741,
@@ -715,7 +735,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798166144.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 2 分钟",
+    "evidence": "卡住 1 件：板行 9723；最老已等 4 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -732,7 +752,7 @@
     }
    },
    "shown": true,
-   "streak": 14
+   "streak": 15
   },
   "b7dca2be8f8e": {
    "absent": 0,
@@ -758,7 +778,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   }
  },
  "facts": {
@@ -65846,7 +65866,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai9] gitmonitor 空间前端自动同步：space-sync 检测 main 漂移并唤醒 agent 重发（9726）",
-    "updated_at": "2026-12-25T02:37:55Z",
+    "updated_at": "2026-12-25T02:38:51Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/474",
     "verdicts": [
      {
@@ -65864,6 +65884,12 @@
      {
       "at": "2026-12-25T02:33:01Z",
       "by": "bai10",
+      "head_sha": "ad487e056860fecf29f2a9f2039963254eaa7c71",
+      "value": "approve"
+     },
+     {
+      "at": "2026-12-25T02:38:51Z",
+      "by": "bai15",
       "head_sha": "ad487e056860fecf29f2a9f2039963254eaa7c71",
       "value": "approve"
      }
@@ -85217,12 +85243,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798166317,
+  "as_of": 1798166385,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798166317,
- "generated_at_iso": "2026-12-25T02:38:37Z",
+ "generated_at": 1798166385,
+ "generated_at_iso": "2026-12-25T02:39:45Z",
  "heartbeats": {
   "bai0": {
    "at": 1798164274,
@@ -85346,15 +85372,15 @@
    "used_pct": 89
   },
   "bai3": {
-   "at": 1798165468,
+   "at": 1798166362,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4293,
+   "quota_rem": 3877,
    "reason": "",
    "reset_at": 1798370640,
    "team_ver": "v121",
-   "used_pct": 80
+   "used_pct": 81
   },
   "bai4": {
    "at": 1798165744,
@@ -85449,11 +85475,11 @@
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 20343,
+  "elapsed_ms": 15408,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798166317#702136990eab",
+ "snapshot_id": "world@1798166385#39923e76e208",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
