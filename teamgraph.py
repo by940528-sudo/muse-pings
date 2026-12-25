@@ -967,6 +967,10 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
                              if f.get("closed_at_unknown")})
     if unknown_closed:  # 缺失披露 unknown，不当判读已完备
         disclosures["closed_at_unknown_refs"] = unknown_closed
+    # pool 队列容量聚合（出处见 rules.registry）：检出不删。
+    import poolqueue  # 延迟导入避循环（其消费本模块负载判读）
+    disclosures["pool_queue"] = poolqueue.annotate(
+        findings, rows, stamp_epochs, stamp_meta, now, ages)
     return findings, disclosures
 
 

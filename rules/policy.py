@@ -71,3 +71,13 @@ BLOCKER_IDLE_SEC = 3600
 # finding 保留单列不进聚合唤醒，超窗恢复报告防无限掩盖。
 BLOCKER_IDLE_BAI0_RELAY_SEC = 24 * 3600
 PATROL_COOLDOWN_SEC = STALE_ENTITY_SEC
+
+# pool 队列容量聚合（出处见 rules.registry）：
+# pool ready 可认领深度达下限且超过可派人数的倍数时判产能
+# 受限，同根因排队项合并为一条聚合义务；容量只作派生信号
+# 呈现，不给单行设等待期、不挂门控（防复活口径见 registry）。
+POOL_QUEUE_MIN_DEPTH = 12
+POOL_QUEUE_DEPTH_PER_ASSIGNABLE = 4
+# 聚合义务核销后同指纹再报上限：同项超此窗仍未消解必再报，
+# 防聚合掩盖（与 blocker bai0 relay 窗同为 24h 防掩盖口径）。
+POOL_QUEUE_REREPORT_SEC = 24 * 3600

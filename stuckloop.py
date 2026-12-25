@@ -649,7 +649,8 @@ def is_attribution_row(row):
     [行级久未动归因]/[巡扫归因] 标记（出处见 rules.registry）。"""
     row = row or {}
     return ((row.get("src") or "").startswith(
-        (teamlib.STALE_ENTITY_SRC_PREFIX, teamlib.STALE_ROW_SRC_PREFIX))
+        (teamlib.STALE_ENTITY_SRC_PREFIX, teamlib.STALE_ROW_SRC_PREFIX,
+         teamlib.POOL_QUEUE_SRC))
         or (row.get("title") or "").startswith(
             ("[行级久未动归因]", "[巡扫归因]")))
 
@@ -924,6 +925,11 @@ def attribution_count_lines(findings):
         counts[sig] = counts.get(sig, 0) + 1
     lines = ["", "## 久未更新归因计数", ""]
     lines += [f"- {sig} ×{counts[sig]}" for sig in sorted(counts)]
+    queue_n = sum(1 for f in findings or ()
+                  if f.get("queue_aggregated"))
+    if queue_n:
+        lines.append(f"- pool 队列同根因聚合 ×{queue_n}"
+                     "（一条聚合义务承接，不逐行派生归因行）")
     lines.append("- 处置终点是修工具：归因行不因原单更新自动"
                  "收尾，同类已归因在办只并入计数，修复后复发"
                  "落新行引用上次。")

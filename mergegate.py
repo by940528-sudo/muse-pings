@@ -15,6 +15,7 @@ from urllib.parse import quote
 import localfacts
 import orgfacts
 import schema
+import selfmerge
 from gh import batch as gh_batch
 from gh import entity as gh_entity
 from gh import transport
@@ -485,18 +486,40 @@ def _board_gate(me, repo, pr, board, chain):
     return gate, chain, missing
 
 
+
+def _pr_comment_bodies(repo, num):
+    """PR 评论正文分页现读（声明帖核用）；读不到/分页超限
+    返回 None，调用方 fail-closed。"""
+    bodies, page = [], 1
+    while page <= 10:
+        st, data = transport.call_api(
+            "GET", repo,
+            f"issues/{num}/comments?per_page=100&page={page}")
+        if st != 200 or not isinstance(data, list):
+            return None
+        bodies += [c.get("body") or "" for c in data
+                   if isinstance(c, dict)]
+        if len(data) < 100:
+            return bodies
+        page += 1
+    return None
+
+
 def self_merge_check(norm, repo, num, pr, old_head, whitelist,
-                     derive_mod, id_rows=None):
-    """解冲突自合机械核（ops#1086 裁定，板行 9964）：
-    ①新头为双亲合并提交（第一亲＝旧头、第二亲＝同步时
-    目标头，不夹带额外提交/不 rebase）；②旧头 approve 链
-    齐；③新头无 changes verdict；④mergeable clean；
-    ⑤diff 等价核（旧 diff＝第二亲...旧头，新 diff＝当前
-    base...新头，偏差只许白名单非代码文件）。
-    任一核不准 fail-closed 返回 missing，回复审。
-    返回 (missing, info{approvers, whitelisted, big})。"""
-    missing, info = [], {"approvers": [], "whitelisted": [],
-                         "big": None}
+                     id_rows=None):
+    """解冲突自合机械核：①新头为双亲合并提交（第一亲＝
+    旧头、第二亲＝同步时目标头，不夹带额外提交/不
+    rebase）；②旧头 approve 链齐（推头者排除）；③新头
+    无 changes verdict；④mergeable clean；⑤diff 等价核
+    （旧 diff＝第二亲...旧头，新 diff＝当前 base...新头，
+    偏差只许白名单允许清单文件）；⑥自合声明帖在位且
+    旧头/新头/白名单清单相符。任一核不准 fail-closed
+    返回 missing，回复审。返回 (missing, info)，info 含
+    approvers/whitelisted/big/old_full/old_pusher/
+    target_head（trace 记全 sha 与推头者、白名单清单）。"""
+    missing = []
+    info = {"approvers": [], "whitelisted": [], "big": None,
+            "old_full": "", "old_pusher": "", "target_head": ""}
     head = pr.get("head_sha") or ""
     if not old_head or len(old_head) < 7:
         return ["--self-merge-conflict 须带 --old-head <旧头sha>"], info
@@ -514,49 +537,132 @@ def self_merge_check(norm, repo, num, pr, old_head, whitelist,
             if st == 200 and isinstance(cd, dict) else []
         if len(parents) != 2 or not parents[0].startswith(old_head):
             missing.append(
-                f"新头非以旧头为第一亲的双亲合并提交"
+                "新头非以旧头为第一亲的双亲合并提交"
                 f"（parents={[p[:8] for p in parents]}）："
                 "夹带/rebase 形态不许自合，回复审")
             return missing, info
         old_full, sync_base = parents
+        info.update(old_full=old_full, target_head=sync_base)
         st, od = transport.call_api(
             "GET", repo, f"commits/{old_full}")
-        old_pusher = ""
         if st == 200 and isinstance(od, dict):
-            old_pusher = schema.resolve_identity(
+            info["old_pusher"] = schema.resolve_identity(
                 ((od.get("commit") or {}).get("message") or ""),
                 id_rows, pr_ref=norm)
-        chain = derive_mod.old_head_chain(pr, old_full, old_pusher)
+        chain = selfmerge.old_head_chain(
+            pr, old_full, info["old_pusher"])
         info.update(approvers=chain["approvers"],
                     big=chain["big"])
         missing += chain["missing"]
-        new_changes = [v for v in pr.get("verdicts") or []
-                       if v.get("value") == "changes"
-                       and head.startswith(v.get("head_sha") or "x")]
-        if new_changes:
+        if any(v.get("value") == "changes"
+               and head.startswith(v.get("head_sha") or "x")
+               for v in pr.get("verdicts") or []):
             missing.append("当前头已有 changes verdict，不许自合")
+
         def compare(base, tip):
             st, d = transport.call_api(
                 "GET", repo, f"compare/{base}...{tip}")
             if st != 200 or not isinstance(d, dict) \
-                    or d.get("files") is None:
-                return None
-            if len(d["files"]) >= 300:
-                return None  # compare 截断，核不准 fail-closed
+                    or d.get("files") is None \
+                    or len(d["files"]) >= 300:
+                return None  # 取不到/截断，核不准 fail-closed
             return d["files"]
+
         old_files = compare(sync_base, old_full)
         new_files = compare(pr.get("base_sha") or "", head)
         if old_files is None or new_files is None:
             missing.append(
                 "compare diff 取不到/截断，等价核核不准，回复审")
         else:
-            eq = derive_mod.diff_equiv(
+            eq = selfmerge.diff_equiv(
                 old_files, new_files, whitelist)
             info["whitelisted"] = eq["whitelisted"]
             if not eq["ok"]:
                 missing.append(
                     "diff 等价核不通过，偏差文件："
                     + "、".join(eq["deviations"][:10])
-                    + "（白名单外偏差/代码文件偏差必须复审；"
-                    "纯机械处置文件可用 --whitelist-file 逐项声明）")
+                    + "（白名单外偏差/可执行与配置规则文件偏差"
+                    "必须复审；文档/生成物/生成索引/版号类纯"
+                    "机械处置文件可用 --whitelist-file 逐项声明）")
+        bodies = _pr_comment_bodies(repo, num)
+        if bodies is None:
+            missing.append(
+                "PR 评论读不到，自合声明帖核不准，回复审")
+        else:
+            gap = selfmerge.declaration_gap(
+                bodies, old_full, head, info["whitelisted"])
+            if gap:
+                missing.append(gap)
     return missing, info
+
+
+def run_exempt_merge(me, norm, repo, num, pr, head, chain, gate,
+                     exempt, basis, sync, dry_run, derive_mod,
+                     error_cls):
+    """用户直达豁免合入执行段（正门分支自 team 抽出）。"""
+    if gate["missing"]:
+        print("板行派生门缺环（豁免下不拦，留痕）："
+              + "；".join(gate["missing"]))
+    trace = derive_mod.merge_trace_line(
+        pr, me, chain, exempt=exempt, basis=basis)
+    print(f"用户直达豁免合入 {norm}（当前头 {head[:8]}，"
+          f"{'大件' if chain['big'] else '一般件'}，"
+          f"verdict 链{'齐' if chain['ok'] else '缺环：' + '；'.join(chain['missing'])}；"
+          f"豁免类型 {exempt}，依据指针 {basis}，合入者 {me}）")
+    if dry_run:
+        print(f"dry-run：未合入。{trace}")
+        return 0
+    return merge_via_api(me, norm, repo, num, pr, head, trace,
+                         error_cls, exempt=True, sync=sync)
+
+
+def run_self_merge(me, norm, repo, num, pr, head, chain, gate,
+                   org, self_merge, dry_run, exempt, sync,
+                   derive_mod, id_rows, error_cls, teamlib_mod):
+    """解冲突自合执行段：机械核＋就绪硬门＋板行门全过才
+    合入。就绪判读结构化只剔当前头 verdict 链项，checks
+    红灯/pending/读不到、draft、blocked 等照拦。"""
+    if exempt or sync:
+        print("拒绝合入：--self-merge-conflict 不与 "
+              "--exempt/--sync-file 同用")
+        return 1
+    sm_missing, sm_info = self_merge_check(
+        norm, repo, num, pr, self_merge.get("old_head"),
+        self_merge.get("whitelist") or [], id_rows=id_rows)
+    # 板行门：维护人型/板面未知照拦；待复核行在旧头双审
+    # 链齐时不拦（复核义务已被旧头链覆盖）。
+    gate_missing = [m for m in gate["missing"]
+                    if not (m.startswith("同 PR 待复核板行")
+                            and len(sm_info["approvers"]) >= 2)]
+    ready = teamlib_mod.pr_ready_verdict(pr, chain, org=org)
+    for item in selfmerge.ready_missing(ready):
+        if ("mergeable" in item or "冲突" in item) and any(
+                "mergeable" in m for m in sm_missing):
+            continue  # 与自合核 mergeable 项同因，不重复报
+        if item not in sm_missing:
+            sm_missing.append(f"就绪判读未过：{item}")
+    if sm_missing or gate_missing:
+        print(f"拒绝自合 {norm}（当前头 {head[:8]}）：")
+        for m in sm_missing + gate_missing:
+            print(f"  - {m}")
+        print("核不准 fail-closed：落复审行进池，"
+              "不许直调 merge 接口绕过。")
+        return 1
+    chain = dict(chain, approvers=sm_info["approvers"],
+                 big=sm_info["big"])
+    trace = derive_mod.merge_trace_line(
+        pr, me, chain,
+        self_merge_old_head=sm_info["old_full"], equiv="pass",
+        whitelist=sm_info["whitelisted"],
+        old_pusher=sm_info["old_pusher"])
+    print(f"自合等价核通过：{norm} 旧头 "
+          f"{sm_info['old_full'][:8]} approve 链 "
+          f"{'、'.join(sm_info['approvers'])}，当前头 "
+          f"{head[:8]}，白名单偏差 "
+          f"{'、'.join(sm_info['whitelisted']) or '无'}，"
+          f"合入者 {me}")
+    if dry_run:
+        print(f"dry-run：未合入。{trace}")
+        return 0
+    return merge_via_api(me, norm, repo, num, pr, head, trace,
+                         error_cls)

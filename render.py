@@ -435,6 +435,8 @@ def fmt_stuck(res, local_only=False):
                          "owner=bai0，聚合巡查不唤醒；静默超 24h 恢复报告）：")
             for f in relay: emit(f)
     d = res["disclosures"]
+    import poolqueue as _pq
+    lines += [_pq.stuck_line(d.get("pool_queue"))] if _pq.stuck_line(d.get("pool_queue")) else []
     if d.get("gh_unknown_refs"):
         lines.append(f"⚠ {d['gh_unknown_refs']} 个 ref 的 GitHub 状态"
                      "读不到（已计数，不当无问题）")

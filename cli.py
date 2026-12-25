@@ -321,7 +321,7 @@ def parse_merge_args(args):
     sync_files, self_merge)；flag 在而值缺位以空串传入，由
     cmd_merge 正门拒绝明示。--sync-file/--whitelist-file
     可重复收集；--self-merge-conflict 为无值旗标，须带
-    --old-head <旧头sha>（ops#1086 自合通道）。"""
+    --old-head <旧头sha>（解冲突自合通道）。"""
     rest, exempt, basis, sync, i = [], None, None, [], 1
     self_merge = {"on": False, "old_head": None, "whitelist": []}
     while i < len(args):
