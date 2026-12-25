@@ -13,7 +13,9 @@
 - conflict：转池后作者收件箱仍在位、touches 重叠派生后到者义务；
 - 板行 decide：进池当事人排除、认领撤池定向（双认领只一裁的
   派生面）、前置未满足挂起、到期默认呈现文案；
-- 合同 decide：机读头 decide_* 解析、板行决断行接管/已裁抑制、
+- 合同 decide：机读头 decide_* 解析、板行决断行接管/已裁抑制
+  （含归档已裁行抑制重派、superseded/cancelled 不算已裁、
+  裁定后新争议行照常呈现，板行 10060）、
   decide_defaulted 抑制、到期默认动作与记录体、bai0 专属不走默认；
 - 文员 reconcile_decide_default：到期执行留痕、标记幂等、板行接管不
   执行、专属 decider 不执行；
@@ -61,9 +63,10 @@ def issue(num=10, repo="by940528-sudo/muse-ops", **kw):
 
 
 def run(facts=None, board=None, contracts=None, heartbeats=None,
-        now=NOW, prev=None):
+        now=NOW, prev=None, archived_rows=None):
     return D.derive(facts or {}, board or [], contracts or [],
-                    heartbeats or {}, now, prev)
+                    heartbeats or {}, now, prev,
+                    archived_rows=archived_rows or [])
 
 
 def kinds(obs):
@@ -371,6 +374,50 @@ class ContractDecideTest(unittest.TestCase):
         self.assertNotIn("decide", kinds(r["obligations"]))
         self.assertEqual(r["actions"], [])
 
+    def test_archived_done_decide_row_resolves(self):
+        # 板行 10060（ops#1086）：done 即归档，活板面无裁定行；
+        # 实施未完单据仍 open 时归档已裁行须抑制合同 decide
+        # 重派与到期默认，不再派生同义 decide 行。
+        row = decide_row(id=71, ref="ops#70", state="done",
+                         owner="bai5")
+        r = run({"issues": [issue(70)]}, board=[],
+                contracts=self.contract(), archived_rows=[row])
+        self.assertNotIn("decide", kinds(r["obligations"]))
+        self.assertEqual(r["actions"], [])
+        self.assertTrue(any("已由板行 71 裁决" in n
+                            for n in r["notes"]))
+
+    def test_superseded_or_cancelled_done_row_not_ruled(self):
+        # 路由变更 supersede / cancel 的 done 行不是裁定结论：
+        # 不得误读成已裁，真裁定照常派生（ops#1086 的
+        # 9943/9946/9948 形态）。
+        for meta in ({"superseded_by": "72"},
+                     {"cancelled_by": "bai1"},
+                     {"escape_superseded_by": "72"}):
+            row = decide_row(
+                id=71, ref="ops#70", state="done", owner="pool",
+                meta=teamlib.fmt_meta(meta))
+            r = run({"issues": [issue(70)]}, board=[],
+                    contracts=self.contract(), archived_rows=[row])
+            dec = [o for o in r["pool"] if o["kind"] == "decide"]
+            self.assertEqual(len(dec), 1, meta)
+            self.assertEqual(dec[0]["target"]["type"], "issue")
+
+    def test_new_dispute_row_not_killed_by_archived_ruling(self):
+        # 裁定后新争议走既有机制另落 decide 行：板行段照常
+        # 呈现，不被合同面已裁抑制误杀；合同 decide 本身
+        # 仍只呈现新行一份、不双派。
+        ruled = decide_row(id=71, ref="ops#70", state="done",
+                           owner="bai5")
+        fresh = decide_row(id=99, ref="ops#70",
+                           title="裁新争议")
+        r = run({"issues": [issue(70)]}, board=[fresh],
+                contracts=self.contract(), archived_rows=[ruled])
+        dec = [o for o in r["pool"] if o["kind"] == "decide"]
+        self.assertEqual(len(dec), 1)
+        self.assertEqual(dec[0]["target"]["type"], "board")
+        self.assertEqual(dec[0]["target"]["ref"], "99")
+
     def test_defaulted_fact_suppresses(self):
         r = run({"issues": [issue(70, decide_defaulted=True)]},
                 contracts=self.contract())
@@ -425,6 +472,25 @@ class ClerkDecideDefaultTest(unittest.TestCase):
         self.assertEqual(
             self.clerk.reconcile_decide_default(
                 self.ev(body=bai0_wo), [], NOW), [])
+
+    def test_archived_done_row_no_default_replay(self):
+        # 板行 10060：已裁行归档后文员到期默认不得重演；
+        # superseded 的 done 行不算已裁，默认照常执行。
+        row = decide_row(id=71, ref="ops#70", state="done",
+                         owner="bai5")
+        ev = self.ev()
+        ev["archived_rows"] = [row]
+        self.assertEqual(
+            self.clerk.reconcile_decide_default(ev, [], NOW), [])
+        sup = decide_row(
+            id=71, ref="ops#70", state="done", owner="pool",
+            meta=teamlib.fmt_meta({"superseded_by": "72"}))
+        ev2 = self.ev()
+        ev2["archived_rows"] = [sup]
+        self.assertEqual(
+            [a["kind"] for a in
+             self.clerk.reconcile_decide_default(ev2, [], NOW)],
+            ["decide-default"])
 
     def test_not_due_no_action(self):
         wo = self.WO.replace(iso(NOW - 3600), iso(NOW + 3600))

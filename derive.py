@@ -1145,20 +1145,20 @@ def _review_presentation(rows, heartbeats, author, created, now,
     return "targeted", audience[:take], expand_at
 
 
-def _decide_coverage(rows):
-    """板行决断行覆盖表 -> (live, done)：归一 ref -> 行。合同
-    decide 接管/已裁抑制与默认动作抑制共用一处判据。"""
+def _decide_coverage(rows, archived_rows=()):
+    """板行决断行覆盖表 -> (live, done)：归一 ref -> 行，出处见
+    rules.registry。已裁集含归档行（done 即归档、活板面不留
+    done 行），被取代/被 cancel 的 done 行不算已裁、也不接管；
+    合同接管/已裁抑制与默认动作抑制共用。"""
     live, done = {}, {}
-    for r in rows or []:
-        if r.get("kind") != "decide":
-            continue
+    for r in list(rows or ()) + list(archived_rows or ()):
+        meta = teamlib.parse_meta(r.get("meta") or "")
         nref = teamlib.normalize_ref(r.get("ref") or "")
-        if not nref:
+        if r.get("kind") != "decide" or not nref or any(meta.get(k) for k in
+                ("superseded_by", "cancelled_by", "escape_superseded_by")):
             continue
-        if r.get("state") in ("done", "archived"):
-            done.setdefault(nref, r)
-        else:
-            live.setdefault(nref, r)
+        target = done if r.get("state") in ("done", "archived") else live
+        target.setdefault(nref, r)
     return live, done
 
 
@@ -1490,7 +1490,7 @@ def _candidates(fx, board, contracts, heartbeats, now,
     # decide 行（claim <ref> 落行，CAS/gen 防双裁）。有活决断行
     # 覆盖的合同 decide 由板行段呈现（不双份）；已有 done 决断
     # 行＝已裁，合同义务消解。ref 归一比对（板行短称 ops#N）。
-    decide_live, decide_done = _decide_coverage(rows)
+    decide_live, decide_done = _decide_coverage(rows, archived_rows)
     degraded_live = _degraded_coverage(rows)
 
     # 待关判据全集：work 派生与文员直关/面板共用 close_rule
@@ -2194,7 +2194,7 @@ def derive(facts, board, contracts, heartbeats, now, prev=None,
                             "from_owner": ob.get("from_owner"),
                             "expected_gen": ob.get("expected_gen"),
                             "evidence": ob["evidence"]})
-    decide_live, decide_done = _decide_coverage(board)
+    decide_live, decide_done = _decide_coverage(board, archived_rows)
     for c in contracts or []:
         decide = c.get("decide") or {}
         due = parse_time(decide.get("due"))
