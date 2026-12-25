@@ -37,6 +37,9 @@ class SpaceFrontend(unittest.TestCase):
         (space / "client" / "src").mkdir(parents=True)
         (space / "client" / "src" / "App.tsx").write_text("v1\n")
         (space / "AGENTS.md").write_text("builder notes v1\n")
+        (space / "package.json").write_text(
+            '{\n  "name": "hatch-ts-space-git-jian-kong",\n'
+            '  "private": true\n}\n')
         (space / "client" / "tests").mkdir()
         (space / "client" / "tests" / "a.test.ts").write_text("t1\n")
         git(self.clone, "init", "-q", "-b", "main")
@@ -128,6 +131,27 @@ class SpaceFrontend(unittest.TestCase):
         git(self.clone, "commit", "-qm", "docs+tests")
         git(self.clone, "update-ref", "refs/remotes/origin/main", "HEAD")
         self.assertEqual(self.check()["status"], "current")
+
+    def test_package_json_name_only_diff_is_current(self):
+        # build system rewrites installed name to the space slug
+        # (by940528-sudo/muse-ops#1028): not stale, no wake
+        p = self.space_dir / "package.json"
+        p.write_text(p.read_text().replace(
+            "hatch-ts-space-git-jian-kong",
+            "hatch-ts-space-git-jian-kong-2"))
+        r = self.check()
+        self.assertEqual(r["status"], "current")
+        self.assertFalse(self.wake.exists())
+
+    def test_package_json_other_field_diff_is_stale(self):
+        p = self.space_dir / "package.json"
+        p.write_text(p.read_text()
+                     .replace("hatch-ts-space-git-jian-kong",
+                              "hatch-ts-space-git-jian-kong-2")
+                     .replace('"private": true', '"private": false'))
+        r = self.check()
+        self.assertEqual(r["status"], "stale")
+        self.assertEqual(r["changed_files"], ["package.json"])
 
     def test_missing_file_is_stale(self):
         os.unlink(self.space_dir / "client/src/App.tsx")
