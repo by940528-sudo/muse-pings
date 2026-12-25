@@ -1,0 +1,52 @@
+{
+ "generated_at": 1798178312,
+ "member": "bai8",
+ "obligations": [
+  {
+   "assignee": "bai8",
+   "command": "先解阻塞行，下游在等",
+   "created_at": 1798177845.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "卡住 1 件：板行 9723；最老已等 7 分钟",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "0e779d11b7a7",
+   "kind": "unblock",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "9789",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai8",
+   "command": "在办行续做",
+   "created_at": 1798178178.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "[机制再修] watchdog pending-auth 自身条目永不剪除+admission_refused历史误报：③授权证据按末行字符串判被自身detail文本干扰，①tail200不按时刻过滤致ops-guard今晨拒跑持续命中；改按outcome/started_at_ms判并补回归测试，合入部署后9723复验关ops#1027，证据ops#1027评论8057584502",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "d930e72bafec",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 2,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "9789",
+    "type": "board"
+   }
+  }
+ ]
+}
