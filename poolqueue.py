@@ -294,20 +294,41 @@ def resolved_stock_closeable(payload, row, key, rows_by_id,
     的存量行，目标在聚合机制落地前已 done 的存量行此后
     永不产生 stale finding、key 永不进聚合集，只被
     annotate_resolved 标注而无出口、反派生二阶归因行。
-    出口条件全满足才关：本轮产能受限且有聚合项（同根因
-    已由一条聚合义务承接）、检出时目标 owner=pool（meta
+    出口条件全满足才关：同根因已由一条聚合义务承接——
+    本轮产能受限且有聚合项，或聚合行已登记 gap_category
+    且 gap_at 不早于本行 detected_at（归因已实际承接是
+    历史事实，不随产能恢复消失；只要求本轮受限时，产能
+    先恢复的存量行永无出口、反派生二阶归因行，板行
+    9899：目标 9816 已 done、聚合机制已落地，存量行仍
+    挂池至被逐行认领，且已派生二阶行 10003；聚合行仅
+    被产能恢复自动收尾、未登记 gap 的不算承接，逐行
+    归因义务保留）、检出时目标 owner=pool（meta
     stale_owner，容量排队形态；具名静默不借聚合销账）、
     目标行有终结证据（活板 done，或不在活板但在归档集
     且归档行 done；不在活板又不在归档集可能是异常删除／
     从未存在，保留归因行作待查信号、不关）。ready 未登记
-    gap 的把关在 close_stock；产能充足时逐行归因义务
-    保留、不关。"""
+    gap 的把关在 close_stock。"""
     queue = (payload.get("disclosures") or {}).get(
         "pool_queue") or {}
-    if not (queue.get("constrained")
-            and queue.get("aggregated_count")):
-        return False
     meta = teamlib.parse_meta(row.get("meta") or "")
+    carried = bool(queue.get("constrained")
+                   and queue.get("aggregated_count"))
+    if not carried:
+        detected = meta.get("detected_at") or ""
+        detected = int(detected) if str(detected).isdigit() else 0
+        for cand in list((rows_by_id or {}).values()) + \
+                list((archive_by_id or {}).values()):
+            if cand.get("src") != teamlib.POOL_QUEUE_SRC:
+                continue
+            cmeta = teamlib.parse_meta(cand.get("meta") or "")
+            gap_at = cmeta.get("gap_at") or ""
+            if cmeta.get("gap_category") and \
+                    str(gap_at).isdigit() and \
+                    int(gap_at) >= detected:
+                carried = True
+                break
+    if not carried:
+        return False
     if meta.get("stale_owner") != "pool":
         return False
     if not str(key).isdigit():

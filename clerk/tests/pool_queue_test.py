@@ -318,6 +318,67 @@ class PatrolAggregateRowTest(unittest.TestCase):
         self.assertEqual(inbox["count"], payload["count"])
 
 
+class ResolvedStockExitTest(unittest.TestCase):
+    """存量归因行出口（板行 9899）：聚合归因已登记是历史
+    承接事实，产能恢复后仍可收尾；未登记/旧轮次 gap
+    不借销。"""
+
+    def stock(self):
+        return mkrow(9899, kind="check",
+                     src="patrol-stale-row:9816",
+                     meta="stale_owner=pool;detected_at=%d" % NOW,
+                     title="[行级久未动归因] 板行 #9816")
+
+    def payload(self, constrained=False, aggregated=0):
+        return {"disclosures": {"pool_queue": {
+            "constrained": constrained,
+            "aggregated_count": aggregated}}}
+
+    def agg(self, gap_at=None, state="done"):
+        meta = "pool_queue=1"
+        if gap_at is not None:
+            meta += (";gap_category=missing_state"
+                     ";gap_at=%d" % gap_at)
+        return mkrow(9900, kind="check", state=state,
+                     src=teamlib.POOL_QUEUE_SRC, meta=meta,
+                     title="[pool 队列聚合归因]")
+
+    def closeable(self, payload, rows, archive=()):
+        return poolqueue.resolved_stock_closeable(
+            payload, self.stock(), "9816",
+            {r["id"]: r for r in rows},
+            {r["id"]: r for r in archive})
+
+    def test_discharged_aggregate_closes_after_recovery(self):
+        target = mkrow(9816, owner="bai12", state="done")
+        # 产能已恢复（本轮不受限），聚合行已登记 gap 且
+        # gap_at 不早于存量行检出：出口成立（活板/归档同）
+        self.assertTrue(self.closeable(
+            self.payload(), [target, self.agg(NOW + 3600)]))
+        self.assertTrue(self.closeable(
+            self.payload(), [], [target, self.agg(NOW)]))
+
+    def test_undischarged_or_stale_gap_keeps_row(self):
+        target = mkrow(9816, owner="bai12", state="done")
+        # 聚合行未登记 gap（仅产能恢复自动收尾）：不承接
+        self.assertFalse(self.closeable(
+            self.payload(), [target, self.agg()]))
+        # 旧轮次 gap 早于本行检出：不销新一轮存量行
+        self.assertFalse(self.closeable(
+            self.payload(), [target, self.agg(NOW - 3600)]))
+        # 无聚合行、产能充足：逐行归因义务保留
+        self.assertFalse(self.closeable(
+            self.payload(), [target]))
+        # 目标未终结：即使聚合已承接也不关
+        live = mkrow(9816, owner="bai12", state="doing")
+        self.assertFalse(self.closeable(
+            self.payload(), [live, self.agg(NOW + 3600)]))
+        # 本轮受限聚合路径不回归
+        self.assertTrue(self.closeable(
+            self.payload(constrained=True, aggregated=3),
+            [target]))
+
+
 class NoWaitScanTest(unittest.TestCase):
     def test_wait_feature_scan_still_red(self):
         self.assertEqual(mech_gates.check_no_wait_feature(ROOT), [])
