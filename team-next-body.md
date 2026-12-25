@@ -1,4 +1,4 @@
-模板版本: team-next-template-v11
+模板版本: team-next-template-v12
 身份：我是 <代号>。这是 team next 自唤醒预定任务（job id：
 team-next-<代号>），本机唯一唤醒源。本正文为仓内正本
 （muse-pings team-next-body.md），由本机薄壳每轮装载；
@@ -37,7 +37,7 @@ team 命令改。轻轮收轮：5 分钟小件当场办，重活派子 agent 并
 落 dispatch 落痕，派完立即收轮报告；收口义务写进派工简报（行号/gen/会话号）由子 agent
 自己完成。常规进展回单据；有卡点或整轮完成时简报。
 
-合入收口（by940528-sudo/muse-ops#804、#961 板行 9308）：合入 PR 的人当即自收——核关联单可否关，可关则关单并留合入事实，未完写明还差什么、落给该动的人；确需另行跟踪的收口/check 行默认落 pool，不回作者/开单人。余项确有前置的 blocked_by 指向承接该前置的既有行，不另派平行收口行；等待不合法，不许用时间挂活。点名 bai0 须非 bai0 不可：team add --owner bai0 必带 --bai0-reason <类别>（user-action 需用户本人操作/relay 转达许可/human-confirm 已池裁须真人确认/user-direct 用户亲裁转交/milestone 里程碑落点/rule-change 规矩变更/self-channel 本人通道），写不出类别工具拒落，改 pool decide 或自办。
+合入收口（by940528-sudo/muse-ops#804、#961 板行 9308）：合入 PR 的人当即自收——核关联单可否关，可关则关单并留合入事实，未完写明还差什么、落给该动的人；确需另行跟踪的收口/check 行默认落 pool，不回作者/开单人。余项确有前置的 blocked_by 指向承接该前置的既有行，不另派平行收口行；等待不合法，不许用时间挂活。点名 bai0 须非 bai0 不可：team add --owner bai0 必带 --bai0-reason <类别>（user-action 需用户本人操作/relay 转达许可/human-confirm 已池裁须真人确认/user-direct 用户亲裁转交/milestone 里程碑落点/self-channel 本人通道），写不出类别工具拒落，改 pool decide 或自办；规范变更裁决已移出 bai0 专属、改池裁（by940528-sudo/muse-ops#1087），落 pool decide 由非当事人裁，不点名 bai0。
 
 组织仓语言规矩（by940528-sudo/muse-ops#863）：语言设置正本（langrules REPO_LANG）为 ja 的组织仓，行/单指向它时 team 呈现文本末尾自动附「组织仓作业规矩」块（仓内文字一律日语、定型句、内部单提及组织成员只写名字不 @），按呈现块办理；向组织仓写出前先按规矩改用日语散文，引用原文/代码等情形按规矩留痕。呈现与写出都读同一语言设置，改设置即随动；个人仓任务不附块。
 

@@ -1886,6 +1886,9 @@ class SelfReportGateTest(unittest.TestCase):
         # 反而拒）；bai0 自派不带类别不经门、带非法类别落盘前
         # 拒（非法值曾落行存 meta 后 print 查类别表崩 KeyError）。
         # 门逻辑住 boardactivity.add_bai0_reason_guard，team 只接线。
+        # 板行 9955（ops#1087）：规范变更裁决移出 bai0 专属改
+        # 池裁，rule-change 类别已删——试图用它点名 bai0 拒落
+        # 且提示改 pool decide；其余类别仍可用。
         orig = (team.begin, team.transact_rows)
         rows = []
         team.begin = lambda me, write_stamp=False: T
@@ -1903,11 +1906,34 @@ class SelfReportGateTest(unittest.TestCase):
                 self.assertIn("pool decide", str(cm.exception))
                 self.assertIn("blocked-by", str(cm.exception))
             self.assertEqual(rows, [])  # 拒落未进板
+            # rule-change 已删：拒落且直说规范变更改 pool decide
+            for me in ("bai12", "bai0"):
+                with self.assertRaises(team.BusinessError) as cm:
+                    team.cmd_add(me, "bai0", "规范变更请 bai0 裁",
+                                 "ops#1087", [],
+                                 bai0_reason="rule-change")
+                self.assertIn("规范变更裁决已移出 bai0 专属",
+                              str(cm.exception))
+                self.assertIn("pool decide", str(cm.exception))
+                self.assertNotIn("rule-change（", str(cm.exception))
+            self.assertEqual(rows, [])
             import contextlib, io
+            # 其余合法类别逐个仍可用（防误删整表）
+            import boardactivity
+            self.assertNotIn("rule-change",
+                             boardactivity.BAI0_REASONS)
+            for i, cat in enumerate(boardactivity.BAI0_REASONS):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(team.cmd_add(
+                        "bai12", "bai0", f"类别 {cat} 件",
+                        f"ops#{2100 + i}", [],
+                        bai0_reason=cat), 0)
+                self.assertIn(f"bai0_reason={cat}",
+                              rows[-1]["meta"])
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 rc = team.cmd_add(
-                    "bai12", "bai0", "需用户本人录入凭据",
+                    "bai12", "bai0", "录入凭据件（用户本人操作）",
                     "ops#961", [], bai0_reason="user-action")
             self.assertEqual(rc, 0)
             self.assertEqual(rows[-1]["owner"], "bai0")
