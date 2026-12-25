@@ -282,5 +282,61 @@ class OrgPermissionScopeTest(unittest.TestCase):
         self.assertNotIn("发帖", block)
 
 
+class PitfallsPointerTest(unittest.TestCase):
+    """设计文档指针注入：组织仓活简报带检查清单节与相关
+    类别、画面文字指针；增量恒三行，非组织仓不误喂。"""
+
+    def test_category_mapping(self):
+        cases = [
+            ("Supabase 迁移编号撞号", "F 环境部署＋G2 迁移编号"),
+            ("画面の文案修正 ui-text", "E 画面"),
+            ("イベントと既存データ互換", "C 存量兼容"),
+            ("权限 grant と RLS 確認", "D 权限秘密"),
+            ("同時書き込み競合 upsert", "B 写入并发"),
+            ("データ読み取り 1000行切り捨て", "A 数据读取"),
+            ("解冲突回退他人变更", "G Git 分担"),
+            ("lint 常红清零", "H 测试确认"),
+        ]
+        for text, cat in cases:
+            self.assertIn(cat, langrules.pitfall_categories(text),
+                          text)
+        self.assertEqual(langrules.pitfall_categories("build 失敗"),
+                         [])
+
+    def test_brief_carries_pointers_and_categories(self):
+        rows = [_row("tssl#12", title="画面の文案修正"),
+                _row("ops#1", title="Supabase 迁移工具单")]
+        lines = render.render_wake_brief("bai15", rows=rows)
+        text = "\n".join(lines)
+        self.assertIn("docs/design/11-pitfalls.md §1", text)
+        self.assertIn("E 画面", text)
+        self.assertIn("docs/design/12-ui-text.md", text)
+        # 非组织仓行的改动面不参与类别并集
+        self.assertNotIn("G2 迁移编号", text)
+
+    def test_brief_union_dedup_bounded(self):
+        rows = [_row("tssl#12", title="Supabase 迁移"),
+                _row("tssl#13", title="migration と画面表示")]
+        block = langrules.org_block_for_brief(rows)
+        pointer = [ln for ln in block
+                   if "11-pitfalls" in ln or "12-ui-text" in ln
+                   or "设计文档指针" in ln]
+        self.assertEqual(len(pointer), 3)
+        self.assertEqual(
+            block[block.index(pointer[1])].count("G2 迁移编号"), 1)
+        self.assertIn("E 画面", pointer[1])
+
+    def test_no_hit_says_pick_from_directory(self):
+        block = langrules.org_block_for_row(
+            _row("tssl#12", title="通常の修正"))
+        self.assertTrue(any("§1" in ln and "自选" in ln
+                            for ln in block))
+
+    def test_personal_row_no_pointer(self):
+        lines = render.render_wake_brief(
+            "bai15", rows=[_row("ops#1", title="画面迁移")])
+        self.assertNotIn("11-pitfalls", "\n".join(lines))
+
+
 if __name__ == "__main__":
     unittest.main()
