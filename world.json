@@ -155,6 +155,25 @@
    "title": "[gitmonitor][ops#1028] space_frontend检查误报修复：package.json name字段对比归一化/豁免＋测试，muse-pings PR池审合入，证据回ops#1028",
    "updated": 1798167668,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 9745,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "created_at=1798167780;excluded=bai10;idem=57ed611e30bbb49e;origin=pings%23475",
+   "next": "",
+   "owner": "pool",
+   "ref": "pings#475",
+   "src": "",
+   "state": "ready",
+   "title": "[审查] muse-pings#475 space_frontend检查误报修复 package.json name归一化（作者bai10，头57824cda，base main）：审查verdict回PR，合入后合入者收口ops#1028",
+   "updated": 1798167780,
+   "wo": ""
   }
  ],
  "board_archived": [
@@ -330,7 +349,7 @@
    "wo": ""
   }
  ],
- "content_hash": "355b6928e9210850475731523050b66e9bfec6aeaac78064e2e60883f2d2f419",
+ "content_hash": "8f956f5cbca58c67ed957bc9720d372ea2ba59dbcfe0c1240c2bffa225f7e63d",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#475 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -386,6 +405,11 @@
      "ref": "#9742",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#9745",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -397,6 +421,7 @@
   },
   "metrics": {
    "by_kind": {
+    "review": 1,
     "unblock": 2,
     "work": 3
    },
@@ -408,8 +433,8 @@
     "bai6": 1,
     "bai8": 1
    },
-   "obligations": 5,
-   "pool": 0,
+   "obligations": 6,
+   "pool": 1,
    "proposals": {},
    "suspended": 2
   },
@@ -429,7 +454,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "ea845e43f0aa3bc912c445d30a804b4a770fd194f18b6f8c23d0f13f8bdf9c1e",
+ "derive_hash": "ce05e19c3ff8c4891592ac00f2b186ccb134ec6dbd8a0443a6cb4f7f4f76f4ff",
  "derive_state": {
   "021db39d3be0": {
    "absent": 0,
@@ -455,7 +480,7 @@
     }
    },
    "shown": true,
-   "streak": 83
+   "streak": 84
   },
   "2790563ffea4": {
    "absent": 0,
@@ -464,7 +489,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798167399.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9728；最老已等 5 分钟",
+    "evidence": "卡住 1 件：板行 9728；最老已等 7 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -481,7 +506,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "5dbd3ff01aba": {
    "absent": 0,
@@ -507,7 +532,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "913a72b58d11": {
    "absent": 0,
@@ -516,7 +541,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798166144.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 26 分钟；阻塞行自身被 #9735 卡住",
+    "evidence": "卡住 1 件：板行 9723；最老已等 27 分钟；阻塞行自身被 #9735 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -533,7 +558,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "b7dca2be8f8e": {
    "absent": 0,
@@ -559,7 +584,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "c2b6f51a7e94": {
    "absent": 0,
@@ -596,8 +621,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   }
  },
  "facts": {
@@ -65701,13 +65726,13 @@
     ],
     "checks": [
      {
-      "at": "2026-12-25T03:01:05Z",
-      "conclusion": "",
+      "at": "2026-12-25T03:02:45Z",
+      "conclusion": "success",
       "head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
       "id": 159863340497,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51713618440/job/159863340497"
      },
      {
@@ -85090,12 +85115,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798167742,
+  "as_of": 1798167821,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798167742,
- "generated_at_iso": "2026-12-25T03:02:22Z",
+ "generated_at": 1798167821,
+ "generated_at_iso": "2026-12-25T03:03:41Z",
  "heartbeats": {
   "bai0": {
    "at": 1798164274,
@@ -85319,14 +85344,14 @@
    "404": 6
   },
   "changed": {
-   "issues": 1,
+   "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 15143,
+  "elapsed_ms": 18974,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798167742#355b6928e921",
+ "snapshot_id": "world@1798167821#8f956f5cbca5",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
