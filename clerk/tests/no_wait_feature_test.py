@@ -149,6 +149,83 @@ class NoWaitFeatureTest(unittest.TestCase):
         self.assertEqual(len(run([row(1, "bai0")], {})), 1)
         self.assertEqual(len(run([], exhausted)), 1)
 
+    def test_stale_entity_covered_by_progress_stalled_check(self):
+        # doing 行静默段已被行级活动检查覆盖（活 finding /
+        # 活检查行 / 冷却内人工终结且进度基准未推进）时单级
+        # 不叠归因行；冷却过（含 archived/cancelled 终结行）、
+        # 有新进度、混合覆盖、patrol 自动收尾照报。单据在
+        # 最后进度之后更新不算进度推进，冷却内仍不叠行。
+        from datetime import datetime, timezone
+
+        def iso(epoch):
+            return datetime.fromtimestamp(
+                epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        def work(i, progress_at=None):
+            meta = (f"progress_at={progress_at}"
+                    if progress_at is not None else "")
+            return {"id": i, "owner": "bai7", "state": "doing",
+                    "blocked_by": [], "updated": NOW - 7200,
+                    "meta": meta, "kind": "work", "ref": "ops#1048",
+                    "title": "F26", "src": "", "lease_until": 0}
+
+        def check(state="done", progress_at=NOW - 7200,
+                  detected_at=NOW - 3600, patrol_closed=False,
+                  cancelled=False):
+            meta = (f"progress_stalled=1;progress_row_id=1;"
+                    f"progress_at={progress_at};"
+                    f"detected_at={detected_at}")
+            if patrol_closed:
+                meta += ";patrol_closed=progress_resumed"
+            if cancelled:
+                meta += ";cancelled_by=bai7"
+            return {"id": 90, "owner": "pool", "state": state,
+                    "blocked_by": [], "updated": detected_at + 60,
+                    "meta": meta, "kind": "check",
+                    "ref": "ops#1048", "title": "进度停滞检查",
+                    "src": "patrol-progress-stalled:1",
+                    "lease_until": 0}
+
+        def run(rows, prior=(), entity_updated=NOW - 7200):
+            snap = {"all_rows": rows}
+            index = {"by_id": {r["id"]: r for r in rows},
+                     "archived_ids": ()}
+            xrepo = {"muse-ops": {"open_issues": [
+                {"number": 1048, "title": "单",
+                 "updated_at": iso(entity_updated)}],
+                "open_prs": []}}
+            findings, _ = teamgraph._stale_entity_findings(
+                snap, index, NOW, xrepo, list(prior))
+            return findings
+
+        self.assertEqual(run([work(1), check()]), [])
+        self.assertEqual(run([work(1), check(state="ready")]), [])
+        self.assertEqual(run([work(1)], prior=[
+            {"category": "progress_stalled", "row_id": 1}]), [])
+        self.assertEqual(run([work(1)], prior=[
+            {"category": "dispatch_stale", "row_id": 1}]), [])
+        # 单据 updated 晚于最后进度、冷却内：不叠行
+        self.assertEqual(run(
+            [work(1, progress_at=NOW - 7200), check()],
+            entity_updated=NOW - 6000), [])
+        self.assertEqual(len(run([work(1), check(
+            detected_at=NOW - 7200)])), 1)
+        # 终结态检查行只走冷却：archived/cancelled 冷却过照报
+        self.assertEqual(len(run([work(1), check(
+            state="archived", detected_at=NOW - 7200)])), 1)
+        self.assertEqual(len(run([work(1), check(
+            state="ready", cancelled=True,
+            detected_at=NOW - 7200)])), 1)
+        # 有新进度（当前 progress_at 晚于检查行）＝新一段照报；
+        # 原 progress_at=NOW-9000 用例按此口径重述
+        self.assertEqual(len(run([
+            work(1, progress_at=NOW - 7200),
+            check(progress_at=NOW - 9000)])), 1)
+        self.assertEqual(len(run([work(1), check(
+            patrol_closed=True)])), 1)
+        self.assertEqual(len(run([work(1), work(2), check()])), 1)
+        self.assertEqual(len(run([work(1)])), 1)
+
     def test_next_wait_guard_only_blocked_by_excuses(self):
         self.assertIsNotNone(stuckloop.note_next_wait_guard(
             "等对方确认", []))

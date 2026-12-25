@@ -11,6 +11,7 @@ gate_unblocked 写 unblocked_at，两侧口径不许分家。原住 teamlib，
 import re
 
 import teamlib
+from rules.policy import PATROL_COOLDOWN_SEC
 
 
 def _meta_epoch(meta, key):
@@ -588,3 +589,47 @@ def apply_correct_ref(rows, me, tid, value, reason, t, error,
     meta.pop("ref", None)  # ref 是列，meta 只留 corrected_* 留痕
     r["meta"] = teamlib.fmt_meta(meta)
     return r, old, new, False
+
+
+def activity_covered_rows(rows, by_id, prior_findings, now):
+    """行级活动覆盖的行号集（出处见 rules.registry）：静默段
+    已被 progress_stalled/dispatch_stale 活 finding 覆盖，或有
+    同行 progress 检查行覆盖时，单级不再叠归因行——同一静默段
+    只许一张活检查行。检查行人工处置后 finding 被冷却过滤，
+    覆盖信号从检查行本身读回：非终结（终结判据
+    teamlib.dependency_terminal，done/archived/cancelled 同列）
+    算活覆盖，终结走冷却窗判读（非 patrol 自动收尾）；工作行
+    当前 progress_at 晚于检查行 meta progress_at 即基准已推进
+    （新一段），不覆盖——单据本身更新不算进度推进。冷却过后
+    progress_stalled 再检出、活 finding 覆盖续上；不再停滞则
+    单级照报。"""
+    covered = {f.get("row_id") for f in prior_findings or ()
+               if f.get("category") in ("progress_stalled",
+                                        "dispatch_stale")}
+    prefix = teamlib.PROGRESS_STALLED_SRC_PREFIX
+    for r in rows or ():
+        src = r.get("src") or ""
+        if not src.startswith(prefix) \
+                or not src[len(prefix):].isdigit():
+            continue
+        rid = int(src[len(prefix):])
+        if rid in covered:
+            continue
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        pat = meta.get("progress_at", "")
+        if meta.get("patrol_closed") or not pat.isdigit():
+            continue
+        cur = teamlib.parse_meta(
+            (by_id.get(rid) or {}).get("meta") or ""
+        ).get("progress_at", "")
+        if cur.isdigit() and int(cur) > int(pat):
+            continue
+        if not teamlib.dependency_terminal(r):
+            covered.add(rid)
+            continue
+        det = meta.get("detected_at", "")
+        if det.isdigit() and now - max(
+                int(det), r.get("updated") or 0) \
+                <= PATROL_COOLDOWN_SEC:
+            covered.add(rid)
+    return covered

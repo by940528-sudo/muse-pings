@@ -756,18 +756,14 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings, stamp_meta=N
     by_id = index["by_id"]
     rows_by_ref = {}
     for r in snap["all_rows"]:
-        ref = r.get("ref")
-        if ref and not r.get("virtual"):
-            rows_by_ref.setdefault(ref, []).append(r)
+        if r.get("ref") and not r.get("virtual"):
+            rows_by_ref.setdefault(r["ref"], []).append(r)
     # 已有同对象异常 finding 的 ref（去重）：行级 finding 无 ref 字段，经 row_id 回查行 ref。
-    covered_refs = set()
-    for f in prior_findings or ():
-        if f.get("category") not in ("stale_unblocked", "closed_issue_open_rows",
-                                     "held_only_issue"):
-            continue
-        ref = f.get("ref") or (by_id.get(f.get("row_id")) or {}).get("ref")
-        if ref:
-            covered_refs.add(ref)
+    covered_refs = {f.get("ref") or (by_id.get(f.get("row_id")) or {}).get("ref")
+                    for f in prior_findings or ()
+                    if f.get("category") in ("stale_unblocked",
+                        "closed_issue_open_rows", "held_only_issue")} - {None, ""}
+    covered_rows = boardactivity.activity_covered_rows(snap["all_rows"], by_id, prior_findings, now)
 
     def _row_blocked(r):
         # 活行是否处于阻塞（非阻塞口径，见函数头注）。
@@ -855,6 +851,9 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings, stamp_meta=N
             stale_ids = [rid for rid, seg in segments if now - seg > teamlib.STALE_ENTITY_SEC]
             if now - since <= teamlib.STALE_ENTITY_SEC:
                 continue  # 刚解锁/活动未满阈值，不计静默
+            if stale_ids and all(rid in covered_rows
+                                 for rid in stale_ids):
+                continue  # 静默段已被行级活动检查覆盖，不叠归因行
             findings.append({
                 "category": "stale_entity",
                 "row_id": min((r["id"] for r in live_sub), default=None),
