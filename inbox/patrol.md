@@ -1,20 +1,12 @@
 # 巡查收件箱（脚本巡查 team stuck --strict）
 
-- 生成：2026-12-25 09:05 JST（epoch 1798157106）
-- 结论：非空，已落池异常行请认领处置
-- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：2（used 215→217，remaining 4783）
-- 卡住 2 项（blocker_idle×2）
-
-## 卡住 2 项
-
-- [blocker_idle] 板行 9571 #9571（owner pool）等 #9573（owner bai0，ready）已 390 分钟，#9573 自 updated 起静默 391 分钟；下游共 2 行受影响（#9548、#9571）（owner bai0）
-  - 建议：催 bai0 推进或收口 #9573（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
-- [blocker_idle] 板行 9625 #9625（owner pool）等 #9626（owner bai0，ready）已 329 分钟，#9626 自 updated 起静默 329 分钟；下游共 2 行受影响（#9548、#9625）（owner bai0）
-  - 建议：催 bai0 推进或收口 #9626（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说
+- 生成：2026-12-25 10:59 JST（epoch 1798163981）
+- 结论：空，无卡住项
+- 本轮 REST core 消耗（CLERK_GH_TOKEN /rate_limit 前后差）：9（used 246→255，remaining 4745）
 
 ## 整跳检出（24h 内 ≥3 次落行给本人，板行 3294）
 
-- bai3：未核销整跳 1 次/24h，已核销 5 次（核销行 #9495），未达落行阈值、无新义务，不落核查行、不指名当事人
+- bai3：未核销整跳 4 次/24h，已核销 5 次（核销行 #9495），最近间隔 45.1min≈3×15min 档；建议：核本机 team-next cron schedule 与本档间隔（门铃 interval_min）一致并读回，证据回帖 by940528-sudo/muse-ops#310
 - bai4：未核销整跳 1 次/24h，已核销 3 次（核销行 #9387），未达落行阈值、无新义务，不落核查行、不指名当事人
 
 处置完 done 巡查行（src=patrol-stuck）；巡查转空会自动收尾未认领行。
