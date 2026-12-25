@@ -165,6 +165,13 @@ detect-and-wake, the ops#617 pattern:
   Acceptance is a real timer round: merge a space change, watch
   the wake land, publish, watch the next round report
   `space_frontend.status=current` (EXP-0009).
+- Known limitation: the comparison walks repo-side files only, so
+  a file deleted from `gitmonitor/space/` upstream but still
+  present in the installed space is not detected as drift
+  (deletion-type drift). The space directory also holds data
+  files, so detecting extras needs a data/tooling allowlist;
+  until then `current` means every repo file matches, not that
+  no stale extra file remains.
 
 ## State-loss recovery (ops#864 item 4)
 
