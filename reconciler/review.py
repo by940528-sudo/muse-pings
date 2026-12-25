@@ -212,7 +212,11 @@ def reconcile_decide_default(ev, rows, now, stamps=None):
     issues = [dict(it, repo=f"{gh.OWNER}/muse-ops", state="open")
               for it in data.get("open_issues") or []]
     contracts = inbox.parse_contracts(issues)
-    live, done = _derive._decide_coverage(rows)
+    # 已裁判读含归档行（done 即归档，活板面不留 done 行；
+    # by940528-sudo/muse-ops#1086 板行 10060）：只看活板面会把
+    # 已裁当未裁、到期默认重演。ev archived_rows 由入口无条件载入。
+    live, done = _derive._decide_coverage(
+        rows, ev.get("archived_rows") or ())
     actions = []
     for contract in contracts:
         decide = contract.get("decide") or {}
