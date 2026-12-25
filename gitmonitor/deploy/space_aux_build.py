@@ -348,8 +348,9 @@ def main():
         print(json.dumps({"space_frontend": result}))
         if result.get("status") in ("current", "not_installed"):
             return
-        sys.exit(3 if result.get("wake") else
-                 2 if result.get("status") == "stale" else 1)
+        if result.get("status") == "error":
+            sys.exit(1)  # error is always 1; wake or not is in the JSON
+        sys.exit(3 if result.get("wake") else 2)
     payload = load_json(os.path.join(HOST_DATA, "payload.json"), {})
     state = load_json(STATE_PATH, {})
     now = int(datetime.now(tz=timezone.utc).timestamp())
