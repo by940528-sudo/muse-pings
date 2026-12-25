@@ -953,6 +953,8 @@ def main(argv=None):
             if row_actions[cat]:
                 print(f"{cat} 检查行动作：{row_actions[cat]}")
         print(f"pool 队列聚合行动作：{poolqueue.apply_row(os.path.join(args.root, 'board'), archive_rows, payload, now, _latest_verified_done)}")
+        esc = stuckloop.derive_merged_review_escape(os.path.join(args.root, "board"), (payload.get("disclosures") or {}).get("merged_review_escape_candidates"), now)
+        if esc: print(f"审查行合入 escape 提议派生：{esc}")
         zombie_cleanup = cleanup_zombie_issue_rows(
             os.path.join(args.root, "board"), now)
         if zombie_cleanup:
