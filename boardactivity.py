@@ -169,6 +169,30 @@ def gate_resume_at(row, by_id=None, archived_ids=(), now=None):
     return max(cand) if cand else 0
 
 
+def dispatch_protection_lapsed(row, now, resume=0, lease_until=None):
+    """派单保护提前失效判据（出处见 rules.registry）：保护期内
+    租约已过期且最后活动（派单/进度/解锁取大）静默超 T1
+    时返回 True——子 agent 已死信号齐备，保护不再无条件保行
+    满 6 小时，lease_verdict/activity_finding 同调本单点打开
+    stale/takeover 出口。租约未过期、活动新鲜（进度续报或刚
+    派单未满 T1）、无租约时 False，保护照旧；保护期满本身
+    不算提前失效（由 cap 口径承接）。进度停滞 30 分钟先报
+    检查行，满 T1＋租约过期才失效，两段不混。"""
+    row = row or {}
+    dts = teamlib.dispatched_ts(row)
+    if not dts or now - max(dts, resume or 0) \
+            >= teamlib.DISPATCH_PROTECT_SEC:
+        return False
+    lease = (int(row.get("lease_until") or 0)
+             if lease_until is None else int(lease_until or 0))
+    if not lease or lease >= now:
+        return False
+    meta = teamlib.parse_meta(row.get("meta") or "")
+    activity = max(dts, resume or 0,
+                   _meta_epoch(meta, "progress_at"))
+    return now - activity > teamlib.T1_SEC
+
+
 def activity_finding(row, now, by_id, archived_ids, dispatch_cap):
     """doing 行施工活动检出类别（出处见 rules.registry）：
     门控等待期间 dispatch_stale/lease_expired 全停；解锁后
@@ -182,7 +206,9 @@ def activity_finding(row, now, by_id, archived_ids, dispatch_cap):
         return "dispatch_stale", dts
     if row.get("lease_until") and row["lease_until"] < now \
             and now - resume > teamlib.T1_SEC and not (
-                dts and now - max(dts, resume) <= dispatch_cap):
+                dts and now - max(dts, resume) <= dispatch_cap
+                and not dispatch_protection_lapsed(
+                    row, now, resume)):
         return "lease_expired", row["lease_until"]
     return None
 

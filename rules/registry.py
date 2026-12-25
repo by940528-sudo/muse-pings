@@ -55,6 +55,7 @@ REGISTRY = [
     {'id': 'criterion:parse_contract', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '合同机读头解析（R6 下沉）', 'impl': 'inbox.py:parse_contract'},
     {'id': 'criterion:row_excluded', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '板行机读排除名单读法', 'impl': 'teamlib.py:row_excluded'},
     {'id': 'criterion:lease_verdict', 'kind': 'criterion', 'params': {}, 'since': 'ops#655', 'note': '板行租约/fencing', 'impl': 'rules/lease.py:lease_verdict'},
+    {'id': 'criterion:dispatch_protection_lapsed', 'kind': 'criterion', 'params': {}, 'since': 'ops#1077', 'note': '派单保护提前失效（板行10346归因 missing_transition）：保护期内租约已过期且最后活动（派单/进度/解锁取大）静默超 T1 时保护失效，lease_verdict 判 stale 打开 takeover/回收出口、activity_finding 同口径报 lease_expired；租约未过期/进度新鲜/刚派单未满 T1 保护照旧，进度停滞 30 分钟检查行先行、满 T1 才失效两段不混', 'impl': 'boardactivity.py:dispatch_protection_lapsed'},
     {'id': 'criterion:takeover_claim', 'kind': 'criterion', 'params': {}, 'since': 'ops#969', 'note': '他人 doing 行接管判读：租约判读 stale 才许 --takeover 换手，非 stale 写明理由与到期时刻；接管同走池行认领门（额度门＋bai0 硬拦，点名/专属豁免照既有口径），不绕门', 'impl': 'rules/lease.py:takeover_claim'},
     {'id': 'criterion:claim_transition', 'kind': 'criterion', 'params': {}, 'since': 'ops#969', 'note': '认领落行转换单点：owner/state/租约/gen fencing/holder 与 meta 清理，池行新认领与接管换手同走', 'impl': 'rules/lease.py:claim_transition'},
     {'id': 'criterion:is_review_row', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '行同种检测：审查行', 'impl': 'teamlib.py:is_review_row'},
