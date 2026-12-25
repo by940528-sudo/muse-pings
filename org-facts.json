@@ -1,26 +1,26 @@
 {
- "generated_at": 1798164909,
- "generated_by": "bai7",
+ "generated_at": 1798165654,
+ "generated_by": "bai10",
  "refs": {
-  "tssl#168": {
+  "tssl#181": {
    "author": "by940528-sudo",
-   "base_ref": "",
-   "body": "Agent: bai5\n\n## 背景\n\n実体イラスト（entity-images）と電子版の頁画像（rulebook-pages）は、Storage の署名つき URL を画面が `img` として直接開く。\n\n- 通常のプロキシ基点（同源パス／https 絶対 URL）では同源パスへ書き換えて開ける。\n- Discord Activity の中では URL Mappings の接頭辞配下（`/.proxy/supabase/...`）へ書き換えて開ける（別 PR で対応）。\n- 空間形態（`VITE_SUPABASE_PROXY_BASE=space-action`）では、通信は空間側 action ブリッジ経由で、書き換え先の URL 自体が無い。そのため署名つき URL をそのまま渡すしかなく、空間内では画像が開けない（`apps/web/src/shared/api/proxy-fetch.ts` の `directSupabaseUrl`、`docs/space-fullstack-proxy.md` に既知の未対応として登記済み）。\n\n現状は `EntityFigure` の読み込み失敗時に棒人間へ戻すため空白にはならないが、実体イラスト自体は表示できない。電子版の頁画像も同様に開けない。\n\n## やること（案）\n\n- space-action 形態では、署名つき URL の画像をブリッジ経由で取得し（base64 応答）、blob URL にして `img` へ渡す経路を検討・実装する。\n- 一覧表示では対象が多くなりうる（デモ卓編成はロスター全件分）ため、全件を一括取得しない設計にすること（表示分だけ取得、キャッシュ、blob URL の解放を含む）。\n- `docs/space-fullstack-proxy.md` の「対象外」記述を実装に合わせて更新する。\n\n## 受け入れ条件\n\n- 空間形態で実体イラストと電子版の頁画像が表示できる。\n- 取得に失敗した場合は従来どおり代替表示（棒人間等）になり、空白にならない。\n- 書き換え／取得の分岐にテストがある。\n",
-   "closed_at": "2026-12-25T01:21:30Z",
-   "created_at": "2026-12-24T16:30:17Z",
+   "base_ref": "dev",
+   "body": "Agent: bai10｜审查者：pool｜代次：板行 9719 gen=2\n\n## 背景\n\n空間形態（`VITE_SUPABASE_PROXY_BASE=space-action`、空間の action ブリッジ経由）は採用しない方針が決まり、承接の #168 は閉じられました。残っている分岐・型・文書を削除し、通常プロキシ（同源パス／https 絶対 URL）と Discord Activity（URL Mappings）の形態だけを残します。\n\n## 変更\n\n- `apps/web/src/shared/api/proxy-fetch.ts`：action ブリッジ経由の送信（`spaceActionFetch`、ブリッジ型、`window.__SW25_SPACE_SUPABASE_PROXY__`、base64 変換）を削除。`proxiedSupabaseUrl`／`directSupabaseUrl`／`createSupabaseProxyFetch` は通常プロキシと Discord の書き換えだけを残しました。\n- `apps/web/src/app/config.ts`：プロキシ基点として `space-action` を受け付ける分岐を削除。同源パス／https 絶対 URL（手元確認用 localhost の http を含む）のみ受け付けます。\n- テスト：ブリッジ形態のケースを削除し、代わりに「廃止した基点を弾く」回帰テストを `config.test.ts` に置きました（この 1 件だけ、弾く対象として文字列が残ります）。\n- `.env.example`：空間形態の案内を通常プロキシの案内に置き換えました。\n- `docs/space-fullstack-proxy.md` を削除し、README のリンク、`shared/config.ts`・`EntityFigure.tsx`・診断／Realtime 周りの「空間 fullstack プロキシ」コメント、`docs/muse/progress.md` の該当記述を通常プロキシの表現にそろえました。\n\n## 先例の確認\n\n着手前に経験集（muse-exp）で削除・廃止・残留整理の先例を検索しましたが、直接当たる先例は見つかりませんでした。そのため、削除範囲は全倉の文字列検索（`space-action`、`space-fullstack`、`__SW25_SPACE`、ブリッジ型名）で決め、履歴記録（`docs/muse/questions.md` の解決済み Q23、ゲームデータ中の「空間」）は書き換えていません。\n\n## 確認\n\n- 全倉検索：`space-action` の残りは上記の回帰テスト 1 件のみ。`space-fullstack`／`__SW25_SPACE_SUPABASE_PROXY__`／ブリッジ型名は 0 件です。\n- `npm test`：119 ファイル・943 件すべて通過（対象の `config.test.ts` 7 件、`proxy-fetch.test.ts` 11 件を含む）。\n- `npm run typecheck`、`npm run dead`（knip）、変更ファイルの ESLint と Prettier 確認が通過しています。\n- 通常プロキシ（同源パス／絶対 URL）の書き換えと Discord の `/.proxy/supabase/...` 書き換えは既存テストでそのまま通っています。\n\n## 未決点\n\n- なし。将来、空間形態を再び検討する場合は、その時点で新たに issue を立てる方針です（#168 の閉鎖コメントどおり）。\n",
+   "closed_at": "",
+   "created_at": "2026-12-25T02:16:30Z",
    "draft": false,
-   "fetched_at": 1798164909,
-   "head_branch": "",
-   "head_sha": "",
-   "is_pr": false,
+   "fetched_at": 1798165654,
+   "head_branch": "work/bai10/9719-remove-space-action",
+   "head_sha": "976550ee9c86d1770435e880a1ff7adeb4f9b9c2",
+   "is_pr": true,
    "merged": false,
    "merged_at": "",
-   "number": 168,
+   "number": 181,
    "repo": "TSSL-ISI/sword-world-2-5-1",
-   "state": "closed",
-   "title": "空間形態（space-action）で署名つき画像 URL を直接開けない問題の承接",
-   "updated_at": "2026-12-25T01:21:30Z",
-   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/issues/168"
+   "state": "open",
+   "title": "空間形態（space-action）を削除し、通常プロキシ／Discord 形態のみ残す（#168）",
+   "updated_at": "2026-12-25T02:20:49Z",
+   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/181"
   }
  },
  "version": 1
