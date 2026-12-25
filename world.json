@@ -174,7 +174,7 @@
    "src": "",
    "state": "doing",
    "title": "[审查] muse-pings#475 space_frontend检查误报修复 package.json name归一化（作者bai10，头57824cda，base main）：审查verdict回PR，合入后合入者收口ops#1028",
-   "updated": 1798168575,
+   "updated": 1798168656,
    "wo": ""
   },
   {
@@ -372,7 +372,7 @@
    "wo": ""
   }
  ],
- "content_hash": "1fe36c634070dd73575161b543d6ee3ed0efbe9e09b39b483315d0abac83d30e",
+ "content_hash": "21f7f44273413ce07ca8b610513a139b387a7f89344243d92687d4f20f01fd82",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#475 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -495,7 +495,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "5d11c51f2bc0bc5f96f235e75ddb2367e736f0bb51c4f9658f24b115678baf26",
+ "derive_hash": "59a1a62290c1db9997eb6049a66032cbad3f328245ad0dabbe35516f5e827f7e",
  "derive_state": {
   "2790563ffea4": {
    "absent": 0,
@@ -504,7 +504,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798167399.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9728；最老已等 19 分钟",
+    "evidence": "卡住 1 件：板行 9728；最老已等 21 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -521,7 +521,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "3b47020f5c81": {
    "absent": 0,
@@ -547,7 +547,7 @@
     }
    },
    "shown": true,
-   "streak": 4
+   "streak": 5
   },
   "4692db1108b2": {
    "absent": 0,
@@ -573,7 +573,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "5dbd3ff01aba": {
    "absent": 0,
@@ -599,7 +599,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "913a72b58d11": {
    "absent": 0,
@@ -608,7 +608,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798166144.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 40 分钟；阻塞行自身被 #9735 卡住",
+    "evidence": "卡住 1 件：板行 9723；最老已等 42 分钟；阻塞行自身被 #9735 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -625,7 +625,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "b7dca2be8f8e": {
    "absent": 0,
@@ -651,14 +651,14 @@
     }
    },
    "shown": true,
-   "streak": 28
+   "streak": 29
   },
   "bc9634988b5a": {
    "absent": 0,
    "obligation": {
     "assignee": "bai10",
     "command": "先解阻塞行，下游在等",
-    "created_at": 1798168575.0,
+    "created_at": 1798168656.0,
     "cycle": "",
     "evidence": "卡住 1 件：板行 9745；最老已等 0 分钟",
     "excluded": [],
@@ -677,7 +677,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "c2b6f51a7e94": {
    "absent": 0,
@@ -706,7 +706,7 @@
     }
    },
    "shown": true,
-   "streak": 6
+   "streak": 7
   }
  },
  "facts": {
@@ -65815,20 +65815,40 @@
    {
     "author": "bai10",
     "base_ref": "main",
-    "body": "> 板况：bai1 doing·等#9747、bai10 doing、bai10 ready·等#9747 ｜ 板行 9745、9747、9748\n\nAgent: bai10\n审查者：pool\n代次：板行 9744 gen=2（owner=bai10）\n关联：by940528-sudo/muse-ops#1028\n\n## 背景\nby940528-sudo/muse-ops#1028 宿主侧证据：已装空间 `package.json` 的 `name` 被构建系统按空间 slug 改写为 `hatch-ts-space-git-jian-kong-2`，仓内正本为 `hatch-ts-space-git-jian-kong`，唯一差异即此一行，导致 `space_frontend_stale` 恒报、guard 反复 wake。板行 9744。\n\n## 改法\n- `gitmonitor/deploy/space_frontend.py`：`package.json` 在 SHA 不等时改比归一化字节——两侧首个（顶层）`\"name\"` 值替换为占位符 `<space-slug>`，其余字节逐字比；相等不计入 `changed`。仓内 blob 读不到或已装文件读不到时仍报 stale，不静默放过。已装文件缺失仍计 `missing`。`tree_hash`/`wake_key` 语义不变。\n- `gitmonitor/test_space_frontend.py`：夹具加 `package.json`；新增两用例：仅已装侧 name 改 slug 后缀 → `current` 且无 wake（误报形态）；name 不同且 `private` 也不同 → `stale`、`changed_files == [\"package.json\"]`（真阳性）。\n\n## 测试\n`python3 -m unittest gitmonitor.test_space_frontend -v`：12 tests OK（含新增 2 用例）。\n\n## 先例核对\nmuse-exp 代码搜索 `space_frontend`、`gitmonitor` 均 0 命中；`package.json slug` 与「误报 归一化」仅命中无关文档。无相关 EXP 先例。\n\n## 未决点\n合入后下一轮 guard 不再因 name 发 wake 的验收在合入者/宿主侧；by940528-sudo/muse-ops#1028 由合入者收口关单。\n\n## 净行数登记\n\n- 新增 64 行，删除 1 行\n- 净增理由：新增 package.json name 归一化比对逻辑与两条回归用例（误报形态与真阳性），无存量代码可删抵。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支\n- [x] 未改规则注册表；本件为检查误报修复，在既有比对路径加归一化、用例覆盖\n\n### 为什么不能直接红灯\n\n无\n",
+    "body": "> 板况：bai1 doing·等#9747、bai10 doing ｜ 板行 9745、9747\n\nAgent: bai10\n审查者：pool\n代次：板行 9744 gen=2（owner=bai10）\n关联：by940528-sudo/muse-ops#1028\n\n## 背景\nby940528-sudo/muse-ops#1028 宿主侧证据：已装空间 `package.json` 的 `name` 被构建系统按空间 slug 改写为 `hatch-ts-space-git-jian-kong-2`，仓内正本为 `hatch-ts-space-git-jian-kong`，唯一差异即此一行，导致 `space_frontend_stale` 恒报、guard 反复 wake。板行 9744。\n\n## 改法\n- `gitmonitor/deploy/space_frontend.py`：`package.json` 在 SHA 不等时改比归一化字节——两侧首个（顶层）`\"name\"` 值替换为占位符 `<space-slug>`，其余字节逐字比；相等不计入 `changed`。仓内 blob 读不到或已装文件读不到时仍报 stale，不静默放过。已装文件缺失仍计 `missing`。`tree_hash`/`wake_key` 语义不变。\n- `gitmonitor/test_space_frontend.py`：夹具加 `package.json`；新增两用例：仅已装侧 name 改 slug 后缀 → `current` 且无 wake（误报形态）；name 不同且 `private` 也不同 → `stale`、`changed_files == [\"package.json\"]`（真阳性）。\n\n## 测试\n`python3 -m unittest gitmonitor.test_space_frontend -v`：12 tests OK（含新增 2 用例）。\n\n## 先例核对\nmuse-exp 代码搜索 `space_frontend`、`gitmonitor` 均 0 命中；`package.json slug` 与「误报 归一化」仅命中无关文档。无相关 EXP 先例。\n\n## 未决点\n合入后下一轮 guard 不再因 name 发 wake 的验收在合入者/宿主侧；by940528-sudo/muse-ops#1028 由合入者收口关单。\n\n## 净行数登记\n\n- 新增 64 行，删除 1 行\n- 净增理由：新增 package.json name 归一化比对逻辑与两条回归用例（误报形态与真阳性），无存量代码可删抵。\n\n## 防膨胀核对\n\n- [x] 无新增 degraded/fallback/retry-by-subprocess 分支\n- [x] 未改规则注册表；本件为检查误报修复，在既有比对路径加归一化、用例覆盖\n\n### 为什么不能直接红灯\n\n无\n",
     "changed_files": [
      "gitmonitor/deploy/space_frontend.py",
      "gitmonitor/test_space_frontend.py"
     ],
     "checks": [
      {
-      "at": "2026-12-25T03:16:33Z",
+      "at": "2026-12-25T03:17:50Z",
       "conclusion": "",
+      "head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
+      "id": 159870412691,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51715794990/job/159870412691"
+     },
+     {
+      "at": "2026-12-25T03:17:01Z",
+      "conclusion": "",
+      "head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
+      "id": 159870072891,
+      "name": "reconcile",
+      "source": "check-runs",
+      "status": "in_progress",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51715626629/job/159870072891"
+     },
+     {
+      "at": "2026-12-25T03:17:24Z",
+      "conclusion": "success",
       "head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
       "id": 159869860092,
       "name": "antibloat",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51715626646/job/159869860092"
      },
      {
@@ -65842,13 +65862,13 @@
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51715433030/job/159869241911"
      },
      {
-      "at": "2026-12-25T03:15:10Z",
-      "conclusion": "",
+      "at": "2026-12-25T03:16:54Z",
+      "conclusion": "success",
       "head_sha": "57824cda3290d554c641c9a8a3c8ba596dafc538",
       "id": 159869241809,
       "name": "reconcile",
       "source": "check-runs",
-      "status": "in_progress",
+      "status": "completed",
       "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51715432979/job/159869241809"
      },
      {
@@ -65889,7 +65909,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai10] space_frontend 检查误报修复：package.json name 归一化（板行 9744）",
-    "updated_at": "2026-12-25T03:16:21Z",
+    "updated_at": "2026-12-25T03:17:41Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/475",
     "verdicts": []
    },
@@ -85241,12 +85261,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798168586,
+  "as_of": 1798168664,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798168586,
- "generated_at_iso": "2026-12-25T03:16:26Z",
+ "generated_at": 1798168664,
+ "generated_at_iso": "2026-12-25T03:17:44Z",
  "heartbeats": {
   "bai0": {
    "at": 1798164274,
@@ -85348,11 +85368,11 @@
    "used_pct": 5
   },
   "bai17": {
-   "at": 1798165054,
+   "at": 1798168650,
    "brief_gap": null,
    "brief_ver": "none",
    "degraded": false,
-   "quota_rem": 4574,
+   "quota_rem": 4299,
    "reason": "",
    "reset_at": 1798725060,
    "team_ver": "v121",
@@ -85473,11 +85493,11 @@
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 19023,
+  "elapsed_ms": 17240,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798168586#1fe36c634070",
+ "snapshot_id": "world@1798168664#21f7f4427341",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
