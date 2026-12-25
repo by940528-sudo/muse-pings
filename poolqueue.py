@@ -6,7 +6,10 @@
 blocker 为 ready pool 行的 blocker_idle 下游）合并为一个
 队列容量根因计数：检出逐项保留，只派生一条聚合归因义务，
 不逐行派生归因行、不对同一稳定指纹逐轮重复落巡查行。
-容量只作派生聚合信号呈现（pool ready 深度/可派人数/
+目标已终结的存量行级归因行（聚合落地前目标已 done、key
+永不进聚合集）在聚合承接中同由聚合义务收尾（板行 9897，
+判据 resolved_stock_closeable）。容量只作派生聚合信号呈现
+（pool ready 深度/可派人数/
 over 人数/最老排队年龄），不给单行设等待期、不抑制认领
 呈现、不挂门控。真卡死逐项照报。判读零 I/O（annotate），
 落行只写板目录（apply_row/close_stock），patrol 消费。"""
@@ -282,6 +285,33 @@ def stuck_line(queue):
             f"／最老排队行 #{queue.get('oldest_row_id')} "
             f"年龄 {queue.get('oldest_queue_age_sec')} 秒）；"
             "逐项清单保留，新增/恶化/超 24h/产能恢复再报")
+
+
+def resolved_stock_closeable(payload, row, key, rows_by_id):
+    """目标已终结的存量行级归因行可否由聚合义务承接收尾
+    （板行 9897）：聚合落行只收目标仍在聚合集的存量行，
+    目标在聚合机制落地前已 done 的存量行此后永不产生
+    stale finding、key 永不进聚合集，只被 annotate_resolved
+    标注而无出口、反派生二阶归因行。出口条件全满足才关：
+    本轮产能受限且有聚合项（同根因已由一条聚合义务承接）、
+    检出时目标 owner=pool（meta stale_owner，容量排队形态；
+    具名静默不借聚合销账）、目标行已终结（活板 done／已
+    归档／不在活板）。ready 未登记 gap 的把关在 close_stock；
+    产能充足时逐行归因义务保留、不关。"""
+    queue = (payload.get("disclosures") or {}).get(
+        "pool_queue") or {}
+    if not (queue.get("constrained")
+            and queue.get("aggregated_count")):
+        return False
+    meta = teamlib.parse_meta(row.get("meta") or "")
+    if meta.get("stale_owner") != "pool":
+        return False
+    if not str(key).isdigit():
+        return False
+    target = (rows_by_id or {}).get(int(key))
+    if target is not None:
+        return target.get("state") == "done"
+    return True  # 不在活板：已归档终结
 
 
 def close_stock(board_dir, row, key, now):

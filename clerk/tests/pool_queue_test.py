@@ -205,6 +205,47 @@ class PatrolAggregateRowTest(unittest.TestCase):
                 self.assertIn("pool_queue_aggregated",
                               rows[rid]["meta"])
 
+    def test_resolved_target_stock_closed_under_aggregation(self):
+        # 板行 9897 形态：存量归因行目标（999）在聚合落地前
+        # 已终结不在活板，key 永不进聚合集；产能受限聚合
+        # 承接中应由聚合义务收尾，不无限挂 ready。
+        def stock(meta_extra=None, **kw):
+            meta = {"stale_owner": "pool",
+                    "resolved_at": str(NOW - 3600)}
+            meta.update(meta_extra or {})
+            return mkrow(900, kind="check",
+                         src="patrol-stale-row:999",
+                         title="[行级久未动归因] 板行 #999",
+                         meta=teamlib.fmt_meta(meta), **kw)
+        cases = [
+            # (存量行, payload 参数, 期望 state)
+            (stock(), {}, "done"),
+            # 产能充足：逐行归因义务保留，只标注不关
+            (stock(), {"assignable": 20, "over": 0}, "ready"),
+            # 已登记 gap：认领者办结，不抢
+            (stock({"gap_category": "missing_state"}), {},
+             "ready"),
+            # 检出时具名 owner：非容量排队形态，不借聚合销账
+            (stock({"stale_owner": "bai3"}), {}, "ready"),
+            # doing 已被认领：不抢
+            (stock(owner="bai1", state="doing",
+                   lease_until=NOW + 3600), {}, "doing"),
+        ]
+        for row900, kw, want in cases:
+            with tempfile.TemporaryDirectory() as td:
+                board = os.path.join(td, "board")
+                rows = board_2014() + [row900]
+                write_board(board, rows)
+                patrol.apply_finding_rows(
+                    board, [], stuck(rows, **kw), NOW,
+                    "stale_unblocked")
+                got = {r["id"]: r for r in
+                       teamlib.load_board_dir(board)}[900]
+                self.assertEqual(got["state"], want, (kw, got))
+                if want == "done":
+                    self.assertIn("pool_queue_aggregated",
+                                  got["meta"])
+
     def test_rereport_new_item_and_over_24h(self):
         with tempfile.TemporaryDirectory() as td:
             board = os.path.join(td, "board")

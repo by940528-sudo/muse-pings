@@ -735,6 +735,17 @@ def apply_finding_rows(board_dir, archive_rows, payload, now,
                 continue
             if key in seen_keys or r["state"] != "ready":
                 continue  # 仍未消解，或 doing 已被认领者接手
+            if category == "stale_unblocked" and \
+                    poolqueue.resolved_stock_closeable(
+                        payload, r, key,
+                        {x["id"]: x for x in rows}):
+                # 目标已终结的存量归因行出口（板行 9897）：
+                # 目标在聚合落地前已 done、key 永不进聚合集，
+                # 产能受限聚合承接中由聚合义务收尾，不再只
+                # 标注 resolved_at 无限挂 ready 派生二阶行。
+                act = poolqueue.close_stock(board_dir, r, key, now)
+                if act: actions.append(act)
+                continue
             if spec.get("attribution"):
                 if stuckloop.annotate_resolved(board_dir, r, now, merged_host_ids):
                     actions.append({"action": "resolved_annotated", "ref": key, "row_id": r["id"]})
