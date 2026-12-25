@@ -97,6 +97,7 @@ SINGLE_POINTS = {
     "title_ref_mentions": "teamlib.py",  # 标题显式仓引用识别
     "fix_inflight_suppression": "boardactivity.py",  # 归因修复在办抑制判据
     "derived_closure_owner": "boardactivity.py",  # 派生收口行落点判据
+    "dispatch_protection_lapsed": "boardactivity.py",  # 派单保护提前失效判据（by940528-sudo/muse-ops#1077）
     "personal_owner": "teamlib.py",  # 个人机绑定行判据
     "chain_active": "reconciler/hygiene.py",  # 自派链推进判据
     "board_findings": "teamgraph.py",
