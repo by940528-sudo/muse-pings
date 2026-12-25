@@ -318,23 +318,34 @@ def parse_value_opts(rest, defaults, start=1, bool_flags=()):
 
 def parse_merge_args(args):
     """team merge 参数解析：返回 (rest, exempt, basis,
-    sync_files)；flag 在而值缺位以空串传入，由 cmd_merge
-    正门拒绝明示。--sync-file 可重复收集。"""
+    sync_files, self_merge)；flag 在而值缺位以空串传入，由
+    cmd_merge 正门拒绝明示。--sync-file/--whitelist-file
+    可重复收集；--self-merge-conflict 为无值旗标，须带
+    --old-head <旧头sha>（解冲突自合通道）。"""
     rest, exempt, basis, sync, i = [], None, None, [], 1
+    self_merge = {"on": False, "old_head": None, "whitelist": []}
     while i < len(args):
         a = args[i]
-        if a in ("--exempt", "--basis", "--sync-file"):
+        if a == "--self-merge-conflict":
+            self_merge["on"] = True
+            i += 1
+        elif a in ("--exempt", "--basis", "--sync-file",
+                   "--old-head", "--whitelist-file"):
             val = args[i + 1] if i + 1 < len(args) else ""
             if a == "--exempt":
                 exempt = val
             elif a == "--basis":
                 basis = val
-            else:
+            elif a == "--sync-file":
                 sync.append(val)
+            elif a == "--old-head":
+                self_merge["old_head"] = val
+            else:
+                self_merge["whitelist"].append(val)
             i += 2 if i + 1 < len(args) else 1
         elif a.startswith("--"):
             i += 1
         else:
             rest.append(a)
             i += 1
-    return rest, exempt, basis, sync
+    return rest, exempt, basis, sync, self_merge

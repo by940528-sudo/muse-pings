@@ -111,6 +111,7 @@ SINGLE_POINTS = {
     "is_attribution_row": "stuckloop.py",  # 归因行判读
     "with_origin_meta": "teamlib.py",  # 落行 origin＋时刻带入单点
     "_decide_coverage": "derive.py",  # decide 已裁判读（含归档行）
+    "old_head_chain": "selfmerge.py",  # 解冲突自合旧头链判据
 }
 
 

@@ -46,6 +46,7 @@ LAYER = {
     "teamgraph": 2, "policy": 2,  # rules/policy.py 阈值单点（ops#661）
     "stuckloop": 2,  # 卡死判定/豁免门/检查者规范单点（ops#692）
     "mergegate": 2,  # 合入门判据（只依赖事实层）
+    "selfmerge": 2,  # 解冲突自合判据单点
     # 3 呈现层：只呈现不判读
     "render": 3, "patrol": 3,
     # 4 命令层：只解析与调度
