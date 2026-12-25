@@ -236,19 +236,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai3/6a9a5a5251f86179",
    "id": 9734,
    "kind": "check",
-   "lease_until": 0,
+   "lease_until": 1798169137,
    "meta": "created_at=1798163981;origin=ops%23310;wholeskip_count=4;wholeskip_hits=1798130350%2C1798157359%2C1798160052%2C1798162757;wholeskip_last=1798162757;wholeskip_prev_row=9495;wholeskip_window_h=24",
    "next": "核 cron schedule 与本档间隔（门铃 interval_min）一致性；已一致时附 cron.runs scheduled_for 间隔与失败轮计数区分 coalesced／心跳未落戳，证据回帖 by940528-sudo/muse-ops#310",
    "owner": "bai3",
    "ref": "ops#310",
    "src": "patrol-wholeskip",
-   "state": "ready",
+   "state": "doing",
    "title": "[整跳催改·bai3] 24h 内整跳 4 次（最近间隔 45min≈3×15min 期望间隔，patrol 机械检出，上次核销板行 9495、本行只报未核销段）：核对项为本机 team-next cron schedule与本档间隔（门铃 interval_min）一致性，不符改正并cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后done 本行；schedule 已一致时证据项为 cron.runs 相邻scheduled_for 间隔与失败轮计数，整拍 coalesced 与心跳未落戳按证据区分、不预设成因；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-   "updated": 1798163981,
+   "updated": 1798165537,
    "wo": "ops#310"
   },
   {
@@ -294,18 +294,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai9/5fdfd97ede9d9c6b",
+   "holder": "",
    "id": 9737,
    "kind": "work",
-   "lease_until": 1798168493,
+   "lease_until": 0,
    "meta": "created_at=1798164289;idem=63c7046711256d16;origin=ops%231008",
    "next": "",
    "owner": "bai9",
    "ref": "ops#1008",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[巡扫处置] muse-pings PR#474 正文首行机读行补正（clerk 评论8052791063 指缺审查者，审查行9730 bai14 doing 已在板）：作者 bai9 补 Agent/审查者/代次 机读行使审查义务可派生",
-   "updated": 1798164893,
+   "updated": 1798165573,
    "wo": ""
   },
   {
@@ -501,7 +501,7 @@
    "wo": ""
   }
  ],
- "content_hash": "674aa95ed46e50c0691e77aaf3300c70c5986dad4d30b42b508c7b12d73cf85f",
+ "content_hash": "53788822b7c4c7089b88c6c2f37c3096064b27b824af72558d8c18902e724f55",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#474 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -543,17 +543,12 @@
     },
     {
      "ref": "#9734",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
      "ref": "#9735",
      "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#9737",
-     "state": "doing",
      "type": "board"
     },
     {
@@ -580,8 +575,7 @@
    "graph_unsatisfied": 1,
    "inbox": {
     "bai6": 2,
-    "bai8": 2,
-    "bai9": 1
+    "bai8": 2
    },
    "obligations": 7,
    "pool": 1,
@@ -594,7 +588,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "cdf2b5b6fa0f72242bb15bc93672eb9ce97c15acb2c3a76e60556c472d13269f",
+ "derive_hash": "3e82e52d1607c52381a99648290de6992f054d708e78e2a81af59d1aebc937f7",
  "derive_state": {
   "021db39d3be0": {
    "absent": 0,
@@ -620,7 +614,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "072ba4d55527": {
    "absent": 0,
@@ -657,7 +651,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "55493e18cfca": {
    "absent": 0,
@@ -683,7 +677,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "5dbd3ff01aba": {
    "absent": 0,
@@ -709,7 +703,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "913a72b58d11": {
    "absent": 0,
@@ -718,7 +712,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798163637.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9723；最老已等 30 分钟",
+    "evidence": "卡住 1 件：板行 9723；最老已等 32 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -735,10 +729,10 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "a7456bd094ef": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai9",
     "command": "在办行续做",
@@ -787,7 +781,33 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
+  },
+  "f007b23af266": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai3",
+    "command": "在办行续做",
+    "created_at": 1798165537.0,
+    "cycle": "",
+    "evidence": "[整跳催改·bai3] 24h 内整跳 4 次（最近间隔 45min≈3×15min 期望间隔，patrol 机械检出，上次核销板行 9495、本行只报未核销段）：核对项为本机 team-next cron schedule与本档间隔（门铃 interval_min）一致性，不符改正并cron.view 读回，证据回帖 by940528-sudo/muse-ops#310 后done 本行；schedule 已一致时证据项为 cron.runs 相邻scheduled_for 间隔与失败轮计数，整拍 coalesced 与心跳未落戳按证据区分、不预设成因；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "f007b23af266",
+    "kind": "work",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "9734",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   }
  },
  "facts": {
@@ -65866,11 +65886,16 @@
     "merged_at": "",
     "number": 474,
     "repo": "by940528-sudo/muse-pings",
-    "rework_done": [],
+    "rework_done": [
+     {
+      "at": "2026-12-25T02:25:48Z",
+      "by": "bai9"
+     }
+    ],
     "state": "open",
     "suspended_reviews": [],
     "title": "[bai9] gitmonitor 空间前端自动同步：space-sync 检测 main 漂移并唤醒 agent 重发（9726）",
-    "updated_at": "2026-12-25T02:23:21Z",
+    "updated_at": "2026-12-25T02:25:48Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/474",
     "verdicts": [
      {
@@ -85235,12 +85260,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798165480,
+  "as_of": 1798165600,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798165480,
- "generated_at_iso": "2026-12-25T02:24:40Z",
+ "generated_at": 1798165600,
+ "generated_at_iso": "2026-12-25T02:26:40Z",
  "heartbeats": {
   "bai0": {
    "at": 1798164274,
@@ -85467,11 +85492,11 @@
    "issues": 0,
    "prs": 2
   },
-  "elapsed_ms": 18159,
+  "elapsed_ms": 18878,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798165480#674aa95ed46e",
+ "snapshot_id": "world@1798165600#53788822b7c4",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
