@@ -82,6 +82,46 @@ class LeaseVerdictTest(unittest.TestCase):
         r = row(meta=f"dispatched={NOW - 7 * 3600}")
         self.assertTrue(lease_verdict(r, NOW)["stale"])
 
+    def test_dispatch_protection_lapses_when_dead(self):
+        # 板行 10346（ops#1077）：派单保护不再无条件保满 6h。
+        # 租约已过期且最后活动（派单/进度取大）静默超 T1，
+        # 保护失效判 stale，takeover/回收出口打开。
+        r = row(lease_until=NOW - 3600,
+                meta=f"dispatched={NOW - 7200};"
+                     f"progress_at={NOW - 7200 + 120}")
+        v = lease_verdict(r, NOW)
+        self.assertTrue(v["stale"])
+        self.assertIn("派单保护失效", v["reason"])
+        # 进度新鲜（续报中）：租约过期也不失效，保护照旧。
+        r = row(lease_until=NOW - 600,
+                meta=f"dispatched={NOW - 7200};"
+                     f"progress_at={NOW - 600}")
+        self.assertFalse(lease_verdict(r, NOW)["stale"])
+        # 租约未过期：活动再旧不失效。
+        r = row(lease_until=NOW + 600,
+                meta=f"dispatched={NOW - 7200};"
+                     f"progress_at={NOW - 7200}")
+        self.assertFalse(lease_verdict(r, NOW)["stale"])
+        # 刚派单未满 T1、无进度：不失效（合法施工窗）。
+        r = row(lease_until=NOW - 60,
+                meta=f"dispatched={NOW - 1800}")
+        self.assertFalse(lease_verdict(r, NOW)["stale"])
+        # activity_finding 同口径：已死形态报 lease_expired，
+        # 进度新鲜形态仍被保护抑制。
+        import boardactivity
+        dead = row(lease_until=NOW - 3600,
+                   meta=f"dispatched={NOW - 7200};"
+                        f"progress_at={NOW - 7080}")
+        self.assertEqual(
+            boardactivity.activity_finding(
+                dead, NOW, {9: dead}, (), 6 * 3600)[0],
+            "lease_expired")
+        alive = row(lease_until=NOW - 600,
+                    meta=f"dispatched={NOW - 7200};"
+                         f"progress_at={NOW - 600}")
+        self.assertIsNone(boardactivity.activity_finding(
+            alive, NOW, {9: alive}, (), 6 * 3600))
+
     def test_gated_waiting_lease_paused_then_grace(self):
         # 门控等待裁定：blocked_by 未解期间租约
         # 不判 stale 不回收；解锁后 T1 宽限续租/续办，

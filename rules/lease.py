@@ -12,7 +12,8 @@ lease_verdict，执行只住 reconciler.hygiene.reconcile_reap
 有效租约 = max(lease_until, 分支头时刻 + 1 小时)；租约过期且
 分支无新推送双条件齐才 stale。行声明分支但分支事实取不到记
 unknown 不误判（沉默不可判定）；/hold 与派单标记保护期内不判
-stale；bai0 ready 点名行豁免在改派面（reconcile_reap），doing
+stale（保护提前失效例外：租约过期且活动静默超 T1，判据
+boardactivity.dispatch_protection_lapsed）；bai0 ready 点名行豁免在改派面（reconcile_reap），doing
 租约照常判。门控等待（出处见 rules.registry）：blocked_by
 未解期间活动钟暂停、不判 stale 不回收；解锁后有效租约
 并入解锁时刻 + T1 宽限，满宽限照判。调用方有板面上下
@@ -59,7 +60,10 @@ def lease_verdict(row, now, branch_pushed_at=None,
         effective = max(effective, resume + policy.T1_SEC)
         out["effective_until"] = effective
     dts = teamlib.dispatched_ts(row)
-    if dts and now - max(dts, resume) < policy.DISPATCH_PROTECT_SEC:
+    lapsed = boardactivity.dispatch_protection_lapsed(
+        row, now, resume, lease_until=effective)
+    if dts and now - max(dts, resume) < policy.DISPATCH_PROTECT_SEC \
+            and not lapsed:
         out["reason"] = "派单标记 6 小时内，子 agent 施工保行"
         return out
     if not lease or effective >= now:
@@ -72,7 +76,9 @@ def lease_verdict(row, now, branch_pushed_at=None,
         out["reason"] = "声明分支但分支推送事实取不到，unknown 不误判"
         return out
     out["stale"] = True
-    out["reason"] = "租约过期且分支无新推送（双条件）"
+    out["reason"] = ("租约过期且活动静默超 T1，派单保护失效"
+                     if lapsed else
+                     "租约过期且分支无新推送（双条件）")
     return out
 
 
