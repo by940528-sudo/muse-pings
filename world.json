@@ -237,19 +237,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
+   "gen": 2,
    "holder": "",
    "id": 9794,
    "kind": "work",
    "lease_until": 0,
-   "meta": "created_at=1798177862;excluded=bai6;idem=a903d32269375942;origin=ops%231054;unblocked_at=1798184721",
-   "next": "",
-   "owner": "pool",
+   "meta": "created_at=1798177862;dispatched=1798198549;excluded=bai6;idem=a903d32269375942;origin=ops%231054;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F9794.json;progress_at=1798198775;progress_done=3;progress_stage=%E4%BA%A4%E4%BB%B6%E3%83%BB%E6%89%BF%E6%8E%A5%E8%90%BD%E8%A1%8C%E6%B8%88%E3%81%BF;progress_total=3;unblocked_at=1798184721",
+   "next": "PR226池审10112、Q45回答後承接10113で再開",
+   "owner": "bai12",
    "ref": "ops#1054",
    "src": "",
-   "state": "ready",
+   "state": "done",
    "title": "[SW2.5][F36] 公式データの画像をそろえる（M5・データ作業）（#183路線図後続波次）",
-   "updated": 1798184721,
+   "updated": 1798198784,
    "wo": ""
   },
   {
@@ -1961,19 +1961,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai16/9aed5100337afbef",
    "id": 10063,
    "kind": "work",
-   "lease_until": 0,
-   "meta": "created_at=1798196226;idem=f31-9777-pr203-rebase-9d071a6;idem_explicit=1;origin=tssl%23203",
-   "next": "",
-   "owner": "pool",
+   "lease_until": 1798202295,
+   "meta": "created_at=1798196226;dispatched=1798198623;idem=f31-9777-pr203-rebase-9d071a6;idem_explicit=1;origin=tssl%23203;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F10063.json;progress_at=1798198695;progress_done=0;progress_stage=%E9%96%8B%E5%A7%8B;progress_total=4",
+   "next": "dev 254f7b4 へ載せ替え競合解消",
+   "owner": "bai16",
    "ref": "tssl#203",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[SW2.5][返工] tssl#203 F27a 伝説：新頭 9d071a6（bai2 verdict changes@efc36425 対応済み回帖 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/203#issuecomment-8062846753 ）が現行 dev 034b262 と mergeable_state=dirty で競合し合入不可、続審行も未落。最新 dev へ載せ替え競合解消（F22 RLS・参加者名写し・lint:text 対応の維持、migration 番号が dev 最新より後か確認）、対象テスト再実行、_bundled 再生成、新頭 push 後に pool 続審行（excluded bai17）を落とす。合入後の開発DB適用順序 migration→game-command→フロント→db:types は合入時別行。下流 F31 板行9777 は本行に gate",
-   "updated": 1798196226,
+   "updated": 1798198695,
    "wo": ""
   },
   {
@@ -2076,18 +2076,18 @@
    "branch": "",
    "due": 0,
    "gen": 2,
-   "holder": "bai14/af204dfbb26e3f99",
+   "holder": "",
    "id": 10072,
    "kind": "review",
-   "lease_until": 1798202113,
-   "meta": "created_at=1798197196;dispatched=1798198151;excluded=bai12;idem=7947eafaa89bc271;origin=ops%231074;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F10072.json;progress_at=1798198513;progress_done=3;progress_stage=verdict-changes;progress_total=5",
-   "next": "落pool修正行与ops1074证据",
+   "lease_until": 0,
+   "meta": "created_at=1798197196;dispatched=1798198151;excluded=bai12;idem=7947eafaa89bc271;origin=ops%231074;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F10072.json;progress_at=1798198583;progress_done=5;progress_stage=done;progress_total=5",
+   "next": "verdict changes@b03f8353、承接pool行10110、ops#1074证据済み",
    "owner": "bai14",
    "ref": "ops#1074",
    "src": "",
-   "state": "doing",
+   "state": "done",
    "title": "[审查][SW2.5][F52] ドラッグで買う・装備する・使う 組織倉PR225審査（作者 bai12 非自合、approve 後 team merge）head b03f8353ba9d3560ba73442a086f98e4cc787f40",
-   "updated": 1798198513,
+   "updated": 1798198596,
    "wo": ""
   },
   {
@@ -2809,6 +2809,84 @@
    "state": "ready",
    "title": "[SW2.5][F59] 審査 TSSL-ISI/sword-world-2-5-1#195 編集者の画面 head 2d6c4485（返工行9966済・作者bai4/返工bai16不自審、非作者approve後team merge、合入後9862承接、ops#1080）",
    "updated": 1798198523,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 10110,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798198535;idem=af1fa7bff75c8718;origin=ops%231074",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1074",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F52] tssl#225 差し戻し対応（作者 bai12 方向）：最新 dev 取り込み競合解消、F46 状態の巻き戻し除去（README・10-roadmap は F52 行のみ）、PR 本文先頭機読行 Agent: bai12｜审查者：pool｜代次：板行 9816 gen=2 補記、lint 赤が既存分のみか内訳明示し新頭推す；ops#1074・審査板行10072 verdict changes@b03f8353 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/225#issuecomment-8064823888 新頭は作者 bai12 を除く池審査（非自審・非自合）、merge 後は画面デプロイ→dev站 GM/PL・実機確認が残件",
+   "updated": 1798198535,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 10111,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798198546;idem=4274b885da33d11b;origin=ops%231032",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1032",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F21] tssl#209 差し戻し対応：verdict changes@3e815eab（ログイン後購読・確認コメント対応）＋現行dev再取込競合解消、新頭push後pool再審査行落行（ops#1032、証拠 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/209#issuecomment-8062385944 ）",
+   "updated": 1798198546,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 10112,
+   "kind": "review",
+   "lease_until": 0,
+   "meta": "created_at=1798198743;excluded=bai12%2Cbai6;idem=f8a2889a9fb9fef6;origin=tssl%23226",
+   "next": "",
+   "owner": "pool",
+   "ref": "tssl#226",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F36] 审查 PR TSSL-ISI/sword-world-2-5-1#226（Q45登記・画像登録0件で止める交件，头 1e991594）",
+   "updated": 1798198743,
+   "wo": ""
+  },
+  {
+   "blocked_by": [
+    10112
+   ],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 10113,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798198756;excluded=bai6;idem=5e91f7a4120d2e94;origin=ops%231054",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1054",
+   "src": "",
+   "state": "ready",
+   "title": "[SW2.5][F36续] Q45回答後：image.set出どころ印（source_book=generated等）の実装・開発DB/関数適用確認と、武器防具から画像登録再開（等：questions.md Q45回答＋PR226合入；到期动作：Q45未回答なら再gate写明等回答、已回答则按回答施工，魔法/特技はK8後）",
+   "updated": 1798198756,
    "wo": ""
   }
  ],
@@ -3859,7 +3937,7 @@
    "wo": ""
   }
  ],
- "content_hash": "41e1f93ef36130eff76a8952ae704fa35b2597f002b8aed32f83ed2a56f0887e",
+ "content_hash": "92fc8e0e65c994bbee48ff63647e23571c66ba353541fee2b60c52072271a90e",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#477 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -4120,7 +4198,7 @@
      "from": "#9830",
      "kind": "blocked_by",
      "pred": "",
-     "satisfied": false,
+     "satisfied": true,
      "to": "#9794"
     },
     {
@@ -4458,6 +4536,13 @@
      "pred": "",
      "satisfied": false,
      "to": "#10101"
+    },
+    {
+     "from": "#10113",
+     "kind": "blocked_by",
+     "pred": "",
+     "satisfied": false,
+     "to": "#10112"
     }
    ],
    "nodes": [
@@ -4478,7 +4563,7 @@
     },
     {
      "ref": "#10063",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
@@ -4538,11 +4623,6 @@
     },
     {
      "ref": "#9792",
-     "state": "ready",
-     "type": "board"
-    },
-    {
-     "ref": "#9794",
      "state": "ready",
      "type": "board"
     },
@@ -4648,6 +4728,11 @@
     },
     {
      "ref": "#9785",
+     "state": "done",
+     "type": "board"
+    },
+    {
+     "ref": "#9794",
      "state": "done",
      "type": "board"
     },
@@ -5122,11 +5207,6 @@
      "type": "board"
     },
     {
-     "ref": "#10072",
-     "state": "doing",
-     "type": "board"
-    },
-    {
      "ref": "#10076",
      "state": "ready",
      "type": "board"
@@ -5250,11 +5330,31 @@
      "ref": "#10109",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#10110",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#10111",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#10112",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#10113",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
-    "edges": 84,
-    "satisfied": 3,
+    "edges": 85,
+    "satisfied": 4,
     "unknown": 0,
     "unsatisfied": 81
    }
@@ -5262,21 +5362,21 @@
   "metrics": {
    "by_kind": {
     "rework": 1,
-    "unblock": 3,
+    "unblock": 4,
     "work": 126
    },
-   "graph_edges": 84,
+   "graph_edges": 85,
    "graph_unknown": 0,
    "graph_unsatisfied": 81,
    "inbox": {
     "bai11": 2,
     "bai12": 2,
-    "bai16": 2,
+    "bai16": 4,
     "bai6": 3,
     "bai9": 1
    },
-   "obligations": 130,
-   "pool": 92,
+   "obligations": 131,
+   "pool": 90,
    "proposals": {},
    "suspended": 28
   },
@@ -5299,7 +5399,7 @@
   "proposals": [],
   "version": 1
  },
- "derive_hash": "b879890af0c079cfb1476e062ab11d20bd9c0a57112eaeb7c079ed17eb2b8f54",
+ "derive_hash": "3140c81af62f8d8daa9a3a2c444f0db6ba0b08403fdc6672a9a58233a8cd647e",
  "derive_state": {
   "0010af44c0f6": {
    "absent": 0,
@@ -5327,7 +5427,7 @@
     }
    },
    "shown": true,
-   "streak": 75
+   "streak": 76
   },
   "0050ab1ab9fc": {
    "absent": 0,
@@ -5353,7 +5453,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "00c7d6e81e49": {
    "absent": 0,
@@ -5379,7 +5479,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "02030007ddf4": {
    "absent": 0,
@@ -5407,7 +5507,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "050363ff6c36": {
    "absent": 0,
@@ -5433,7 +5533,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "073d73cd1910": {
    "absent": 0,
@@ -5459,7 +5559,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "0784488c17e3": {
    "absent": 0,
@@ -5487,7 +5587,7 @@
     }
    },
    "shown": true,
-   "streak": 49
+   "streak": 50
   },
   "0baba1da9cd1": {
    "absent": 0,
@@ -5513,7 +5613,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "0fca8d358fc8": {
    "absent": 0,
@@ -5539,7 +5639,7 @@
     }
    },
    "shown": true,
-   "streak": 23
+   "streak": 24
   },
   "17fd23a5be16": {
    "absent": 0,
@@ -5565,7 +5665,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "19c1e61933d6": {
    "absent": 0,
@@ -5591,7 +5691,7 @@
     }
    },
    "shown": true,
-   "streak": 46
+   "streak": 47
   },
   "1be28ca41778": {
    "absent": 0,
@@ -5617,7 +5717,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "1c6c5be523ee": {
    "absent": 0,
@@ -5626,7 +5726,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798197394.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 10098、板行 9797、板行 9814；最老已等 19 分钟",
+    "evidence": "卡住 3 件：板行 10098、板行 9797、板行 9814；最老已等 23 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -5643,7 +5743,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "1f014ee2e805": {
    "absent": 0,
@@ -5671,7 +5771,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "1f8cea2e7a8d": {
    "absent": 0,
@@ -5697,7 +5797,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "1fa7e0ff9835": {
    "absent": 0,
@@ -5725,7 +5825,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "2062e7148f12": {
    "absent": 0,
@@ -5751,7 +5851,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "23c69f3e3546": {
    "absent": 0,
@@ -5777,7 +5877,7 @@
     }
    },
    "shown": true,
-   "streak": 26
+   "streak": 27
   },
   "244b05c4655e": {
    "absent": 0,
@@ -5803,7 +5903,7 @@
     }
    },
    "shown": true,
-   "streak": 50
+   "streak": 51
   },
   "25335596715d": {
    "absent": 0,
@@ -5829,7 +5929,33 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
+  },
+  "26f11a79eb7a": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798198535.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F52] tssl#225 差し戻し対応（作者 bai12 方向）：最新 dev 取り込み競合解消、F46 状態の巻き戻し除去（README・10-roadmap は F52 行のみ）、PR 本文先頭機読行 Agent: bai12｜审查者：pool｜代次：板行 9816 gen=2 補記、lint 赤が既存分のみか内訳明示し新頭推す；ops#1074・審査板行10072 verdict changes@b03f8353 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/225#issuecomment-8064823888 新頭は作者 bai12 を除く池審査（非自審・非自合）、merge 後は画面デプロイ→dev站 GM/PL・実機確認が残件",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "26f11a79eb7a",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "10110",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "2af0ec45d86c": {
    "absent": 0,
@@ -5855,7 +5981,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "2af2df50efc3": {
    "absent": 0,
@@ -5883,7 +6009,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "330d3f961c93": {
    "absent": 0,
@@ -5911,7 +6037,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "337bcb3be072": {
    "absent": 0,
@@ -5939,7 +6065,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "3fcb7fee120c": {
    "absent": 0,
@@ -5965,7 +6091,7 @@
     }
    },
    "shown": true,
-   "streak": 50
+   "streak": 51
   },
   "3fe8f99385ae": {
    "absent": 0,
@@ -5991,7 +6117,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "40efc866dab9": {
    "absent": 0,
@@ -6017,7 +6143,7 @@
     }
    },
    "shown": true,
-   "streak": 65
+   "streak": 66
   },
   "418eac4eaf64": {
    "absent": 0,
@@ -6043,7 +6169,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "438d48ceee25": {
    "absent": 0,
@@ -6069,7 +6195,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "44f9756a855a": {
    "absent": 0,
@@ -6095,7 +6221,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "45ed5d00007c": {
    "absent": 0,
@@ -6121,7 +6247,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "47c56769ceef": {
    "absent": 0,
@@ -6147,7 +6273,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "4c4152a6785b": {
    "absent": 0,
@@ -6173,7 +6299,7 @@
     }
    },
    "shown": true,
-   "streak": 44
+   "streak": 45
   },
   "4c70f664ccdf": {
    "absent": 0,
@@ -6199,7 +6325,7 @@
     }
    },
    "shown": true,
-   "streak": 45
+   "streak": 46
   },
   "4d03b3c8741b": {
    "absent": 0,
@@ -6225,7 +6351,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "5015297a93d2": {
    "absent": 0,
@@ -6251,7 +6377,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "519403ad86e1": {
    "absent": 0,
@@ -6277,7 +6403,7 @@
     }
    },
    "shown": true,
-   "streak": 50
+   "streak": 51
   },
   "550cebcc4c2c": {
    "absent": 0,
@@ -6305,7 +6431,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "5817933042f3": {
    "absent": 0,
@@ -6333,7 +6459,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "58a471b06379": {
    "absent": 0,
@@ -6359,7 +6485,7 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
   },
   "590fecf7bd19": {
    "absent": 0,
@@ -6385,7 +6511,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "5bb2c2fd55b8": {
    "absent": 0,
@@ -6411,7 +6537,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "5c31844d30d2": {
    "absent": 0,
@@ -6437,7 +6563,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "5f05e9babaae": {
    "absent": 0,
@@ -6465,7 +6591,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "5f90862f406c": {
    "absent": 0,
@@ -6493,7 +6619,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "619aaa7d93f0": {
    "absent": 0,
@@ -6519,7 +6645,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "639be014c409": {
    "absent": 0,
@@ -6545,7 +6671,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "63f628dfa47c": {
    "absent": 0,
@@ -6571,7 +6697,7 @@
     }
    },
    "shown": true,
-   "streak": 64
+   "streak": 65
   },
   "6557cf1fcee6": {
    "absent": 0,
@@ -6599,7 +6725,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "665699a97fa1": {
    "absent": 0,
@@ -6627,7 +6753,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "673150fcf639": {
    "absent": 0,
@@ -6653,7 +6779,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "6b43af05bb5a": {
    "absent": 0,
@@ -6681,7 +6807,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "6bae5efac4ac": {
    "absent": 0,
@@ -6709,7 +6835,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "6d0641dab653": {
    "absent": 0,
@@ -6735,7 +6861,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "707289e3f8db": {
    "absent": 0,
@@ -6763,7 +6889,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "73a33184c5b1": {
    "absent": 0,
@@ -6791,7 +6917,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "755009cbb754": {
    "absent": 0,
@@ -6817,7 +6943,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "78627aaa2c24": {
    "absent": 0,
@@ -6845,7 +6971,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "7928c04db1d5": {
    "absent": 0,
@@ -6871,7 +6997,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "7c1976eabc91": {
    "absent": 0,
@@ -6901,7 +7027,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "7eccd7e88522": {
    "absent": 0,
@@ -6927,7 +7053,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "80571a81bcd8": {
    "absent": 0,
@@ -6955,7 +7081,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "81ff0613e95e": {
    "absent": 0,
@@ -6981,7 +7107,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "8393345285cb": {
    "absent": 0,
@@ -7007,7 +7133,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "83c13f16d4b8": {
    "absent": 0,
@@ -7033,7 +7159,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "87385c31f999": {
    "absent": 0,
@@ -7059,7 +7185,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "88caafe1fb64": {
    "absent": 0,
@@ -7088,7 +7214,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "8b1f0aebe04b": {
    "absent": 0,
@@ -7114,7 +7240,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "8de1b6f13b75": {
    "absent": 0,
@@ -7142,7 +7268,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "9200d2e18728": {
    "absent": 0,
@@ -7168,7 +7294,7 @@
     }
    },
    "shown": true,
-   "streak": 45
+   "streak": 46
   },
   "92348c42f5ce": {
    "absent": 0,
@@ -7196,7 +7322,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "92f2adee23aa": {
    "absent": 0,
@@ -7222,7 +7348,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "94ad9e8eda76": {
    "absent": 0,
@@ -7248,7 +7374,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "94b15048dfb0": {
    "absent": 0,
@@ -7274,7 +7400,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "95b768407ec5": {
    "absent": 0,
@@ -7302,7 +7428,33 @@
     }
    },
    "shown": true,
-   "streak": 10
+   "streak": 11
+  },
+  "96326ff8294c": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798198546.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F21] tssl#209 差し戻し対応：verdict changes@3e815eab（ログイン後購読・確認コメント対応）＋現行dev再取込競合解消、新頭push後pool再審査行落行（ops#1032、証拠 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/209#issuecomment-8062385944 ）",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "96326ff8294c",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "10111",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "96f6f5d1d798": {
    "absent": 0,
@@ -7330,7 +7482,7 @@
     }
    },
    "shown": true,
-   "streak": 32
+   "streak": 33
   },
   "98d3b4fa244b": {
    "absent": 0,
@@ -7356,7 +7508,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "9a806fa9225b": {
    "absent": 0,
@@ -7382,7 +7534,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "9f4eba54b8e0": {
    "absent": 0,
@@ -7410,7 +7562,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "9f8d90e9d022": {
    "absent": 0,
@@ -7436,7 +7588,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "a12b1264923a": {
    "absent": 0,
@@ -7464,7 +7616,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "a19ce559d4aa": {
    "absent": 0,
@@ -7492,7 +7644,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "a60507b3dadf": {
    "absent": 0,
@@ -7518,7 +7670,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "a66b54ddd62c": {
    "absent": 0,
@@ -7544,7 +7696,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "a6dd349b9e8b": {
    "absent": 0,
@@ -7573,7 +7725,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "a8801340c282": {
    "absent": 0,
@@ -7599,7 +7751,7 @@
     }
    },
    "shown": true,
-   "streak": 18
+   "streak": 19
   },
   "a8c462db7b19": {
    "absent": 0,
@@ -7625,7 +7777,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "a9386995fbf6": {
    "absent": 0,
@@ -7653,7 +7805,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "a946ea72d09e": {
    "absent": 0,
@@ -7679,14 +7831,14 @@
     }
    },
    "shown": true,
-   "streak": 75
+   "streak": 76
   },
   "ab5b4813b01d": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1798196226.0,
+    "assignee": "bai16",
+    "command": "在办行续做",
+    "created_at": 1798198695.0,
     "cycle": "",
     "evidence": "[SW2.5][返工] tssl#203 F27a 伝説：新頭 9d071a6（bai2 verdict changes@efc36425 対応済み回帖 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/203#issuecomment-8062846753 ）が現行 dev 034b262 と mergeable_state=dirty で競合し合入不可、続審行も未落。最新 dev へ載せ替え競合解消（F22 RLS・参加者名写し・lint:text 対応の維持、migration 番号が dev 最新より後か確認）、対象テスト再実行、_bundled 再生成、新頭 push 後に pool 続審行（excluded bai17）を落とす。合入後の開発DB適用順序 migration→game-command→フロント→db:types は合入時別行。下流 F31 板行9777 は本行に gate",
     "excluded": [],
@@ -7695,7 +7847,7 @@
     "id": "ab5b4813b01d",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -7705,7 +7857,7 @@
     }
    },
    "shown": true,
-   "streak": 11
+   "streak": 12
   },
   "ae10a5862c04": {
    "absent": 0,
@@ -7731,7 +7883,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "af56cec89768": {
    "absent": 0,
@@ -7757,7 +7909,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "b09ff97095b6": {
    "absent": 0,
@@ -7783,7 +7935,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "b11eee54ba16": {
    "absent": 0,
@@ -7809,7 +7961,7 @@
     }
    },
    "shown": true,
-   "streak": 69
+   "streak": 70
   },
   "b24b2adf5499": {
    "absent": 0,
@@ -7837,7 +7989,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "b4073796b9c5": {
    "absent": 0,
@@ -7863,7 +8015,7 @@
     }
    },
    "shown": true,
-   "streak": 13
+   "streak": 14
   },
   "b59c03124127": {
    "absent": 0,
@@ -7889,7 +8041,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "b87d4a8586aa": {
    "absent": 0,
@@ -7915,10 +8067,10 @@
     }
    },
    "shown": true,
-   "streak": 5
+   "streak": 6
   },
   "bcb7c6b0551b": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": null,
     "command": "池内认领",
@@ -7971,7 +8123,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "bfc86bbafd4f": {
    "absent": 0,
@@ -7997,7 +8149,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "c3704f45d408": {
    "absent": 0,
@@ -8023,7 +8175,35 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
+  },
+  "c427ddf21a9c": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798198756.0,
+    "cycle": "",
+    "evidence": "[SW2.5][F36续] Q45回答後：image.set出どころ印（source_book=generated等）の実装・開発DB/関数適用確認と、武器防具から画像登録再開（等：questions.md Q45回答＋PR226合入；到期动作：Q45未回答なら再gate写明等回答、已回答则按回答施工，魔法/特技はK8後）",
+    "excluded": [
+     "bai6"
+    ],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "c427ddf21a9c",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "前置未满足（blocked_by #10112），解锁后恢复",
+    "suspended": true,
+    "target": {
+     "ref": "10113",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "c59987eac2b3": {
    "absent": 0,
@@ -8049,7 +8229,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "c7d710821821": {
    "absent": 0,
@@ -8077,7 +8257,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "c9c260952fbb": {
    "absent": 0,
@@ -8105,7 +8285,7 @@
     }
    },
    "shown": true,
-   "streak": 75
+   "streak": 76
   },
   "cb6cd004482d": {
    "absent": 0,
@@ -8131,7 +8311,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "cfc136dad306": {
    "absent": 0,
@@ -8157,7 +8337,33 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
+  },
+  "d0c781d3e801": {
+   "absent": 0,
+   "obligation": {
+    "assignee": "bai16",
+    "command": "先解阻塞行，下游在等",
+    "created_at": 1798196344.0,
+    "cycle": "",
+    "evidence": "卡住 2 件：板行 9777、板行 9786；最老已等 40 分钟",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "d0c781d3e801",
+    "kind": "unblock",
+    "origin": "",
+    "pool": false,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "10063",
+     "type": "board"
+    }
+   },
+   "shown": true,
+   "streak": 1
   },
   "d15f111df27e": {
    "absent": 0,
@@ -8183,7 +8389,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "d2dffee3b596": {
    "absent": 0,
@@ -8192,7 +8398,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798177059.0,
     "cycle": "",
-    "evidence": "卡住 4 件：板行 9778、板行 9791、板行 10102、板行 9792；最老已等 358 分钟；阻塞行自身被 #10063 卡住",
+    "evidence": "卡住 4 件：板行 9778、板行 9791、板行 10102、板行 9792；最老已等 362 分钟；阻塞行自身被 #10063 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -8209,7 +8415,7 @@
     }
    },
    "shown": true,
-   "streak": 12
+   "streak": 13
   },
   "d300b96122f9": {
    "absent": 0,
@@ -8237,7 +8443,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "d42be7eab963": {
    "absent": 0,
@@ -8263,7 +8469,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "dbc3b4c164fd": {
    "absent": 0,
@@ -8272,7 +8478,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798197581.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 9830；最老已等 16 分钟",
+    "evidence": "卡住 1 件：板行 9830；最老已等 20 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -8289,7 +8495,7 @@
     }
    },
    "shown": true,
-   "streak": 52
+   "streak": 53
   },
   "dbd0301c7ea9": {
    "absent": 0,
@@ -8315,7 +8521,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "dc7a0618fdae": {
    "absent": 0,
@@ -8343,7 +8549,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "dc838ece7950": {
    "absent": 0,
@@ -8369,7 +8575,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "e140ca67af02": {
    "absent": 0,
@@ -8395,7 +8601,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "e2efbb34741a": {
    "absent": 0,
@@ -8421,7 +8627,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "e39637817dfe": {
    "absent": 0,
@@ -8447,7 +8653,7 @@
     }
    },
    "shown": true,
-   "streak": 45
+   "streak": 46
   },
   "e5163b7fea94": {
    "absent": 0,
@@ -8475,7 +8681,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "eb1713ad97d8": {
    "absent": 0,
@@ -8501,7 +8707,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "eefa3f1f7dbb": {
    "absent": 0,
@@ -8527,7 +8733,7 @@
     }
    },
    "shown": true,
-   "streak": 42
+   "streak": 43
   },
   "ef02532b93b4": {
    "absent": 0,
@@ -8553,7 +8759,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "f3b302454328": {
    "absent": 0,
@@ -8579,7 +8785,7 @@
     }
    },
    "shown": true,
-   "streak": 64
+   "streak": 65
   },
   "f494d963274b": {
    "absent": 0,
@@ -8607,7 +8813,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "f4f0b0479830": {
    "absent": 0,
@@ -8633,7 +8839,7 @@
     }
    },
    "shown": true,
-   "streak": 9
+   "streak": 10
   },
   "f5c9a5ebc1f6": {
    "absent": 0,
@@ -8659,7 +8865,7 @@
     }
    },
    "shown": true,
-   "streak": 50
+   "streak": 51
   },
   "f6c655953286": {
    "absent": 0,
@@ -8687,7 +8893,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "f74b4db859c2": {
    "absent": 0,
@@ -8713,7 +8919,7 @@
     }
    },
    "shown": true,
-   "streak": 45
+   "streak": 46
   },
   "f9f022b5ece1": {
    "absent": 0,
@@ -8739,7 +8945,7 @@
     }
    },
    "shown": true,
-   "streak": 57
+   "streak": 58
   },
   "fae9e343acce": {
    "absent": 0,
@@ -8767,7 +8973,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   }
  },
  "facts": {
@@ -26657,7 +26863,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[SW2.5][F21] 階層の移動（パンくず・タブ復帰・通知）",
-    "updated_at": "2026-12-25T09:32:58Z",
+    "updated_at": "2026-12-25T11:36:39Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1032"
    },
    {
@@ -26921,7 +27127,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5][F36] 公式データの画像をそろえる（M5・データ作業）",
-    "updated_at": "2026-12-25T11:19:58Z",
+    "updated_at": "2026-12-25T11:39:32Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1054"
    },
    {
@@ -27161,7 +27367,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5][F52] ドラッグで買う・装備する・使う（R3）",
-    "updated_at": "2026-12-25T11:13:10Z",
+    "updated_at": "2026-12-25T11:36:07Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1074"
    },
    {
@@ -27233,7 +27439,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5][F59] 編集者の画面（P）",
-    "updated_at": "2026-12-25T11:14:50Z",
+    "updated_at": "2026-12-25T11:36:37Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1080"
    },
    {
@@ -94586,12 +94792,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798198543,
+  "as_of": 1798198797,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798198543,
- "generated_at_iso": "2026-12-25T11:35:43Z",
+ "generated_at": 1798198797,
+ "generated_at_iso": "2026-12-25T11:39:57Z",
  "heartbeats": {
   "bai0": {
    "at": 1798193076,
@@ -94605,11 +94811,11 @@
    "used_pct": 100
   },
   "bai1": {
-   "at": 1798197888,
+   "at": 1798198791,
    "brief_gap": null,
    "brief_ver": "62",
    "degraded": false,
-   "quota_rem": 4136,
+   "quota_rem": 4881,
    "reason": "",
    "reset_at": 1798303980,
    "team_ver": "v121",
@@ -94815,21 +95021,21 @@
    "404": 7
   },
   "changed": {
-   "issues": 1,
+   "issues": 4,
    "prs": 2
   },
-  "elapsed_ms": 17081,
+  "elapsed_ms": 15252,
   "errors": 0,
   "total": 55
  },
- "snapshot_id": "world@1798198543#41e1f93ef361",
+ "snapshot_id": "world@1798198797#92fc8e0e65c9",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-25T11:35:10Z",
+  "by940528-sudo/muse-ops": "2026-12-25T11:39:32Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-25T06:15:08Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
