@@ -43,6 +43,7 @@ SINGLE_POINTS = {
     "merge_ready_routing": "rules/mergeboard.py",  # 终审合入义务路由
     "pr_ready_verdict": "teamlib.py",        # PR 就绪判据（ready/merge 共用唯一判据）
     "checks_fallback_part": "rules/checksready.py",  # checks 403 替代核实分部
+    "work_done_downstream_notice": "rules/harddep.py",  # 工作行 done 下游改挂义务派生
     "current_verdict": "derive.py",         # 当前头有效 verdict 判读
     "data_flow_verdict": "teamlib.py",       # 存活数据流双判（doctor）
     "template_verdict": "teamlib.py",        # 本机正文/薄壳版本一致性判据

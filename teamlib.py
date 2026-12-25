@@ -534,14 +534,6 @@ def live_first_review_rows(rows, ref, exclude_ids=()):
 # 下游提前开工）。软依赖（只需上游结论/裁定/交件内容）仍可挂工作
 # 行/decide 行。判据唯一正本在此：team add/gate 与文员 /blocked
 # 落门控时同调 hard_dep_warnings 当场提示，不靠落行人记裁定。
-# 落门控当刻审查行常尚不存在、标题又无硬依赖语义时提示不触发
-# （板行 9777 挂工作行 9776、标题无语义，9776 交件 done 后
-# clerk 清门控，下游假 ready 久未动，归因行 9985
-# missing_derivation）：改挂义务须在事实变化的转换点再派生——
-# 工作行 done 且有下游挂靠时 work_done_downstream_notice
-# 当场点名下游与改挂命令，done 作者正是刚开 PR/审查行、
-# 知道硬软的人。提示不拦截（软依赖合法解锁），与
-# hard_dep_warnings 同口径。
 
 HARD_DEP_RE = re.compile(
     r"硬依赖|依赖|合入后|合入\s*(dev|main)|merged|前置.*合入|等.*PR.*合")
@@ -636,52 +628,6 @@ def review_done_block(row, downstream_ids, pr_status):
         f"{row.get('ref')} 的 PR merged 状态未读到——done 将解锁下"
         "游，请先人工核 PR 已合入，未合入先改挂下游承接行"
         "（by940528-sudo/muse-ops#415 裁定）")
-
-
-def work_done_downstream_notice(rows, row, downstream_ids):
-    """工作行 done 时的下游改挂义务派生（板行 9985 归因
-    missing_derivation，ops#415 裁定补转换点）：下游 blocked_by
-    挂工作行时，工作行交件 done 即自动解锁下游——硬依赖（开工
-    前提是成果已进目标分支）会假 ready，落门控当刻的
-    hard_dep_warnings 在审查行尚不存在且标题无硬依赖语义时
-    不触发，义务只能靠人记。done 当刻作者刚交件、知道 PR 与
-    硬软，在此点名下游：已有对应活审查行则给出逐下游的
-    team gate 改挂命令；无对应审查行（审查行标题未带本行号/
-    ref 时 corresponding_review_rows 认不出，如板行 9878 对
-    9776）则提示本轮已开 PR 的同动作落审查行并改挂。软依赖
-    （只需结论/交件内容）解锁合法，提示明示可忽略。不拦截
-    done：硬/软判据在作者，工具只把义务端到转换点。
-    返回提示串，无下游/非工作行返回 ""。"""
-    if not downstream_ids or is_review_row(row):
-        return ""
-    if (row.get("kind") or "") not in ("", "work"):
-        return ""
-    tid = row.get("id")
-    ids = "、".join(f"#{i}" for i in downstream_ids)
-    reviews = corresponding_review_rows(rows, row)
-    if reviews:
-        rids = ",".join(str(r["id"]) for r in reviews)
-        cmds = "；".join(
-            f"team gate {i} --blocked-by {rids} "
-            "--reason <PR链接>"
-            for i in downstream_ids)
-        return (
-            f"notice: 下游 {ids} 的 blocked_by 挂本工作行 "
-            f"#{tid}，本行 done 将自动解锁下游；已有对应活审查行 "
-            f"{'、'.join('#' + str(r['id']) for r in reviews)}——"
-            "若下游开工前提是本行成果已进目标分支（硬依赖，"
-            "by940528-sudo/muse-ops#415 裁定），现在改挂审查行"
-            f"（合入才 done）：{cmds}；仅需结论/交件内容的"
-            "软依赖解锁合法，可忽略本提示")
-    return (
-        f"notice: 下游 {ids} 的 blocked_by 挂本工作行 #{tid}，"
-        "本行 done 将自动解锁下游，板上无标题可认的对应活审查行"
-        "——若本轮已开 PR 且下游开工前提是成果已进目标分支"
-        "（硬依赖，by940528-sudo/muse-ops#415 裁定），同动作落"
-        "审查行并把下游改挂审查行（合入才 done，team gate "
-        "<下游行号> --blocked-by <审查行号> --reason "
-        "<PR链接>），否则下游假 ready；"
-        "仅需结论/交件内容的软依赖解锁合法，可忽略本提示")
 
 
 # ---------- 标题门控与机读门控一致性（by940528-sudo/muse-ops#379
