@@ -112,20 +112,22 @@ def unknown_count(disclosures):
     return n
 
 
+def _relay_pending(f):
+    # 只消费 teamgraph 单点判据的 relay_pending 标记，不重判。
+    return bool(f.get("relay_pending"))
+
+
 def decide(payload):
-    """stuck --json payload（或 {'error': ...}）-> (wake, reasons)。
-    纯函数，单测直接喂夹具。"""
+    """stuck payload -> (wake, reasons)；relay-pending 不计唤醒。"""
     if payload.get("error"):
         return True, [f"stuck 运行失败：{payload['error']}"]
     reasons = []
-    count = int(payload.get("count") or 0)
-    if count:
+    active = [f for f in payload.get("findings") or () if not _relay_pending(f)]
+    if active:
         cats = {}
-        for f in payload.get("findings") or ():
-            cats[f.get("category") or "?"] = \
-                cats.get(f.get("category") or "?", 0) + 1
-        reasons.append("卡住 %d 项（%s）" % (
-            count, "、".join(f"{k}×{v}" for k, v in sorted(cats.items()))))
+        for f in active:
+            cats[f.get("category") or "?"] = cats.get(f.get("category") or "?", 0) + 1
+        reasons.append("卡住 %d 项（%s）" % (len(active), "、".join(f"{k}×{v}" for k, v in sorted(cats.items()))))
     unk = unknown_count(payload.get("disclosures"))
     if unk:
         reasons.append(f"GitHub 侧 {unk} 处读不到（unknown 不当干净）")
@@ -142,6 +144,7 @@ def aggregate_wake(payload):
     if unknown_count(payload.get("disclosures")):
         return True
     return any(f.get("category") not in ROW_CATEGORIES
+               and not _relay_pending(f)
                for f in payload.get("findings") or ())
 
 
@@ -149,10 +152,14 @@ def findings_inputs(payload, whole_skip=None):
     """巡查结论指纹的判据输入集（定版，ops#592 §3-D③）：findings
     关键字段＋unknown 计数＋整跳逐人计数；
     generated_at/rest 等每轮必变量不入集，防指纹抖动。"""
+    # 稳定键：waiting_on 含分钟数每轮必变，撤出指纹；改
+    # category/row_id/owner/ref/blocker/affected/relay_pending，
+    # 状态变化指纹随之变、同项分钟抖动不变。
     items = sorted(
-        [f.get("category") or "", f.get("row_id"), f.get("owner") or "",
-         f.get("ref") or "", f.get("waiting_on") or ""]
-        for f in payload.get("findings") or ())
+        [f.get("category") or "", f.get("row_id"), f.get("owner") or "", f.get("ref") or "",
+         f.get("blocker_id"), f.get("blocker_owner") or "",
+         sorted(f.get("affected_row_ids") or ()), sorted(f.get("row_ids") or ()),
+         bool(f.get("relay_pending"))] for f in payload.get("findings") or ())
     ws = whole_skip or {}
     ws_items = sorted(
         [m, v.get("count_24h")] for m, v in
@@ -216,7 +223,9 @@ def render_md(inbox):
     lines = ["# 巡查收件箱（脚本巡查 team stuck --strict）", ""]
     lines.append(f"- 生成：{inbox['generated_jst']} JST"
                  f"（epoch {inbox['generated_at']}）")
-    lines.append(f"- 结论：{'非空，已落池异常行请认领处置' if inbox['wake'] else '空，无卡住项'}")
+    _relay_n = sum(1 for f in inbox.get("findings") or () if _relay_pending(f))
+    lines.append("- 结论：" + ("非空，已落池异常行请认领处置" if inbox["wake"] else
+                 f"无聚合唤醒项（relay-pending {_relay_n} 项单列于下，不落聚合巡查行）" if _relay_n else "空，无卡住项"))
     rest = inbox.get("rest") or {}
     if rest.get("delta") is not None:
         lines.append(f"- 本轮 REST core 消耗（CLERK_GH_TOKEN "
@@ -233,16 +242,24 @@ def render_md(inbox):
         lines += ["", f"stuck 运行失败：{inbox['error']}",
                   "请认领者核查巡查链路（脚本/凭据/网络），不要当无事。"]
     findings = inbox.get("findings") or []
-    if findings:
-        lines += ["", f"## 卡住 {len(findings)} 项", ""]
-        for f in findings:
-            ref = f"（{f['ref']}）" if f.get("ref") else ""
-            row = f"板行 {f['row_id']} " if f.get("row_id") else ""
-            lines.append(f"- [{f.get('category')}] {row}{ref}"
-                         f"{f.get('waiting_on') or ''}"
-                         f"（owner {f.get('owner') or '?'}）")
-            if f.get("action"):
-                lines.append(f"  - 建议：{f['action']}")
+    relay = [f for f in findings if _relay_pending(f)]
+    active = [f for f in findings if not _relay_pending(f)]
+    def emit(f):
+        ref = f"（{f['ref']}）" if f.get("ref") else ""
+        row = f"板行 {f['row_id']} " if f.get("row_id") else ""
+        lines.append(f"- [{f.get('category')}] {row}{ref}"
+                     f"{f.get('waiting_on') or ''}"
+                     f"（owner {f.get('owner') or '?'}）")
+        if f.get("action"):
+            lines.append(f"  - 建议：{f['action']}")
+    if active:
+        lines += ["", f"## 卡住 {len(active)} 项", ""]
+        for f in active: emit(f)
+    if relay:
+        lines += ["", f"## relay-pending {len(relay)} 项"
+                  "（blocker owner=bai0，聚合巡查不唤醒；"
+                  "blocker 静默超 24h 恢复聚合报告）", ""]
+        for f in relay: emit(f)
     lines += stuckloop.attribution_count_lines(findings)
     d = inbox.get("disclosures") or {}
     notes = []

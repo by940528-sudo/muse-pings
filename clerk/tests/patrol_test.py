@@ -774,5 +774,77 @@ class AttributionLoopTest(unittest.TestCase):
         self.assertIn("stale_entity:issue:no-actionable-row ×1", md)
 
 
+class RelayPendingFingerprintTest(unittest.TestCase):
+    """板行 9681 裁定/9684：bai0 blocker relay-pending 不进
+    聚合巡查唤醒（finding 保留收件箱单列）；结论指纹去
+    waiting_on 分钟抖动、稳定键随状态变化。"""
+
+    def _finding(self, **kw):
+        f = {"category": "blocker_idle", "row_id": 9571,
+             "owner": "bai0", "ref": "ops#286",
+             "blocker_id": 9573, "blocker_owner": "bai0",
+             "blocker_state": "ready",
+             "affected_row_ids": [9571], "relay_pending": True,
+             "waiting_on": "#9571 等 #9573 已 120 分钟，"
+                           "#9573 静默 120 分钟",
+             "since": NOW - 7200, "action": "relay-pending"}
+        f.update(kw)
+        return f
+
+    def _payload(self, findings):
+        return {"count": len(findings), "findings": findings,
+                "disclosures": {}}
+
+    def test_bai0_relay_pending_no_aggregate_wake_but_kept(self):
+        payload = self._payload([self._finding()])
+        self.assertFalse(patrol.aggregate_wake(payload))
+        wake, reasons = patrol.decide(payload)
+        self.assertFalse(wake)
+        self.assertEqual(reasons, [])
+        inbox, files = patrol.build_inbox(payload, wake, reasons, NOW)
+        md = files["inbox/patrol.md"]
+        self.assertIn("relay-pending 1 项", md)
+        self.assertIn("#9571 等 #9573", md)
+        self.assertIn("不落聚合巡查行", md)
+        self.assertEqual(len(inbox["findings"]), 1)
+
+    def test_non_bai0_and_overdue_blocker_idle_still_wake(self):
+        for f in (self._finding(owner="bai6", blocker_owner="bai6",
+                                relay_pending=False),
+                  self._finding(relay_pending=False)):
+            payload = self._payload([f])
+            self.assertTrue(patrol.aggregate_wake(payload))
+            wake, reasons = patrol.decide(payload)
+            self.assertTrue(wake)
+            self.assertIn("blocker_idle×1", reasons[0])
+
+    def test_fingerprint_ignores_waiting_minutes(self):
+        a = self._payload([self._finding()])
+        later = self._finding(
+            waiting_on="#9571 等 #9573 已 135 分钟，"
+                       "#9573 静默 135 分钟")
+        b = self._payload([later])
+        self.assertEqual(patrol.findings_hash(a),
+                         patrol.findings_hash(b))
+        self.assertEqual(patrol.findings_inputs(a),
+                         patrol.findings_inputs(b))
+
+    def test_fingerprint_changes_on_state_change(self):
+        base = patrol.findings_hash(self._payload([self._finding()]))
+        variants = [
+            self._finding(relay_pending=False),
+            self._finding(owner="bai6", blocker_owner="bai6",
+                          relay_pending=False),
+            self._finding(blocker_id=9663),
+            self._finding(affected_row_ids=[9571, 9625]),
+            self._finding(row_id=9625, blocker_id=9626),
+        ]
+        for v in variants:
+            self.assertNotEqual(
+                base, patrol.findings_hash(self._payload([v])), v)
+        self.assertNotEqual(
+            base, patrol.findings_hash(self._payload([])))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -67,4 +67,7 @@ ORIGIN_CHECK_GRACE_SEC = 30 * 60
 READY_UNCLAIMED_SEC = 4 * 3600
 DISPATCH_CAP_SEC = 6 * 3600
 BLOCKER_IDLE_SEC = 3600
+# blocker owner=bai0 的 blocker_idle relay-pending 窗：窗内
+# finding 保留单列不进聚合唤醒，超窗恢复报告防无限掩盖。
+BLOCKER_IDLE_BAI0_RELAY_SEC = 24 * 3600
 PATROL_COOLDOWN_SEC = STALE_ENTITY_SEC
