@@ -29,6 +29,7 @@ from rules.lease import lease_verdict  # noqa: E402
 # 再在此加一行；同名定义出现在登记文件外即红。
 SINGLE_POINTS = {
     "pool_queue_capacity": "poolqueue.py",  # pool 队列容量聚合判读
+    "derive_merged_review_escape": "stuckloop.py",  # 审查行合入 escape 提议派生
     "obligation_key": "teamlib.py",          # 义务幂等键
     "same_obligation_rows": "teamlib.py",    # 义务去重
     "second_review_obligation": "derive.py",  # 第二审选义务
