@@ -110,5 +110,48 @@ class ReviewDoneBlockTest(unittest.TestCase):
         self.assertIn("未读到", msg)
 
 
+class WorkDoneDownstreamNoticeTest(unittest.TestCase):
+    """板行 9985：工作行 done 转换点派生下游改挂义务。9777 形态
+    ——下游挂工作行、标题无硬依赖语义、审查行标题未带工作行号
+    /ref，落门控提示与对应审查行认读双双不触发，done 时须点名。
+    """
+
+    def setUp(self):
+        self.work = row(id=9776, owner="bai17", state="doing",
+                        kind="work", ref="ops#1033",
+                        title="[SW2.5][F27a] 伝説を冒険に入れる")
+        self.down = row(id=9777, blocked_by=[9776], kind="work",
+                        ref="ops#1034",
+                        title="[SW2.5][F31] 出来事incident")
+
+    def test_no_recognizable_review_names_downstream(self):
+        review = row(id=9878, kind="review", ref="tssl#203",
+                     title="[SW2.5][审查] tssl#203 F27a 伝説")
+        msg = teamlib.work_done_downstream_notice(
+            [self.work, self.down, review], self.work, [9777])
+        self.assertIn("#9777", msg)
+        self.assertIn("假 ready", msg)
+        self.assertIn("team gate", msg)
+        self.assertIn("软依赖", msg)
+
+    def test_live_review_gives_rehang_command(self):
+        review = row(id=9878, kind="review", ref="tssl#203",
+                     title="[审查] tssl#203（板行9776）")
+        msg = teamlib.work_done_downstream_notice(
+            [self.work, self.down, review], self.work, [9777])
+        self.assertIn("#9878", msg)
+        self.assertIn("team gate 9777 --blocked-by 9878", msg)
+
+    def test_no_downstream_review_and_decide_no_notice(self):
+        self.assertEqual(teamlib.work_done_downstream_notice(
+            [self.work], self.work, []), "")
+        review = row(id=11, kind="review", title="[审] PR")
+        self.assertEqual(teamlib.work_done_downstream_notice(
+            [review], review, [9777]), "")
+        decide = row(id=12, kind="decide", title="裁定")
+        self.assertEqual(teamlib.work_done_downstream_notice(
+            [decide], decide, [9777]), "")
+
+
 if __name__ == "__main__":
     unittest.main()

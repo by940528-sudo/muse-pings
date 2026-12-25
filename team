@@ -2957,6 +2957,13 @@ def cmd_done(me, tid, takeover=False):
                 r, downstream, _pr_status["st"])
             if refuse:
                 raise BusinessError(notice)
+        elif downstream:
+            # 工作行 done 解锁下游的改挂义务派生（板行 9985
+            # missing_derivation）：落门控当刻提示可能未触发
+            # （审查行尚不存在/标题无硬依赖语义），done 转换点
+            # 再点名下游，作者同动作改挂审查行防假 ready。
+            notice = teamlib.work_done_downstream_notice(
+                rows, r, downstream)
         conflict = holder_conflict(r, me)
         if conflict and not takeover:
             raise BusinessError(
