@@ -1,5 +1,5 @@
 {
- "generated_at": 1798202367,
+ "generated_at": 1798202741,
  "member": "bai16",
  "obligations": [
   {
@@ -8,7 +8,7 @@
    "created_at": 1798177059.0,
    "cycle": "",
    "dissolving": false,
-   "evidence": "卡住 5 件：板行 9778、板行 9791、板行 10102、板行 9792、板行 10152；最老已等 421 分钟；阻塞行自身被 #10117 卡住",
+   "evidence": "卡住 5 件：板行 9778、板行 9791、板行 10102、板行 9792、板行 10152；最老已等 428 分钟；阻塞行自身被 #10143 卡住",
    "excluded": [],
    "head_pushed_at": null,
    "head_sha": "",
@@ -16,12 +16,104 @@
    "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 31,
+   "streak": 32,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "9777",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai16",
+   "command": "先解阻塞行，下游在等",
+   "created_at": 1798197581.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "卡住 1 件：板行 9830；最老已等 86 分钟",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "755740d6ffd8",
+   "kind": "unblock",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "9796",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai16",
+   "command": "先解阻塞行，下游在等",
+   "created_at": 1798202401.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "卡住 1 件：板行 9777；最老已等 5 分钟",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "038abb9e87c0",
+   "kind": "unblock",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "10143",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai16",
+   "command": "在办行续做",
+   "created_at": 1798202507.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "[SW2.5][F38] 装備を見た目に出す（M6）（#183路線図後続波次）",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "fae9e343acce",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 93,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "9796",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai16",
+   "command": "在办行续做",
+   "created_at": 1798202721.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "[SW2.5][返工] tssl#203 F27a 伝説：頭 50fa8c49 が最新 dev c1f17a66 と mergeable_state=dirty で競合し合入不可＋自動チェックのテストジョブ failure（runs/51780222951）。最新 dev へ載せ替え競合解消（migration 20261226181107 が最新 dev の最後の番号より後か再確認、F22 RLS・参加キャラクター名の写し・lint:text 対応の維持）、全体テスト（supabase/tests 含む）で CI 失敗箇所を直し、_bundled 再生成、新頭 push 後に pool 続審行（excluded bai6）を落とす。出处：板行10117 bai6 verdict changes@50fa8c49 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/203#issuecomment-8065991082 。合入後開発DB適用順序 migration→game-command デプロイ→フロント反映→db:types 再生成確認は合入時別行",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "1bacecc54cea",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 9,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "10143",
     "type": "board"
    }
   }
