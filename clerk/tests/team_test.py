@@ -3592,7 +3592,23 @@ class CliGuard3848Test(unittest.TestCase):
         branches = {}
         for cmd in team.COMMANDS.names():
             mut = team.COMMANDS[cmd].mutator.__name__
-            branches[cmd] = funcs[mut].body
+            branches[cmd] = list(funcs[mut].body)
+            # 解析委托给 cli 的命令（如 merge -> cli.parse_merge_args）
+            # 须跟进被委托函数体扫描，否则其 flag 对检查器不可见、
+            # 只改解析漏登记整类漏检（自合三 flag 实测）。
+            for node in ast.walk(funcs[mut]):
+                if (isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Attribute)
+                        and isinstance(node.func.value, ast.Name)
+                        and node.func.value.id == "cli"
+                        and node.func.attr.startswith("parse_")):
+                    with open(os.path.join(ROOT, "cli.py"),
+                              encoding="utf-8") as fh:
+                        cli_tree = ast.parse(fh.read())
+                    cli_funcs = {n.name: n for n in cli_tree.body
+                                 if isinstance(n, ast.FunctionDef)}
+                    if node.func.attr in cli_funcs:
+                        branches[cmd] += cli_funcs[node.func.attr].body
         parent = {}
         for body in branches.values():
             for stmt in body:
@@ -3614,10 +3630,12 @@ class CliGuard3848Test(unittest.TestCase):
             for stmt in if_node.body:
                 for n in ast.walk(stmt):
                     if (isinstance(n, ast.AugAssign)
-                            and isinstance(n.op, ast.Add)
-                            and isinstance(n.value, ast.Constant)
-                            and isinstance(n.value.value, int)):
-                        steps.add(n.value.value)
+                            and isinstance(n.op, ast.Add)):
+                        # i += 2 if ... else 1 形态同样是步进证据
+                        for sub in ast.walk(n.value):
+                            if (isinstance(sub, ast.Constant)
+                                    and isinstance(sub.value, int)):
+                                steps.add(sub.value)
             return steps
 
         def body_returns(if_node):

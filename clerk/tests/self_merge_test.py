@@ -324,6 +324,38 @@ class Audit(unittest.TestCase):
 
 
 class CliParse(unittest.TestCase):
+    def test_registered_in_command_registry(self):
+        # 回归：解析层认的自合 flag 必须同时登记进命令注册表，
+        # 否则 CLI flag 门在调度前拒收、通道不可达（dry-run 实测）。
+        # 经注册表入口断言，覆盖「只改解析漏注册」整类。
+        import importlib.machinery
+        import importlib.util
+        loader = importlib.machinery.SourceFileLoader(
+            "team_mod_selfmerge", os.path.join(_ROOT, "team"))
+        spec = importlib.util.spec_from_loader(
+            "team_mod_selfmerge", loader)
+        team = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(team)
+        merge = team.COMMANDS["merge"]
+        self.assertIn("--self-merge-conflict", merge.bool_flags)
+        self.assertIn("--old-head", merge.value_flags)
+        self.assertIn("--whitelist-file", merge.value_flags)
+        for flag in ("--self-merge-conflict", "--old-head",
+                     "--whitelist-file"):
+            self.assertIn(flag, merge.usage)
+        rc, args, globals_ = team.COMMANDS.cli_guard(
+            ["merge", "pings#479", "--self-merge-conflict",
+             "--old-head", OLD, "--whitelist-file", "README.md",
+             "--whitelist-file", "docs/x.md", "--dry-run",
+             "--as", "bai9"])
+        self.assertIsNone(rc)
+        self.assertEqual(globals_, {"as": "bai9"})
+        _rest, _e, _b, _s, sm = cli.parse_merge_args(args)
+        self.assertTrue(sm["on"])
+        self.assertEqual(sm["old_head"], OLD)
+        self.assertEqual(sm["whitelist"],
+                         ["README.md", "docs/x.md"])
+
     def test_parse(self):
         rest, _e, _b, _s, sm = cli.parse_merge_args(
             ["merge", "ops#1", "--self-merge-conflict",
