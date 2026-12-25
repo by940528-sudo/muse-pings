@@ -391,6 +391,94 @@ def stuck_line(queue):
             "逐项清单保留，新增/恶化/超 24h/产能恢复再报")
 
 
+def _aggregate_gap_carrier(row, rows_by_id, archive_by_id=None):
+    """已登记 gap 的聚合行承接者 id（无则 None）：聚合行
+    gap_at 不早于本行 detected_at 才算归因已实际承接本轮
+    存量行，旧轮次 gap 不销新行（出处见 rules.registry）。"""
+    meta = teamlib.parse_meta(row.get("meta") or "")
+    detected = meta.get("detected_at") or ""
+    detected = int(detected) if str(detected).isdigit() else 0
+    for cand in list((rows_by_id or {}).values()) + \
+            list((archive_by_id or {}).values()):
+        if cand.get("src") != teamlib.POOL_QUEUE_SRC:
+            continue
+        cmeta = teamlib.parse_meta(cand.get("meta") or "")
+        gap_at = cmeta.get("gap_at") or ""
+        if cmeta.get("gap_category") and \
+                str(gap_at).isdigit() and \
+                int(gap_at) >= detected:
+            return cand["id"]
+    return None
+
+
+def carried_stock_carrier(row, rows_by_id, archive_by_id=None):
+    """存量行级归因行已被聚合义务承接的承接聚合行 id
+    （未承接 None，派发面单点，出处见 rules.registry）：
+    ready 未认领且本行未登记 gap（patrol close_stock 会
+    收尾的形态；已登记/doing 不抢、照常认领收口）、检出
+    时目标 owner=pool、目标行已终结（活板/归档 done）、
+    聚合行已登记 gap 且不早于本行检出。只认已登记分支，
+    不认本轮产能受限未登记分支——归因尚未实际承接前不
+    藏行，逐行归因义务保留。team next 呈现与 team claim
+    硬门共用本判据，与 patrol 收尾同源。"""
+    if row.get("state") != "ready":
+        return None
+    src = row.get("src") or ""
+    if not src.startswith(teamlib.STALE_ROW_SRC_PREFIX):
+        return None
+    key = src[len(teamlib.STALE_ROW_SRC_PREFIX):]
+    if not key.isdigit():
+        return None
+    meta = teamlib.parse_meta(row.get("meta") or "")
+    if meta.get("gap_category") or \
+            meta.get("stale_owner") != "pool":
+        return None
+    target = (rows_by_id or {}).get(int(key))
+    if target is None:
+        target = (archive_by_id or {}).get(int(key))
+    if target is None or target.get("state") != "done":
+        return None
+    return _aggregate_gap_carrier(row, rows_by_id,
+                                  archive_by_id)
+
+
+def carried_stock_carriers(rows, archive_rows=None):
+    """活板上已被聚合承接的存量归因行 {行号: 聚合行号}。"""
+    rows_by_id = {r["id"]: r for r in rows or ()}
+    archive_by_id = {r["id"]: r for r in archive_rows or ()}
+    out = {}
+    for r in rows or ():
+        carrier = carried_stock_carrier(r, rows_by_id,
+                                        archive_by_id)
+        if carrier is not None:
+            out[r["id"]] = carrier
+    return out
+
+
+def carried_stock_carriers_live(rows, load_archive):
+    """活板面承接映射：无 ready 存量归因行候选时不读归档；
+    有候选才 load_archive() 全集判读，读失败抛错
+    fail-closed，不把读不到当未承接派发。"""
+    if not any(r.get("state") == "ready" and
+               (r.get("src") or "").startswith(
+                   teamlib.STALE_ROW_SRC_PREFIX)
+               for r in rows or ()):
+        return {}
+    return carried_stock_carriers(rows, load_archive())
+
+
+def carried_claim_block(rows, tid, load_archive):
+    """claim 硬门文案（未承接 None）：已被聚合承接的存量
+    归因行拒绝认领，指明承接行与自动收尾出口。"""
+    carrier = carried_stock_carriers_live(
+        rows, load_archive).get(tid)
+    if carrier is None:
+        return None
+    return (f"#{tid} 已被 pool 队列聚合行 #{carrier} 承接"
+            "（gap 已登记、目标行已终结），勿认领重复归因，"
+            "patrol 下轮自动收尾（出处见 rules.registry）")
+
+
 def resolved_stock_closeable(payload, row, key, rows_by_id,
                              archive_by_id=None):
     """目标已终结的存量行级归因行可否由聚合义务承接收尾
@@ -416,21 +504,9 @@ def resolved_stock_closeable(payload, row, key, rows_by_id,
         "pool_queue") or {}
     meta = teamlib.parse_meta(row.get("meta") or "")
     carried = bool(queue.get("constrained")
-                   and queue.get("aggregated_count"))
-    if not carried:
-        detected = meta.get("detected_at") or ""
-        detected = int(detected) if str(detected).isdigit() else 0
-        for cand in list((rows_by_id or {}).values()) + \
-                list((archive_by_id or {}).values()):
-            if cand.get("src") != teamlib.POOL_QUEUE_SRC:
-                continue
-            cmeta = teamlib.parse_meta(cand.get("meta") or "")
-            gap_at = cmeta.get("gap_at") or ""
-            if cmeta.get("gap_category") and \
-                    str(gap_at).isdigit() and \
-                    int(gap_at) >= detected:
-                carried = True
-                break
+                   and queue.get("aggregated_count")) or \
+        _aggregate_gap_carrier(row, rows_by_id,
+                               archive_by_id) is not None
     if not carried:
         return False
     if meta.get("stale_owner") != "pool":
