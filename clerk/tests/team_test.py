@@ -2257,8 +2257,8 @@ class MicrofixOps88Test(unittest.TestCase):
 
 
 class ConstantIntervalBeginTest(unittest.TestCase):
-    """begin 不写 next_interval_min；间隔按用量档位由
-    teamlib.wake_interval_min 机算（其余 15/45、bai0 45/120）。"""
+    """begin 不写 next_interval_min；间隔由
+    teamlib.wake_interval_min 机算（其余恒定 15、bai0 45/120）。"""
 
     def _begin_with_stamp(self, stamp_meta, member="bai2"):
         orig = (team.read_state, dict(team.BEGIN_INFO))

@@ -31,10 +31,9 @@ B 形态（4A 演练结论：A 形态事件直达不成立）：定时唤醒保�
    真正跑一轮。dispatch 经 gh.transport 收口计数，分桶
    POST dispatches@muse-pings 随下轮心跳 gm_segments 入账。
 
-唤醒间隔按用量档位切换（用户 2026-12-24 亲令）：其余成员
-15↔45 分钟（u>√t 切慢档），bai0 45 分钟↔2 小时（u>t 切
-慢档，线性不用 √t）；门铃每轮机算 interval_min 进摘要，
-简报指示本人改 schedule。
+唤醒间隔：其余成员恒定 15 分钟，不随用量切换；bai0 按用量
+档位切换 45 分钟↔2 小时（u>t 切慢档，线性不用 √t）；门铃每轮
+机算 interval_min 进摘要，简报指示本人改 schedule。
 池义务不呈现为可认领（claim 硬拦在 team claim 同口径）、
 额度不对 bai0 出停接文案（teamlib.quota_route_text）；
 `--install-plan` 按身份给出统一安装选件（bai0 不装通用 SOUL）。
@@ -88,16 +87,16 @@ _MEMBER = re.compile(r"^bai\d+$")
 # ---------------------------------------------------------------- 纯判读
 
 def install_plan(member):
-    """统一安装按身份选件：同一工具包，间隔按用量档位切换（其余
-    15↔45 按 √t、bai0 45↔120 按 t，用户 2026-12-24 亲令），安装先设快档、
-    每轮门铃机算改 schedule；bai0 不装通用 SOUL、不认领池任务。"""
+    """统一安装按身份选件：同一工具包，其余成员间隔恒定 15 分钟、
+    bai0 按用量档位切换 45↔120（u>t 切慢档），安装先设快档、每轮
+    门铃机算改 schedule；bai0 不装通用 SOUL、不认领池任务。"""
     bai0 = member in teamlib.AUTO_ASSIGN_EXCLUDED
     return {
         "member": member,
         "interval_min": teamlib.wake_interval_min(member),
         "interval_rule": ("45 分钟↔2 小时切换（bai0，u>t 切慢档）"
                           if bai0 else
-                          "15↔45 分钟切换（u>√t 切慢档）"),
+                          "恒定 15 分钟（不随用量切换）"),
         "interval_hardcoded_in_body": False,
         "soul_template": ("不装通用 SOUL（bai0 本人版）" if bai0
                           else "通用 SOUL（非 bai0 成员版）"),
@@ -230,8 +229,8 @@ def heartbeat_content(now, report, capability,
     2705）：首行 epoch、三数、team_ver（本机克隆现行版，读不到沿用
     上一戳）、brief_ver/brief_ver_verified 沿用上一戳（学习差集打印
     与 brief_gap 已退役，版号只作能力位留痕、不再逐轮更新）、
-    round_gap（与上一戳间隔秒）、能力位、doorbell_ver（间隔按
-    用量档位切换、由戳内额度三数机算，戳行不带间隔字段），
+    round_gap（与上一戳间隔秒）、能力位、doorbell_ver（间隔机算：
+    其余恒定 15 分钟、bai0 按戳内额度三数判档，戳行不带间隔字段），
     schema_ver（戳格式版本，兼容逼删水位判读见 flags）、
     尾随 REST 打点三行（rest_lines 由写路 peek 捎带）。"""
     prev_raw = (prev_stamp or {}).get("raw") or {}

@@ -165,9 +165,9 @@ class LoadTest(unittest.TestCase):
         self.assertEqual(b["quota"]["state"], "ok")
 
     def test_stamp_fresh_ttl_by_tier(self):
-        # 戳 TTL 随唤醒档位放宽（用户 2026-12-24 亲令）：
-        # 非 bai0 快档 1 小时、慢档 2 小时，bai0 快/慢档
-        # 2/4.5 小时。戳龄 90 分钟：快档不新鲜、慢档仍新鲜。
+        # 戳 TTL=2×(间隔+15 分钟)：非 bai0 恒定 15 分钟档
+        # 1 小时（用量超线亦不放宽），bai0 快/慢档 2/4.5 小时。
+        # 戳龄 90 分钟：非 bai0 不新鲜、bai0 慢档仍新鲜。
         from datetime import datetime, timedelta
         reset = (datetime.fromtimestamp(NOW, teamlib.JST)
                  + timedelta(days=3.5)).strftime("%Y-%m-%d %H:%M JST")
@@ -176,7 +176,7 @@ class LoadTest(unittest.TestCase):
                                         stamp(NOW - 5400, 95, reset),
                                         NOW, None)
         self.assertEqual(over["quota"]["state"], "over")
-        self.assertTrue(over["stamp_fresh"])  # 慢档 TTL 2 小时
+        self.assertFalse(over["stamp_fresh"])  # 恒定档 TTL 1 小时
         under = teamgraph.load_breakdown(rows, "bai8",
                                          stamp(NOW - 5400, 10, reset),
                                          NOW, None)

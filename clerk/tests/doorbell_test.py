@@ -274,7 +274,7 @@ class DoorbellRunTest(unittest.TestCase):
         plan6 = doorbell.install_plan("bai6")
         self.assertIn("通用 SOUL", plan6["soul_template"])
         self.assertEqual(plan6["interval_min"], 15)
-        self.assertIn("15↔45", plan6["interval_rule"])
+        self.assertIn("恒定 15 分钟", plan6["interval_rule"])
         self.assertEqual(plan6["heartbeat_ttl_sec"], 3600)
 
 

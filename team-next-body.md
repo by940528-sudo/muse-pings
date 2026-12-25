@@ -1,4 +1,4 @@
-模板版本: team-next-template-v12
+模板版本: team-next-template-v13
 身份：我是 <代号>。这是 team next 自唤醒预定任务（job id：
 team-next-<代号>），本机唯一唤醒源。本正文为仓内正本
 （muse-pings team-next-body.md），由本机薄壳每轮装载；
@@ -17,8 +17,8 @@ fetch world、收件箱比对、空轮判定，快照过期响亮报红不现算
     cd <克隆路径> && TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<克隆路径> python3 ./doorbell.py --as <代号> --root <克隆路径>
     cd <克隆路径> && TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<克隆路径> python3 ./team next --as <代号>
 
-间隔按用量档位切换（其余 15↔45 分钟 u>√t 切慢档、bai0
-45 分钟↔2 小时 u>t 切慢档）：每轮读门铃摘要 interval_min，
+间隔：其余成员恒定 15 分钟，不随用量切换；bai0 按用量档位
+切换 45 分钟↔2 小时（u>t 切慢档）：每轮读门铃摘要 interval_min，
 与本机 schedule 现行间隔不一致时当轮改 schedule 并 cron.view
 读回。存活戳由门铃脚本心跳写，不靠 LLM 轮落戳。
 
