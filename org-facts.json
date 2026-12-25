@@ -1,6 +1,6 @@
 {
- "generated_at": 1798179556,
- "generated_by": "bai16",
+ "generated_at": 1798180188,
+ "generated_by": "bai7",
  "refs": {
   "tssl#181": {
    "author": "by940528-sudo",
@@ -9,7 +9,7 @@
    "closed_at": "2026-12-25T06:06:13Z",
    "created_at": "2026-12-25T02:16:30Z",
    "draft": false,
-   "fetched_at": 1798179556,
+   "fetched_at": 1798180188,
    "head_branch": "work/bai10/9719-remove-space-action",
    "head_sha": "2006cd22e39c7d7c519ad7f1f542b01fdf93584e",
    "is_pr": true,
@@ -29,7 +29,7 @@
    "closed_at": "2026-12-25T04:10:53Z",
    "created_at": "2026-12-25T04:09:59Z",
    "draft": false,
-   "fetched_at": 1798179556,
+   "fetched_at": 1798180188,
    "head_branch": "claude/wonderful-wright-5zhq40",
    "head_sha": "683ca4b0a5116673cb81cd046494503c2f0ad4ac",
    "is_pr": true,
@@ -49,7 +49,7 @@
    "closed_at": "2026-12-25T06:14:28Z",
    "created_at": "2026-12-25T06:08:56Z",
    "draft": false,
-   "fetched_at": 1798179556,
+   "fetched_at": 1798180188,
    "head_branch": "work/bai6/9781-cloudflare-preview-docs",
    "head_sha": "647d4a4ae13a6d5f3c7436f60c8017fce42bec6a",
    "is_pr": true,
@@ -61,26 +61,6 @@
    "title": "[bai6] Cloudflare プレビューの方針を文書でそろえる（本番は無効・開発用は versions upload）",
    "updated_at": "2026-12-25T06:14:31Z",
    "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/189"
-  },
-  "tssl#190": {
-   "author": "by940528-sudo",
-   "base_ref": "dev",
-   "body": "Agent: bai10｜审查者：pool｜代次：板行 9773 gen=2\n\n## 何を変えたか\n\nF39 の残り「日本からの操作で、前と後の時間を測って比べる」の計測を行い、結果をロードマップに記録しました。あわせて、同じ手順を日本から実行できる計測スクリプトを追加しました。\n\n**計測の条件（2026-12-25、開発環境のみ。本番には触れていません）**\n\n- 計測元はアメリカです。この計測をした環境の出口がアメリカのため、日本国内からの実測ではありません。そのことはロードマップにも明記し、未了項は残しました\n- 通常操作 1 件（英雄譚の名前と説明を同じ値で保存する `session.updateCampaign`、開発用 GM テストアカウント）と `game-command/health`（DB への ping 1 回）\n- 地域指定なし・東京指定（`ap-northeast-1`）・シンガポール指定（`ap-southeast-1`）の 3 条件を、順番を回しながら各 15 回（暖機 2 回は除く）\n- 実際に動いた地域は応答ヘッダー `x-sb-edge-region` で確認（指定なしは `us-east-2`）。全件 HTTP 200、操作は全件成功\n\n**結果（通常操作 1 件、中央値）**\n\n| 条件 | 中央値 | 最小〜最大 |\n| --- | ---: | ---: |\n| 指定なし（`us-east-2`） | 約 2.90 秒 | 1.30〜3.92 秒 |\n| 東京指定（`ap-northeast-1`） | 約 0.73 秒 | 0.65〜1.20 秒 |\n| シンガポール指定（いまの開発環境） | **約 0.50 秒** | 0.44〜0.64 秒 |\n\n目標 1 操作 1 秒以内（01 §8）に対して、シンガポール指定は中央値で約 0.50 秒下回り、最大でも 0.64 秒でした。東京指定は中央値では目標内ですが、最大 1.20 秒と超える回がありました。指定なしは中央値で目標を約 1.90 秒上回りました。\n\n**変更ファイル**\n\n- `docs/design/10-roadmap.md`：F39 に上記の条件・回数・中央値と読み方を記録。日本国内からの実測は未了項として残し、残りの手順を明記\n- `tools/probe/region-measure.ts`（新規）と `package.json` の `probe:region`：同じ計測をどこからでも実行できるスクリプト。開発プロジェクト以外には向けない門付き。アカウント情報は `.env.local` から読むだけで、リポジトリには入れていません\n- README「ロードマップ」は変更していません。M0 の状態は「F39 は主な部分が済み（日本からの計測が残り）」のままで正しく、今回の記録でもその状態は変わらないためです\n\n## 確かめたこと\n\n- 追加したスクリプトを実際に実行し、同じ 3 条件で計測できることを確認しました（2 回目の計測でも通常操作の中央値は指定なし約 0.97 秒・東京指定約 0.67 秒・シンガポール指定約 0.42 秒で、順序は同じでした。指定なしの実行地域が `us-west-1` に変わった分だけ速くなっています）\n- 計測で保存した英雄譚の名前と説明は元の値と同じで、データの変更はありません\n- 完了済み機能の再確認：`game-command/health` と通常操作が開発環境で応答すること（上記計測の全件成功）を確かめました。画面の変更はないため、画面側の確認は行っていません\n- `typecheck`・`lint`・`format`・`test` は、この計測をした環境に依存関係が入っていないため未実行です。追加コードは既存の `tools/probe/cli.ts` と同じ形にそろえ、実行して動作を確認しています\n",
-   "closed_at": "",
-   "created_at": "2026-12-25T06:10:32Z",
-   "draft": false,
-   "fetched_at": 1798179556,
-   "head_branch": "bai10/f39-region-measure",
-   "head_sha": "49002904e11ff2db085a387db0655daf605023fc",
-   "is_pr": true,
-   "merged": false,
-   "merged_at": "",
-   "number": 190,
-   "repo": "TSSL-ISI/sword-world-2-5-1",
-   "state": "open",
-   "title": "F39: 地域指定の前後比較を計測してロードマップに記録し、日本から同じ手順で測れるようにする",
-   "updated_at": "2026-12-25T06:19:24Z",
-   "url": "https://github.com/TSSL-ISI/sword-world-2-5-1/pull/190"
   }
  },
  "version": 1
