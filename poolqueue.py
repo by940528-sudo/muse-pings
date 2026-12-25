@@ -9,12 +9,13 @@ blocker 为 ready pool 行的 blocker_idle 下游）合并为一个
 目标已终结的存量行级归因行（聚合落地前目标已 done、key
 永不进聚合集）在聚合承接中同由聚合义务收尾（判据
 resolved_stock_closeable）。容量只作派生聚合信号呈现
-（pool ready 深度/可派人数/
-over 人数/最老排队年龄），不给单行设等待期、不抑制认领
-呈现、不挂门控。真卡死逐项照报。判读零 I/O（annotate），
+（pool ready 深度分列归因存量/能力门/真可认领余量、
+可派人数/over 人数均排除 bai0、最老排队年龄），不给单行
+设等待期、不抑制认领呈现、不挂门控。真卡死逐项照报。判读零 I/O（annotate），
 落行只写板目录（apply_row/close_stock），patrol 消费。"""
 import json
 import os
+import re
 
 import stuckloop
 import teamgraph
@@ -23,11 +24,98 @@ from rules.policy import (  # noqa: E402 阈值单点
     POOL_QUEUE_DEPTH_PER_ASSIGNABLE, POOL_QUEUE_MIN_DEPTH,
     POOL_QUEUE_REREPORT_SEC)
 
+CAPABILITY_SLUG_RE = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+
+
+def valid_capability_slug(value):
+    """能力门机读标记 slug 形态单点：meta capability=<slug>
+    （如 supabase-mcp-deploy）才算 confirmed；add/correct-meta
+    入口与本模块分列共用，坏值不冒充机读标记。"""
+    return bool(CAPABILITY_SLUG_RE.fullmatch((value or "").strip()))
+
+
+def marker_value_error(key, value):
+    """correct-meta 可认领性标记值校验单点（出处见
+    rules.registry）：ref_anchor 只许 evidence、capability
+    须 slug；合法返回 None，非法返回拒收文案。"""
+    if key == "ref_anchor" and value != "evidence":
+        return (f"correct-meta ref_anchor 只许补登 evidence："
+                f"{value!r} 硬拒（不许任意值、不许借此清除标记）")
+    if key == "capability" and not valid_capability_slug(value):
+        return (f"correct-meta capability 新值非法：{value!r}"
+                "（须小写 slug 如 supabase-mcp-deploy）")
+    return None
+
+
+# 能力门 suspected 标题启发词（出处见 rules.registry）：只作呈现
+# 分列、不门控、不抑制认领呈现、不进真卡死判定；confirmed
+# 只认机读 meta capability=<slug>（valid_capability_slug 单点）。
+CAPABILITY_SUSPECTED_WORDS = (
+    "migration", "部署", "デプロイ", "supabase mcp", "mcp",
+    "deploy")
+
+
+def capability_suspected(row):
+    """标题启发疑似能力门（呈现分列用，判读见上）。"""
+    title = (row.get("title") or "").lower()
+    return any(w in title for w in CAPABILITY_SUSPECTED_WORDS)
+
+
+def queue_breakdown(queue):
+    """pool ready 深度三类互斥分列单点（出处见 rules.registry）：
+    归因存量（stuckloop.is_attribution_row 单点判读，优先于
+    能力门）／能力门（confirmed 机读标记＋suspected 标题
+    启发两档）／真可认领余量；三类求和恒等于总深度。返回
+    计数＋行号清单（suspected 清单供存量逐行核后补登）。"""
+    out = {"attribution_row_ids": [],
+           "capability_confirmed_row_ids": [],
+           "capability_suspected_row_ids": [],
+           "claimable_row_ids": []}
+    for r in queue or ():
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        if stuckloop.is_attribution_row(r):
+            out["attribution_row_ids"].append(r["id"])
+        elif valid_capability_slug(meta.get("capability")):
+            out["capability_confirmed_row_ids"].append(r["id"])
+        elif capability_suspected(r):
+            out["capability_suspected_row_ids"].append(r["id"])
+        else:
+            out["claimable_row_ids"].append(r["id"])
+    for ids in out.values():
+        ids.sort()
+    out["attribution_count"] = len(out["attribution_row_ids"])
+    out["capability_confirmed_count"] = len(
+        out["capability_confirmed_row_ids"])
+    out["capability_suspected_count"] = len(
+        out["capability_suspected_row_ids"])
+    out["capability_count"] = (out["capability_confirmed_count"]
+                               + out["capability_suspected_count"])
+    out["claimable_count"] = len(out["claimable_row_ids"])
+    return out
+
+
+def breakdown_text(queue):
+    """深度分列一句话（stuck/inbox/聚合行标题同呈现单点）；
+    旧 payload 无分列字段返回空串、呈现不变。"""
+    q = queue or {}
+    if "claimable_count" not in q:
+        return ""
+    return (f"深度构成：归因存量 {q.get('attribution_count')}／"
+            f"能力门 {q.get('capability_count')}"
+            f"（confirmed {q.get('capability_confirmed_count')}"
+            f"＋suspected {q.get('capability_suspected_count')}）"
+            f"／真可认领 {q.get('claimable_count')}")
+
+
 def pool_queue_capacity(rows, stamp_epochs, stamp_meta, now, ages=None):
-    """pool 队列容量派生信号单点（出处见 rules.registry）：pool ready 可认领深度、可派人数（load_assignable
-    同口径：戳新鲜＋额度 ok＋负载不高于中位）、额度 over
-    人数、最老排队年龄。深度达下限且超过可派人数倍数判
-    产能受限。容量只作聚合信号呈现：不给单行设等待期、
+    """pool 队列容量派生信号单点（出处见 rules.registry）：pool ready 深度分列归因存量/能力门/真可认领
+    （queue_breakdown）、可派人数（load_assignable 同口径：
+    戳新鲜＋额度 ok＋负载不高于中位，pool 人群口径排除
+    bai0——bai0 不是 pool 行认领者，只改本容量口径、不改
+    load_assignable 全员呈现）、额度 over 人数（同排除
+    bai0）、最老排队年龄。深度达下限且超过可派人数倍数判
+    产能受限（constrained 分子暂仍总深度、只分列披露，
+    未决点见 rules.registry）。容量只作聚合信号呈现：不给单行设等待期、
     不抑制认领呈现、不挂门控（防复活口径见 rules.registry）。无戳数据
     时 known=False 且不受限——容量未知不聚合，真卡死逐项
     照报，不拿缺失数据当排队根因。"""
@@ -48,9 +136,9 @@ def pool_queue_capacity(rows, stamp_epochs, stamp_meta, now, ages=None):
         entries[name] = teamgraph.load_breakdown(rows, name, stamp, now, ages)
     teamgraph.load_assignable(entries)
     assignable = sorted(n for n, e in entries.items()
-                        if e["assignable"])
+                        if e["assignable"] and n != "bai0")
     over = sorted(n for n, e in entries.items()
-                  if e["quota"]["state"] == "over")
+                  if e["quota"]["state"] == "over" and n != "bai0")
     oldest_id, oldest_age = None, None
     for r in queue:
         basis = (ages or {}).get(r["id"]) or r.get("updated") or 0
@@ -65,7 +153,7 @@ def pool_queue_capacity(rows, stamp_epochs, stamp_meta, now, ages=None):
         and depth > POOL_QUEUE_DEPTH_PER_ASSIGNABLE
         * max(len(assignable), 1))
     return {"known": known, "constrained": constrained,
-            "pool_ready_depth": depth,
+            "pool_ready_depth": depth, **queue_breakdown(queue),
             "assignable_count": len(assignable),
             "assignable": assignable,
             "over_count": len(over), "over": over,
@@ -203,6 +291,13 @@ def apply_row(board_dir, archive_rows, payload, now,
             "queue_fp": fp, "queue_count": str(len(items)),
             "queue_row_ids": ",".join(str(i) for i in row_ids),
             "pool_ready_depth": str(queue.get("pool_ready_depth")),
+            "attribution_count": str(queue.get("attribution_count")),
+            "capability_count": str(queue.get("capability_count")),
+            "capability_confirmed_count": str(
+                queue.get("capability_confirmed_count")),
+            "capability_suspected_count": str(
+                queue.get("capability_suspected_count")),
+            "claimable_count": str(queue.get("claimable_count")),
             "assignable_count": str(queue.get("assignable_count")),
             "over_count": str(queue.get("over_count")),
             "oldest_row_id": str(queue.get("oldest_row_id")),
@@ -215,7 +310,10 @@ def apply_row(board_dir, archive_rows, payload, now,
     title = teamlib.with_advance_duty(
         f"[pool 队列聚合归因] 产能受限同根因排队 {len(items)} 项"
         f"合并一条义务（pool ready 深度 "
-        f"{queue.get('pool_ready_depth')}／可派 "
+        f"{queue.get('pool_ready_depth')}"
+        + (f"（{breakdown_text(queue)}）"
+           if breakdown_text(queue) else "")
+        + f"／可派 "
         f"{queue.get('assignable_count')} 人／额度 over "
         f"{queue.get('over_count')} 人／最老排队行 "
         f"#{queue.get('oldest_row_id')}）：逐项清单见 world "
@@ -248,11 +346,13 @@ def decide_reason(queue):
     """巡查结论里聚合义务一句话（无聚合返回 None）。"""
     if not (queue or {}).get("aggregated_count"):
         return None
+    bd = breakdown_text(queue)
     return ("其中 pool 队列同根因 %d 项合并一条聚合义务"
-            "（pool ready 深度 %s／可派 %s 人／额度 over %s 人"
+            "（pool ready 深度 %s%s／可派 %s 人／额度 over %s 人"
             "／最老排队 %s 秒）" % (
                 queue["aggregated_count"],
                 queue.get("pool_ready_depth"),
+                f"（{bd}）" if bd else "",
                 queue.get("assignable_count"),
                 queue.get("over_count"),
                 queue.get("oldest_queue_age_sec")))
@@ -265,7 +365,9 @@ def inbox_lines(queue):
     return ["", "## pool 队列容量聚合（一条聚合义务）", "",
             f"- 同根因排队 {queue['aggregated_count']} 项合并计数"
             f"（pool ready 深度 {queue.get('pool_ready_depth')}"
-            f"／可派 {queue.get('assignable_count')} 人"
+            + (f"（{breakdown_text(queue)}）"
+               if breakdown_text(queue) else "")
+            + f"／可派 {queue.get('assignable_count')} 人"
             f"／额度 over {queue.get('over_count')} 人"
             f"／最老排队行 #{queue.get('oldest_row_id')}"
             f" 年龄 {queue.get('oldest_queue_age_sec')} 秒）；"
@@ -280,7 +382,9 @@ def stuck_line(queue):
     return (f"pool 队列容量聚合：同根因排队 "
             f"{queue['aggregated_count']} 项合并一条义务"
             f"（pool ready 深度 {queue.get('pool_ready_depth')}"
-            f"／可派 {queue.get('assignable_count')} 人"
+            + (f"（{breakdown_text(queue)}）"
+               if breakdown_text(queue) else "")
+            + f"／可派 {queue.get('assignable_count')} 人"
             f"／额度 over {queue.get('over_count')} 人"
             f"／最老排队行 #{queue.get('oldest_row_id')} "
             f"年龄 {queue.get('oldest_queue_age_sec')} 秒）；"

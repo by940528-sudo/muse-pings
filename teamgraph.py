@@ -940,6 +940,8 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
             if teamlib.normalize_ref(ref) in closed_refs and not st.get("merged"):
                 continue  # 已关单 open 行归反向僵尸按单收尾
             if st.get("merged") or st.get("state") == "closed":
+                if teamlib.parse_meta(r.get("meta") or "").get("escape_proposal_mode") == "close":
+                    continue  # escape close 提议待 confirm，不再报打架（rules.registry）
                 closed_epoch = _iso_epoch(st.get("closed_at"))
                 # 证据锚 follow-up 行（ops#667，实证 4682）不报打架，停滞按龄报；真忘收口照报。
                 if teamlib.is_evidence_anchor_row(r, closed_epoch, (ages or {}).get(r["id"])):
@@ -953,7 +955,7 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
                     + ("（closed_at unknown，豁免只认显式标记）"
                        if closed_epoch is None else ""),
                     "since": closed_epoch,
-                    "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示"})
+                    "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示、存量行 team correct-meta <行号> ref_anchor evidence --reason <证据链接> 补登"})
     findings.extend(closed_findings)
     findings.extend(_held_only_findings(snap, now, xrepo))
     stale_entities, stale_unknown = _stale_entity_findings(
@@ -967,6 +969,10 @@ def stuck_findings(index, rows, all_rows, stamp_epochs, now, ages=None,
                              if f.get("closed_at_unknown")})
     if unknown_closed:  # 缺失披露 unknown，不当判读已完备
         disclosures["closed_at_unknown_refs"] = unknown_closed
+    if gh_by_ref is not None and (
+            cands := stuckloop.merged_review_escape_candidates(
+                rows, gh_by_ref)):
+        disclosures["merged_review_escape_candidates"] = cands
     # pool 队列容量聚合（出处见 rules.registry）：检出不删。
     import poolqueue  # 延迟导入避循环（其消费本模块负载判读）
     disclosures["pool_queue"] = poolqueue.annotate(

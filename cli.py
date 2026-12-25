@@ -258,7 +258,8 @@ class Registry:
             if kind == "row+key+value" and len(rest) < 3:
                 return refuse(
                     "usage: team correct-meta <行号> <key> "
-                    "<行号[,行号...]> --reason <链接出处> "
+                    "<行号[,行号...]|URL|仓#号|baiN|evidence|slug> "
+                    "--reason <链接出处> "
                     "[--unmirrored-waiver <说明>] --as <代号>")
             if spec.name == "handoff" and "--action" not in args:
                 return refuse(

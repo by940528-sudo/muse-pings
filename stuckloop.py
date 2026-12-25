@@ -567,6 +567,62 @@ _WAIT_NEXT_RE = re.compile(
     r"|交(主聊天|bai0|用户)[^，。；]{0,8}定[^，。；]{0,8}(路径|执行)|等(管理员|账号侧|主聊天|用户裁定)|待(管理员|账号侧|主聊天)|预期等待\s*(至|到|：|:)|升级(主聊天|bai0)[^，。；]{0,8}定[^，。；]{0,8}(路径|执行)|到期(未执行|未终结|动作)|续期须[^，。；]{0,8}新证据")
 
 
+SYSTEM_ESCAPE_PROPOSER = "patrol"
+
+
+def merged_review_escape_candidates(rows, gh_by_ref):
+    """审查行 ref 合入后 escape close 提议候选单点（出处见
+    rules.registry）：kind=review/re-review、owner=pool、
+    state=ready、ref 为 PR 且已 merged、尚无既有提议、非证据
+    锚行。closed 未合入/doing 不派生；落提议归 derive_merged_review_escape。"""
+    out = []
+    for r in sorted(rows or (), key=lambda x: x["id"]):
+        ref = r.get("ref") or ""
+        st = (gh_by_ref or {}).get(ref)
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        if ((r.get("kind") or "") not in ("review", "re-review")
+                or r.get("owner") != "pool" or r.get("state") != "ready"
+                or not st or not st.get("merged") or not st.get("is_pr")
+                or meta.get("escape_proposal_mode")
+                or meta.get("ref_anchor") == "evidence"):
+            continue
+        target = teamlib.ref_target(ref)
+        if target is not None:
+            out.append({"row_id": r["id"], "ref": ref, "pr_url":
+                        f"https://github.com/{target[0]}/pull/{target[1]}"})
+    return out
+
+
+def derive_merged_review_escape(board_dir, candidates, now):
+    """落 escape close 系统提议（出处见 rules.registry）：
+    提议人 patrol、reason 链 merged PR；落笔前重读板面复核
+    仍 pool ready 审查行且无既有提议，幂等不覆盖人工提议；
+    只提议不自动关，第二名成员 --confirm 才生效。"""
+    actions = []
+    rows = {r["id"]: r for r in teamlib.load_board_dir(board_dir)}
+    for cand in candidates or ():
+        rid, r = cand.get("row_id"), rows.get(cand.get("row_id"))
+        if r is None:
+            actions.append({"action": "missing", "row_id": rid}); continue
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        if meta.get("escape_proposal_mode"):
+            actions.append({"action": "exists", "row_id": rid, "mode": meta["escape_proposal_mode"],
+                            "by": meta.get("escape_proposal_by", "")}); continue
+        if ((r.get("kind") or "") not in ("review", "re-review")
+                or r.get("owner") != "pool" or r.get("state") != "ready"):
+            actions.append({"action": "skipped", "row_id": rid}); continue
+        meta.update(escape_proposal_mode="close",
+                    escape_proposal_by=SYSTEM_ESCAPE_PROPOSER,
+                    escape_proposal_at=str(now),
+                    escape_proposal_reason=cand.get("pr_url") or "")
+        meta.pop("escape_proposal_member", None)
+        r["meta"], r["updated"] = teamlib.fmt_meta(meta), now
+        _write_board_row(board_dir, r)
+        actions.append({"action": "proposed", "row_id": rid, "ref": cand.get("ref"),
+                        "reason": cand.get("pr_url")})
+    return actions
+
+
 def note_next_wait_guard(next_step, blocked_by, via="note"):
     """自由文本 next 等待声明门：next 写明在等外部确认/回复
     却无机读依赖表达（blocked_by）时返回拒绝文案，否则
