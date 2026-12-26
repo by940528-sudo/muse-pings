@@ -2,8 +2,8 @@
 """boardactivity — 实质板面活动判据单点（判据层，ops#650 板行 4698）。
 
 stale_entity/stale_unblocked 静默起算与解除阻塞落痕同住一处：判据
-substantive_activity_at 只认机读落痕时刻（created_at、unblocked_at
-与 doing 行的 claimed_at/dispatched/progress_at），落痕侧 stamp_unblocked/
+substantive_activity_at 只认机读落痕时刻（created_at、unblocked_at、
+returned_at/ready_at 与 doing 行的 claimed_at/dispatched/progress_at），落痕侧 stamp_unblocked/
 gate_unblocked 写 unblocked_at，两侧口径不许分家。原住 teamlib，
 因 teamlib 灰名单只许缩（mech-gates）移出成小模块；teamlib 的
 行解析/终结判据仍为单点，本模块只组合不复刻。
@@ -385,7 +385,13 @@ def substantive_activity_at(row, by_id=None, archived_ids=()):
     teamlib.with_origin_meta 单点，
     不可被 note/lease 刷新，创建后静默满阈值照报、不掩盖真
     静默）、meta unblocked_at（回收自动解除/gate 撤空门控时
-    落）、doing 行的 claimed_at/dispatched/progress_at；明确
+    落）、meta returned_at（租约回收送回 ready 时落，
+    reconciler.hygiene 落痕）与 meta ready_at（/ready 恢复时
+    落）——机器把行重新变成可行动的时刻即新静默段起点，与
+    解锁同口径；不认则刚回收回池的行按回收前单据时刻起算、
+    回池未满阈值即叠归因行（实证见 rules.registry：回池 47 分钟即叠归因行、段起算停在回收前）。回收/恢复
+    后静默满阈值照报、不掩盖真静默。另认 doing 行的
+    claimed_at/dispatched/progress_at；明确
     不认行 updated、lease_until 与 note 类刷新（任意触碰都能
     刷，认了会掩盖真静默）。ready 行不认 claimed_at/dispatched/progress_at：
     那是上一手残留，现行未认领状态下不构成活动。blocked_by
@@ -395,7 +401,9 @@ def substantive_activity_at(row, by_id=None, archived_ids=()):
     row = row or {}
     meta = teamlib.parse_meta(row.get("meta") or "")
     cands = [_meta_epoch(meta, "created_at"),
-             _meta_epoch(meta, "unblocked_at")]
+             _meta_epoch(meta, "unblocked_at"),
+             _meta_epoch(meta, "returned_at"),
+             _meta_epoch(meta, "ready_at")]
     bb = row.get("blocked_by") or []
     if bb and by_id is not None and teamlib.blocked_resolved(
             bb, by_id, archived_ids):

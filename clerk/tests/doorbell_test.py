@@ -65,7 +65,7 @@ class FakeTransport:
 
 class HeartbeatContentTest(unittest.TestCase):
     """板行 2705：心跳为唯一写戳路径，round_gap/team_ver/rest
-    打点随心跳，brief_ver_verified 沿用上一戳不被 none 覆盖。"""
+    打点随心跳。"""
 
     def test_migrated_fields(self):
         prev = teamlib.parse_stamp(
@@ -79,8 +79,7 @@ class HeartbeatContentTest(unittest.TestCase):
             rest_lines=["rest_delta: none", "rest_used: 1",
                         "rest_rem: 2"])
         self.assertIn("team_ver: v51\n", content)
-        self.assertIn("brief_ver: 62\n", content)
-        self.assertIn("brief_ver_verified: 62\n", content)
+        self.assertNotIn("brief_ver", content)
         self.assertIn("round_gap: 900\n", content)
         self.assertIn("doorbell_ver: doorbell-8\n", content)
         self.assertIn(
@@ -203,7 +202,7 @@ class DoorbellRunTest(unittest.TestCase):
         self.assertEqual(st["used_pct"], 10)
         self.assertEqual(st["shell"], "ok")
         self.assertEqual(st["quota"], "ok")
-        self.assertEqual(st["brief_ver_verified"], "42")
+        self.assertNotIn("brief_ver_verified", st["raw"])
         self.assertEqual(st["doorbell_ver"], doorbell.DOORBELL_VER)
         self.assertNotIn("next_interval_min", s)
         self.assertNotIn("next_interval_min", st)
@@ -252,7 +251,7 @@ class DoorbellRunTest(unittest.TestCase):
         self.assertTrue(s2["world_refresh"]["triggered"])
 
     def test_bai0_auto_tier(self):
-        # bai0：恒 45（用量软档内也不切 15）、池义务不可认领、
+        # bai0：恒 45（用量软档内也不切 15）、池义务可认领、
         # 额度文案无停接、本人点名义务照常呈现
         self.files[("world", "world.json")] = json.dumps(
             {"generated_at": NOW - 60})
@@ -263,7 +262,7 @@ class DoorbellRunTest(unittest.TestCase):
         s = self.run_doorbell(member="bai0")
         self.assertNotIn("next_interval_min", s)
         self.assertEqual(s["mine"], 1)
-        self.assertEqual(s["pool_claimable"], 0)
+        self.assertEqual(s["pool_claimable"], 1)
         self.assertNotIn("停接池行新活", s["quota_route"])
         plan = doorbell.install_plan("bai0")
         self.assertIn("45 分钟↔2 小时", plan["interval_rule"])
@@ -303,12 +302,14 @@ class PureJudgeTest(unittest.TestCase):
         self.assertIsNone(doorbell.judge_empty([], [], ["x"]))
         self.assertIs(doorbell.judge_empty([ob("a")], [], ["x"]), False)
 
-    def test_claimable_pool_excluded_and_bai0(self):
+    def test_claimable_pool_excluded(self):
         pool = [ob("p1"), ob("p2", excluded=["bai6"])]
         self.assertEqual(
             [o["id"] for o in teamlib.claimable_pool(pool, "bai6")],
             ["p1"])
-        self.assertEqual(teamlib.claimable_pool(pool, "bai0"), [])
+        self.assertEqual(
+            [o["id"] for o in teamlib.claimable_pool(pool, "bai0")],
+            ["p1", "p2"])
 
     def test_claimable_pool_excludes_broadcast(self):
         # 板行 3597：广播行不进门铃 obligations/pool_claimable

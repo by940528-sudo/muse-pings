@@ -5,7 +5,7 @@
 B 形态（4A 演练结论：A 形态事件直达不成立）：定时唤醒保留，本脚本
 是唤醒时 LLM 之前的无 LLM 脚本段，四件事：
 1. 启动即写心跳：存活 epoch＋能力位（board_read/shell/
-   brief_ver_verified/quota）＋额度三数（脚本自取：used_pct/reset_at
+   quota）＋额度三数（脚本自取：used_pct/reset_at
    直读 subscription-status、quota_rem 取写戳预读响应头
    remaining，取不到写 unknown 不沿用旧戳），落 stamps 分支本人戳文件（与 team next
    同一落点同一格式，解析正本 teamlib.parse_stamp）。
@@ -46,7 +46,7 @@ doorbell-<代号>.log，JSON 行）。
 用法：
   python3 doorbell.py --as bai6 [--root <muse-pings 克隆>]
       [--state-dir <目录>] [--dry-run] [--no-heartbeat]
-      [--brief-ver-verified <版号>] [--board-read full|text-only]
+      [--board-read full|text-only]
       [--shell ok|blocked] [--install-plan]
 输出：人读一行＋机读行 EMPTY_ROUND/INBOX_DIGEST
 ＋ DOORBELL_JSON 一行（全量摘要）。
@@ -90,8 +90,8 @@ _MEMBER = re.compile(r"^bai\d+$")
 def install_plan(member):
     """统一安装按身份选件：同一工具包，其余成员间隔恒定 15 分钟、
     bai0 按用量档位切换 45↔120（u>t 切慢档），安装先设快档、每轮
-    门铃机算改 schedule；bai0 不装通用 SOUL、不认领池任务。"""
-    bai0 = member in teamlib.AUTO_ASSIGN_EXCLUDED
+    门铃机算改 schedule；bai0 不装通用 SOUL。"""
+    bai0 = member in teamlib.SPECIAL_TIER
     return {
         "member": member,
         "interval_min": teamlib.wake_interval_min(member),
@@ -101,8 +101,7 @@ def install_plan(member):
         "interval_hardcoded_in_body": False,
         "soul_template": ("不装通用 SOUL（bai0 本人版）" if bai0
                           else "通用 SOUL（非 bai0 成员版）"),
-        "pool_claim": ("不认领池任务（呈现排除＋claim 硬拦），"
-                       "只走点名行" if bai0 else "池内认领"),
+        "pool_claim": "池内认领",
         "heartbeat_ttl_sec": teamlib.heartbeat_stale_sec(member),
     }
 
@@ -228,8 +227,7 @@ def heartbeat_content(now, report, capability,
                       template=None):
     """心跳戳文本（唯一写戳路径，by940528-sudo/muse-ops#310 板行
     2705）：首行 epoch、三数、team_ver（本机克隆现行版，读不到沿用
-    上一戳）、brief_ver/brief_ver_verified 沿用上一戳（学习差集打印
-    与 brief_gap 已退役，版号只作能力位留痕、不再逐轮更新）、
+    上一戳）、
     round_gap（与上一戳间隔秒）、能力位、doorbell_ver（间隔机算：
     其余恒定 15 分钟、bai0 按戳内额度三数判档，戳行不带间隔字段），
     schema_ver（戳格式版本，兼容逼删水位判读见 flags）、
@@ -237,10 +235,6 @@ def heartbeat_content(now, report, capability,
     prev_raw = (prev_stamp or {}).get("raw") or {}
     prev_epoch = (prev_stamp or {}).get("epoch")
     cap = dict(capability or {})
-    if not cap.get("brief_ver_verified") or \
-            cap.get("brief_ver_verified") == "none":
-        cap["brief_ver_verified"] = \
-            prev_raw.get("brief_ver_verified") or "none"
     # capability_slugs 持有者自报（出处见 rules.registry）：
     # 本轮未显式给值时沿用上一戳，不因门铃轮次丢失持有声明；
     # 显式给空串为清除（cap 含键且为空串时不沿用）。
@@ -255,7 +249,6 @@ def heartbeat_content(now, report, capability,
              f"quota_rem: {report.get('quota_rem') or 'unknown'}",
              f"reset_at: {report.get('reset_at') or 'unknown'}",
              f"team_ver: {team_ver or prev_raw.get('team_ver') or 'none'}",
-             f"brief_ver: {prev_raw.get('brief_ver') or 'none'}",
              "round_gap: " + (str(int(now) - int(prev_epoch))
                               if prev_epoch else "none")]
     lines += teamlib.capability_lines(cap)
@@ -503,8 +496,6 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
             "full" if os.path.isdir(os.path.join(root, "board"))
             else "text-only"),
         "shell": capability.get("shell") or "ok",
-        "brief_ver_verified": capability.get("brief_ver_verified")
-        or "none",
         "quota": "ok" if report.get("used_pct") not in (None, "unknown")
         else "unknown",
         "capability_slugs": capability.get("capability_slugs")}
@@ -641,7 +632,6 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true",
                     help="不写心跳/状态，只判读（演练用）")
     ap.add_argument("--no-heartbeat", action="store_true")
-    ap.add_argument("--brief-ver-verified", default="")
     ap.add_argument("--board-read", choices=("full", "text-only"),
                     default="")
     ap.add_argument("--shell", choices=("ok", "blocked"), default="")
@@ -663,7 +653,6 @@ def main(argv=None):
         dry_run=args.dry_run, no_heartbeat=args.no_heartbeat,
         capability={"board_read": args.board_read,
                     "shell": args.shell,
-                    "brief_ver_verified": args.brief_ver_verified,
                     "capability_slugs": args.capability_slugs})
     _fr = teamlib.format_freshness(
         "快照", summary.get("freshness") or {})

@@ -28,12 +28,14 @@ NOW = 1798236792  # 2026-12-26 07:13 JST 形态时刻
 
 
 def mkrow(rid, owner="pool", state="ready", kind="work",
-          blocked_by=(), meta="", title=None, src=""):
+          blocked_by=(), meta="", title=None, src="", due=0,
+          updated=None):
     return {"id": rid, "owner": owner, "state": state,
             "blocked_by": list(blocked_by), "lease_until": 0,
             "gen": 1, "ref": f"ops#{1000 + rid}",
-            "title": title or f"行 {rid}", "updated": NOW - 3600,
-            "kind": kind, "src": src, "due": 0, "holder": "",
+            "title": title or f"行 {rid}",
+            "updated": NOW - 3600 if updated is None else updated,
+            "kind": kind, "src": src, "due": due, "holder": "",
             "meta": meta, "branch": "", "next": "", "wo": ""}
 
 
@@ -118,6 +120,41 @@ class NamedFirstClaimTest(unittest.TestCase):
         # 无 all_rows 的存量调用不启用本门（呈现调用方须传）
         ok2, _ = team.pool_split([pool_work], "bai9", None, NOW)
         self.assertEqual([r["id"] for r in ok2], [10415])
+
+    def test_due_urgent_duty_row_exempt_and_sorted_first(self):
+        # 值班时限行形态：值班行 due=班次开始（已到），
+        # 名下有 ready 行也不挡认领；due 在紧迫窗外照旧挡。
+        named = mkrow(10433, owner="bai9")
+        duty = mkrow(10564, kind="", due=NOW - 3600,
+                     title="全单巡扫值班 12:00-18:00 JST",
+                     updated=NOW)
+        self.assertIsNone(block([named, duty], duty, now=NOW))
+        far = mkrow(10565, kind="", due=NOW + 7200, updated=NOW)
+        self.assertIsNotNone(block([named, far], far, now=NOW))
+        # 无时刻面不误豁免
+        self.assertIsNotNone(block([named, duty], duty))
+        # 呈现：紧迫段排已等更久的普通行之前且不进接不了段
+        old = mkrow(9000, updated=NOW - 86400)
+        ok, no = team.pool_split(
+            [old, duty], "bai9", None, NOW,
+            all_rows=[named, old, duty])
+        self.assertEqual([r["id"] for r in ok], [10564])
+        self.assertEqual([r["id"] for r, _ in no], [9000])
+        # 无名下阻挡：旧普通行与紧迫行同在 ok 段，紧迫行
+        # 排在已等更久的普通行之前（呈现排序本体）
+        ok3, no3 = team.pool_split(
+            [old, duty], "bai9", None, NOW,
+            all_rows=[old, duty])
+        self.assertEqual([r["id"] for r in ok3], [10564, 9000])
+        self.assertEqual(no3, [])
+
+    def test_add_duty_title_requires_due(self):
+        title = "全单巡扫值班 2026-12-26 12:00-18:00 JST"
+        with self.assertRaises(team.BusinessError):
+            team.guard_add("bai10", "pool", title, "ops#1108")
+        team.guard_add("bai10", "pool", title, "ops#1108",
+                       due_text="2026-12-26 12:00")
+        team.guard_add("bai10", "pool", "普通池行", "ops#1108")
 
 
 if __name__ == "__main__":

@@ -338,8 +338,8 @@ export function App() {
     refetchInterval: REFETCH_MS,
   });
   useQuery({
-    queryKey: ["monitor-view", 8],
-    queryFn: () => api.getMonitorView({ cycles: 8 }),
+    queryKey: ["monitor-view", 8, "b"],
+    queryFn: () => api.getMonitorView({ cycles: 8, counter: "b" }),
     refetchInterval: REFETCH_MS,
   });
   useQuery({
@@ -382,7 +382,8 @@ export function App() {
 
 function QuotaTab() {
   const [cycles, setCycles] = useState<Cycles>(8);
-  const [counter, setCounter] = useState<Counter>("a");
+  // 默认停在计数器B（ops#1112 用户亲示）；计数器无本地记忆，手动切换不持久化。
+  const [counter, setCounter] = useState<Counter>("b");
 
   const view = useQuery({
     queryKey: ["monitor-view", cycles, counter],
