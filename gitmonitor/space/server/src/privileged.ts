@@ -63,20 +63,6 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/space-sdk";
 
-const diagnosticShape = z.object({
-  code: z.string(),
-  detail: z.string(),
-  count: z.number(),
-});
-
-const warningShape = z.object({
-  code: z.string(),
-  detail: z.string(),
-  pool: z.string().nullable(),
-  resetAt: z.number().nullable(),
-  severity: z.string(),
-});
-
 export const QuotaContracts = definePrivilegedContracts({
   // Reads and parses payload.json (see item 1 in the file header).
   // Pass-through with camelCase names; malformed windows/items are
@@ -90,8 +76,8 @@ export const QuotaContracts = definePrivilegedContracts({
       found: z.boolean(),
       schema: z.number().nullable(),
       generatedAt: z.number().nullable(),
-      warnings: z.array(warningShape),
-      diagnostics: z.array(diagnosticShape),
+      warnings: z.array(z.object({ code: z.string(), detail: z.string(), pool: z.string().nullable(), resetAt: z.number().nullable(), severity: z.string() })),
+      diagnostics: z.array(z.object({ code: z.string(), detail: z.string(), count: z.number() })),
       pools: z.object({
         // account 是发布方的账号级合并池，可选＋可空。
         account: z
@@ -189,7 +175,7 @@ export const QuotaContracts = definePrivilegedContracts({
           sync_ts: z.number(),
         }),
       ),
-      diagnostics: z.array(diagnosticShape),
+      diagnostics: z.array(z.object({ code: z.string(), detail: z.string(), count: z.number() })),
     }),
   },
   // Reads and parses team-usage-history.jsonl (one record per
@@ -206,7 +192,7 @@ export const QuotaContracts = definePrivilegedContracts({
           reset: z.number(),
         }),
       ),
-      diagnostics: z.array(diagnosticShape),
+      diagnostics: z.array(z.object({ code: z.string(), detail: z.string(), count: z.number() })),
     }),
   },
   // Reads and parses intervention-series.json:
@@ -237,7 +223,7 @@ export const QuotaContracts = definePrivilegedContracts({
         bai0Named: z.number(),
         stalePool: z.number().nullable(),
       }),
-      diagnostics: z.array(diagnosticShape),
+      diagnostics: z.array(z.object({ code: z.string(), detail: z.string(), count: z.number() })),
     }),
   },
 });
