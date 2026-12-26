@@ -107,6 +107,7 @@ SINGLE_POINTS = {
     "quota_numbers_line": "teamlib.py",
     "quota_exhausted": "rules/quota.py",  # 周用量硬耗尽判据
     "bai0_user_facing_pending": "boardactivity.py",  # bai0 用户面 relay-pending 判据
+    "silence_chain_covered": "boardactivity.py",  # 静默链覆盖判据
     "ops_linked_numbers": "gh/source.py",
     "close_when_pr_refs": "gh/source.py",
     "detect_loop": "stuckloop.py",  # 卡死循环判定
