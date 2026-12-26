@@ -44,12 +44,27 @@ class CliError(Exception):
 class GhChannel:
     """生产 gh 通道：经连接器 shim 的 --raw API。测试不走这里。"""
 
-    def __init__(self, gh_bin=GH_BIN, repos=None):
+    def __init__(self, gh_bin=None, repos=None):
+        # gh_bin：单个 shim 路径，或 {仓 slug: shim 路径}——组织仓与
+        # 个人仓凭据不同源时按仓分流，"*" 为缺省。
+        if gh_bin is None:
+            gh_bin = {"*": os.environ.get("PINGS2_GH_BIN", GH_BIN)}
+            tssl = os.environ.get("PINGS2_GH_BIN_TSSL")
+            if tssl:
+                gh_bin["TSSL-ISI/sword-world-2-5-1"] = tssl
         self.gh_bin = gh_bin
         self.repos = dict(REPOS if repos is None else repos)
 
+    def _bin_for(self, path):
+        if isinstance(self.gh_bin, str):
+            return self.gh_bin
+        m = re.match(r"/repos/([^/]+/[^/]+)/", path or "")
+        if m and m.group(1) in self.gh_bin:
+            return self.gh_bin[m.group(1)]
+        return self.gh_bin.get("*", GH_BIN)
+
     def _api(self, method, path, data=None):
-        args = [sys.executable, self.gh_bin, "--raw", method, path]
+        args = [sys.executable, self._bin_for(path), "--raw", method, path]
         tmp = None
         if data is not None:
             tmp = path.replace("/", "_") + ".json"
@@ -376,6 +391,10 @@ def cmd_stamp(pos, flags, ctx):
         caps = old.get("capabilities") or []
     stamp = {"used_pct": used_pct, "last_seen": ctx.now,
              "capabilities": caps}
+    if "template-ver" in flags:
+        stamp["template_ver"] = flags["template-ver"]
+    elif old.get("template_ver"):
+        stamp["template_ver"] = old["template_ver"]
     os.makedirs(stamps_dir, exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
