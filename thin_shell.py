@@ -264,15 +264,8 @@ def legacy_load(member, root, state_dir, now=None):
 def shell_text(member, root):
     """薄壳正文（装入本机定时任务的全部内容）：只有身份参数
     与装载逻辑。改壳须逐人一次，故此文本应力求永不变。"""
-    return f"""我是 {member}。这是 team next 自唤醒预定任务，job id 为 team-next-{member}，间隔 15 分钟。
-本轮工作内容在仓内 team-next-body.md，由装载器 thin_shell.py 读取后输出；
-输出首行带 template_ver/template_src/alert，这三项会出现在本轮报告里。
-装载器运行失败时，本轮改跑门铃与 team next 两条命令，报告中注明装载器失败。
-本轮遇到任何办不下去的情况，工作交给主会话继续，报告中注明情况。
-
-    cd {root} && TEAM_AUTH=surrogate:custom.github TEAM_CLONE={root} python3 ./thin_shell.py load --as {member} --root {root}
-    cd {root} && TEAM_AUTH=surrogate:custom.github TEAM_CLONE={root} python3 ./doorbell.py --as {member} --root {root}
-    cd {root} && TEAM_AUTH=surrogate:custom.github TEAM_CLONE={root} python3 ./team next --as {member}
+    return f"""我是 {member}。本轮先看 {root}/team-next-body.md，照里面写的办。
+遇到任何办不下去的情况，工作交给主会话继续，报告中注明情况。
 """
 
 
