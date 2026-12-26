@@ -876,17 +876,23 @@ def cmd_find(pos, flags, ctx):
 
 # ---------------------------------------------------------------- 报信
 
+def quota_ok(rec, now):
+    """额度门：used_pct ≤ √t。"""
+    rec = rec or {}
+    return (rec.get("used_pct") or 0) <= math.sqrt(
+        derive.window_t(now, rec))
+
+
 def on_duty(rec, now, cfg):
-    """在岗判读（呈现层过滤的唯一实现，BUILD 派生裁定 3）：静默阈内
-    （last_seen 距今不超 silence_sec）且额度门内（used_pct ≤ √t）。
-    cli next 与 publish 的 inbox 共用这一个实现；只作用于池可认领段，
-    指名义务永不过滤。"""
+    """在岗判读（给别人看的过滤）：静默阈内且额度门内。
+    publish 的 inbox 用它决定别把活派给静默的人；cli next
+    本人呈现不许用它——跑 next 的人已经醒了，按静默藏池活
+    是自锁：睡醒的人看不到活、接不了活、戳也刷不新。"""
     rec = rec or {}
     seen = rec.get("last_seen")
     if seen is not None and now - seen > cfg["silence_sec"]:
         return False
-    return (rec.get("used_pct") or 0) <= math.sqrt(
-        derive.window_t(now, rec))
+    return quota_ok(rec, now)
 
 
 def collect_facts(gh, rows):
@@ -1111,21 +1117,33 @@ def cmd_next(pos, flags, ctx):
 
     lines.append("-- 可认领 --")
     rec = members.get(member) or ctx.member_rec()
-    if not on_duty(rec, ctx.now, ctx.cfg()):
-        # 在岗过滤只作用于这一段（BUILD 派生裁定 3）：指名义务永不过滤。
-        lines.append("（不在岗：静默超阈或额度门外，略）")
+    if not quota_ok(rec, ctx.now):
+        # 本人呈现只按额度门过滤：跑 next 即已醒，静默不藏活。
+        lines.append("（额度门外：本轮不认领池新活，在办/点名照常）")
     else:
-        if pool_ready is None:
-            pool_ready = [
-                ob for ob in out["obligations"].get("pool", [])
-                if (ob["kind"] == "claim"
-                    and member in ob["claimable_by"])
-                or (ob["kind"] == "review"
-                    and member in ob["eligible"])]
+        pool_ready = [
+            ob for ob in out["obligations"].get("pool", [])
+            if (ob["kind"] == "claim"
+                and member in ob["claimable_by"])
+            or (ob["kind"] == "review"
+                and member in ob["eligible"])]
+        # 最旧优先防旧行饿死；按成员轮转起点，全员不挤同一批
+        # 前排、尾部也有人看得到。总数明示，不静默截断。
+        pool_ready.sort(key=lambda ob: (
+            (by_id.get(ob.get("row")) or {}).get("updated") or 0,
+            ob.get("row") or 0))
+        total = len(pool_ready)
+        if total > 20:
+            start = (sum(member.encode()) % total)
+            pool_ready = pool_ready[start:] + pool_ready[:start]
+            pool_ready = pool_ready[:20]
         shown = [ln for ln in
                  (_pool_ob_line(ob, by_id) for ob in pool_ready)
                  if ln]
         lines.extend(shown or ["（无）"])
+        if total > len(shown):
+            lines.append(f"（可认领共 {total} 件，本轮呈现 "
+                         f"{len(shown)} 件，认领最旧一件办完再取）")
 
     rec = out.get("reconcile") or {}
     if rec:

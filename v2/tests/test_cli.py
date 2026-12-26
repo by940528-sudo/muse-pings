@@ -267,8 +267,8 @@ class NextTest(CliTestBase):
         self.assertIn("-- 本人活（bai9）--", out)
         self.assertIn("指名活", out)          # 指名义务照常呈现
         self.assertIn("-- 可认领 --", out)
-        self.assertIn("不在岗", out)          # 静默超阈：池段被过滤
-        self.assertNotIn("池活", out)
+        # 静默超阈但本人跑 next 即已醒：池段不藏活（自锁修复）
+        self.assertIn("池活", out)
         self.assertIn("-- findings（与本人相关）--", out)
         self.assertLessEqual(len(out.rstrip().splitlines()), 40)
 
