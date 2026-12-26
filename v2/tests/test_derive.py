@@ -239,9 +239,9 @@ check("单据已关行未 done → issue_closed_row_open",
 check("PR 已合行未 done → pr_merged_row_open",
       [f["target"]["id"] for f in findings_of(out, "pr_merged_row_open")]
       == [39])
-check("blocked_by 指向 done/不存在 → dangling_blocker",
+check("blocked_by 只指向不存在 → dangling_blocker，done 指针不出",
       sorted(f["target"]["id"] for f in findings_of(out, "dangling_blocker"))
-      == [41, 43])
+      == [43])
 check("blocked_by 指向活行不报 dangling",
       all(f["target"]["id"] != 44 for f in findings_of(out, "dangling_blocker")))
 sil = findings_of(out, "member_silent")

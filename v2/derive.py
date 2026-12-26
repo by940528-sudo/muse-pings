@@ -279,8 +279,8 @@ def _exp_pr_merged_row_open(ctx, row):
 
 
 def _exp_dangling_blocker(ctx, row):
-    """blocked_by 悬空：指向已 done 的行（阻塞其实已解、指针没清）
-    或指向不存在的行。"""
+    """blocked_by 悬空：只指向不存在的行才出 finding。指向已
+    done 的行阻塞已解，claim 顺手清指针，不催人工。"""
     if row.get("state") == "done":
         return None
     bad = []
@@ -288,8 +288,6 @@ def _exp_dangling_blocker(ctx, row):
         target = ctx["by_id"].get(bid)
         if target is None:
             bad.append({"blocker": bid, "blocker_state": "missing"})
-        elif target.get("state") == "done":
-            bad.append({"blocker": bid, "blocker_state": "done"})
     if not bad:
         return None
     return {"dangling": bad}

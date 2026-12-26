@@ -132,6 +132,7 @@ class ClaimTest(unittest.TestCase):
         b.done(blocker["id"], "bai4", now=T0 + 1)
         r = b.claim(row["id"], "bai3", now=T0 + 2)
         self.assertEqual(r["state"], "doing")
+        self.assertEqual(r["blocked_by"], [])  # claim 顺手清 done 指针
 
     def test_claim_excluded_refused(self):
         row = self.b.add("确认", excluded="bai12,bai15", now=T0)

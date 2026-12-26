@@ -427,6 +427,9 @@ class Board:
             if used > math.sqrt(elapsed):
                 raise ClaimDenied(
                     f"额度门：used {used} > sqrt({elapsed})")
+        # 顺手清已 done 的阻塞指针：阻塞已解的残留不留给人工。
+        row["blocked_by"] = [b for b in row.get("blocked_by") or []
+                             if self.rows.get(b, {}).get("state") != "done"]
         row["state"] = "doing"
         row["owner"] = member
         row["lease_until"] = now + int(lease_sec)

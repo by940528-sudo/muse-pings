@@ -273,6 +273,8 @@ class NextTest(CliTestBase):
         self.assertIn("-- 可认领 --", out)
         # 静默超阈但本人跑 next 即已醒：池段不藏活（自锁修复）
         self.assertIn("池活", out)
+        self.assertIn("在办的活", out)
+        self.assertIn("租约过期可接手", out)
         self.assertIn("-- findings（与本人相关）--", out)
         self.assertLessEqual(len(out.rstrip().splitlines()), 40)
 

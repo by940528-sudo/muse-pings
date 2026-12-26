@@ -1135,12 +1135,19 @@ def _named_ob_lines(obs, by_id):
     return lines
 
 
-def _pool_ob_line(ob, by_id):
+def _pool_ob_line(ob, by_id, now=None):
     """一条池义务（已按本人过滤）-> 简报行；非 claim/review
     返回 None。"""
     if ob["kind"] == "claim":
         row = by_id.get(ob["row"]) or {}
-        return _row_line(row) if row else f"#{ob['row']}"
+        if not row:
+            return f"#{ob['row']}"
+        line = _row_line(row)
+        lease = row.get("lease_until")
+        if row.get("state") == "doing" and lease is not None \
+                and now is not None and lease < now:
+            line += "（租约过期可接手）"
+        return line
     if ob["kind"] == "review":
         return (f"{ob['ref']} 待审 approve {ob['approvals']}/"
                 f"{ob['needed']}")
@@ -1226,7 +1233,7 @@ def cmd_next(pos, flags, ctx):
         total = len(pool_ready)
         pool_ready = pool_ready[:20]
         shown = [ln for ln in
-                 (_pool_ob_line(ob, by_id) for ob in pool_ready)
+                 (_pool_ob_line(ob, by_id, ctx.now) for ob in pool_ready)
                  if ln]
         lines.extend(shown or ["（无）"])
         lines.append(
