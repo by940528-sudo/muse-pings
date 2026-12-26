@@ -158,7 +158,10 @@ def run(board, facts, now, dry_run=False):
             try:
                 board.autoclose(c["row"], c["evidence_next"], now=now)
                 applied.append(c["row"])
-            except ledger.LedgerError as e:
+            except (ledger.LedgerError, cli.CliError) as e:
+                # 账本护栏与推送通道失败都是这一行的提交失败：
+                # 记 failed 继续其余行（推送失败的行本地已写、
+                # 分支未落，下一轮同步后按现行板面重判重试）。
                 failed.append({"row": c["row"], "error": str(e)})
     return {"closes": closes, "skips": skips,
             "applied": applied, "failed": failed}

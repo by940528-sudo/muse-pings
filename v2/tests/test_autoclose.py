@@ -15,6 +15,7 @@ import unittest.mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import autoclose
+import cli
 import derive
 import ledger
 
@@ -188,6 +189,24 @@ class AutocloseTest(unittest.TestCase):
         fresh = ledger.Board(self.dir)
         self.assertEqual(fresh.get(a["id"])["state"], "ready")
         self.assertEqual(fresh.get(b["id"])["state"], "done")
+
+    def test_push_failure_row_failed_others_apply(self):
+        # 推送通道失败（CliError，如写绊线拦截）与账本护栏同类：
+        # 该行记 failed、整轮不半途，其余行照常收口。
+        a = self.add("ops#1")
+        b = self.add("ops#2")
+        facts = {"ops#1": issue(), "ops#2": issue()}
+
+        def flaky_push(paths, _message):
+            if any(os.path.basename(p) == f"{a['id']}.tsv"
+                   for p in paths):
+                raise cli.CliError("推送失败（模拟绊线）")
+
+        board = ledger.Board(self.dir, push=flaky_push)
+        res = autoclose.run(board, facts, T0)
+        self.assertEqual(res["applied"], [b["id"]])
+        self.assertEqual([f["row"] for f in res["failed"]], [a["id"]])
+        self.assertEqual(board.get(b["id"])["state"], "done")
 
     # -- dry-run 不落板 --
 
