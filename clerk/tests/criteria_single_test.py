@@ -112,6 +112,9 @@ SINGLE_POINTS = {
     "capability_title_gate_errors": "boardactivity.py",  # 能力限定标题一致性判据
     "capability_gate_pending": "boardactivity.py",  # 能力门 confirmed 阻塞判据
     "valid_capability_slug": "boardactivity.py",  # 能力门 slug 判读单点
+    "parse_capability_value": "boardactivity.py",  # capability 多 slug 严格解析
+    "valid_capability_value": "boardactivity.py",  # capability 整值合法性
+    "title_gate_errors": "teamlib.py",  # 标题门控声明一致性判据
     "merge_excluded_backfill": "poolqueue.py",  # excluded 只增不减补登判读
     "capability_pending_candidate": "boardactivity.py",  # capability_pending 单列候选判据
     "capability_holders": "boardactivity.py",  # 机读能力持有者可派判据
@@ -122,7 +125,7 @@ SINGLE_POINTS = {
     "add_loop_guard": "stuckloop.py",  # add 卡点去重门
     "waive_eligibility": "stuckloop.py",  # 广播份额超时豁免门
     "stale_signature": "stuckloop.py",  # 久未更新机读签名
-    "is_attribution_row": "stuckloop.py",  # 归因行判读
+    "is_attribution_row": "boardactivity.py",  # 归因行判读
     "with_origin_meta": "teamlib.py",  # 落行 origin＋时刻带入单点
     "_decide_coverage": "derive.py",  # decide 已裁判读（含归档行）
     "old_head_chain": "selfmerge.py",  # 解冲突自合旧头链判据

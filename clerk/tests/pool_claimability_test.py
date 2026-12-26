@@ -132,7 +132,24 @@ class CapabilityMarkerTest(unittest.TestCase):
             team.apply_correct_meta(
                 rows, "bai8", 9932, "capability",
                 "supabase-mcp-deploy", reason=REASON, t=NOW)
-        for bad in ("Supabase MCP", "-x", "a b", "", "a--b"):
+        # 多 slug 补登规范化去重排序落行（板行 10710）
+        rows2 = [mkrow(10484, title="再部署＋GM/PL 确认")]
+        r, _o, new, _w = team.apply_correct_meta(
+            rows2, "bai8", 10484, "capability",
+            "sw25-pl-dev-login,supabase-mcp-deploy,"
+            "sw25-pl-dev-login", reason=REASON, t=NOW)
+        self.assertEqual(
+            new, "supabase-mcp-deploy,sw25-pl-dev-login")
+        self.assertEqual(teamlib.parse_meta(r["meta"])["capability"],
+                         new)
+        with self.assertRaises(team.BusinessError):  # 规范同值 no-op
+            team.apply_correct_meta(
+                rows2, "bai8", 10484, "capability",
+                "sw25-pl-dev-login,supabase-mcp-deploy",
+                reason=REASON, t=NOW)
+        for bad in ("Supabase MCP", "-x", "a b", "", "a--b",
+                    "supabase-mcp-deploy,Bad Slug",
+                    "supabase-mcp-deploy,", ",supabase-mcp-deploy"):
             with self.assertRaises(team.BusinessError):
                 team.apply_correct_meta(
                     [mkrow(1)], "bai8", 1, "capability", bad,
@@ -170,6 +187,20 @@ class CapabilityMarkerTest(unittest.TestCase):
             with self.assertRaises(team.BusinessError):
                 team.cmd_add("bai8", "pool", "x", "ops#1", [],
                              capability="Bad Slug")
+            with self.assertRaises(team.BusinessError):
+                team.cmd_add(
+                    "bai8", "pool", "y", "ops#1", [],
+                    capability="supabase-mcp-deploy,Bad Slug")
+            # 多 slug add 规范化落行
+            with contextlib.redirect_stdout(io.StringIO()):
+                team.cmd_add(
+                    "bai8", "pool", "再部署＋GM/PL 确认", "ops#1072",
+                    [], kind="work",
+                    capability="sw25-pl-dev-login,"
+                               "supabase-mcp-deploy")
+            self.assertEqual(
+                teamlib.parse_meta(rows[-1]["meta"])["capability"],
+                "supabase-mcp-deploy,sw25-pl-dev-login")
         finally:
             team.begin, team.transact_rows = orig
 
@@ -331,6 +362,15 @@ class CapacityBreakdownTest(unittest.TestCase):
         # 归因优先于能力门；坏 slug 不冒充 confirmed
         self.assertEqual(bd["attribution_row_ids"], [1])
         self.assertEqual(bd["claimable_row_ids"], [2])
+        # 多 slug confirmed 分列；任一分量坏整值不 confirmed
+        rows = [mkrow(3, title="双能力活", meta=teamlib.fmt_meta(
+                    {"capability": "supabase-mcp-deploy,"
+                                   "sw25-pl-dev-login"})),
+                mkrow(4, title="坏分量活", meta=teamlib.fmt_meta(
+                    {"capability": "supabase-mcp-deploy,Bad"}))]
+        bd = poolqueue.queue_breakdown(rows)
+        self.assertEqual(bd["capability_confirmed_row_ids"], [3])
+        self.assertEqual(bd["claimable_row_ids"], [4])
 
     def test_suspected_not_suppressed_from_claim(self):
         row = mkrow(320, title="migration 適用とデプロイ")

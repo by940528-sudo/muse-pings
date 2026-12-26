@@ -46,6 +46,14 @@ class CapabilityTitleGateTest(unittest.TestCase):
         self.assertEqual(len(
             boardactivity.capability_title_gate_errors(
                 TITLE_10310, "capability=Live Browser")), 1)
+        # 多 slug 全持合法值放行，任一分量坏整值作废照报
+        self.assertEqual(
+            boardactivity.capability_title_gate_errors(
+                TITLE_10310,
+                "capability=supabase-mcp-deploy,dev-login"), [])
+        self.assertEqual(len(
+            boardactivity.capability_title_gate_errors(
+                TITLE_10310, "capability=live-browser,Bad")), 1)
 
     def test_quoted_mention_passes(self):
         self.assertEqual(

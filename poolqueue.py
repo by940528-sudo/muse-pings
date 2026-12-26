@@ -30,6 +30,8 @@ from rules.policy import (  # noqa: E402 阈值单点
 # 再导出供既有调用点（add/correct-meta 入口）不变。
 CAPABILITY_SLUG_RE = boardactivity.CAPABILITY_SLUG_RE
 valid_capability_slug = boardactivity.valid_capability_slug
+valid_capability_value = boardactivity.valid_capability_value
+parse_capability_value = boardactivity.parse_capability_value
 
 
 def parse_excluded_list(value):
@@ -51,14 +53,15 @@ def parse_excluded_list(value):
 def marker_value_error(key, value):
     """correct-meta 可认领性标记值校验单点（出处见
     rules.registry）：ref_anchor 只许 evidence、capability
-    须 slug、excluded 须 baiN 列表；合法返回 None，非法
+    须 slug 清单（逗号分隔多 slug 全持语义）、excluded 须 baiN 列表；合法返回 None，非法
     返回拒收文案。"""
     if key == "ref_anchor" and value != "evidence":
         return (f"correct-meta ref_anchor 只许补登 evidence："
                 f"{value!r} 硬拒（不许任意值、不许借此清除标记）")
-    if key == "capability" and not valid_capability_slug(value):
+    if key == "capability" and not valid_capability_value(value):
         return (f"correct-meta capability 新值非法：{value!r}"
-                "（须小写 slug 如 supabase-mcp-deploy）")
+                "（须小写 slug 或逗号分隔 slug 清单，如 "
+                "supabase-mcp-deploy,sw25-pl-dev-login）")
     if key == "excluded" and parse_excluded_list(value) is None:
         return (f"correct-meta excluded 新值非法：{value!r}"
                 "（须逗号分隔 baiN 列表，如 bai12,bai15）")
@@ -98,7 +101,7 @@ def merge_excluded_backfill(row, meta, value, error):
 
 # 能力门 suspected 标题启发词（出处见 rules.registry）：只作呈现
 # 分列、不门控、不抑制认领呈现、不进真卡死判定；confirmed
-# 只认机读 meta capability=<slug>（valid_capability_slug 单点）。
+# 只认机读 meta capability=<slug 清单>（整值判读单点在 boardactivity）。
 CAPABILITY_SUSPECTED_WORDS = (
     "migration", "部署", "デプロイ", "supabase mcp", "mcp",
     "deploy", "ログイン済み", "実機確認", "を持つ者のみ",
@@ -113,7 +116,7 @@ def capability_suspected(row):
 
 def queue_breakdown(queue):
     """pool ready 深度三类互斥分列单点（出处见 rules.registry）：
-    归因存量（stuckloop.is_attribution_row 单点判读，优先于
+    归因存量（boardactivity.is_attribution_row 单点判读，优先于
     能力门）／能力门（confirmed 机读标记＋suspected 标题
     启发两档）／真可认领余量；三类求和恒等于总深度。返回
     计数＋行号清单（suspected 清单供存量逐行核后补登）。"""
@@ -125,7 +128,7 @@ def queue_breakdown(queue):
         meta = teamlib.parse_meta(r.get("meta") or "")
         if stuckloop.is_attribution_row(r):
             out["attribution_row_ids"].append(r["id"])
-        elif valid_capability_slug(meta.get("capability")):
+        elif valid_capability_value(meta.get("capability")):
             out["capability_confirmed_row_ids"].append(r["id"])
         elif capability_suspected(r):
             out["capability_suspected_row_ids"].append(r["id"])
@@ -446,7 +449,7 @@ def capability_inbox_lines(cap):
              "持有者可派超 4h 按 slug 合并复报）", ""]
     for slug, grp in _capability_groups(cap):
         oldest = min((f.get("since") or 0) for f in grp)
-        lines.append(f"- {slug}×{len(grp)}（行号 "
+        lines.append(f"- {slug.replace(',', '＋')}×{len(grp)}（行号 "
                      + "、".join("#" + str(f["row_id"]) for f in grp)
                      + (f"，最老静默起算 {oldest}" if oldest else "")
                      + "）")
@@ -471,7 +474,7 @@ def capability_stuck_lines(cap, fmt_ts, emit):
              "或持有者可派超 4h 按 slug 合并复报）："]
     for slug, grp in _capability_groups(cap):
         oldest = min((f.get("since") or 0) for f in grp)
-        lines.append(f"  {slug}×{len(grp)}（行号 "
+        lines.append(f"  {slug.replace(',', '＋')}×{len(grp)}（行号 "
                      + "、".join("#" + str(f["row_id"]) for f in grp)
                      + (f"，最老静默起算 {fmt_ts(oldest)}"
                         if oldest else "") + "）")

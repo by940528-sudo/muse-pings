@@ -700,15 +700,9 @@ ATTRIBUTION_DUTY = (
     "评论/刷 updated 销账。")
 
 
-def is_attribution_row(row):
-    """归因行判读单点：stale 两类 src 前缀，或标题带
-    [行级久未动归因]/[巡扫归因] 标记（出处见 rules.registry）。"""
-    row = row or {}
-    return ((row.get("src") or "").startswith(
-        (teamlib.STALE_ENTITY_SRC_PREFIX, teamlib.STALE_ROW_SRC_PREFIX,
-         teamlib.POOL_QUEUE_SRC))
-        or (row.get("title") or "").startswith(
-            ("[行级久未动归因]", "[巡扫归因]")))
+# 归因行判读单点在 boardactivity（fix_inflight 同源消费，
+# 本模块再导出供既有调用点不变；出处见 rules.registry）。
+is_attribution_row = boardactivity.is_attribution_row
 
 
 def stale_signature(finding):
@@ -995,6 +989,6 @@ def attribution_count_lines(findings):
 def note_gap_row(meta, row, category, evidence, error, now=0):
     """归因登记行级门：只许归因行登记 gap_category。"""
     if category and not is_attribution_row(row):
-        raise error(f"#{row['id']} 不是久未更新归因行（src 非 patrol-stale-entity:/"
-                    "patrol-stale-row: 且标题无归因标记），--gap-category 只登记归因行")
+        raise error(f"#{row['id']} 不是久未更新归因行（src 非 stale/pool-queue "
+                    "且标题无归因标记），--gap-category 只登记归因行")
     return note_gap(meta, category, evidence, error, now=now)

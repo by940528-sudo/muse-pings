@@ -188,6 +188,67 @@ class CapabilityPendingTest(unittest.TestCase):
         self.assertTrue(
             cats(fs, "capability_pending")[0]["capability_pending"])
 
+    def test_multi_slug_all_hold_semantics(self):
+        # 板行 10710：capability 多 slug 为 AND 全持——规范串
+        # 分组、任一分量坏整值作废照报、分持不触发复报、
+        # 全持可派超 4h 复报、超 24h 照常合并复报。
+        multi = f"{SLUG},sw25-pl-dev-login"
+        canon = "supabase-mcp-deploy,sw25-pl-dev-login"
+        self.assertEqual(
+            boardactivity.parse_capability_value(
+                "sw25-pl-dev-login, supabase-mcp-deploy,"
+                "sw25-pl-dev-login"),
+            ("supabase-mcp-deploy", "sw25-pl-dev-login"))
+        for bad in (f"{SLUG},Bad_Slug", f"{SLUG},", ",",
+                    f"{SLUG},,sw25-pl-dev-login"):
+            self.assertEqual(
+                boardactivity.parse_capability_value(bad), (), bad)
+            self.assertFalse(
+                boardactivity.valid_capability_value(bad), bad)
+        rows = [caprow(1, meta=f"capability={multi}"),
+                caprow(2, meta="capability=sw25-pl-dev-login,"
+                               f"{SLUG}")]
+        fs = findings(rows)
+        cap = cats(fs, "capability_pending")
+        self.assertEqual([f["row_id"] for f in cap], [1, 2])
+        self.assertTrue(all(f["capability_slug"] == canon
+                            for f in cap))
+        self.assertIn("supabase-mcp-deploy＋sw25-pl-dev-login",
+                      cap[0]["waiting_on"])
+        # 坏分量：不进单列，照报 stale_unblocked
+        fs = findings([caprow(1, meta=f"capability={SLUG},Bad")])
+        self.assertEqual(cats(fs, "capability_pending"), [])
+        self.assertEqual(
+            [f["row_id"] for f in cats(fs, "stale_unblocked")],
+            [1])
+        # 分持：bai3 只持其一、bai4 只持另一，超 4h 不复报
+        rows = [caprow(1, age=5 * 3600,
+                       meta=f"capability={multi}")]
+        fs = findings(
+            rows, {"bai3": NOW - 60, "bai4": NOW - 60},
+            {"bai3": holder_meta(slugs=SLUG),
+             "bai4": holder_meta(slugs="sw25-pl-dev-login")})
+        cap = cats(fs, "capability_pending")
+        self.assertEqual(len(cap), 1)
+        self.assertTrue(cap[0]["capability_pending"])
+        # 全持：bai3 双持可派超 4h 合并复报
+        fs = findings(
+            rows, {"bai3": NOW - 60},
+            {"bai3": holder_meta(slugs=multi)})
+        cap = cats(fs, "capability_pending")
+        self.assertEqual(len(cap), 1)
+        self.assertFalse(cap[0]["capability_pending"])
+        self.assertEqual(cap[0]["holders"], ["bai3"])
+        self.assertEqual(cap[0]["capability_realert"],
+                         ["holder_dispatchable"])
+        self.assertEqual(cap[0]["capability_slug"], canon)
+        # 超 24h 无持有者照常复报
+        fs = findings([caprow(1, age=25 * 3600,
+                              meta=f"capability={multi}")])
+        cap = cats(fs, "capability_pending")
+        self.assertEqual(cap[0]["capability_realert"],
+                         ["over_24h"])
+
     def test_not_in_pool_queue_aggregate(self):
         rows = [caprow(i) for i in range(1, 16)] + [
             mkrow(20, owner="bai2", blocked_by=[1])]
