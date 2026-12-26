@@ -329,6 +329,42 @@ def _blocker_idle_finding(r, tgt, b, now):
             "action": (f"relay-pending：等 bai0 推进或收口 #{b}，聚合巡查不重复唤醒，静默超 24h 恢复报告" if relay else
                        f"催 {tgt['owner']} 推进或收口 #{b}（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说")}
 
+def _stale_finding(r, since):
+    return {"category": "stale_unblocked", "row_id": r["id"],
+            "owner": r["owner"], "ref": r.get("ref") or "",
+            "waiting_on": f"#{r['id']}（owner {r['owner']}）无未满足前置，静默起算={since}（max(updated={r['updated']}, 解锁时刻)，ops#668）起超 {teamlib.stale_threshold_label()}未动",
+            "since": since, "action": stuckloop.ATTRIBUTION_ACTION,
+            "attribution_row": 1 if stuckloop.is_attribution_row(r) else 0}
+
+
+def _ready_unclaimed_finding(r, now, ages, ready_unclaimed_sec):
+    # 广播行按设计不认领、无预期等待窗（出处见 rules.registry）：
+    # 落行后下一轮即 ready_unclaimed 出声，since 用 updated，
+    # 缺失/异常照报披露；普通池行超 ready_unclaimed_sec 才报。
+    if teamlib.is_broadcast(r):
+        updated = broadcast_updated(r)
+        miss = teamlib.broadcast_missing(r)
+        miss_txt = (f"缺席 {'、'.join(miss)}" if miss else
+                    ("份额已齐" if teamlib.broadcast_roster(r)
+                     else "存量无名册、回帖对账"))
+        base = {"category": "ready_unclaimed", "row_id": r["id"],
+                "owner": r["owner"], "ref": r.get("ref") or ""}
+        if updated <= 0 or updated > now:
+            return {**base, "waiting_on": f"广播行未关（updated 异常：{updated}，缺失或在未来）",
+                    "since": updated if updated > 0 else None,
+                    "action": "核行数据 updated 来源并修正；" + miss_txt + "；齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额"}
+        return {**base, "waiting_on": "广播行未关（按设计不认领；无预期等待窗，落行即出声；" + miss_txt + "）",
+                "since": updated,
+                "action": "齐则带 --close-broadcast 认领关行，未齐催缺席成员 team share 登记份额；确属误建 cancel --reason <说明链接> 销行留痕"}
+    since = (ages or {}).get(r["id"])
+    if since is not None and now - since > ready_unclaimed_sec:
+        return {"category": "ready_unclaimed", "row_id": r["id"],
+                "owner": r["owner"], "ref": r.get("ref") or "",
+                "waiting_on": "池中无人认领", "since": since,
+                "action": "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁"}
+    return None
+
+
 def board_findings(index, rows, stamp_epochs, now, ages=None, stamp_meta=None,
                    ready_unclaimed_sec=READY_UNCLAIMED_SEC,
                    dispatch_cap=DISPATCH_CAP_SEC,
@@ -348,6 +384,7 @@ def board_findings(index, rows, stamp_epochs, now, ages=None, stamp_meta=None,
         out.append(f)
 
     in_cycle = {x for cyc in index["cycles"] for x in cyc}
+    arch, cap_candidates = index.get("archived_ids") or (), []
 
     idle_candidates = []
     for r in sorted(rows or (), key=lambda x: x["id"]):
@@ -360,10 +397,8 @@ def board_findings(index, rows, stamp_epochs, now, ages=None, stamp_meta=None,
                 add("lease_expired", r, r["owner"], af[1], "催 owner claim 续租续办或 done 收口；无人接手落 pool 行请认领者改派")
             stall = teamlib.progress_stall(r, now, by_id, index.get("archived_ids") or ())
             if stall:
-                # 长任务进度停滞（by940528-sudo/muse-ops#594
-                # 板行 4248）：判据单点 teamlib.progress_stall
-                # （doing＋派单＋进度指针，基准超 30 分钟）；
-                # 回明最后进度时刻/阶段/计数，不靠日志推断。
+                # 进度停滞判据单点 teamlib.progress_stall，
+                # 回明最后进度时刻/阶段/计数（出处见 rules.registry）。
                 _cnt = (f"已完成 {stall['done']}"
                         + (f"/{stall['total']}"
                            if stall["total"] is not None else "")
@@ -388,68 +423,31 @@ def board_findings(index, rows, stamp_epochs, now, ages=None, stamp_meta=None,
             if r["owner"] != "pool":
                 ep = (stamp_epochs or {}).get(r["owner"])
                 if ep is None or now - ep > teamlib.T1_SEC:
-                    add("owner_silent", r, r["owner"], ep,
-                        "owner 戳已过期：先敲 owner 确认存活；确认掉线按"
-                        "改派流程接手（活的恢复与人解耦）")
-        stale = _stale_unblocked(r, now, by_id, index.get("archived_ids") or (), stamp_meta=stamp_meta)
-        if stale:
-            add("stale_unblocked", r,
-                f"#{r['id']}（owner {r['owner']}）无未满足前置，"
-                f"静默起算={stale}（max(updated={r['updated']}, "
-                f"解锁时刻)，ops#668）起超 "
-                f"{teamlib.stale_threshold_label()}未动",
-                stale, stuckloop.ATTRIBUTION_ACTION,
-                attribution_row=1 if stuckloop.is_attribution_row(r) else 0)
-        if r["state"] == "ready" and r["owner"] == "pool" \
-                and not r.get("blocked_by") and not stale:
-            if teamlib.is_broadcast(r):
-                # 广播行按设计不认领、等全队回帖后关行，但不再
-                # 设预期等待窗（by940528-sudo/muse-ops#526 板行
-                # 3780，裁定评论 7770904485）：落行后下一轮检出
-                # 即以 ready_unclaimed 出声，不等 24h、也不等
-                # ready 无人认领 4h 线（该线只管普通池行）。
-                # since 用 updated（不靠版本龄）；updated 缺失/
-                # 异常照报并披露异常值，防静默无期限。
-                updated = broadcast_updated(r)
-                _miss = teamlib.broadcast_missing(r)
-                _miss_txt = (f"缺席 {'、'.join(_miss)}"
-                             if _miss else
-                             ("份额已齐" if teamlib.broadcast_roster(r)
-                              else "存量无名册、回帖对账"))
-                if updated <= 0 or updated > now:
-                    add("ready_unclaimed", r,
-                        f"广播行未关（updated 异常：{updated}，"
-                        "缺失或在未来）",
-                        updated if updated > 0 else None,
-                        "核行数据 updated 来源并修正；"
-                        + _miss_txt
-                        + "；齐则带 --close-broadcast 认领关行，"
-                        "未齐催缺席成员 team share 登记份额")
-                else:
-                    add("ready_unclaimed", r,
-                        "广播行未关（按设计不认领；无预期等待窗，"
-                        "落行即出声；" + _miss_txt + "）", updated,
-                        "齐则带 --close-broadcast 认领关行，未齐"
-                        "催缺席成员 team share 登记份额；确属误建"
-                        "cancel --reason <说明链接> 销行留痕")
-            else:
-                since = (ages or {}).get(r["id"])
-                if since is not None and now - since > ready_unclaimed_sec:
-                    add("ready_unclaimed", r, "池中无人认领", since,
-                        "池内认领者处置：适格者 claim；无人适格则挂起并注明等谁")
+                    relay = boardactivity.relay_gate_findings(r, ep, by_id, arch, now)
+                    if relay:
+                        out.extend(relay)
+                    else:
+                        add("owner_silent", r, r["owner"], ep,
+                            "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）")
+        stale = _stale_unblocked(r, now, by_id, arch, stamp_meta=stamp_meta)
+        slug = boardactivity.capability_pending_candidate(r, now) if stale else ""
+        if slug and not stuckloop.is_attribution_row(r):
+            cap_candidates.append((r, slug, stale))
+        elif stale:
+            out.append(_stale_finding(r, stale))
+        if r["state"] == "ready" and r["owner"] == "pool" and not r.get("blocked_by") and not stale:
+            unclaimed = _ready_unclaimed_finding(r, now, ages, ready_unclaimed_sec)
+            if unclaimed:
+                out.append(unclaimed)
         # dangling_block 只查非终结行（裁定三）：done 行悬空门控
         # 是历史数据（锚点板行 1548->1546），不报、不改数据。
         for miss in (index["dangling"].get(r["id"], ())
                      if r["state"] != "done" else ()):
             add("dangling_block", r, f"不存在的行 #{miss}", None,
                 "核对 blocked_by 是否笔误；目标行已归档误删则补行或解门控")
-        # title_gate_mismatch（by940528-sudo/muse-ops#379 方案 C
-        # 板行 3834）：存量未 done 行标题门控声明与机读门控
-        # （blocked_by/hold）不一致——落行端 add/gate 已硬拒新
-        # 增不一致，存量靠巡查同判据检出落 check 行处置。判据
-        # 单点 teamlib.title_gate_errors（引号段/已终结前置/
-        # decide·check 描述性弱触发/广播行豁免同落行端口径，
-        # 防巡查刷误报）。
+        # title_gate_mismatch：存量标题门控声明与机读门控不一致
+        # 靠巡查同判据检出（单点 teamlib.title_gate_errors，
+        # 出处见 rules.registry）。
         if r["state"] != "done":
             for err in teamlib.title_gate_errors(
                     rows, r.get("title") or "",
@@ -461,13 +459,9 @@ def board_findings(index, rows, stamp_epochs, now, ages=None, stamp_meta=None,
                     "或 /hold 写明恢复责任人），或确认标题声明已"
                     "失效后落行说明并关行/取代换行改标题；结论"
                     "登记 by940528-sudo/muse-ops#379")
-        # blocker_idle（ops#261 Phase 0）：被卡行等着、blocker 行却
-        # 静默——球在 blocker owner 手里没人催。口径写明：被卡等待
-        # 自被卡行 updated 起算、blocker 静默自 blocker 行 updated
-        # 起算（板上无 blocked 起点列，updated 为现有可得口径，只
-        # 会低估不会高估），双超 blocker_idle_sec（1 小时，与 T1
-        # 同值）才报；blocker owner 本人戳新鲜但在忙别的照样报，
-        # 静默看行不看人。环内互卡由 cycle 类别覆盖，不重复报。
+        # blocker_idle：被卡等待自被卡行 updated 起算、blocker
+        # 静默自 blocker 行 updated 起算，双超 blocker_idle_sec
+        # 才报，静默看行不看人；环内互卡由 cycle 覆盖。
         if r["state"] != "done" and r.get("updated") and now - r["updated"] > blocker_idle_sec:
             for b in r.get("blocked_by") or ():
                 if not isinstance(b, int):
@@ -479,6 +473,13 @@ def board_findings(index, rows, stamp_epochs, now, ages=None, stamp_meta=None,
                     continue
                 if not tgt.get("updated") or now - tgt["updated"] <= blocker_idle_sec: continue
                 idle_candidates.append((r, tgt, _blocker_idle_finding(r, tgt, b, now)))
+    # capability_pending 候选主循环后定性（真缺陷同行命中在
+    # 主循环后段才检出）：组装单点 boardactivity.
+    # capability_pending_resolution，真缺陷退回照报。
+    cap_findings, cap_pending_ids, cap_report = boardactivity.capability_pending_resolution(
+        cap_candidates, out, rows, stamp_epochs, stamp_meta, now, ready_unclaimed_sec)
+    out.extend(cap_findings)
+    out.extend(_stale_finding(r, since) for r, _slug, since in cap_report)
     # blocker_idle 去重（裁定二）：同一根因只报根因行一条——
     # blocker 本人还被未完行卡住时，本条是传递等待，根因在更
     # 上游，由直接等根因的那条报；下游受影响行清单附根因项。
@@ -496,19 +497,18 @@ def board_findings(index, rows, stamp_epochs, now, ages=None, stamp_meta=None,
                 f"；下游共 {len(affected)} 行受影响"
                 f"（{'、'.join('#' + str(x) for x in affected)}）")
         out.append(finding)
+    out = boardactivity.merge_single_listed(out, cap_pending_ids)
     for cyc in index["cycles"]:
         first = by_id.get(cyc[0]) or {"id": cyc[0], "owner": ""}
         chain = " → ".join(f"#{x}" for x in cyc + [cyc[0]])
         out.append({"category": "cycle", "row_id": cyc[0],
-                    "owner": first.get("owner", ""),
-                    "waiting_on": f"依赖成环：{chain}", "since": None,
-                    "action": "裁决拆环：环内至少一行的 blocked_by 须改指"
-                              "或销行，链长数字对环内行只作参考"})
-    order = {"dispatch_stale": 0, "progress_stalled": 1,
-             "lease_expired": 2, "owner_silent": 3,
-             "stale_unblocked": 4, "blocker_idle": 5,
-             "ready_unclaimed": 6, "dangling_block": 7, "cycle": 8,
-             "title_gate_mismatch": 9}
+                    "owner": first.get("owner", ""), "since": None,
+                    "waiting_on": f"依赖成环：{chain}",
+                    "action": "裁决拆环：环内至少一行的 blocked_by 须改指或销行，链长数字对环内行只作参考"})
+    order = {"dispatch_stale": 0, "progress_stalled": 1, "lease_expired": 2,
+             "owner_silent": 3, "stale_unblocked": 4, "capability_pending": 4,
+             "blocker_idle": 5, "ready_unclaimed": 6, "dangling_block": 7,
+             "cycle": 8, "title_gate_mismatch": 9}
     out.sort(key=lambda f: (order.get(f["category"], 10), f["row_id"]))
     return out
 

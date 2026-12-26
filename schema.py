@@ -431,7 +431,7 @@ def parse_head_single_declaration(body):
 _STAMP_KEYS = ("schema_ver", "used_pct", "quota_rem", "reset_at",
                "team_ver", "brief_ver", "brief_gap", "round_gap",
                # 能力位与 REST 打点（旧戳缺位＝未报）
-               "board_read", "shell", "brief_ver_verified", "quota",
+               "board_read", "shell", "brief_ver_verified", "quota", "capability_slugs",
                "doorbell_ver", "template_ver", "template_src", "gm_cum", "gm_segments")  # 旧 rest_* 行不在键表：解析容忍忽略
 
 def _stamp_int(v):
@@ -453,7 +453,7 @@ def parse_stamp(text):
            "reset_at": None, "team_ver": None, "brief_ver": None,
            "brief_gap": None, "round_gap": None,
            "board_read": None, "shell": None,
-           "brief_ver_verified": None, "quota": None,
+           "brief_ver_verified": None, "quota": None, "capability_slugs": None,
            "doorbell_ver": None, "template_ver": None, "template_src": None,
            "gm_cum": None, "gm_segments": None,
            "raw": {}}

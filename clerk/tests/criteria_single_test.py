@@ -110,6 +110,9 @@ SINGLE_POINTS = {
     "silence_chain_covered": "boardactivity.py",  # 静默链覆盖判据
     "capability_gate_pending": "boardactivity.py",  # 能力门 confirmed 阻塞判据
     "valid_capability_slug": "boardactivity.py",  # 能力门 slug 判读单点
+    "capability_pending_candidate": "boardactivity.py",  # capability_pending 单列候选判据
+    "capability_holders": "boardactivity.py",  # 机读能力持有者可派判据
+    "relay_gate_blockers": "boardactivity.py",  # doing 全 gate relay 行判据
     "ops_linked_numbers": "gh/source.py",
     "close_when_pr_refs": "gh/source.py",
     "detect_loop": "stuckloop.py",  # 卡死循环判定

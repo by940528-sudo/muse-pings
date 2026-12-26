@@ -111,17 +111,18 @@ def unknown_count(disclosures):
     return n
 
 
-def _relay_pending(f):
-    # 只消费 teamgraph 单点判据的 relay_pending 标记，不重判。
-    return bool(f.get("relay_pending"))
+# 只消费 teamgraph 单点判据的单列标记，不重判（出处见 rules.registry）。
+def _relay_pending(f): return bool(f.get("relay_pending"))
+def _capability_pending(f): return bool(f.get("capability_pending"))
+def _single_listed(f): return _relay_pending(f) or _capability_pending(f)
 
 
 def decide(payload):
-    """stuck payload -> (wake, reasons)；relay-pending 不计唤醒。"""
+    """stuck payload -> (wake, reasons)；单列项不计唤醒。"""
     if payload.get("error"):
         return True, [f"stuck 运行失败：{payload['error']}"]
     reasons = []
-    active = [f for f in payload.get("findings") or () if not _relay_pending(f)]
+    active = [f for f in payload.get("findings") or () if not _single_listed(f)]
     if active:
         cats = {}
         for f in active:
@@ -135,15 +136,13 @@ def decide(payload):
 
 
 def aggregate_wake(payload):
-    """聚合巡查行（src=patrol-stuck）是否非空：已按对象/行落
-    检查行的三类（stale_entity/closed_issue_open_rows/
-    stale_unblocked，ops#537）不再进聚合
-    行重复唤醒；其余 finding、unknown、error 照旧。"""
+    """聚合巡查行是否非空：已按对象/行落检查行的类别与单列项
+    不进聚合行重复唤醒；其余 finding、unknown、error 照旧。"""
     if payload.get("error"):
         return True
     if unknown_count(payload.get("disclosures")):
         return True
-    return any(f.get("category") not in ROW_CATEGORIES and not _relay_pending(f)
+    return any(f.get("category") not in ROW_CATEGORIES and not _single_listed(f)
                and not f.get("queue_aggregated") for f in payload.get("findings") or ())
 
 
@@ -151,25 +150,25 @@ def findings_inputs(payload, whole_skip=None):
     """巡查结论指纹的判据输入集（定版，ops#592 §3-D③）：findings
     关键字段＋unknown 计数＋整跳逐人计数；
     generated_at/rest 等每轮必变量不入集，防指纹抖动。"""
-    # 稳定键：waiting_on 含分钟数每轮必变，撤出指纹；改
-    # category/row_id/owner/ref/blocker/affected/relay_pending，
-    # 状态变化指纹随之变、同项分钟抖动不变。
+    # 稳定键不含 waiting_on 分钟数；capability-pending 单列项
+    # 不入指纹，单列集合增减本身不落巡查行（出处见 rules.registry）。
     items = sorted(
         [f.get("category") or "", f.get("row_id"), f.get("owner") or "", f.get("ref") or "",
          f.get("blocker_id"), f.get("blocker_owner") or "",
          sorted(f.get("affected_row_ids") or ()), sorted(f.get("row_ids") or ()),
-         bool(f.get("relay_pending"))] for f in payload.get("findings") or () if not f.get("queue_aggregated"))
+         bool(f.get("relay_pending")), f.get("capability_slug") or "",
+         sorted(f.get("holders") or ())]
+        for f in payload.get("findings") or ()
+        if not f.get("queue_aggregated") and not _capability_pending(f))
     ws = whole_skip or {}
-    ws_items = sorted(
-        [m, v.get("count_24h")] for m, v in
-        (ws.get("members") or {}).items())
+    ws_items = sorted([m, v.get("count_24h")] for m, v in
+                      (ws.get("members") or {}).items())
     disc = payload.get("disclosures") or {}
     # 错误原文入指纹（ops#666）：原文变化即结论变化，收件箱
     # 重写且核销后同计数不同根因不被旧指纹抑制。
-    err_items = sorted(
-        [str(k), str(v)] for k, v in
-        list((disc.get("xrepo_errors") or {}).items())
-        + list((disc.get("gh_unknown_detail") or {}).items()))
+    err_items = sorted([str(k), str(v)] for k, v in
+                       list((disc.get("xrepo_errors") or {}).items())
+                       + list((disc.get("gh_unknown_detail") or {}).items()))
     return {"findings": items, "pool_queue_items": ((payload.get("disclosures") or {}).get("pool_queue") or {}).get("items") or [],
             "unknown": unknown_count(payload.get("disclosures")),
             "unknown_errors": err_items,
@@ -223,8 +222,9 @@ def render_md(inbox):
     lines.append(f"- 生成：{inbox['generated_jst']} JST"
                  f"（epoch {inbox['generated_at']}）")
     _relay_n = sum(1 for f in inbox.get("findings") or () if _relay_pending(f))
+    _cap_n = sum(1 for f in inbox.get("findings") or () if _capability_pending(f))  # 单列计数
     lines.append("- 结论：" + ("非空，已落池异常行请认领处置" if inbox["wake"] else
-                 f"无聚合唤醒项（relay-pending {_relay_n} 项单列于下，不落聚合巡查行）" if _relay_n else "空，无卡住项"))
+                 f"无聚合唤醒项（relay-pending {_relay_n} 项、capability-pending {_cap_n} 项单列于下，不落聚合巡查行）" if _relay_n or _cap_n else "空，无卡住项"))
     rest = inbox.get("rest") or {}
     if rest.get("delta") is not None:
         lines.append(f"- 本轮 REST core 消耗（CLERK_GH_TOKEN "
@@ -235,14 +235,14 @@ def render_md(inbox):
     else:
         lines.append("- 本轮 REST core 消耗：unknown"
                      f"（{rest.get('unknown') or '未测'}）")
-    for r in inbox["reasons"]:
-        lines.append(f"- {r}")
+    lines += [f"- {r}" for r in inbox["reasons"]]
     if inbox.get("error"):
         lines += ["", f"stuck 运行失败：{inbox['error']}",
                   "请认领者核查巡查链路（脚本/凭据/网络），不要当无事。"]
     findings = inbox.get("findings") or []
     relay = [f for f in findings if _relay_pending(f)]
-    active = [f for f in findings if not _relay_pending(f)]
+    cap = [f for f in findings if _capability_pending(f)]
+    active = [f for f in findings if not _single_listed(f)]  # 卡住面
     def emit(f):
         ref = f"（{f['ref']}）" if f.get("ref") else ""
         row = f"板行 {f['row_id']} " if f.get("row_id") else ""
@@ -255,10 +255,9 @@ def render_md(inbox):
         lines += ["", f"## 卡住 {len(active)} 项", ""]
         for f in active: emit(f)
     if relay:
-        lines += ["", f"## relay-pending {len(relay)} 项"
-                  "（blocker owner=bai0，聚合巡查不唤醒；"
-                  "blocker 静默超 24h 恢复聚合报告）", ""]
+        lines += ["", f"## relay-pending {len(relay)} 项（blocker owner=bai0，聚合巡查不唤醒；blocker 静默超 24h 恢复聚合报告）", ""]
         for f in relay: emit(f)
+    lines += poolqueue.capability_inbox_lines(cap)
     lines += poolqueue.inbox_lines((inbox.get("disclosures") or {}).get("pool_queue")) + stuckloop.attribution_count_lines(findings)
     d = inbox.get("disclosures") or {}
     notes = []

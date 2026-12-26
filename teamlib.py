@@ -48,7 +48,7 @@ from rules.policy import (  # noqa: E402,F401 阈值单点
     STALE_UNBLOCKED_SEC, T1_SEC)
 
 # QUERY_SCHEMA_VER 沿革（23 及以前）：23＝stuck disclosures 增 xrepo_errors（仓名->截断脱敏错误原文）与 gh_unknown_detail（ref->失败原因），patrol 收件箱同步呈现，unknown 不再只有仓名/计数；local:ages 改最新往回走组合变化即停（结果等价、只提速）。22＝R7 收口：静默检出阈值 2 小时改 1.5 小时（STALE_THRESHOLD_SEC 单一正本，派生点同调、显示走 stale_threshold_label）；巡查落行并入文员 15 分钟轮、patrol.yml 撤。21＝新增只读查询 team ready（PR 就绪一句话判据，teamlib.pr_ready_verdict 唯一判据＋derive.verdict_chain 复用，render.ready_result/fmt_ready 同 dict 双呈现）；team quota 顶部配额一句话（teamlib.rate_limit_verdict 区分 core/二级限流）＋周用量与 core 余量分行标注。20＝stuck 新增 progress_stalled 类（doing＋派单标记＋进度指针行，基准 max(dispatched, progress_at) 超 PROGRESS_STALL_SEC 30 分钟报进度停滞回明最后进度时刻/阶段/计数，patrol 按行落 pool 检查行 src=patrol-progress-stalled:<行号>）；row_view 增 progress 指针/时刻/阶段/计数。19＝静默检出阈值统一 3 小时改 2 小时（用户 2026-12-18 亲令），teamlib.STALE_THRESHOLD_SEC 单一正本，stale_unblocked/stale_entity/held_only/hold 豁免上限/巡查冷却同调；18＝stuck 新增 held_only_issue 类（open 单名下实质行已有终结、剩余活行全为 /hold 暂停且 hold 超 3 小时，patrol 按单落 pool 检查行 src=patrol-held-only:<ref>，处置＝证据齐关单/复测独立成行或事故重开/事件依赖 gate，不许关单挂未来时间窗）；stale_entity 的 hold 豁免加 3 小时上限（hold_at 超窗不再抑制，防无到期 hold 无限掩盖静默）；17＝stuck 撤 zombie_issue 类（板行全终结单未关改文员直关，巡查不报不落行），stale_entity 让位简化；16＝closed_issue_open_rows 整类豁免文员静默行（kind=silence/src=clerk-silence*，teamlib.is_silence_row 单点；静默行 ref 借挂 SILENCE_REF 已关单或借挂活行单随后关闭，均不再触发巡查关单收尾行循环再生，stuck 逐 ref 查询面同口径排除静默行）；15＝zombie_issue finding 增 entity_title、patrol 按单落 pool 收尾行 src=patrol-zombie-issue:<ref>（不再只进聚合巡查行），档案豁免改标题形态判读（teamlib.is_archive_title，子串「档案」误豁免 整类修复）；14＝方案 C：stuck findings 新增 title_gate_mismatch 类（存量未 done 行标题门控声明与 blocked_by/hold 机读门控不一致，判据单点 teamlib.title_gate_errors 与 add/gate 同调）（原 12 号与 main 撞号顺延 13，两次与 main 撞号，顺延 14）；13＝stuck 时延预算与进度降级（方案 B）：跨仓取数收窄 open 列表轻快照、总预算缺省 55s、单请求超时 min(15s,剩余预算)，disclosures 新增 unknown_segments/budget_sec/elapsed_sec/xrepo_degraded，预算耗尽段 unknown 披露不当干净，本地板面段先行输出，逐 ref 查询面走 stuck_gh_query_refs 全 kind、本地 ages 预算降级与 ref 在途超时同列 unknown_segments（原 12 号与 main 撞号，顺延 13）；12＝stuck findings 新增 closed_issue_open_rows（反向僵尸：issue 已 closed 名下仍有 ready/doing 实质行，patrol 按单落 pool 收尾行 src=patrol-closed-issue:<ref>）；行级 stale_unblocked 接自动落行（patrol 按行落 pool 检查行 src=patrol-stale-row:<行号>，与 stale_entity 同机制，不再只进聚合巡查行）；11＝广播行 24h 预期等待窗删除，pool ready 广播行落行后下一轮即报 ready_unclaimed（不设等待窗）、预期等待段 恒空（字段保留兼容）、broadcast_deadline 字段撤；10＝等待期功能删除（not_before 字段/long_pure_wait/未到期隐藏全删，存量 meta 残留不再判读，预期等待段 只剩广播行项）；9＝stuck findings 新增 stale_entity（非阻塞单/PR 最后更新超 3 小时，单/PR 级含无行单，patrol 按对象落 pool 检查行、src=patrol-stale-entity:<ref> 机读计数；查询面 --json 口径版本，render 输出 schema 字段，口径变更才递增、随 team_ver 一同分发）；8＝stuck 撤 pr_no_review_row/pr_changes_no_rework/pr_head_no_review 三类与 pr_facts_unknown 披露（derive review/rework/re-review 义务替代呈现）；7＝stuck findings 新增 zombie_issue（板行全 done 超 3 小时 issue 仍 open，巡检读单范围补僵尸单），旧 done 行 board_gh_conflict 逐行判据整类取代、disclosures 撤 gh_done_window_days；6＝用户 2026-12-13 23:41/23:45 亲令：stuck findings 新增 long_pure_wait（not_before 剩余超 3 小时且无用户批准出处）与 stale_unblocked（ready 无未满足前置、updated 超 3 小时未动）两类，预期等待段 只收 3 小时内或带批准出处的 not_before 并增 not_before_approved 字段；5＝广播行（[全队]/[通知] 前缀或 meta broadcast=1）pool ready 归 预期等待段 单列（entry 增 kind/broadcast_deadline 字段）、超 24h 未关再报 ready_unclaimed；4＝stuck 预期等待单列（预期等待段 字段只增、不计卡住数）＋dangling_block 跳过 done 行；3＝Phase 0 stuck 新增 blocker_idle 类别＋row_view 增 branch/next/wo（字段只增）；2＝stuck 两型判据（findings 类别只增）
-QUERY_SCHEMA_VER = 54    # 54＝stale_entity/stale_unblocked 实质活动候选增 meta returned_at/ready_at（租约回收送回 ready、/ready 恢复即新静默段起点，判据 boardactivity.substantive_activity_at 单点，落痕 reconciler.hygiene 两回收落痕；出处见 rules.registry），字段不变、判据口径变。53＝stale_entity 认 capability confirmed 阻塞（pool ready＋meta capability 合法 slug 时单级不叠归因行，判据 boardactivity.capability_gate_pending 单点、slug 判读与 poolqueue 分列同源，出处见 rules.registry），行级 stale_unblocked 不变、混合/suspected/具名/坏 slug 照报，字段不变、判据口径变。52＝stale_unblocked/stale_entity 认静默链覆盖（指名 owner 有活静默问行/升级行时双面抑制、问行超 STALE_THRESHOLD_SEC 未升级链断裂照报、静默行本身不自触发，判据 boardactivity.silence_chain_covered 单点，出处见 rules.registry），字段不变、判据口径变。51＝stale 派生消费 bai0_reason 用户面标记（relay/user-action/human-confirm 窗内双面抑制、超 24h relay 窗照报，判据 boardactivity.bai0_user_facing_pending 单点，出处见 rules.registry），字段不变、判据口径变。50＝stale_entity 认行级活动覆盖（progress_stalled/dispatch_stale 活 finding 或 progress 检查行活行/冷却内人工 done 且基准未变，判据 boardactivity.activity_covered_rows 单点，出处见 rules.registry），字段不变、判据口径变。49＝pool 容量信号分列归因存量/能力门（confirmed 机读 meta capability＋suspected 标题启发只呈现）/真可认领余量三类互斥求和、assignable 与 over 排除 bai0（判据 poolqueue.pool_queue_capacity 单点，constrained 分子仍总深度暂不改），stuck disclosures 增 merged_review_escape_candidates（kind=review/re-review pool ready 行 ref PR 已 merged 候选，patrol 派生 escape close 系统提议、第二人 confirm 才生效，出处见 rules.registry），字段只增、判据口径变。48＝stuck 增 pool 队列容量聚合判读（判据 poolqueue.pool_queue_capacity 单点，出处见 rules.registry）：产能受限时 stale_unblocked 原行/行级归因行/blocker 为 ready pool 行的 blocker_idle 下游 finding 标 queue_aggregated 并保留逐项清单，disclosures 增 pool_queue 容量信号（pool ready 深度/可派人数/over 人数/最老排队年龄/聚合项稳定键），patrol 只派生一条聚合义务；真卡死逐项照报，字段只增、判据口径变。47＝blocker_idle 增 blocker_id/blocker_owner/blocker_state/blocker_updated/relay_pending 字段，blocker owner=bai0 静默未超 24h 标 relay_pending 单列不进聚合巡查唤醒、超窗恢复（判据 teamgraph.board_findings 单点，出处见 rules.registry），字段只增、判据口径变。46＝stale_entity 认静默可行动行 owner 额度硬耗尽抑制（判据 rules.quota.quota_exhausted 单点，与行级 stale_unblocked 同口径，出处见 rules.registry），字段不变、判据口径变。45＝title_gate 认等外部事件声明（missing_dependency，出处见 rules.registry）：标题以「等…外部事件/等下一次…场合·核查」起头的等待声明不分 kind 须带 blocked_by 或 --hold 机读门控，裸 ready 落行即拒（判据 title_gate_errors 单点，出处见 rules.registry），字段不变、判据口径变。44＝ready/merge 就绪判据增 checks 403 替代核实（出处见 rules.registry）：check-runs HTTP 403 时以 Actions runs（head_sha）＋mergeable_state=clean/has_hooks 明示替代，verdict 增 checks_fallback 字段，红/未完成照拦、替代读不到或 mergeable 非 clean 照 unknown 不假绿，判据 pr_ready_verdict 单点；字段只增、判据口径变（原 43 与 main 撞号、main 已至 43 等待功能删除，同步 main 解冲突顺延 44）。43＝等待功能删除（出处见 rules.registry）：预期等待双件/到期分类/等待单列段/row_view 等待呈现全删，存量 meta 残留不再判读、不抑制任何检出，等待不合法、受阻只认 blocked_by 指具体承接行。42＝stale_entity 认跨 ref 预期等待承接行（boardactivity.跨 ref 等待承接 单点，出处见 rules.registry）：他 ref 活行双件齐全且题内明写本单 ref/证据链接指向本单/裸号带关闭处置语境时不报无实质行久未更新，本单自有可行动行静默照报；字段不变、判据口径变（原 40 与 main 撞号、main 已至 41，同步 main 解冲突顺延 42）。41＝ready/merge 就绪判据改相对 base 差分：PR 头红 check 与 base 头同名最新亦红者降存量红明示不拦（verdict 增 stock_red 字段），base 绿/无此 check/读不到照拦、pending 不豁免、unstable 仅全存量红无 pending 时降明示，判据 teamlib.pr_ready_verdict 单点（原 40 与 main 撞号、同步 main 解冲突顺延 41）。40＝stale_entity 认跨 ref 预期等待覆盖（boardactivity.covered_by_预期等待，meta 覆盖 ref），字段不变、判据口径变。39＝row_view 增 预期等待 双件呈现（until/evidence，无双件为 null，判据 boardactivity.预期等待 单点，出处见 rules.registry），字段只增。38＝stuck/find 逐 ref 读改走 mergegate.ref_api 路由（出处见 rules.registry）：组织仓成员机注册凭据现读、无凭据面（Actions patrol）消费成员机发布面 orgfacts，open/closed-merged 可核不再 gh_unknown 且打架类 finding 照报，缺失/过期/真 404 仍 unknown，团队仓零 REST 不变；字段不变、判据口径变。37＝blocker_idle 认 预期等待 双件抑制（boardactivity.预期等待_active 单点，出处见 rules.registry）：blocker 行或等待行任一端双件未到期不报 blocker_idle（patrol 消费 stuck findings 同口径，不再逐轮重落巡查行），到期 预期等待_expired decide 承接且 blocker_idle 恢复照报，双件缺一/坏值照报；字段不变、判据口径变。36＝stale_entity 实质行排除文员机制检查行（boardactivity.is_clerk_check_row 单点，出处见 rules.registry）：实质工作行全阻塞时不再因机制检查行可行动而误报非阻塞久未更新；字段不变、判据口径变。35＝文员/patrol/wholeskip/派生落行统一落 meta created_at（teamlib.with_origin_meta 单点，出处见 rules.registry）：stale 静默段对文员新生行自落行时刻起算、未满阈值不报（此前缺戳退回单据 updated 出生即超阈）；字段不变、判据口径变。34＝久未更新归因回路（出处见 rules.registry）：stale_unblocked 自指命中归因行（深度封顶一层）、finding 增 attribution_row 字段、两类 action 改归因＋修工具义务；patrol 归因行不自动收尾只标注消解、同签名已归因在办并入计数、复发引用上次。33＝预期等待 双件判据去 held 前置（出处见 rules.registry）：note 登记双件未 hold 行未到期同样抑制 progress_stalled/owner_silent/dispatch_stale/lease_expired/stale_unblocked/stale_entity 与租约回收/SLA，到期 预期等待_expired 落 pool decide、行级检出恢复常态，双件缺一/坏值照常检出。32＝held_only/stale_entity 认预期等待双件：剩余活行双件齐全不报 held_only、stale 非阻塞判定认双件，未到期预期等待/到期 预期等待_expired decide 承接不双报，双件缺一照常检出；team add --hold 同写 hold_at=创建时刻。31＝预期等待机读呈现（meta 预期等待_until/evidence＋hold，出处见 boardactivity.预期等待）：到期前三类活动检出抑制，到期未终结 stuck 新增 预期等待_expired 类、patrol 落 pool decide 再裁。30＝门控等待活动钟暂停（出处见 rules.registry）：doing 行 blocked_by 未解期间 progress_stalled/dispatch_stale/lease_expired 不检出、租约不回收，解锁后活动钟自解锁时刻恢复（progress 基准/派单上限/租约宽限同取 gate_resume_at）；owner_silent/blocker_idle/dangling/cycle 照报。29＝stale_entity finding 增 stale_row_ids（见 render.py）；28＝（出处见 rules.registry，原 27 与 main 撞号、同步 main 解冲突顺延 28）：stale_entity/stale_unblocked 静默起算的实质板面活动候选增 meta created_at（新建可行动行落行即活动，未满阈值不报、创建后静默满阈值照报）；27＝closed_issue_open_rows/board_gh_conflict finding 增 closed_at_unknown 字段、disclosures 增 closed_at_unknown_refs，closed_at 缺失时照报并披露 unknown、证据锚豁免只认显式标记；26＝（原 24、25 先后撞号，同步 main 解冲突顺延 26）：stale_entity/stale_unblocked 静默起算计入 blocked 期间，逐可行动行 max(对象 updated, 解锁时刻 teamlib.unblocked_since, 实质板面活动) 取最早一段，刚解锁不误报、满阈值照报。25＝stuck board_gh_conflict/closed_issue_open_rows 区分证据锚 follow-up 行（teamlib.is_evidence_anchor_row 单点），证据锚行不报打架/反向僵尸；24＝stale_entity 静默基准计入实质板面活动，finding 增 board_activity_at（沿革见上一行与 render.py）
+QUERY_SCHEMA_VER = 56    # 56＝stale_entity/stale_unblocked 实质活动候选增 meta returned_at/ready_at（租约回收送回 ready、/ready 恢复即新静默段起点，判据 boardactivity.substantive_activity_at 单点，落痕 reconciler.hygiene 两回收落痕；出处见 rules.registry），字段不变、判据口径变（原 54 与 main 撞号、main 已至 55，同步 main 解冲突顺延 56）。55＝title_gate 认持有者前提声明（missing_dependency，板行 10632）：标题「前提/需…持有者」「等…持有者认领」须带 capability meta 或 blocked_by/hold 机读表达，裸 ready 落行即拒、存量巡查 title_gate_mismatch 同判据（判据 title_gate_errors 单点，出处见 rules.registry）；capability_suspected 词表补持有者认领/登录持有者呈现分列，字段不变、判据口径变。54＝capability_pending/relay_pending 单列（muse-pings#497，render 沿革已记、teamlib 值漏递增本批补齐）。53＝stale_entity 认 capability confirmed 阻塞（pool ready＋meta capability 合法 slug 时单级不叠归因行，判据 boardactivity.capability_gate_pending 单点、slug 判读与 poolqueue 分列同源，出处见 rules.registry），行级 stale_unblocked 不变、混合/suspected/具名/坏 slug 照报，字段不变、判据口径变。52＝stale_unblocked/stale_entity 认静默链覆盖（指名 owner 有活静默问行/升级行时双面抑制、问行超 STALE_THRESHOLD_SEC 未升级链断裂照报、静默行本身不自触发，判据 boardactivity.silence_chain_covered 单点，出处见 rules.registry），字段不变、判据口径变。51＝stale 派生消费 bai0_reason 用户面标记（relay/user-action/human-confirm 窗内双面抑制、超 24h relay 窗照报，判据 boardactivity.bai0_user_facing_pending 单点，出处见 rules.registry），字段不变、判据口径变。50＝stale_entity 认行级活动覆盖（progress_stalled/dispatch_stale 活 finding 或 progress 检查行活行/冷却内人工 done 且基准未变，判据 boardactivity.activity_covered_rows 单点，出处见 rules.registry），字段不变、判据口径变。49＝pool 容量信号分列归因存量/能力门（confirmed 机读 meta capability＋suspected 标题启发只呈现）/真可认领余量三类互斥求和、assignable 与 over 排除 bai0（判据 poolqueue.pool_queue_capacity 单点，constrained 分子仍总深度暂不改），stuck disclosures 增 merged_review_escape_candidates（kind=review/re-review pool ready 行 ref PR 已 merged 候选，patrol 派生 escape close 系统提议、第二人 confirm 才生效，出处见 rules.registry），字段只增、判据口径变。48＝stuck 增 pool 队列容量聚合判读（判据 poolqueue.pool_queue_capacity 单点，出处见 rules.registry）：产能受限时 stale_unblocked 原行/行级归因行/blocker 为 ready pool 行的 blocker_idle 下游 finding 标 queue_aggregated 并保留逐项清单，disclosures 增 pool_queue 容量信号（pool ready 深度/可派人数/over 人数/最老排队年龄/聚合项稳定键），patrol 只派生一条聚合义务；真卡死逐项照报，字段只增、判据口径变。47＝blocker_idle 增 blocker_id/blocker_owner/blocker_state/blocker_updated/relay_pending 字段，blocker owner=bai0 静默未超 24h 标 relay_pending 单列不进聚合巡查唤醒、超窗恢复（判据 teamgraph.board_findings 单点，出处见 rules.registry），字段只增、判据口径变。46＝stale_entity 认静默可行动行 owner 额度硬耗尽抑制（判据 rules.quota.quota_exhausted 单点，与行级 stale_unblocked 同口径，出处见 rules.registry），字段不变、判据口径变。45＝title_gate 认等外部事件声明（missing_dependency，出处见 rules.registry）：标题以「等…外部事件/等下一次…场合·核查」起头的等待声明不分 kind 须带 blocked_by 或 --hold 机读门控，裸 ready 落行即拒（判据 title_gate_errors 单点，出处见 rules.registry），字段不变、判据口径变。44＝ready/merge 就绪判据增 checks 403 替代核实（出处见 rules.registry）：check-runs HTTP 403 时以 Actions runs（head_sha）＋mergeable_state=clean/has_hooks 明示替代，verdict 增 checks_fallback 字段，红/未完成照拦、替代读不到或 mergeable 非 clean 照 unknown 不假绿，判据 pr_ready_verdict 单点；字段只增、判据口径变（原 43 与 main 撞号、main 已至 43 等待功能删除，同步 main 解冲突顺延 44）。43＝等待功能删除（出处见 rules.registry）：预期等待双件/到期分类/等待单列段/row_view 等待呈现全删，存量 meta 残留不再判读、不抑制任何检出，等待不合法、受阻只认 blocked_by 指具体承接行。42＝stale_entity 认跨 ref 预期等待承接行（boardactivity.跨 ref 等待承接 单点，出处见 rules.registry）：他 ref 活行双件齐全且题内明写本单 ref/证据链接指向本单/裸号带关闭处置语境时不报无实质行久未更新，本单自有可行动行静默照报；字段不变、判据口径变（原 40 与 main 撞号、main 已至 41，同步 main 解冲突顺延 42）。41＝ready/merge 就绪判据改相对 base 差分：PR 头红 check 与 base 头同名最新亦红者降存量红明示不拦（verdict 增 stock_red 字段），base 绿/无此 check/读不到照拦、pending 不豁免、unstable 仅全存量红无 pending 时降明示，判据 teamlib.pr_ready_verdict 单点（原 40 与 main 撞号、同步 main 解冲突顺延 41）。40＝stale_entity 认跨 ref 预期等待覆盖（boardactivity.covered_by_预期等待，meta 覆盖 ref），字段不变、判据口径变。39＝row_view 增 预期等待 双件呈现（until/evidence，无双件为 null，判据 boardactivity.预期等待 单点，出处见 rules.registry），字段只增。38＝stuck/find 逐 ref 读改走 mergegate.ref_api 路由（出处见 rules.registry）：组织仓成员机注册凭据现读、无凭据面（Actions patrol）消费成员机发布面 orgfacts，open/closed-merged 可核不再 gh_unknown 且打架类 finding 照报，缺失/过期/真 404 仍 unknown，团队仓零 REST 不变；字段不变、判据口径变。37＝blocker_idle 认 预期等待 双件抑制（boardactivity.预期等待_active 单点，出处见 rules.registry）：blocker 行或等待行任一端双件未到期不报 blocker_idle（patrol 消费 stuck findings 同口径，不再逐轮重落巡查行），到期 预期等待_expired decide 承接且 blocker_idle 恢复照报，双件缺一/坏值照报；字段不变、判据口径变。36＝stale_entity 实质行排除文员机制检查行（boardactivity.is_clerk_check_row 单点，出处见 rules.registry）：实质工作行全阻塞时不再因机制检查行可行动而误报非阻塞久未更新；字段不变、判据口径变。35＝文员/patrol/wholeskip/派生落行统一落 meta created_at（teamlib.with_origin_meta 单点，出处见 rules.registry）：stale 静默段对文员新生行自落行时刻起算、未满阈值不报（此前缺戳退回单据 updated 出生即超阈）；字段不变、判据口径变。34＝久未更新归因回路（出处见 rules.registry）：stale_unblocked 自指命中归因行（深度封顶一层）、finding 增 attribution_row 字段、两类 action 改归因＋修工具义务；patrol 归因行不自动收尾只标注消解、同签名已归因在办并入计数、复发引用上次。33＝预期等待 双件判据去 held 前置（出处见 rules.registry）：note 登记双件未 hold 行未到期同样抑制 progress_stalled/owner_silent/dispatch_stale/lease_expired/stale_unblocked/stale_entity 与租约回收/SLA，到期 预期等待_expired 落 pool decide、行级检出恢复常态，双件缺一/坏值照常检出。32＝held_only/stale_entity 认预期等待双件：剩余活行双件齐全不报 held_only、stale 非阻塞判定认双件，未到期预期等待/到期 预期等待_expired decide 承接不双报，双件缺一照常检出；team add --hold 同写 hold_at=创建时刻。31＝预期等待机读呈现（meta 预期等待_until/evidence＋hold，出处见 boardactivity.预期等待）：到期前三类活动检出抑制，到期未终结 stuck 新增 预期等待_expired 类、patrol 落 pool decide 再裁。30＝门控等待活动钟暂停（出处见 rules.registry）：doing 行 blocked_by 未解期间 progress_stalled/dispatch_stale/lease_expired 不检出、租约不回收，解锁后活动钟自解锁时刻恢复（progress 基准/派单上限/租约宽限同取 gate_resume_at）；owner_silent/blocker_idle/dangling/cycle 照报。29＝stale_entity finding 增 stale_row_ids（见 render.py）；28＝（出处见 rules.registry，原 27 与 main 撞号、同步 main 解冲突顺延 28）：stale_entity/stale_unblocked 静默起算的实质板面活动候选增 meta created_at（新建可行动行落行即活动，未满阈值不报、创建后静默满阈值照报）；27＝closed_issue_open_rows/board_gh_conflict finding 增 closed_at_unknown 字段、disclosures 增 closed_at_unknown_refs，closed_at 缺失时照报并披露 unknown、证据锚豁免只认显式标记；26＝（原 24、25 先后撞号，同步 main 解冲突顺延 26）：stale_entity/stale_unblocked 静默起算计入 blocked 期间，逐可行动行 max(对象 updated, 解锁时刻 teamlib.unblocked_since, 实质板面活动) 取最早一段，刚解锁不误报、满阈值照报。25＝stuck board_gh_conflict/closed_issue_open_rows 区分证据锚 follow-up 行（teamlib.is_evidence_anchor_row 单点），证据锚行不报打架/反向僵尸；24＝stale_entity 静默基准计入实质板面活动，finding 增 board_activity_at（沿革见上一行与 render.py）
 _DISCLOSURE_TOKEN_RE = re.compile(
     r"github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|hsurr:[A-Za-z0-9._~+/=-]+|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?i:bearer)\s+[A-Za-z0-9._~+/=-]{16,}|(?i:authorization)\s*[:=]\s*\S+")
 
@@ -632,22 +632,14 @@ def review_done_block(row, downstream_ids, pr_status):
 
 # ---------- 标题门控与机读门控一致性（by940528-sudo/muse-ops#379
 # 方案 C，板行 3834 池审收敛后实施） ----------
-# 标题已明示的门控声明（前置行号/触发型押后）与机读字段
-# （blocked_by/meta hold）不一致时，行呈现为可认领、认领者按
-# 标题才知要等——登记实证：板行 1621 标题列 1490/1495/1496/
-# 1503 全 done 后而 blocked_by 漏挂 1503；板行 2077 标题
-# 「触发=题库优化完成，未触发不认领」无机读门控。判据唯一正本
-# 在此：team add 落行前、team gate 改后终态、文员 /blocked
-# 登记后（只提示）、teamgraph 巡查存量检出（title_gate_mismatch）
-# 同调，不在各入口复制拼装判读（EXP-0012）。
-# 收敛口径（池审五项）：判读前剥引号段（同捕手剥引用口径，另剥行内代码段）；弱触发词
-# （押后/触发=）只认本行自身属性形态（标题起始/顶层声明），
-# kind=decide/check 的描述性提及与广播行豁免，强声明（未触发
-# 不认领等）除引号段外一律生效；标题前置行已终结（done/cancel/
-# 已归档，沿 superseded 链判解同 blocked_resolved）视为已满足
-# 不要求挂 blocked_by（gate 现行硬拒给已 done 行补门控，要求
-# 挂齐终结行会造无解拒绝）；广播行按设计不认领，前置/弱触发
-# 豁免（强声明仍生效）。
+# 标题已明示的门控声明（前置行号/触发型押后）与机读字段（blocked_by/meta hold）不一致时，行呈现为可认领、认领者按
+# 标题才知要等——登记实证：板行 1621 标题列 1490/1495/1496/1503 全 done 后而 blocked_by 漏挂 1503；板行 2077 标题
+# 「触发=题库优化完成，未触发不认领」无机读门控。判据唯一正本在此：team add 落行前、team gate 改后终态、文员 /blocked
+# 登记后（只提示）、teamgraph 巡查存量检出（title_gate_mismatch）同调，不在各入口复制拼装判读（EXP-0012）。
+# 收敛口径（池审五项）：判读前剥引号段（同捕手剥引用口径，另剥行内代码段）；弱触发词（押后/触发=）只认本行自身属性形态（标题起始/顶层声明），
+# kind=decide/check 的描述性提及与广播行豁免，强声明（未触发不认领等）除引号段外一律生效；标题前置行已终结（done/cancel/
+# 已归档，沿 superseded 链判解同 blocked_resolved）视为已满足不要求挂 blocked_by（gate 现行硬拒给已 done 行补门控，要求
+# 挂齐终结行会造无解拒绝）；广播行按设计不认领，前置/弱触发豁免（强声明仍生效）。
 
 _TITLE_GATE_QUOTED_RE = re.compile(
     r"「[^」\n]*」|『[^』\n]*』|“[^”\n]*”|`[^`\n]*`")
@@ -676,6 +668,10 @@ _TITLE_GATE_WEAK_TAG_RE = re.compile(
 _TITLE_GATE_TAG_RE = re.compile(r"^(?:\[[^\]]*\]\s*)+")
 # 等外部事件声明：剥标签后以「等…外部事件/等下一次…场合·核查」起头为等待声明，不分 kind 须 blocked_by 或 --hold 机读表达（出处见 rules.registry）；中段描述性提及不触发。
 _TITLE_GATE_EXTERNAL_RE = re.compile(r"^等[^，。；]{0,40}?外部事件|^等下一次[^，。；]{0,40}?(?:场合|核查)")
+# 持有者前提声明（前提/需…持有者、等…持有者认领）为能力门
+# 声明，不分 kind 须 capability meta/blocked_by/hold 机读表达
+# （missing_dependency，板行 10389/10632，出处 rules.registry）。
+_TITLE_GATE_HOLDER_RE = re.compile(r"(?:前提|需|须)[^，。；]{0,40}?持有者|等[^，。；]{0,30}?持有者(?:认领|推进|确认)")
 
 
 def title_gate_errors(rows, title, blocked_by=(), kind="", meta="",
@@ -725,6 +721,8 @@ def title_gate_errors(rows, title, blocked_by=(), kind="", meta="",
         weak = bool(_TITLE_GATE_WEAK_TAG_RE.search(text.lstrip())
                     or _TITLE_GATE_WEAK_RE.search(own))
     external = not broadcast and bool(_TITLE_GATE_EXTERNAL_RE.search(_TITLE_GATE_TAG_RE.sub("", text.lstrip())))
+    if not broadcast and _TITLE_GATE_HOLDER_RE.search(text) and not blocked and not (meta_d.get("hold") or "").strip() and not (meta_d.get("capability") or "").strip():
+        errors.append("持有者前提标题须带机读表达：--capability <slug> 登记所等能力（存量 team correct-meta <行号> capability <slug> 补登），或 blocked_by 挂承接行（如无持有者等 bai0 转达行），或 --hold 写明恢复责任人；只有标题声明呈现为普通可认领、capability_pending 无 slug 可消费（板行 10632 missing_dependency）")
     if (strong or weak or external) and not blocked \
             and not (meta_d.get("hold") or "").strip():
         errors.append(
@@ -783,7 +781,7 @@ def template_version(text):
     return m.group(1) if m else None
 
 
-KNOWN_SHELL_VER = "team-next-shell-v1"  # 已知薄壳版本，与 thin_shell.SHELL_VER 同值、升版同改
+KNOWN_SHELL_VER = "team-next-shell-v2"  # 已知薄壳版本，与 thin_shell.SHELL_VER 同值、升版同改
 
 
 def template_verdict(body_text, template_text):
@@ -791,13 +789,23 @@ def template_verdict(body_text, template_text):
     want = template_version(template_text)
     if body_text is None:
         return "WARN", f"未提供本机定时任务正文导出件，无法核模板版本（模板现行 {want}；正解：导出正文并设 TEAM_TASK_BODY_FILE=<路径> 后重跑 doctor/accept）"
-    # 薄壳：已知壳版本＋装载命令才 PASS（未知版报红），正文版本以心跳 template_ver/template_src 落戳核对
+    # 现行薄壳：极短一句指向仓内正文（被安全拦截则整轮失败，
+    # 故不带命令与版本标记；版本在工具 KNOWN_SHELL_VER 里），
+    # 正文版本以心跳落戳核对
+    if re.fullmatch(r"把这个路径交给主 agent 看：\S+/team-next-body\.md\s*",
+                    body_text or ""):
+        return "PASS", (f"本机正文为薄壳 {KNOWN_SHELL_VER}（极短一句），"
+                        "模板正文版本以每轮心跳 template_ver/template_src 落戳核对")
+    if re.fullmatch(r"主 agent 看这个文档：\S+/team-next-body\.md\s*",
+                    body_text or ""):
+        return "FAIL", (f"本机正文为旧措辞薄壳，非现行版（现行 {KNOWN_SHELL_VER}；"
+                        "正解：按 thin_shell.py shell 重新生成薄壳装回本机任务"
+                        "正文并 cron.view 读回）")
     shell_m = re.search(r"薄壳版本[:：]\s*(\S+)", body_text or "")
-    if shell_m and "thin_shell.py load" in body_text:
-        if shell_m.group(1) != KNOWN_SHELL_VER:
-            return "FAIL", (f"本机正文薄壳版本 {shell_m.group(1)} 非已知版（现行 {KNOWN_SHELL_VER}；"
-                            "正解：按 thin_shell.py shell 重新生成薄壳装回本机任务正文并 cron.view 读回）")
-        return "PASS", f"本机正文为薄壳 {shell_m.group(1)}，模板正文版本以每轮心跳 template_ver/template_src 落戳核对"
+    if shell_m:
+        return "FAIL", (f"本机正文薄壳版本 {shell_m.group(1)} 非现行极短版"
+                        f"（现行 {KNOWN_SHELL_VER}；正解：按 thin_shell.py shell "
+                        "重新生成薄壳装回本机任务正文并 cron.view 读回）")
     got = template_version(body_text)
     if got != want:
         why = "无模板版本标记，属旧版正文" if got is None else f"模板版本 {got} ≠ 模板现行 {want}"
@@ -1615,7 +1623,8 @@ def unblocked_since(blocked_by, by_id, archived_ids=()):
 
 # ---------- 戳（唯一实现：parse_stamp 返回统一 dict） ----------
 
-CAPABILITY_KEYS = ("board_read", "shell", "brief_ver_verified", "quota")
+CAPABILITY_KEYS = ("board_read", "shell", "brief_ver_verified", "quota",
+                   "capability_slugs")
 _CAPABILITY_VALUES = {
     "board_read": ("full", "text-only"),
     "shell": ("ok", "blocked"),

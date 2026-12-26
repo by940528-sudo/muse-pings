@@ -73,6 +73,7 @@ if __name__ == "__main__":
         raise SystemExit(_snap_rc)
 import inbox  # noqa: E402 收件箱判读面（判据层）
 import orgfacts  # noqa: E402 组织仓 ref 状态成员机发布面
+import boardactivity  # noqa: E402 capability slug 判读单点
 import teamlib  # noqa: E402 档位/额度/戳解析唯一正本
 
 DOORBELL_VER = "doorbell-8"  # doorbell-8＝by940528-sudo/muse-ops#614 板行 4351 命令层瘦身（收件箱判读面下沉 inbox 判据层、claimable_pool 归位 teamlib，门铃只解析与调度；沿革在 git 历史）
@@ -240,6 +241,15 @@ def heartbeat_content(now, report, capability,
             cap.get("brief_ver_verified") == "none":
         cap["brief_ver_verified"] = \
             prev_raw.get("brief_ver_verified") or "none"
+    # capability_slugs 持有者自报（出处见 rules.registry）：
+    # 本轮未显式给值时沿用上一戳，不因门铃轮次丢失持有声明；
+    # 显式给空串为清除（cap 含键且为空串时不沿用）。
+    if cap.get("capability_slugs") is None:
+        cap["capability_slugs"] = \
+            prev_raw.get("capability_slugs") or ""
+    cap["capability_slugs"] = ",".join(
+        boardactivity.parse_capability_slugs(
+            cap.get("capability_slugs")))
     lines = [str(int(now)),
              f"used_pct: {report.get('used_pct') or 'unknown'}",
              f"quota_rem: {report.get('quota_rem') or 'unknown'}",
@@ -497,7 +507,7 @@ def _run_locked(member, root, state_dir, dry_run, no_heartbeat,
         or "none",
         "quota": "ok" if report.get("used_pct") not in (None, "unknown")
         else "unknown",
-    }
+        "capability_slugs": capability.get("capability_slugs")}
     heartbeat = {"written": False, "note": "dry-run/--no-heartbeat 跳过"}
     if not dry_run and not no_heartbeat:
         prev_text = inbox.read_branch_file(root, STAMPS_BRANCH, f"stamps/{member}.txt")
@@ -635,6 +645,9 @@ def main(argv=None):
     ap.add_argument("--board-read", choices=("full", "text-only"),
                     default="")
     ap.add_argument("--shell", choices=("ok", "blocked"), default="")
+    ap.add_argument("--capability-slugs", default=None,
+                    help="本人持有能力 slug 清单（逗号分隔，自报落戳；"
+                         "缺省沿用上一戳，空串清除）")
     ap.add_argument("--install-plan", action="store_true",
                     help="只输出统一安装按身份选件（JSON）")
     args = ap.parse_args(argv)
@@ -650,7 +663,8 @@ def main(argv=None):
         dry_run=args.dry_run, no_heartbeat=args.no_heartbeat,
         capability={"board_read": args.board_read,
                     "shell": args.shell,
-                    "brief_ver_verified": args.brief_ver_verified})
+                    "brief_ver_verified": args.brief_ver_verified,
+                    "capability_slugs": args.capability_slugs})
     _fr = teamlib.format_freshness(
         "快照", summary.get("freshness") or {})
     if summary.get("locked"):

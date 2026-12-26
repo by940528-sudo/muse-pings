@@ -49,7 +49,7 @@ def marker_value_error(key, value):
 # 只认机读 meta capability=<slug>（valid_capability_slug 单点）。
 CAPABILITY_SUSPECTED_WORDS = (
     "migration", "部署", "デプロイ", "supabase mcp", "mcp",
-    "deploy")
+    "deploy", "持有者认领", "登录持有者")
 
 
 def capability_suspected(row):
@@ -213,7 +213,8 @@ def annotate(findings, rows, stamp_epochs, stamp_meta,
         target = None
         if cat == "stale_unblocked" and f.get("owner") == "pool":
             target = row
-        elif cat == "blocker_idle" and not f.get("relay_pending"):
+        elif cat == "blocker_idle" and not f.get("relay_pending") \
+                and not f.get("capability_pending"):
             blocker = by_id.get(f.get("blocker_id")) or {}
             if blocker.get("owner") == "pool" \
                     and blocker.get("state") == "ready" \
@@ -370,6 +371,60 @@ def inbox_lines(queue):
             f" 年龄 {queue.get('oldest_queue_age_sec')} 秒）；"
             "逐项清单见上卡住段，不逐行派生归因行；"
             "新增/恶化/超 24h/产能恢复后仍未认领再报。"]
+
+
+def _capability_groups(cap):
+    by_slug = {}
+    for f in cap or ():
+        by_slug.setdefault(f.get("capability_slug") or "?",
+                           []).append(f)
+    return [(slug, by_slug[slug]) for slug in sorted(by_slug)]
+
+
+def capability_inbox_lines(cap):
+    """巡查收件箱 capability-pending 单列段（出处见
+    rules.registry）：按 slug 分组、行号与最老静默起算保留，
+    组内逐行列出（stuck JSON 同口径可审计）；patrol 只消费
+    capability_pending 标记、不重判。"""
+    if not cap:
+        return []
+    lines = ["", f"## capability-pending {len(cap)} 项"
+             "（等能力持有者，聚合巡查不唤醒；静默超 24h 或"
+             "持有者可派超 4h 按 slug 合并复报）", ""]
+    for slug, grp in _capability_groups(cap):
+        oldest = min((f.get("since") or 0) for f in grp)
+        lines.append(f"- {slug}×{len(grp)}（行号 "
+                     + "、".join("#" + str(f["row_id"]) for f in grp)
+                     + (f"，最老静默起算 {oldest}" if oldest else "")
+                     + "）")
+        for f in grp:
+            ref = f"（{f['ref']}）" if f.get("ref") else ""
+            lines.append(f"- [{f.get('category')}] 板行 "
+                         f"{f['row_id']} {ref}"
+                         f"{f.get('waiting_on') or ''}"
+                         f"（owner {f.get('owner') or '?'}）")
+            if f.get("action"):
+                lines.append(f"  - 建议：{f['action']}")
+    return lines
+
+
+def capability_stuck_lines(cap, fmt_ts, emit):
+    """team stuck 文本面 capability-pending 单列段：按 slug
+    分组标题行＋逐行 emit（呈现单点，判据不在此）。"""
+    if not cap:
+        return []
+    lines = [f"capability-pending {len(cap)} 项"
+             "（等能力持有者，聚合巡查不唤醒；静默超 24h "
+             "或持有者可派超 4h 按 slug 合并复报）："]
+    for slug, grp in _capability_groups(cap):
+        oldest = min((f.get("since") or 0) for f in grp)
+        lines.append(f"  {slug}×{len(grp)}（行号 "
+                     + "、".join("#" + str(f["row_id"]) for f in grp)
+                     + (f"，最老静默起算 {fmt_ts(oldest)}"
+                        if oldest else "") + "）")
+        for f in grp:
+            emit(f, lines)
+    return lines
 
 
 def stuck_line(queue):
