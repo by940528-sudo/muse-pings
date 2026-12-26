@@ -65,7 +65,7 @@ class FakeTransport:
 
 class HeartbeatContentTest(unittest.TestCase):
     """板行 2705：心跳为唯一写戳路径，round_gap/team_ver/rest
-    打点随心跳，brief_ver_verified 沿用上一戳不被 none 覆盖。"""
+    打点随心跳。"""
 
     def test_migrated_fields(self):
         prev = teamlib.parse_stamp(
@@ -79,8 +79,7 @@ class HeartbeatContentTest(unittest.TestCase):
             rest_lines=["rest_delta: none", "rest_used: 1",
                         "rest_rem: 2"])
         self.assertIn("team_ver: v51\n", content)
-        self.assertIn("brief_ver: 62\n", content)
-        self.assertIn("brief_ver_verified: 62\n", content)
+        self.assertNotIn("brief_ver", content)
         self.assertIn("round_gap: 900\n", content)
         self.assertIn("doorbell_ver: doorbell-8\n", content)
         self.assertIn(
@@ -203,7 +202,7 @@ class DoorbellRunTest(unittest.TestCase):
         self.assertEqual(st["used_pct"], 10)
         self.assertEqual(st["shell"], "ok")
         self.assertEqual(st["quota"], "ok")
-        self.assertEqual(st["brief_ver_verified"], "42")
+        self.assertNotIn("brief_ver_verified", st["raw"])
         self.assertEqual(st["doorbell_ver"], doorbell.DOORBELL_VER)
         self.assertNotIn("next_interval_min", s)
         self.assertNotIn("next_interval_min", st)

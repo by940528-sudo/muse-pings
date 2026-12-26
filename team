@@ -150,8 +150,7 @@ def claim_with_freshness_note(me, fn):
 def clone_freshness_line(me, t, stamps=None, meta=None):
     """克隆/spec/stamps 过期自报一行（ops#589，next 开头与
     doctor 共用）：克隆落后 origin/main 提交数、stamps 分支
-    fetch 覆盖与本人戳龄、brief_ver 来源（本人戳，不新增
-    REST）。全走本地 git 读，读不到明示未知不冒充新鲜。"""
+    fetch 覆盖与本人戳龄。全走本地 git 读，读不到明示未知不冒充新鲜。"""
     behind = "?"
     try:
         cnt = git("rev-list", "--left-right", "--count",
@@ -171,17 +170,15 @@ def clone_freshness_line(me, t, stamps=None, meta=None):
     fr_stamp = teamlib.freshness(
         stamp_epoch, "stamps 分支本人戳", t,
         teamlib.stamp_ttl_sec(meta, t, member=me))
-    brief_ver = meta.get("brief_ver") or "none"
     stale = behind not in ("0",) or not stamps_ok or fr_stamp["stale"]
     return (f"{'⚠ ' if stale else ''}克隆落后 origin/main {behind} 提交"
             f"｜stamps fetch {'覆盖' if stamps_ok else '未覆盖'}"
-            f"｜brief_ver={brief_ver}（来源本人戳）"
             f"｜{teamlib.format_freshness('本人戳', fr_stamp)}")
 
 
 def doctor_freshness_check(me, t, stamp_text):
     """doctor 新鲜度环（by940528-sudo/muse-ops#589 返工）：真读本人戳
-    文本解析 epoch 与 meta（brief_ver）后判读，不传空 stamps——
+    文本解析 epoch 与 meta 后判读，不传空 stamps——
     空传会恒报时刻未知/过期，假信号。戳缺失/不可解析才 WARN。"""
     ts, meta = stamp_epoch_meta(stamp_text or "")
     stamps = {me: ts} if ts else {}

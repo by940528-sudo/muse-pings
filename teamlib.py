@@ -1623,7 +1623,7 @@ def unblocked_since(blocked_by, by_id, archived_ids=()):
 
 # ---------- 戳（唯一实现：parse_stamp 返回统一 dict） ----------
 
-CAPABILITY_KEYS = ("board_read", "shell", "brief_ver_verified", "quota",
+CAPABILITY_KEYS = ("board_read", "shell", "quota",
                    "capability_slugs")
 _CAPABILITY_VALUES = {
     "board_read": ("full", "text-only"),
@@ -1634,8 +1634,7 @@ _CAPABILITY_VALUES = {
 
 def capability_lines(capability):
     """能力位 dict -> 戳尾行列表（顺序固定、非法值不落，防写坏戳）。
-    brief_ver_verified 接受版号字符串或 none；缺位不写（旧戳兼容，
-    读侧缺位＝未报，不冒充齐全）。"""
+    缺位不写（旧戳兼容，读侧缺位＝未报，不冒充齐全）。"""
     cap = capability or {}
     out = []
     for k in CAPABILITY_KEYS:
