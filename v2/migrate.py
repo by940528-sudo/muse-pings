@@ -52,12 +52,23 @@ def convert(old):
         return None, flags
     if kind == "":
         kind, flags["kind_inferred"] = "work", True
+    elif kind == "ask":
+        # ask（欠一个回答）与 decide（欠一个裁定）在状态机上同形，合并
+        kind, flags["kind_inferred"] = "decide", True
     elif kind not in KEEP_KINDS:
         raise MigrateError(f"#{old.get('id')} kind 未知: {kind!r}，不猜")
     created = kept.get("created_at") or ""
     if not created:
         created, flags["created_fallback"] = old.get("updated", ""), True
     row = {k: old.get(k, "") for k in CARRY}
+    # blocked_by 在新 schema 是 id 列表；旧值是逗号字符串，
+    # 必须解析成 int 列表——原样搬字符串会被 serialize 逐字拆开
+    raw_bb = old.get("blocked_by", "") or ""
+    try:
+        row["blocked_by"] = [int(x) for x in raw_bb.split(",") if x.strip()]
+    except ValueError:
+        raise MigrateError(
+            f"#{old.get('id')} blocked_by 无法解析: {raw_bb!r}，不猜")
     row.update(kind=kind, state=state, created=created,
                capability=kept.get("capability", ""),
                excluded=kept.get("excluded", ""))
