@@ -268,6 +268,7 @@ def shell_text(member, root):
 本轮工作内容在仓内 team-next-body.md，由装载器 thin_shell.py 读取后输出；
 输出首行带 template_ver/template_src/alert，这三项会出现在本轮报告里。
 装载器运行失败时，本轮改跑门铃与 team next 两条命令，报告中注明装载器失败。
+本轮没有办完的工作会写进报告，报告回到主会话后由主会话继续。
 
     cd {root} && TEAM_AUTH=surrogate:custom.github TEAM_CLONE={root} python3 ./thin_shell.py load --as {member} --root {root}
     cd {root} && TEAM_AUTH=surrogate:custom.github TEAM_CLONE={root} python3 ./doorbell.py --as {member} --root {root}
