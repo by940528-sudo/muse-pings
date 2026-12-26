@@ -14,7 +14,10 @@ HTTP 错误照常返回并入账，网络层失败抛异常（_request 形态回
 (0, 说明)）且不入账；无副作用读瞬时失败重试至多 2 次，写不重试。
 GET 带 ETag 缓存：同进程重复读发 If-None-Match，304 回缓存体
 不重拉全量；写请求清 ETag 缓存防读到写前状态。
-归因打点按（凭据标签、类别枚举、core reset 段）聚合，账本带版本。
+归因打点按（凭据标签、类别枚举、core reset 段）聚合，账本带版本；
+账本落点自动派生（明示文件/TEAM_CLONE/本代码克隆根），损坏或
+旧版账本隔离留存并告警后重建，未知凭据落 quarantine 不默认
+member，计数失败 stderr 告警不拦已完成请求。
 """
 import base64
 import hashlib
@@ -131,26 +134,39 @@ GM_LEDGER_VERSION = 2
 # 6915 作废），不进 gm 段/gm_cum，也不随进程主人落进
 # member/clerk-pat。键是连接名（凭据标识本身），不按仓名判。
 _ORG_CONN_LABELS = {"custom.github-tssl": "tssl-org"}
+_MEMBER_CONN = "custom.github"  # 成员连接名（缺省 surrogate）
+_KNOWN_AUTH_LABELS = frozenset(
+    {"member", "clerk-pat", "actions-token", "tssl-org"})
+
+
+def _warn(msg):
+    """计数/账本告警单点：只出 stderr，不拦已完成请求、
+    不污染 stdout 的 JSON。"""
+    print(f"[gh.transport] 警告：{msg}", file=sys.stderr)
 
 
 def _auth_label(raw=None):
     """凭据身份标签：成员令牌与 Actions 的 github.token 不在同一
     限额池，文员两把凭据必须分开计数，否则残差对账失真。
     raw 为调用点明示 auth（ops#679）：明示凭据优先于环境推断，
-    免显式 auth 的调用被环境标签错归池；bearer 明示须同时给
-    auth_label（令牌值本身判不出池），未给时回退环境推断。
-    surrogate 按连接名分池：组织共用连接（_ORG_CONN_LABELS）
-    是它自己桶的独立标签，不随进程主人变。"""
+    免显式 auth 的调用被环境标签错归池。只认登记过的凭据
+    形态：surrogate:custom.github=member、组织连接=tssl-org、
+    env:CLERK_GH_TOKEN=clerk-pat、env:GH_BOARD_TOKEN=
+    actions-token；其余（未知连接名、未知 env 变量、file:、
+    bearer: 未明示 auth_label、未知 kind）一律回 None，
+    由 record_response 落 quarantine，绝不默认 member
+    把未知池的量算进成员账。"""
     kind, val = _auth_mode(raw)
     if kind == "surrogate" and val in _ORG_CONN_LABELS:
         return _ORG_CONN_LABELS[val]
-    if kind == "surrogate":
+    if kind == "surrogate" and val in ("", _MEMBER_CONN):
+        # 空连接名在 _apply_auth 即缺省成员连接，标签随实际凭据
         return "member"
     if kind == "env" and val == "CLERK_GH_TOKEN":
         return "clerk-pat"
     if kind == "env" and val == "GH_BOARD_TOKEN":
         return "actions-token"
-    return "member"
+    return None
 
 
 
@@ -163,19 +179,19 @@ def _count_file():
 
 def ledger_file():
     """账本落点解析单点（原 connector_gh._ledger_path 并入）：
-    TEAM_REST_COUNT_FILE 明示优先；其次 TEAM_CLONE 克隆旁；再次
-    本机固定克隆 ~/workspace/muse-pings 旁（装 shim 的克隆与跑
-    team 的克隆不一致时计数也不落错账）；都没有才落本文件旁。"""
+    TEAM_REST_COUNT_FILE 明示优先；其次 TEAM_CLONE 克隆旁；
+    都没有则由本文件位置自动派生克隆根（gh/ 的上级目录，
+    即装 shim 的那份克隆）旁。硬编码 ~/workspace/muse-pings
+    回退已删：克隆不在该路径的机器会把账落到另一份克隆、
+    与写戳捎带的账分叉，派生落点随实际代码走不错账。"""
     if flags.get("TEAM_REST_COUNT_FILE"):
         return flags.get("TEAM_REST_COUNT_FILE")
     clone = flags.get("TEAM_CLONE")
     if clone:
         return os.path.join(clone, ".gm-ledger.json")
-    main_clone = os.path.expanduser("~/workspace/muse-pings")
-    if os.path.isdir(main_clone):
-        return os.path.join(main_clone, ".gm-ledger.json")
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        ".gm-ledger.json")
+    clone_root = os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__)))
+    return os.path.join(clone_root, ".gm-ledger.json")
 
 
 def ensure_ledger_file():
@@ -197,32 +213,82 @@ def _gm_fresh():
             "ledger_id": uuid.uuid4().hex}
 
 
-def _load_count_file():
+def _quarantine_file(path, reason):
+    """损坏/旧版状态文件隔离：改名留存（不删历史、不静默
+    覆写）并 stderr 告警，返回隔离路径；改名失败亦告警
+    回 None，调用方照常重建新账。"""
+    dest = f"{path}.quarantine-{int(time.time())}-{os.getpid()}"
+    n = 1
+    while os.path.exists(dest):
+        n += 1
+        dest = f"{path}.quarantine-{int(time.time())}-{os.getpid()}-{n}"
     try:
-        with open(_count_file(), encoding="utf-8") as f:
+        os.replace(path, dest)
+    except OSError as e:
+        _warn(f"状态文件隔离失败（{reason}）：{path} -> {dest}：{e}；"
+              "将重建，旧文件可能被覆写")
+        return None
+    _warn(f"状态文件{reason}，已隔离到 {dest} 并重建；"
+          "隔离件留存备查，不自动迁移旧内容")
+    return dest
+
+
+def _ledger_shape_ok(d):
+    """账本结构校验：现行版字段齐全且类型对才认；缺字段/
+    类型错即损坏（不再 setdefault 补齐旧形态静默续命）。"""
+    if not isinstance(d, dict):
+        return False
+    if not isinstance(d.get("gm"), dict) \
+            or not isinstance(d.get("gm_used"), dict):
+        return False
+    if any(not isinstance(v, int) or isinstance(v, bool)
+           for v in d["gm"].values()):
+        return False
+    if any(not (isinstance(v, list) and len(v) == 2
+                and all(isinstance(x, int) for x in v))
+           for v in d["gm_used"].values()):
+        return False
+    for k in ("gm_cum", "gm_quarantine"):
+        if not isinstance(d.get(k), int) \
+                or isinstance(d.get(k), bool):
+            return False
+    for k in ("first_at", "last_at"):
+        if d.get(k) is not None and not isinstance(d.get(k), int):
+            return False
+    return isinstance(d.get("ledger_id"), str) \
+        and bool(d["ledger_id"])
+
+
+def _load_count_file():
+    """读账本：不存在回新账（正常首跑）；损坏（JSON 坏/
+    结构错）或旧版（version 非现行）隔离原文件、告警、
+    回新账重建，绝不静默吞掉后覆写丢历史。调用方持计数锁。"""
+    path = _count_file()
+    try:
+        with open(path, encoding="utf-8") as f:
             d = json.load(f)
-        if isinstance(d, dict) and d.get("version") == GM_LEDGER_VERSION:
-            had_id = isinstance(d.get("ledger_id"), str) \
-                and bool(d["ledger_id"])
-            for k, v in _gm_fresh().items():
-                d.setdefault(k, v)
-            if not had_id:
-                # 旧账本补 id 并落盘，否则每次 load 换 id、
-                # 同一账本会被误判 fresh 重复累加。调用方均
-                # 持计数锁。
-                if not isinstance(d.get("ledger_id"), str) \
-                        or not d["ledger_id"]:
-                    d["ledger_id"] = uuid.uuid4().hex
-                _save_count_file(d)
-            return d
-    except (OSError, ValueError):
-        pass
-    return _gm_fresh()  # 旧版账本不读：历史不迁移在源头执行
+    except FileNotFoundError:
+        return _gm_fresh()
+    except (OSError, ValueError) as e:
+        _quarantine_file(path, f"损坏不可读（{type(e).__name__}: {e}）")
+        return _gm_fresh()
+    if not isinstance(d, dict) \
+            or d.get("version") != GM_LEDGER_VERSION:
+        ver = d.get("version") if isinstance(d, dict) else type(d).__name__
+        _quarantine_file(
+            path, f"为旧版/异形态（version={ver!r}，现行 "
+            f"{GM_LEDGER_VERSION}）")
+        return _gm_fresh()
+    if not _ledger_shape_ok(d):
+        _quarantine_file(path, "结构损坏（字段缺失或类型错）")
+        return _gm_fresh()
+    return d
 
 
 class _CountFileLock:
     """计数文件跨进程锁（同机多 team 进程并发读改写防丢增量）；
-    fcntl 不可用时退化为无锁（计数尽力而为，不拖垮请求）。"""
+    锁不可用时退化为无锁并告警（计数尽力而为，不拖垮
+    已完成请求，但不静默吞错）。"""
 
     def __enter__(self):
         self._f = None
@@ -230,7 +296,9 @@ class _CountFileLock:
             import fcntl
             self._f = open(_count_file() + ".lock", "a+")
             fcntl.flock(self._f, fcntl.LOCK_EX)
-        except Exception:
+        except Exception as e:
+            _warn(f"账本锁不可用，退化无锁计数（并发可能丢增量）："
+                  f"{type(e).__name__}: {e}")
             if self._f is not None:
                 self._f.close()
             self._f = None
@@ -308,10 +376,12 @@ def record_response(method, url, headers, auth_label=None,
                     status=None, message="", auth_raw=None):
     """记一次已收到响应的 REST 调用（成功与 HTTP 错误都记，网络层
     失败未达 GitHub 不记）。纯本地计数＋文件落盘，零 REST；
-    任何计数异常都吞掉，绝不影响请求结果。GraphQL 与 REST
-    gm 聚合（Git 监控切换裁定一）：classify_call 排除 /rate_limit、
-    search/graphql、非 core、304；无响应进隔离计数。auth_label
-    为凭据标签（连接器明示 member）。
+    计数异常 stderr 告警但绝不抛错拦已完成请求（请求结果
+    已定，计数失败只影响账面、必须可见不许静默吞）。
+    GraphQL 与 REST gm 聚合（Git 监控切换裁定一）：
+    classify_call 排除 /rate_limit、search/graphql、非 core、
+    304；无响应与未知凭据标签进隔离计数（quarantine），
+    未知 auth 不默认 member。auth_label 为凭据标签。
     status/message（by940528-sudo/muse-ops#596）：限流信号事实
     捕获——403/429 或 x-ratelimit-remaining=0 时记 last_signal
     （含 retry-after），供 teamlib.rate_limit_verdict 区分 core
@@ -326,14 +396,17 @@ def record_response(method, url, headers, auth_label=None,
                 "reset_at": _header_int(headers, "x-ratelimit-reset"),
                 "message": str(message or "")[:200],
                 "at": int(time.time())}
-    except Exception:
-        pass
+    except Exception as e:
+        _warn(f"限流信号捕获失败（不拦已完成请求）："
+              f"{type(e).__name__}: {e}")
     try:
         pool = auth_label or _auth_label(auth_raw)
         try:
             resource = _header_value(
                 headers, "x-ratelimit-resource") or "core"
-        except Exception:
+        except Exception as e:
+            _warn(f"读 x-ratelimit-resource 失败，按 core 计："
+                  f"{type(e).__name__}: {e}")
             resource = "core"
         rem = _header_int(headers, "x-ratelimit-remaining")
         reset = _header_int(headers, "x-ratelimit-reset")
@@ -341,7 +414,9 @@ def record_response(method, url, headers, auth_label=None,
         from reststamp import classify_call
         try:
             kind, value = classify_call(method, path, status, resource)
-        except Exception:
+        except Exception as e:
+            _warn(f"classify_call 失败，按 unclassified 计数："
+                  f"{type(e).__name__}: {e}")
             kind, value = "count", "unclassified"
         with _COUNT_LOCK, _CountFileLock():
             _now = time.time()
@@ -359,6 +434,16 @@ def record_response(method, url, headers, auth_label=None,
             if d.get("first_at") is None:
                 d["first_at"] = int(_now)
             d["last_at"] = int(_now)
+            if pool not in _KNOWN_AUTH_LABELS:
+                # 未知 auth（未知连接名/env/file:/bearer 未明示
+                # 标签/未知标签）：落 quarantine 并告警，
+                # 不默认 member 把未知池算进成员账。
+                # 只报 auth 形态不报值（bearer 值即令牌，不进日志）
+                _warn(f"未知凭据标签 {pool!r}"
+                      f"（auth 形态 {_auth_mode(auth_raw)[0]!r}），"
+                      f"{method} {path} 落 quarantine 不计入 "
+                      "member；明示 auth_label 或登记凭据形态后恢复")
+                kind = "quarantine"
             if kind == "quarantine" or reset is None:
                 d["gm_quarantine"] = int(d.get("gm_quarantine") or 0) + 1
             else:
@@ -386,8 +471,12 @@ def record_response(method, url, headers, auth_label=None,
                     d.setdefault("gm_used", {})[ukey] = rng
                 d["gm_cum"] = int(d.get("gm_cum") or 0) + 1
             _save_count_file(d)
-    except Exception:
-        pass
+    except Exception as e:
+        # 计数失败告警不抛：请求已完成，结果不许被账面问题
+        # 拖垮；但吞错会让残差无声扩大，必须 stderr 可见。
+        _warn(f"REST 计数入账失败（不拦已完成请求 "
+              f"{method} {url} HTTP {status}）："
+              f"{type(e).__name__}: {e}")
 
 
 

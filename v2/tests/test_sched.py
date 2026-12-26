@@ -112,14 +112,88 @@ class MainTest(unittest.TestCase):
         self.assertIn("a: last_start=10s ago", out)
         self.assertIn("last_rc=0", out)
 
-    def test_run_failure_recorded_not_whole_round(self):
-        # 作业失败记账本下一拍重试，整轮不跟着失败退出。
+    def test_run_failure_exit_1_others_still_run(self):
+        # 作业失败记账本下一拍重试，整轮退出码 1 出声，其余照跑。
         ex = FakeExecutor(rc_map={"run-b": 2})
         with contextlib.redirect_stdout(io.StringIO()):
             rc = sched.main(["run", "--registry", self.registry,
                              "--ledger", self.ledger_path,
                              "--now", str(T0)], executor=ex)
-        self.assertEqual(rc, 0)
+        self.assertEqual(rc, 1)
+        self.assertEqual([c[0][0] for c in ex.calls], ["run-a", "run-b"])
+        ledger = sched.load_ledger(self.ledger_path)
+        self.assertEqual(ledger["b"]["last_rc"], 2)
+
+
+
+class FailFastTest(unittest.TestCase):
+    """注册表只认 list、坏作业隔离、未知旗标报错。"""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="sched-ff-")
+        self.registry = os.path.join(self.root, "jobs.json")
+        self.ledger_path = os.path.join(self.root, "ledger.json")
+
+    def _write_registry(self, doc):
+        with open(self.registry, "w", encoding="utf-8") as f:
+            json.dump(doc, f)
+
+    def _main(self, argv, ex):
+        with contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            rc = sched.main(argv, executor=ex)
+        return rc, err.getvalue()
+
+    def test_registry_dict_shape_rejected(self):
+        self._write_registry({"jobs": JOBS})
+        with self.assertRaises(sched.SchedError):
+            sched.load_registry(self.registry)
+        rc, _ = self._main(["run", "--registry", self.registry,
+                            "--ledger", self.ledger_path], FakeExecutor())
+        self.assertEqual(rc, 1)
+
+    def test_bad_job_isolated_others_run_exit_1(self):
+        self._write_registry([
+            JOBS[0],
+            {"name": "bad", "every_seconds": -5, "argv": ["x"]},
+            {"name": "typo", "every_seconds": 60, "argv": ["y"],
+             "timout_seconds": 3},
+            JOBS[1],
+        ])
+        jobs, invalid = sched.load_registry_report(self.registry)
+        self.assertEqual([j["name"] for j in jobs], ["a", "b"])
+        self.assertEqual(len(invalid), 2)
+        ex = FakeExecutor()
+        rc, err = self._main(["run", "--registry", self.registry,
+                              "--ledger", self.ledger_path,
+                              "--now", str(T0)], ex)
+        self.assertEqual(rc, 1)               # 坏作业出声
+        self.assertEqual([c[0][0] for c in ex.calls],
+                         ["run-a", "run-b"])  # 其余照跑
+        self.assertIn("坏作业已隔离", err)
+
+    def test_unknown_flag_rejected(self):
+        self._write_registry(JOBS)
+        rc, err = self._main(["run", "--registry", self.registry,
+                              "--ledger", self.ledger_path,
+                              "--bogus", "1"], FakeExecutor())
+        self.assertEqual(rc, 2)
+        self.assertIn("未知旗标", err)
+        rc, _ = self._main(["run", "--registry=" + self.registry,
+                            "--ledger=" + self.ledger_path,
+                            "--now", "not-a-number"], FakeExecutor())
+        self.assertEqual(rc, 2)
+
+    def test_executor_crash_isolated_to_that_job(self):
+        def boom(argv, cwd, timeout=None):
+            if argv[0] == "run-a":
+                raise RuntimeError("boom")
+            return 0
+        ledger = {}
+        with contextlib.redirect_stderr(io.StringIO()):
+            ran = sched.run_due(JOBS, ledger, T0, executor=boom)
+        self.assertEqual(ran, [("a", -1), ("b", 0)])
+        self.assertEqual(ledger["b"]["last_ok"], T0)
 
 
 class SampleRegistryTest(unittest.TestCase):
@@ -142,7 +216,7 @@ class TimeoutTest(unittest.TestCase):
             None, timeout=1)
         self.assertEqual(rc, -124)
 
-    def test_job_failure_does_not_fail_whole_round(self):
+    def test_job_failure_exit_1_recorded_in_ledger(self):
         with tempfile.TemporaryDirectory() as td:
             reg = os.path.join(td, "jobs.json")
             led = os.path.join(td, "ledger.json")
@@ -150,5 +224,5 @@ class TimeoutTest(unittest.TestCase):
                         "every_seconds": 300}], open(reg, "w"))
             rc = sched.main(["run", "--registry", reg, "--ledger", led],
                             executor=lambda a, c, t=None: -124)
-            self.assertEqual(rc, 0)
+            self.assertEqual(rc, 1)
             self.assertEqual(json.load(open(led))["j"]["last_rc"], -124)

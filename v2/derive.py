@@ -9,24 +9,29 @@ finding 只是数据（呈现层消费），处置由人或后续模块决定。
            {id, title, kind, owner, state, blocked_by, lease_until,
             gen, ref, excluded, next, created, updated}
            kind ∈ work/review/decide/check；state ∈ ready/doing/done；
-           owner 为成员名或 "pool"；blocked_by 为行 id 列表（或单值/None）；
-           excluded 为不得认领的成员名列表（或逗号串）；
+           owner 为成员名或 "pool"；blocked_by 只认行 id 列表（list[int]，
+           可为空）；excluded 只认逗号串（"" 或 "bai1,bai2"，与账本 TSV
+           同形）。两字段任一形状不合，整行隔离：不派生义务、不进
+           可认领/对账 auto，只出 malformed_row finding 等人订正源数据；
            ref 为 GitHub 对象键，如 "ops#1068"、"pings#510"；
            created/updated/lease_until 为 epoch 秒（可为 None）。
   github:  {ref: 事实} —— 事实字段：
            {kind: "issue"|"pr", state: "open"|"closed", merged: bool,
             author: 成员名, head: 当前头 sha（PR）, comments: [评论正文 str],
             labels: [str], changed_files: int, additions: int}
-  members: {成员名: {used_pct: 0..1 的小数, last_seen: epoch 秒}}
+  members: {成员名: {used_pct: 0..1 的小数, last_seen: epoch 秒,
+                     reset_at: 额度窗重置 epoch 秒}}
   now:     epoch 秒。
-  config:  可选，覆盖 DEFAULT_CONFIG 的阈值；window 为 (起, 止) epoch，
-           额度门 t = now 在窗口内的进度（0..1），缺省 t=1。
+  config:  可选，覆盖 DEFAULT_CONFIG 的阈值。额度窗进度 t 由成员
+           reset_at 算（见 window_t）；缺 reset_at 或窗已过期时 t 未知
+           （None），不算有量。
 
 输出：
 
   {"obligations": {成员名或 "pool": [义务, ...]},
    "findings":    [finding, ...],
    "capacity":    {"claimable": int, "assignable": int,
+                   "assignable_unknown": int（额度未知人数，不算有量）,
                    "oldest_ready_age": 秒或 None}}
 
 义务字段：{kind, row, ref, evidence, ...}——kind ∈ work/claim/review/
@@ -51,31 +56,74 @@ DEFAULT_CONFIG = {
 
 # ---------------------------------------------------------------- 归一化
 
-def _id_list(value):
-    """blocked_by 归一化为 id 列表（接受 None/单值/列表）。"""
-    if value is None:
-        return []
-    if isinstance(value, (list, tuple)):
-        return list(value)
-    return [value]
+_NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
-def _name_list(value):
-    """excluded 归一化为名字列表（接受 None/逗号串/列表）。"""
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return [p.strip() for p in value.split(",") if p.strip()]
-    return list(value)
+def _row_shape_errors(row):
+    """行形状校验：blocked_by/excluded 只认一形（见模块头）。
+
+    返回错误列表，空 = 形状合法。坏行由调用方隔离并出 finding，
+    不在此猜测/兼容旧形——兼容正是坏数据长期潜伏的通道。"""
+    if not isinstance(row, dict):
+        return [f"row 非 dict: {row!r}"]
+    errors = []
+    rid = row.get("id")
+    if isinstance(rid, bool) or not isinstance(rid, int) or rid < 1:
+        errors.append(f"id 须为正整数: {rid!r}")
+    blocked = row.get("blocked_by")
+    if not isinstance(blocked, list) or any(
+            isinstance(b, bool) or not isinstance(b, int) or b < 1
+            for b in blocked):
+        errors.append(f"blocked_by 须为 list[int]: {blocked!r}")
+    elif len(set(blocked)) != len(blocked):
+        errors.append(f"blocked_by 有重复: {blocked!r}")
+    excluded = row.get("excluded")
+    if not isinstance(excluded, str):
+        errors.append(f"excluded 须为逗号串: {excluded!r}")
+    elif excluded:
+        names = excluded.split(",")
+        if any(not _NAME_RE.match(n) for n in names):
+            errors.append(f"excluded 成员名非法: {excluded!r}")
+        elif len(set(names)) != len(names):
+            errors.append(f"excluded 有重复: {excluded!r}")
+    return errors
+
+
+def _partition_rows(rows):
+    """行 -> (合法行, [(坏行, 错误列表), ...])。id 重复的后到行隔离，
+    不许静默覆盖先到行。"""
+    valid, bad, seen = [], [], set()
+    for row in rows or []:
+        errors = _row_shape_errors(row)
+        if not errors and row["id"] in seen:
+            errors = [f"id 重复: {row['id']}"]
+        if errors:
+            bad.append((row, errors))
+        else:
+            seen.add(row["id"])
+            valid.append(row)
+    return valid, bad
+
+
+def _blocked_ids(row):
+    """合法行的 blocked_by（调用方已分区；坏行返回空，不猜形状）。"""
+    blocked = row.get("blocked_by") if isinstance(row, dict) else None
+    return blocked if isinstance(blocked, list) else []
+
+
+def _excluded_names(row):
+    excluded = row.get("excluded") if isinstance(row, dict) else None
+    return excluded.split(",") if excluded else []
 
 
 def _unresolved_blockers(row, by_id):
-    """未解阻塞者 id 列表：指向存在且未 done 的行。指向已 done/不存在的
-    不算未解（后者由 dangling_blocker 期望式出声）。"""
+    """未解阻塞者 id 列表：指向未 done 的行，或指向不存在/已隔离的
+    行（悬空指针不算已解——与 ledger.claim 同口径，认领被阻断，
+    dangling_blocker finding 指出该 ungate 哪一条）。"""
     out = []
-    for bid in _id_list(row.get("blocked_by")):
+    for bid in _blocked_ids(row):
         target = by_id.get(bid)
-        if target is not None and target.get("state") != "done":
+        if target is None or target.get("state") != "done":
             out.append(bid)
     return out
 
@@ -85,34 +133,37 @@ def _unresolved_blockers(row, by_id):
 _VERDICT_RE = re.compile(
     r"^verdict:\s*(approve|changes)\s*@([0-9a-fA-F]{8})\s+by\s+(\S+)\s*$",
     re.MULTILINE)
-# 旧格式（v2 前全队在用）：/verdict approve@<sha7>，署名在评论尾
-# Agent: baiN。存量 PR 的旧判定必须继续算数，否则审查链整体失明。
-_LEGACY_VERDICT_RE = re.compile(
-    r"^/verdict\s+(approve|changes)@([0-9a-fA-F]{7,40})\b", re.MULTILINE)
-_AGENT_RE = re.compile(r"^Agent:\s*(\S+)\s*$", re.MULTILINE)
+# 形似机读 verdict 的行（现行 verdict: 或已删的旧 /verdict 开头）：
+# 不合现行格式即畸形，出 finding 让人按现行格式重发，不静默吞掉。
+_VERDICT_LIKE_RE = re.compile(r"^(?:/verdict\b|verdict\s*:)")
 
 
 def parse_verdicts(comments):
     """从评论正文里抽机读 verdict 行，保持评论顺序。
-    现行格式 ``verdict: <approve|changes> @<head8> by <member>``；
-    旧格式 ``/verdict <approve|changes>@<sha>``＋尾行 ``Agent: <member>``
-    同样认（head 取前 8 位与现行同口径比对）。"""
+    只认现行格式 ``verdict: <approve|changes> @<head8> by <member>``；
+    旧格式已删，不再兼容（畸形行见 malformed_verdict_lines）。"""
     out = []
     for body in comments or []:
-        body = body or ""
-        found = [(m.start(), {"verdict": m.group(1),
-                              "head8": m.group(2).lower(),
-                              "by": m.group(3)})
-                 for m in _VERDICT_RE.finditer(body)]
-        agent = _AGENT_RE.search(body)
-        if agent:
-            found += [(m.start(), {"verdict": m.group(1),
-                                   "head8": m.group(2).lower()[:8]
-                                   if len(m.group(2)) >= 8
-                                   else m.group(2).lower(),
-                                   "by": agent.group(1)})
-                      for m in _LEGACY_VERDICT_RE.finditer(body)]
-        out += [v for _pos, v in sorted(found)]
+        if not isinstance(body, str):
+            continue
+        out += [{"verdict": m.group(1), "head8": m.group(2).lower(),
+                 "by": m.group(3)} for m in _VERDICT_RE.finditer(body)]
+    return out
+
+
+def malformed_verdict_lines(comments):
+    """形似 verdict 但不合现行格式的行（旧格式、head 位数不对、
+    缺署名等），逐行原文返回，供 finding 披露。"""
+    out = []
+    for body in comments or []:
+        if not isinstance(body, str):
+            out.append(repr(body))
+            continue
+        for line in body.splitlines():
+            stripped = line.strip()
+            if _VERDICT_LIKE_RE.match(stripped) and \
+                    not _VERDICT_RE.match(stripped):
+                out.append(stripped)
     return out
 
 
@@ -137,9 +188,8 @@ def review_state(pr, cfg):
     approvers = []
     status = "awaiting"
     for v in parse_verdicts(pr.get("comments")):
-        # 旧格式只绑 sha7：前缀对上即绑当前头（现行格式 8 位同理）。
-        if not head8.startswith(v["head8"]) \
-                or v["by"] == pr.get("author"):
+        # 只认与当前头 head8 等值的 verdict，前缀相近不算绑上。
+        if v["head8"] != head8 or v["by"] == pr.get("author"):
             continue
         if v["verdict"] == "changes":
             approvers = []
@@ -171,11 +221,13 @@ def _claimable_shape(row, now):
 def can_claim(member, member_rec, row, by_id, now=None):
     """某人能否认领某行（通则②）：pool ready 或租约过期 doing 行、
     无未解 blocked_by、本人不在 excluded。"""
+    if _row_shape_errors(row):
+        return False  # 坏行隔离，不可认领
     if not _claimable_shape(row, now):
         return False
     if _unresolved_blockers(row, by_id):
         return False
-    if member in _name_list(row.get("excluded")):
+    if member in _excluded_names(row):
         return False
     return True
 
@@ -232,7 +284,7 @@ def _exp_dangling_blocker(ctx, row):
     if row.get("state") == "done":
         return None
     bad = []
-    for bid in _id_list(row.get("blocked_by")):
+    for bid in _blocked_ids(row):
         target = ctx["by_id"].get(bid)
         if target is None:
             bad.append({"blocker": bid, "blocker_state": "missing"})
@@ -245,7 +297,9 @@ def _exp_dangling_blocker(ctx, row):
 
 def _exp_member_silent(ctx, name):
     """成员静默超阈：由戳算（last_seen 距今超阈）。"""
-    rec = ctx["members"].get(name) or {}
+    rec = ctx["members"].get(name)
+    if not isinstance(rec, dict):
+        return None
     seen = rec.get("last_seen")
     if seen is None or ctx["now"] - seen <= ctx["cfg"]["silence_sec"]:
         return None
@@ -298,12 +352,19 @@ def reconcile_tier(row, fact, by_id, now):
 
 
 def reconcile(rows, github, now):
-    """全部 open 行逐行分类 -> 覆盖率与 auto 候选。"""
-    by_id = {r.get("id"): r for r in rows}
+    """全部 open 行逐行分类 -> 覆盖率与 auto 候选。坏行计入
+    quarantined 类（覆盖率不藏行），永不进 auto。"""
+    valid, bad = _partition_rows(rows)
+    by_id = {r["id"]: r for r in valid}
     cats = {}
     auto = []
     total = 0
-    for row in rows:
+    for row, _errors in bad:
+        if isinstance(row, dict) and row.get("state") == "done":
+            continue
+        total += 1
+        cats["quarantined"] = cats.get("quarantined", 0) + 1
+    for row in valid:
         if row.get("state") == "done":
             continue
         total += 1
@@ -330,6 +391,7 @@ def reconcile(rows, github, now):
             auto.append(row.get("id"))
     return {"open_rows": total, "by_category": cats,
             "unclassified": cats.get("unclassified", 0),
+            "quarantined": cats.get("quarantined", 0),
             "auto_candidates": auto}
 
 
@@ -363,13 +425,19 @@ QUOTA_PERIOD_SEC = 7 * 86400  # 订阅窗 7 天（旧 teamlib 同口径）
 
 def window_t(now, rec):
     """成员额度窗进度 t（0..1）：窗 = [reset_at-7d, reset_at)，
-    reset_at 来自本人戳。戳里没有 reset_at 时 t=1（未知不冒充
-    超线、不拦人）；有 reset_at 就真算，√t 门才不是摆设。"""
-    reset = (rec or {}).get("reset_at")
-    if not reset:
-        return 1.0
-    t = (now - (reset - QUOTA_PERIOD_SEC)) / QUOTA_PERIOD_SEC
-    return min(1.0, max(0.0, t))
+    reset_at 来自本人戳。
+
+    缺 reset_at、reset_at 形状非法、窗已过期（reset_at <= now，
+    戳是上一窗的）或窗还没开始（reset_at > now+7d）时返回 None
+    表示未知：未知不算有量，调用方不得把 None 当 t=1 放行
+    （额度门/assignable 一律按未知处置并披露）。"""
+    reset = rec.get("reset_at") if isinstance(rec, dict) else None
+    if isinstance(reset, bool) or not isinstance(reset, (int, float)) \
+            or not math.isfinite(reset):
+        return None
+    if not (now < reset <= now + QUOTA_PERIOD_SEC):
+        return None
+    return 1.0 - (reset - now) / QUOTA_PERIOD_SEC
 
 
 def derive(rows, github, members, now, config=None):
@@ -377,10 +445,11 @@ def derive(rows, github, members, now, config=None):
     cfg = dict(DEFAULT_CONFIG)
     if config:
         cfg.update(config)
-    rows = list(rows or [])
+    all_rows = list(rows or [])
+    rows, bad_rows = _partition_rows(all_rows)  # 坏行隔离，只出 finding
     github = github or {}
     members = members or {}
-    by_id = {r.get("id"): r for r in rows}
+    by_id = {r["id"]: r for r in rows}
     ctx = {"rows": rows, "github": github, "members": members,
            "by_id": by_id, "now": now, "cfg": cfg}
 
@@ -445,7 +514,9 @@ def derive(rows, github, members, now, config=None):
         if row.get("state") == "done":
             continue
         for bid in _unresolved_blockers(row, by_id):
-            blocker = by_id[bid]
+            blocker = by_id.get(bid)
+            if blocker is None:
+                continue  # 悬空指针无 owner 可派，dangling finding 出声
             bowner = blocker.get("owner")
             if bowner in (None, "pool") or bowner == row.get("owner"):
                 continue
@@ -458,20 +529,52 @@ def derive(rows, github, members, now, config=None):
                         f"{','.join(str(x) for x in for_rows)}",
         })
 
-    # 池容量：三数直算。
-    assignable = sum(
-        1 for rec in members.values()
-        if (rec.get("used_pct") or 0) <= math.sqrt(window_t(now, rec)))
+    # 池容量：assignable 只数额度确知且在 √t 门内的人；缺
+    # reset_at/used_pct 或数值非法者计入 assignable_unknown，
+    # 不冒充有量（也不冒充超线）。
+    assignable = 0
+    assignable_unknown = 0
+    for rec in members.values():
+        t = window_t(now, rec)
+        used = rec.get("used_pct") if isinstance(rec, dict) else None
+        if t is None or isinstance(used, bool) \
+                or not isinstance(used, (int, float)) \
+                or not math.isfinite(used) or not (0 <= used <= 1):
+            assignable_unknown += 1
+        elif used <= math.sqrt(t):
+            assignable += 1
     ready_ages = [now - (r.get("created") or r.get("updated") or now)
                   for r in rows
                   if r.get("owner") == "pool" and r.get("state") == "ready"]
     capacity = {
         "claimable": len(claim_rows),
         "assignable": assignable,
+        "assignable_unknown": assignable_unknown,
         "oldest_ready_age": max(ready_ages) if ready_ages else None,
     }
 
+    findings = run_expectations(ctx)
+    for row, errors in bad_rows:
+        findings.append({
+            "expectation": "malformed_row",
+            "target": {"type": "row",
+                       "id": row.get("id") if isinstance(row, dict)
+                       else None},
+            "evidence": {"errors": errors}, "tier": "human",
+        })
+    for ref, fact in github.items():
+        if not isinstance(fact, dict) or fact.get("kind") != "pr" \
+                or fact.get("state") != "open":
+            continue
+        lines = malformed_verdict_lines(fact.get("comments"))
+        if lines:
+            findings.append({
+                "expectation": "malformed_verdict",
+                "target": {"type": "pr", "id": ref},
+                "evidence": {"lines": lines}, "tier": "human",
+            })
+
     return {"obligations": dict(obligations),
-            "findings": run_expectations(ctx),
-            "reconcile": reconcile(rows, github, now),
+            "findings": findings,
+            "reconcile": reconcile(all_rows, github, now),
             "capacity": capacity}

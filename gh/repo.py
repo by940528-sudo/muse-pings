@@ -4,10 +4,14 @@
 repo_read(repo, branch=None, request=None)：整仓读到本地缓存
 树，git 镜像可用走 fetch/reset（REST=0），不可用走 commits
 ETag 条件请求 + zipball 快照（≤2 REST，304 不重拉全量）；
+branch 缺省取 reporeg 注册 base（未注册仓缺省 main）；
 request 为连接器通道注入面 (method, path, headers=) ->
-(status, headers, payload)，缺省 gh.transport.request_raw
-明示成员凭据。issue_view/pr_view/comments_view(api, repo, num)
-经注入 api 读实体/评论视图，失败抛 GhError 带状态码。
+(status, headers, payload)，缺省 gh.transport.request_raw，
+凭据按 reporeg 注册派生（组织仓走其连接规格、其余成员
+凭据）。仓 token 认注册短名/仓名/owner/name，未注册裸名
+报错提示 owner/name，不猜 owner。issue_view/pr_view/
+comments_view(api, repo, num) 经注入 api 读实体/评论视图，
+失败抛 GhError 带状态码。
 """
 import fcntl
 import io
@@ -29,12 +33,19 @@ from .batch import GhError
 _SIGNATURE_RE = re.compile(r"^\[\s*(bai\d+)\b")
 
 
-def _default_request(method, path, headers=None):
-    transport.ensure_ledger_file()
-    return transport.request_raw(
-        method, path, headers=headers,
-        auth="surrogate:custom.github", auth_label="member",
-        redirect="present")
+def _default_request(full):
+    """缺省通道：凭据按 reporeg 注册自动派生（组织仓走其
+    连接规格并落 tssl-org 标签，其余成员凭据），不靠环境猜。"""
+    auth = reporeg.repo_auth(full) or "surrogate:custom.github"
+
+    def _request(method, path, headers=None):
+        transport.ensure_ledger_file()
+        return transport.request_raw(
+            method, path, headers=headers, auth=auth,
+            auth_label=transport._auth_label(auth),
+            redirect="present")
+
+    return _request
 
 
 def _must(step, result, ok=(200, 201)):
@@ -46,15 +57,22 @@ def _must(step, result, ok=(200, 201)):
 
 
 def _repo_full(repo):
-    repo = repo.strip().strip("/")
+    """仓 token -> owner/name：注册短名/仓名/owner/name 经
+    reporeg 解析；未注册裸名响亮报错提示 owner/name，
+    不再默认补团队 owner 猜仓（同名异 owner 会读错仓）。"""
+    repo = str(repo or "").strip().strip("/")
     target = reporeg.repo_full_target(repo)
     if target:
         return target
     if "/" not in repo:
-        repo = f"by940528-sudo/{repo}"
+        shorts = "/".join(sorted(reporeg.REPO_FULL))
+        raise ValueError(
+            f"未注册仓裸名 {repo!r}：不猜 owner，请写 "
+            f"owner/name 全称（如 by940528-sudo/{repo or '<name>'}）；"
+            f"已注册仓可用短名：{shorts}")
     owner, name = repo.split("/", 1)
     if not owner or not name or "/" in name:
-        raise ValueError(f"repo 形态应为 <name> 或 <owner>/<name>：{repo}")
+        raise ValueError(f"repo 形态应为 <owner>/<name>：{repo}")
     return f"{owner}/{name}"
 
 
@@ -160,10 +178,13 @@ def _repo_read_snapshot(full, branch, base, tree, meta, _request):
 
 def repo_read(repo, branch=None, request=None):
     """整仓读到本地缓存树。返回 {repo,branch,path,head,mode,
-    rest_calls,changed}。git 可用走镜像（REST=0），不可用走
-    zipball 快照（≤2 次 REST）。失败抛 RuntimeError/ValueError。"""
+    rest_calls,changed}。branch 缺省取 reporeg 注册 base
+    （trpg/btc/tssl 为 dev、sw 为 sw25-convert-v1 等），
+    未注册仓无注册 base 时缺省 main。git 可用走镜像
+    （REST=0），不可用走 zipball 快照（≤2 次 REST）。
+    失败抛 RuntimeError/ValueError。"""
     full = _repo_full(repo)
-    branch = branch or "main"
+    branch = branch or reporeg.repo_base(full) or "main"
     owner, name = full.split("/", 1)
     root = os.path.expanduser(flags.get("TEAM_REPO_CACHE"))
     base = os.path.join(root, f"{owner}__{name}@{branch}")
@@ -185,7 +206,8 @@ def repo_read(repo, branch=None, request=None):
             etag = None
         else:
             head, rest_calls, changed, etag = _repo_read_snapshot(
-                full, branch, base, tree, meta, request or _default_request)
+                full, branch, base, tree, meta,
+                request or _default_request(full))
             mode = "snapshot"
         meta = {"head": head, "etag": etag, "mode": mode,
                 "fetched_at": int(time.time())}

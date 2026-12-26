@@ -6,7 +6,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from derive import derive, parse_verdicts, review_state, DEFAULT_CONFIG
+from derive import (derive, parse_verdicts, review_state,
+                    malformed_verdict_lines, window_t,
+                    DEFAULT_CONFIG)
 
 NOW = 1_700_000_000
 FAILURES = []
@@ -23,7 +25,7 @@ def check(name, cond):
 def mkrow(id, **kw):
     row = {"id": id, "title": f"row{id}", "kind": "work", "owner": "pool",
            "state": "ready", "blocked_by": [], "lease_until": None,
-           "gen": 1, "ref": None, "excluded": [],
+           "gen": 1, "ref": None, "excluded": "",
            "next": None, "created": NOW - 100, "updated": NOW - 100}
     row.update(kw)
     return row
@@ -78,7 +80,7 @@ check("pool 的 doing 不算本人的活", "pool" not in
 print("② 可认领")
 rows = [mkrow(10),                                        # 无门槛
         mkrow(11),                                        # 无门槛
-        mkrow(12, excluded=["bai1"]),                     # 排除 bai1
+        mkrow(12, excluded="bai1"),                     # 排除 bai1
         mkrow(13, blocked_by=[14]),
         mkrow(14, owner="bai2", state="doing"),           # 未解阻塞
         mkrow(15, blocked_by=[16]),
@@ -252,7 +254,8 @@ check("finding 只带事实与分层",
 # 对账分层误杀回归：残件/check 行 ref 已关也永不 auto
 residual = {"id": 900, "title": "[部署后确认] GM/PL确认", "kind": "check",
             "owner": "pool", "state": "ready", "blocked_by": [],
-            "lease_until": None, "ref": "ops#1", "created": NOW-100,
+            "lease_until": None, "ref": "ops#1", "excluded": "",
+            "created": NOW-100,
             "updated": NOW-100}
 plain = dict(residual, id=901, title="普通实施行", kind="work")
 out2 = derive([residual, plain],
@@ -262,11 +265,48 @@ check("残件行不对账 auto、普通 work 行可 auto",
       out2["reconcile"]["auto_candidates"] == [901]
       and out2["reconcile"]["unclassified"] == 0)
 
-# 旧格式 verdict（/verdict approve@sha7＋Agent 署名）继续算数
+# 旧格式 verdict 已删：不认，且出 malformed_verdict finding 让人重发
 legacy = mkpr(comments=["結論：承認します。\n\n/verdict approve@abcdef1 ｜ 理由\n\nAgent: bai3"])
-check("旧格式 verdict 认", review_state(legacy, DEFAULT_CONFIG)["status"] == "approved")
-check("旧格式无署名不认",
-      parse_verdicts(["/verdict approve@abcdef1"]) == [])
+check("旧格式 verdict 不认",
+      review_state(legacy, DEFAULT_CONFIG)["status"] == "awaiting")
+check("旧格式行算畸形",
+      malformed_verdict_lines(legacy["comments"])
+      == ["/verdict approve@abcdef1 ｜ 理由"])
+out = derive([], {"pings#2": legacy}, MEMBERS, NOW)
+mf = findings_of(out, "malformed_verdict")
+check("畸形 verdict 出 finding", len(mf) == 1
+      and mf[0]["target"] == {"type": "pr", "id": "pings#2"})
+check("head 只认等值：7 位 head 畸形不算 approve",
+      review_state(mkpr(comments=["verdict: approve @abcdef1 by bai2"]),
+                   DEFAULT_CONFIG)["status"] == "awaiting"
+      and malformed_verdict_lines(["verdict: approve @abcdef1 by bai2"]))
+check("head 差一位不绑当前头",
+      review_state(mkpr(comments=[v("approve", "abcdef13", "bai2")]),
+                   DEFAULT_CONFIG)["status"] == "awaiting")
+check("缺署名畸形",
+      malformed_verdict_lines(["verdict: approve @abcdef12"])
+      == ["verdict: approve @abcdef12"])
+check("普通正文不误报畸形",
+      malformed_verdict_lines(["结论是 approve，verdict 见上"]) == [])
+
+# 坏行隔离：blocked_by/excluded 只认一形
+print("坏行隔离")
+rows = [mkrow(60, blocked_by=61),                 # 单值非 list
+        mkrow(61, owner="bai2", state="done"),
+        mkrow(62, excluded=["bai1"]),             # list 非逗号串
+        mkrow(63, excluded="bai1, bai2"),         # 带空格非规范形
+        mkrow(64),                                # 合法行照常
+        mkrow(65, blocked_by=[999])]              # 悬空阻塞
+out = derive(rows, {}, MEMBERS, NOW)
+bad_ids = sorted(f["target"]["id"]
+                 for f in findings_of(out, "malformed_row"))
+check("坏形行出 malformed_row finding", bad_ids == [60, 62, 63])
+claims = {o["row"] for o in out["obligations"].get("pool", [])
+          if o["kind"] == "claim"}
+check("坏行不进可认领、合法行照常", claims == {64})
+check("悬空 blocked_by 阻断认领（与 ledger 同口径）", 65 not in claims)
+check("对账隔离计数可见", out["reconcile"]["quarantined"] == 3
+      and out["reconcile"]["auto_candidates"] == [])
 
 # ---------------------------------------------------------------- 池容量
 print("池容量")
@@ -280,6 +320,16 @@ check("最老 ready 年龄直算", out["capacity"]["oldest_ready_age"] == 900)
 out = derive([], {}, members, NOW)
 check("无 ready 行时 oldest 为 None", out["capacity"]["oldest_ready_age"] is None)
 check("空输入不炸", derive([], {}, {}, NOW)["capacity"]["claimable"] == 0)
+check("缺 reset_at 时 window_t 未知", window_t(NOW, {"used_pct": 0.0}) is None)
+check("reset_at 已过期 window_t 未知",
+      window_t(NOW, {"reset_at": NOW - 1}) is None)
+members = {"a": mkmember(used_pct=0.0),                      # 缺 reset
+           "b": dict(mkmember(used_pct=0.0), reset_at=reset),
+           "c": {"last_seen": NOW, "reset_at": reset}}       # 缺 used_pct
+out = derive([], {}, members, NOW)
+check("额度未知不算有量、单独计数",
+      out["capacity"]["assignable"] == 1
+      and out["capacity"]["assignable_unknown"] == 2)
 
 print()
 if FAILURES:

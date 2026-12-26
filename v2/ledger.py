@@ -9,6 +9,11 @@
 
 旧 meta 里的一切（归因、戳记、幂等键等）一律不存：能重算的由派生算，
 写冲突靠 gen 校验，租约到期由读取方按 lease_until 判（无回收动作）。
+
+坏数据处置：load 时未知文件、解析失败、文件名与行 id 不符、id 重复
+的文件一律隔离（不载入）并记入 Board.warnings，其余行照常载入——
+一行坏不砖死整板，警告不许静默。blocked_by 悬空（指向不存在行）
+阻断认领，等 ungate 摘掉坏指针，不冒充已解。
 """
 
 import hashlib
@@ -60,7 +65,10 @@ def _int_or_none(s):
 
 
 def parse_row(line):
-    """一行 TSV 文本 -> 行 dict。列数或枚举不合即抛 LedgerError。"""
+    """一行 TSV 文本 -> 行 dict。列数、枚举或字段形状不合即抛
+    LedgerError（load 时据此隔离该文件）。excluded 只认规范逗号串
+    （"" 或 "bai1,bai2"，无空格/空段/重复），blocked_by 只认
+    无重复的 id 列表，与 derive 同一形。"""
     parts = line.rstrip("\n").split("\t")
     if len(parts) != len(FIELDS):
         raise LedgerError(f"列数 {len(parts)} != {len(FIELDS)}")
@@ -69,6 +77,11 @@ def parse_row(line):
         raise LedgerError(f"kind 非法: {raw['kind']!r}")
     if raw["state"] not in STATES:
         raise LedgerError(f"state 非法: {raw['state']!r}")
+    if raw["owner"] != POOL and not _NAME_RE.match(raw["owner"]):
+        raise LedgerError(f"owner 非法: {raw['owner']!r}")
+    if not raw["title"].strip():
+        raise LedgerError("title 不可为空")
+    _check_excluded_shape(raw["excluded"])
     try:
         row = {
             "id": int(raw["id"]),
@@ -81,6 +94,11 @@ def parse_row(line):
         }
     except ValueError as e:
         raise LedgerError(f"数值列非法: {e}") from e
+    if row["id"] < 1 or row["gen"] < 1:
+        raise LedgerError(f"id/gen 须为正整数: {raw['id']!r}/{raw['gen']!r}")
+    if len(set(row["blocked_by"])) != len(row["blocked_by"]) or \
+            any(b < 1 for b in row["blocked_by"]):
+        raise LedgerError(f"blocked_by 非法: {raw['blocked_by']!r}")
     for k in ("title", "owner", "ref", "excluded", "next"):
         row[k] = raw[k]
     row["kind"] = raw["kind"]
@@ -88,25 +106,48 @@ def parse_row(line):
     return row
 
 
+def _check_excluded_shape(s):
+    """excluded 规范形校验：只认 str 逗号串，无空格/空段/重复。"""
+    if not isinstance(s, str):
+        raise LedgerError(f"excluded 须为逗号串: {s!r}")
+    if not s:
+        return
+    names = s.split(",")
+    if any(not _NAME_RE.match(n) for n in names):
+        raise LedgerError(f"excluded 成员名非法: {s!r}")
+    if len(set(names)) != len(names):
+        raise LedgerError(f"excluded 有重复: {s!r}")
+
+
 def serialize_row(row):
-    """行 dict -> 一行 TSV 文本（含尾换行）。与 parse_row 互逆。"""
+    """行 dict -> 一行 TSV 文本（含尾换行）。与 parse_row 互逆。
+    形状不对直接抛错，不把 list 之类 str() 成垃圾落盘。"""
+    blocked = row.get("blocked_by")
+    if not isinstance(blocked, list) or any(
+            isinstance(b, bool) or not isinstance(b, int) or b < 1
+            for b in blocked) or len(set(blocked)) != len(blocked):
+        raise LedgerError(f"blocked_by 须为无重复 list[int]: {blocked!r}")
+    _check_excluded_shape(row.get("excluded"))
     vals = []
     for k in FIELDS:
         v = row.get(k)
         if k == "blocked_by":
-            v = ",".join(str(i) for i in (v or []))
+            v = ",".join(str(i) for i in blocked)
         vals.append("" if v is None else str(v))
     return "\t".join(vals) + "\n"
 
 
 def excluded_members(row):
+    _check_excluded_shape(row.get("excluded"))
     return _split_list(row.get("excluded"))
 
 
 def _check_names(s, what):
-    for name in _split_list(s):
-        if not _NAME_RE.match(name):
-            raise LedgerError(f"{what} 非法: {name!r}")
+    # 只认逗号串一形：list 等旧形直接拒，不归一化兼容。
+    try:
+        _check_excluded_shape(s)
+    except LedgerError as e:
+        raise LedgerError(f"{what}: {e}") from e
 
 
 def _now(now):
@@ -129,6 +170,8 @@ class Board:
         self.push = push
         self.rows = {}          # id -> row dict
         self._gen = {}          # id -> 载入时磁盘上的 gen（写时校验）
+        self.warnings = []      # load 隔离记录 [{file, reason}]
+        self._reserved_ids = set()  # 文件名占用的 id（含隔离文件）
         self.load()
 
     # -- 读 --
@@ -137,19 +180,47 @@ class Board:
         return os.path.join(self.dir, f"{row_id}.tsv")
 
     def load(self):
+        """载入全部行。未知文件/坏行/id 不符/重复一律隔离记
+        warnings，其余照常——不砖整板，也不静默吞掉。"""
         self.rows = {}
         self._gen = {}
-        if os.path.isdir(self.dir):
-            for name in sorted(os.listdir(self.dir)):
-                if not name.endswith(".tsv"):
-                    continue
-                with open(os.path.join(self.dir, name),
-                          encoding="utf-8") as f:
-                    row = parse_row(f.readline())
-                if row["id"] in self.rows:
-                    raise LedgerError(f"行号重复: {row['id']}")
-                self.rows[row["id"]] = row
-                self._gen[row["id"]] = row["gen"]
+        self.warnings = []
+        self._reserved_ids = set()
+        if not os.path.isdir(self.dir):
+            return self
+        for name in sorted(os.listdir(self.dir)):
+            path = os.path.join(self.dir, name)
+            m = re.fullmatch(r"(\d+)\.tsv", name)
+            if m is None or not os.path.isfile(path):
+                self.warnings.append(
+                    {"file": name, "reason": "未知文件，已隔离"})
+                continue
+            stem = int(m.group(1))
+            self._reserved_ids.add(stem)
+            try:
+                with open(path, encoding="utf-8") as f:
+                    lines = [ln for ln in f.read().splitlines()
+                             if ln.strip()]
+                if len(lines) != 1:
+                    raise LedgerError(f"文件须恰一行，实有 {len(lines)} 行")
+                row = parse_row(lines[0])
+            except (OSError, UnicodeDecodeError, LedgerError) as e:
+                self.warnings.append(
+                    {"file": name, "reason": f"坏行已隔离: {e}"})
+                continue
+            if row["id"] != stem:
+                self.warnings.append({
+                    "file": name,
+                    "reason": f"文件名 id {stem} 与行 id {row['id']} "
+                              "不符，已隔离"})
+                continue
+            if row["id"] in self.rows:
+                self.warnings.append(
+                    {"file": name,
+                     "reason": f"行号重复: {row['id']}，已隔离"})
+                continue
+            self.rows[row["id"]] = row
+            self._gen[row["id"]] = row["gen"]
         return self
 
     def get(self, row_id):
@@ -159,15 +230,13 @@ class Board:
             raise LedgerError(f"行不存在: {row_id}") from None
 
     def unresolved_blockers(self, row):
-        """未解阻塞者：blocked_by 中指向存在且未 done 的行。
-
-        指向不存在的行不算未解（坏指针不砖死本行，派生以
-        dangling_blocker 出声）；全部阻塞者都解开才算解。
-        """
+        """未解阻塞者：blocked_by 中指向未 done 的行，以及指向
+        不存在（悬空/被隔离）行的坏指针——悬空不算已解，认领
+        阻断，等 ungate 摘掉；全部阻塞者都 done 才算解。"""
         out = []
         for b in row.get("blocked_by") or []:
             t = self.rows.get(b)
-            if t is not None and t["state"] != "done":
+            if t is None or t["state"] != "done":
                 out.append(b)
         return out
 
@@ -246,11 +315,16 @@ class Board:
         if blocked_by is not None:
             blockers = ([blocked_by] if isinstance(blocked_by, int)
                         else list(blocked_by))
+            if len(set(blockers)) != len(blockers) or any(
+                    isinstance(b, bool) or not isinstance(b, int)
+                    for b in blockers):
+                raise LedgerError(f"blocked_by 非法: {blockers!r}")
             for b in blockers:
                 self._check_block_target(b, self_id=None)
         now = _now(now)
         row = {
-            "id": max(self.rows, default=0) + 1,
+            # 隔离文件占用的 id 也不复用，免得新行撞上坏文件。
+            "id": max([*self.rows, *self._reserved_ids], default=0) + 1,
             "title": title, "kind": kind, "owner": owner, "state": "ready",
             "blocked_by": blockers, "lease_until": None, "gen": 1,
             "ref": _clean_text(ref),
@@ -299,8 +373,22 @@ class Board:
         if member in excluded_members(row):
             raise ClaimDenied(f"#{row_id} 已排除 {member}")
         if quota is not None and owner == POOL:
-            used, elapsed = quota(member) if callable(quota) else quota
-            if used > math.sqrt(max(elapsed, 0.0)):
+            try:
+                used, elapsed = quota(member) if callable(quota) else quota
+            except (TypeError, ValueError) as e:
+                raise ClaimDenied(f"额度形状非法: {quota!r}") from e
+            # elapsed=None（缺 reset_at，见 derive.window_t）= 额度
+            # 未知：未知不算有量，池行认领阻断并明说，不冒充放行。
+            if isinstance(used, bool) or isinstance(elapsed, bool) \
+                    or not isinstance(used, (int, float)) \
+                    or not isinstance(elapsed, (int, float)) \
+                    or not math.isfinite(used) \
+                    or not math.isfinite(elapsed) \
+                    or not (0 <= used <= 1) or not (0 <= elapsed <= 1):
+                raise ClaimDenied(
+                    f"额度未知或非法（used={used!r}, "
+                    f"elapsed={elapsed!r}）：池行认领阻断，先补额度戳")
+            if used > math.sqrt(elapsed):
                 raise ClaimDenied(
                     f"额度门：used {used} > sqrt({elapsed})")
         row["state"] = "doing"
@@ -346,6 +434,8 @@ class Board:
         row = self.get(row_id)
         if row["state"] == "done":
             raise LedgerError(f"#{row_id} 已 done，不可 gate")
+        if blocked_by in (row.get("blocked_by") or []):
+            return row  # 幂等：已在列中不写盘、不涨 gen
         self._check_block_target(blocked_by, self_id=row_id)
         # 成环检出：阻塞链绕回自己则两行永久互卡、无人能解。
         seen, stack = set(), [blocked_by]
@@ -360,8 +450,7 @@ class Board:
             t = self.rows.get(cur_id)
             if t: stack.extend(t.get("blocked_by") or [])
         cur = list(row.get("blocked_by") or [])
-        if blocked_by not in cur:
-            cur.append(blocked_by)
+        cur.append(blocked_by)
         row["blocked_by"] = cur
         return self._commit(row, f"gate #{row_id} -> #{blocked_by}", now)
 
@@ -372,9 +461,13 @@ class Board:
             raise LedgerError(f"#{row_id} 已 done，不可 ungate")
         cur = list(row.get("blocked_by") or [])
         if blocked_by is None:
+            if not cur:
+                return row  # 幂等：本就无阻塞，不写盘、不涨 gen
             cur = []
         elif blocked_by in cur:
             cur.remove(blocked_by)
+        else:
+            return row  # 幂等：该阻塞者本就不在列中
         row["blocked_by"] = cur
         msg = (f"ungate #{row_id} -#{blocked_by}"
                if blocked_by is not None else f"ungate #{row_id}")
@@ -395,6 +488,7 @@ class Board:
             raise LedgerError(f"#{row_id} 非 doing（{row['state']}）")
         if row["owner"] != member:
             raise LedgerError(f"#{row_id} 持有者是 {row['owner']}")
+        now = _now(now)  # now 可省，自动取当前时刻
         if next_text is not None:
             row["next"] = _clean_text(next_text)
         # 报进度即续租：长活派工期间行不回池，防他人重复认领。

@@ -2,9 +2,11 @@
 """reporeg — 仓注册表与 owner 维度单点。
 
 团队仓与组织仓分开登记。现行消费者：gh.repo 整仓读的
-owner 全称解析（repo_full_target）、langrules 组织仓判定
-（is_org_repo）。仓 token 认短名/仓名/owner/仓名，带 owner
-时 owner 须与注册 owner 相符。
+owner 全称解析（repo_full_target）、默认分支（repo_base）、
+凭据规格（repo_auth），langrules 组织仓判定（is_org_repo）。
+仓 token 认短名/仓名/owner/仓名，带 owner 时 owner 须与
+注册 owner 相符；未注册裸名不认（调用方报错提示 owner/name，
+不猜 owner）。旧仓名别名已删，改名前旧名不再认。
 """
 ACCOUNT_LOGIN = "by940528-sudo"  # 全队共用的 GitHub 登录名（不是成员代号）
 
@@ -35,12 +37,12 @@ REPO_OWNER.update({name: owner for owner, name, _s, _b, _a
                    in ORG_REPO_REGISTRY})
 REPO_AUTH = {name: auth for _o, name, _s, _b, auth
              in ORG_REPO_REGISTRY}
+REPO_BASE = {name: base for name, _short, base in REPO_REGISTRY}
+REPO_BASE.update({name: base for _o, name, _s, base, _a
+                  in ORG_REPO_REGISTRY})
 
-# 仓名别名：改名前旧名仍认同一仓。
-_REPO_ALIAS = {"trpg-muse": "trpg", "sw-2.5.1": "sw"}
 _REPO_TOKEN = {**{n.lower(): sh for n, sh in REPO_SHORT.items()},
-               **{short.lower(): short for short in REPO_FULL},
-               **_REPO_ALIAS}
+               **{short.lower(): short for short in REPO_FULL}}
 
 def _repo_name_of(token):
     """仓 token（短名/仓名/owner/仓名）-> 注册仓名或 None；
@@ -69,6 +71,21 @@ def repo_full_target(token):
     调用方不许再硬拼 ACCOUNT_LOGIN 前缀）。"""
     name = _repo_name_of(token)
     return f"{REPO_OWNER[name]}/{name}" if name else None
+
+
+def repo_base(token):
+    """仓 token -> 注册默认分支（base）或 None（未注册）。
+    整仓读等缺省分支只取此处，不在调用方硬编码 main 猜。"""
+    name = _repo_name_of(token)
+    return REPO_BASE[name] if name else None
+
+
+def repo_auth(token):
+    """仓 token -> 凭据规格或 None。组织仓为注册表登记的
+    surrogate 连接规格；团队仓与未注册仓为 None（走调用方
+    缺省成员凭据）。"""
+    name = _repo_name_of(token)
+    return REPO_AUTH.get(name) if name else None
 
 
 

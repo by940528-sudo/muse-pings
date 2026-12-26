@@ -30,9 +30,10 @@ class FakeGh:
     def get_fact(self, ref):
         return self.facts.get(ref)
 
-    def open_prs(self):
+    def open_prs(self, known=()):
         return {r: f for r, f in self.facts.items()
-                if f.get("kind") == "pr" and f.get("state") == "open"}
+                if r not in set(known or ())
+                and f.get("kind") == "pr" and f.get("state") == "open"}
 
     def post_comment(self, ref, body):
         self.posted.append((ref, body))
@@ -75,8 +76,10 @@ class CliTestBase(unittest.TestCase):
         self.board = Board(os.path.join(d, "board"))
         self.gh = FakeGh()
         self.members = {
-            "bai1": {"used_pct": 0.1, "last_seen": T0},
-            "bai2": {"used_pct": 0.1, "last_seen": T0},
+            "bai1": {"used_pct": 0.1, "last_seen": T0,
+                     "reset_at": T0 + 3 * 86400},
+            "bai2": {"used_pct": 0.1, "last_seen": T0,
+                     "reset_at": T0 + 3 * 86400},
         }
 
 
@@ -258,7 +261,8 @@ class NextTest(CliTestBase):
         self.board.add("在办的活", ref="ops#11", now=T0 - 7200)
         self.board.claim(3, "bai1", now=T0 - 7200)
         self.members["bai9"] = {"used_pct": 0.1,
-                                "last_seen": T0 - 20000}
+                                "last_seen": T0 - 20000,
+                                "reset_at": T0 + 3 * 86400}
 
     def test_next_three_sections_and_on_duty_filter(self):
         rc, out = run(self.board, self.gh, self.members,
@@ -292,9 +296,9 @@ class CountingGh(FakeGh):
         self.calls += 1
         return super().get_fact(ref)
 
-    def open_prs(self):
+    def open_prs(self, known=()):
         self.calls += 1
-        return super().open_prs()
+        return super().open_prs(known=known)
 
 
 class NextCacheTest(CliTestBase):
@@ -335,8 +339,32 @@ class NextCacheTest(CliTestBase):
         # 池活照常呈现，不呈现假「没活」。
         rc, out = self._next()
         self.assertEqual(rc, 0)
-        self.assertIn("板面本地派生", out.splitlines()[0])
+        self.assertIn("保留旧缓存", out)  # 刷新失败警告不静默
+        self.assertIn("板面本地派生", out)
         self.assertIn("池活", out)
+
+    def test_future_cache_treated_stale(self):
+        # generated_at 在未来不算新鲜：触发刷新（假通道刷新
+        # 失败则警告保留旧缓存），不许未来戳冻结缓存。
+        cli.write_cache(self.snap, {}, self.members, T0 + 100000)
+        rc, out = self._next()
+        self.assertEqual(rc, 0)
+        self.assertNotIn("共享缓存（", out.splitlines()[0])
+        self.assertIn("保留旧缓存", out)
+        self.assertIn("池活", out)
+
+    def test_bad_cache_isolated_for_recollect(self):
+        os.makedirs(self.snap, exist_ok=True)
+        with open(os.path.join(self.snap, "facts.json"), "w") as f:
+            f.write("{坏 json")
+        with open(os.path.join(self.snap, "members.json"), "w") as f:
+            json.dump(self.members, f)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertIsNone(cli.load_cache(self.board))
+        self.assertTrue(os.path.isfile(
+            os.path.join(self.snap, "facts.json.bad")))
+        self.assertIn("已隔离", err.getvalue())
 
     def test_no_refresh_env_is_read_only(self):
         # 缓存陈旧＋PINGS2_NO_REFRESH：不采集不推送，板面派生
@@ -461,34 +489,65 @@ class StampTransportTest(unittest.TestCase):
         self.assertNotEqual(rc, 0)
         self.assertIn("用量自动读取失败", out)
 
-    def test_merge_stamps_json_inherits_txt_fields(self):
-        # json 戳没带 reset_at/gm 时继承 txt 戳：reset_at 一丢
-        # √t 门失效（t=1 不拦人）。
+    def test_merge_stamps_json_ignores_txt(self):
+        # .txt 解析/继承已删：json 戳字段只认 json 本身，
+        # txt 里的 reset_at/gm 不再继承进来。
         os.makedirs(self.stamps, exist_ok=True)
         with open(os.path.join(self.stamps, "bai1.txt"), "w") as f:
             f.write("1798290000\nused_pct: 70\n"
                     "reset_at: 2026-12-30 14:11 JST\n"
-                    "gm_cum: 123\n"
-                    "gm_segments: core@1798295613:member|repo_read=2\n")
+                    "gm_cum: 123\n")
         with open(os.path.join(self.stamps, "bai1.json"), "w") as f:
             json.dump({"used_pct": 0.83, "last_seen": 1798295000}, f)
         members = cli.merge_stamps(self.stamps)
         self.assertEqual(members["bai1"]["used_pct"], 0.83)
-        self.assertEqual(members["bai1"]["reset_at"], 1798607460)
-        self.assertEqual(members["bai1"]["gm_cum"], 123)
-        self.assertTrue(members["bai1"]["gm_segments"])
+        self.assertNotIn("reset_at", members["bai1"])
+        self.assertNotIn("gm_cum", members["bai1"])
 
-    def test_merge_stamps_rejects_percent_integer(self):
+    def test_merge_stamps_txt_only_warns_unknown(self):
+        # txt-only 成员不进名册，警告名册未知、下次 stamp 自愈。
+        os.makedirs(self.stamps, exist_ok=True)
+        with open(os.path.join(self.stamps, "bai5.txt"), "w") as f:
+            f.write("1798290000\nused_pct: 70\n")
+        with open(os.path.join(self.stamps, "bai1.json"), "w") as f:
+            json.dump({"used_pct": 0.1, "last_seen": T0}, f)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            members = cli.merge_stamps(self.stamps)
+        self.assertEqual(set(members), {"bai1"})
+        self.assertIn("bai5", err.getvalue())
+        self.assertIn("名册未知", err.getvalue())
+        self.assertIn("自愈", err.getvalue())
+
+    def test_merge_stamps_bad_json_isolates_member(self):
+        # 单份坏 json 只隔离该成员，其余照常汇表，不整表停。
+        os.makedirs(self.stamps, exist_ok=True)
+        with open(os.path.join(self.stamps, "bai9.json"), "w") as f:
+            f.write("{坏")
+        with open(os.path.join(self.stamps, "bai1.json"), "w") as f:
+            json.dump({"used_pct": 0.1, "last_seen": T0}, f)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            members = cli.merge_stamps(self.stamps)
+        self.assertEqual(set(members), {"bai1"})
+        self.assertIn("bai9", err.getvalue())
+        self.assertIn("隔离", err.getvalue())
+
+    def test_merge_stamps_percent_integer_isolates_member(self):
         # 旧版落戳把百分数整数写成 used_pct（70 而非 0.70）：
-        # 不兼容纠正，响亮报错指路 pull 最新重新 stamp，
-        # 否则面板显示 7000%、全队误判用量。
+        # 不兼容纠正，隔离该成员并警告指路 pull 最新重新
+        # stamp，其余成员不受影响。
         os.makedirs(self.stamps, exist_ok=True)
         with open(os.path.join(self.stamps, "bai12.json"), "w") as f:
             json.dump({"used_pct": 70, "last_seen": 1798295737}, f)
-        with self.assertRaises(cli.CliError) as cm:
-            cli.merge_stamps(self.stamps)
-        self.assertIn("bai12.json", str(cm.exception))
-        self.assertIn("自动读取", str(cm.exception))
+        with open(os.path.join(self.stamps, "bai1.json"), "w") as f:
+            json.dump({"used_pct": 0.1, "last_seen": T0}, f)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            members = cli.merge_stamps(self.stamps)
+        self.assertEqual(set(members), {"bai1"})
+        self.assertIn("bai12.json", err.getvalue())
+        self.assertIn("自动读取", err.getvalue())
 
     def test_stamp_rejects_manual_used_pct(self):
         # 用量自动读取，手动参数整类删除：带了就响亮拒绝。
@@ -590,6 +649,17 @@ class ChecksLatestRunTest(unittest.TestCase):
         ]
         self.assertEqual(self._checks(runs), "red")
 
+    def test_completed_without_conclusion_is_unknown(self):
+        # completed 却无 conclusion：未知，不许判 green。
+        runs = [{"name": "test", "status": "completed",
+                 "conclusion": None,
+                 "started_at": "2026-01-01T00:00:00Z", "id": 1}]
+        self.assertEqual(self._checks(runs), "unknown")
+        runs.append({"name": "lint", "status": "completed",
+                     "conclusion": "success",
+                     "started_at": "2026-01-01T00:00:00Z", "id": 2})
+        self.assertEqual(self._checks(runs), "unknown")
+
     def test_other_check_failure_still_red(self):
         runs = [
             {"name": "test", "status": "completed",
@@ -603,6 +673,175 @@ class ChecksLatestRunTest(unittest.TestCase):
              "id": 3},
         ]
         self.assertEqual(self._checks(runs), "red")
+
+
+class GetFactFallbackTest(unittest.TestCase):
+    """get_fact 只 404 回退 issues；其余错误事实未知抛错，
+    调用方保留旧缓存，不冒充不存在。"""
+
+    def _channel(self, pulls, issues):
+        ch = cli.GhChannel(gh_bin="/nonexistent",
+                           repos={"ops": "o/r"})
+        calls = []
+
+        def fake_api(method, path, data=None):
+            calls.append(path)
+            if "/pulls/" in path:
+                if isinstance(pulls, Exception):
+                    raise pulls
+                return pulls
+            if isinstance(issues, Exception):
+                raise issues
+            return issues
+        ch._api = fake_api
+        return ch, calls
+
+    def test_pulls_404_falls_back_to_issue(self):
+        ch, _ = self._channel(
+            cli.CliError("gh GET x: HTTP 404 Not Found"),
+            {"state": "open", "user": {"login": "bai1"},
+             "labels": []})
+        fact = ch.get_fact("ops#1")
+        self.assertEqual(fact["kind"], "issue")
+
+    def test_pulls_500_is_unknown_not_issue(self):
+        ch, calls = self._channel(
+            cli.CliError("gh GET x: HTTP 500 Server Error"),
+            {"state": "open", "user": {"login": "bai1"},
+             "labels": []})
+        with self.assertRaises(cli.CliError) as cm:
+            ch.get_fact("ops#1")
+        self.assertIn("事实未知", str(cm.exception))
+        self.assertEqual(len(calls), 1)  # 不回退 issues
+
+    def test_issues_404_is_nonexistent(self):
+        ch, _ = self._channel(
+            cli.CliError("gh GET x: HTTP 404 Not Found"),
+            cli.CliError("gh GET x: HTTP 404 Not Found"))
+        self.assertIsNone(ch.get_fact("ops#1"))
+
+    def test_issues_429_is_unknown(self):
+        ch, _ = self._channel(
+            cli.CliError("gh GET x: HTTP 404 Not Found"),
+            cli.CliError("gh GET x: HTTP 429 Too Many"))
+        with self.assertRaises(cli.CliError):
+            ch.get_fact("ops#1")
+
+
+class ClaimQuotaUnknownTest(CliTestBase):
+    """额度未知：先自动刷新，仍未知只阻断池认领，
+    指名行照常。"""
+
+    def setUp(self):
+        super().setUp()
+        self.board.add("池活", ref="ops#20", now=T0)              # 1
+        self.board.add("指名活", owner="bai3", ref="ops#21",
+                       now=T0)                                    # 2
+        self._env = os.environ.pop("PINGS2_NO_REFRESH", None)
+        self._orig_refresh = cli.refresh_cache
+
+    def tearDown(self):
+        cli.refresh_cache = self._orig_refresh
+        if self._env is not None:
+            os.environ["PINGS2_NO_REFRESH"] = self._env
+
+    def test_unknown_blocks_pool_not_named(self):
+        calls = []
+
+        def fail_refresh(ctx, rows, old):
+            calls.append(1)
+            raise cli.CliError("刷新失败（假）")
+        cli.refresh_cache = fail_refresh
+        rc, out = run(self.board, self.gh, {},
+                      ["--as", "bai3", "claim", "1"])
+        self.assertEqual(rc, 1)
+        self.assertIn("额度未知", out)
+        self.assertEqual(calls, [1])  # 先自动刷新过
+        self.assertEqual(self.board.get(1)["state"], "ready")
+        rc, out = run(self.board, self.gh, {},
+                      ["--as", "bai3", "claim", "2"])
+        self.assertEqual(rc, 0)
+        self.assertIn("claimed #2 by bai3", out)
+
+    def test_auto_refresh_recovers_quota(self):
+        cli.refresh_cache = lambda ctx, rows, old: (
+            {}, {"bai3": {"used_pct": 0.1, "last_seen": T0,
+                          "reset_at": T0 + 3 * 86400}})
+        rc, out = run(self.board, self.gh, {},
+                      ["--as", "bai3", "claim", "1"])
+        self.assertEqual(rc, 0)
+        self.assertIn("claimed #1 by bai3", out)
+
+
+class CollectFactsSignatureTest(unittest.TestCase):
+    def test_open_prs_single_signature_no_fallback(self):
+        class OldGh:
+            def get_fact(self, ref):
+                return None
+
+            def open_prs(self):  # 旧无参签名：不回退，响亮抛错
+                return {}
+        with self.assertRaises(TypeError):
+            cli.collect_facts(OldGh(), [{"ref": "ops#1"}])
+
+
+class RefreshCasTest(unittest.TestCase):
+    """refresh CAS 只吞 expect 不符，其余推送失败抛出。"""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="refresh-cas-")
+        self.board = Board(os.path.join(self.root, "board"))
+        self.board.add("活", ref="ops#1", now=T0)
+        tree = os.path.join(self.root, "tree", "stamps")
+        os.makedirs(tree)
+        with open(os.path.join(tree, "bai1.json"), "w") as f:
+            json.dump({"used_pct": 0.1, "last_seen": T0}, f)
+        self.tree = os.path.join(self.root, "tree")
+
+        class Gh:
+            def repo_snapshot(inner, repo, branch):
+                return self.tree
+
+            def get_fact(inner, ref):
+                return None
+
+            def open_prs(inner, known=()):
+                return {}
+        self.ctx = cli.Ctx("bai1", self.board, Gh(), {}, {}, T0)
+        self._env = {k: os.environ.get(k) for k in
+                     ("PINGS2_STAMPS_DIR", "PINGS2_SNAPSHOT_DIR")}
+        os.environ["PINGS2_STAMPS_DIR"] = os.path.join(
+            self.root, "stamps")
+        os.environ["PINGS2_SNAPSHOT_DIR"] = os.path.join(
+            self.root, "snapshot")
+        self._orig_push = cli.branch_batch_push
+
+    def tearDown(self):
+        cli.branch_batch_push = self._orig_push
+        for k, v in self._env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def _refresh_with_push_error(self, msg):
+        def push(pairs, message, deletes=(), expects=None):
+            raise cli.CliError(msg)
+        cli.branch_batch_push = lambda repo, branch, gh_bin=None: push
+        return cli.refresh_cache(
+            self.ctx, list(self.board.rows.values()), None)
+
+    def test_expect_mismatch_swallowed(self):
+        facts, members = self._refresh_with_push_error(
+            "分支推送失败 o/r@world: HTTP 409 expect_shas "
+            "基树核对 {'expect_shas_mismatch': []}")
+        self.assertEqual(set(members), {"bai1"})
+
+    def test_other_push_failure_raises(self):
+        with self.assertRaises(cli.CliError):
+            self._refresh_with_push_error(
+                "分支推送失败 o/r@world: HTTP 429 绊线")
+
 
 if __name__ == "__main__":
     unittest.main()

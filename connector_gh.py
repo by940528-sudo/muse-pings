@@ -72,9 +72,12 @@ batch_commit 建 tree/commit/ref 并读回核 sha，支持 --parent
 整仓读入口（by940528-sudo/muse-ops#581，板行 4201）：
   gh.py repo-read <repo> [branch]   整仓读到本地缓存树并打印
                                 JSON {repo,branch,path,head,mode,
-                                rest_calls,changed}；repo 可短名
-                                （补 by940528-sudo）或 owner/name，
-                                branch 缺省 main。git 可用走
+                                rest_calls,changed}；repo 可注册
+                                短名/仓名或 owner/name，未注册
+                                裸名报错提示 owner/name 不猜
+                                owner；branch 缺省取 reporeg
+                                注册 base（未注册仓缺省 main）。
+                                git 可用走
                                 clone/fetch 镜像（REST=0），不可用
                                 走 zipball 快照（≤2 次 REST，未变
                                 1 次条件请求）。缓存根 env
@@ -127,26 +130,56 @@ _METHODS = ("get", "post", "put", "patch", "delete")
 
 # ---------- 整仓读入口 repo_read（ops#581 板行 4201） ----------
 
+# 写出散文端点：建/改 issue 与 PR、建评论、评论编辑
+# （issues/comments/<id>、pulls/comments/<id>）、审查与
+# 审查回复/提交、commit 评论建/改。只认这些形态，其余
+# 写操作不进语言门。
 _LANG_GATE_RE = re.compile(
-    r"^/repos/([^/]+)/([^/]+)/(?:issues|pulls)"
-    r"(?:/\d+)?(?:/comments|/reviews)?$")
+    r"^/repos/([^/]+)/([^/]+)/(?:"
+    r"(?:issues|pulls)(?:/\d+)?(?:/(?:comments|reviews)(?:/\d+)?)?"
+    r"|pulls/\d+/comments/\d+/replies"
+    r"|pulls/\d+/reviews/\d+/(?:events|dismissals)"
+    r"|commits/[^/]+/comments"
+    r"|comments/\d+)$")
+
+
+def _lang_gate_body(body):
+    """body -> dict 或 None：dict 原样；字符串/字节 body
+    （CLI --data/位置参/stdin 形态）自动按 JSON 解析，
+    不让字符串形态绕过语言门。解析不出 dict 的 body
+    GitHub 本身会拒、落不了散文，放行交 GitHub 报错。"""
+    if isinstance(body, dict):
+        return body
+    if isinstance(body, (str, bytes)):
+        try:
+            parsed = json.loads(body)
+        except ValueError:
+            return None
+        return parsed if isinstance(parsed, dict) else None
+    return None
 
 
 def _lang_gate(method, path, body):
     """组织仓写出语言门（写出层）：目标仓语言设置
-    （langrules 正本）为 ja 的建 issue/评论/PR（含审查
-    评论）写操作，发送前扫标题+正文散文；中文占比过高
-    本地拒绝（422、零请求、不入账本，同绊线形态）。设置
-    非 ja 或个人仓零影响。显式豁免 TEAM_LANG_EXEMPT=1
+    （langrules 正本）为 ja 的建/改 issue/评论/PR（含审查
+    评论与评论编辑端点）写操作，发送前扫标题+正文散文；
+    中文占比过高本地拒绝（422、零请求、不入账本，同绊线
+    形态）。path 先剥 query/fragment（完整 URL 亦认路径
+    部分），带 ? 参数不绕门；body 字符串形态自动解析。
+    设置非 ja 或个人仓零影响。显式豁免 TEAM_LANG_EXEMPT=1
     （或 comment --allow-non-ja）放行并在 stderr 留痕。
     返回拦截三元组或 None（放行）。"""
-    if method not in ("POST", "PATCH") or not isinstance(body, dict):
+    if str(method or "").upper() not in ("POST", "PATCH", "PUT"):
         return None
-    m = _LANG_GATE_RE.match(str(path or ""))
+    body = _lang_gate_body(body)
+    if body is None:
+        return None
+    clean = urllib.parse.urlsplit(str(path or "")).path.rstrip("/")
+    m = _LANG_GATE_RE.match(clean)
     if not m or langrules.org_repo_lang(f"{m.group(1)}/{m.group(2)}") != "ja":
         return None
     text = "\n".join(str(body.get(k) or "")
-                      for k in ("title", "body"))
+                      for k in ("title", "body", "message"))
     check = langrules.lang_write_check(text)
     if not check["blocked"]:
         return None
@@ -196,11 +229,13 @@ def request(method, path, body=None, raw=False, accept=None,
     req_headers.update(headers or {})
     transport.ensure_ledger_file()
     connector = flags.get("TEAM_GH_CONNECTOR") or "custom.github"
+    auth = f"surrogate:{connector}"
     status, out_headers, payload = transport.request_raw(
         method, path, body, headers=req_headers,
-        auth=f"surrogate:{connector}",
-        auth_label=("tssl-org" if connector == "custom.github-tssl"
-                    else "member"),
+        auth=auth,
+        # 标签由凭据规格单点派生；未知连接名不默认 member，
+        # 落 quarantine（transport._auth_label 回 None）
+        auth_label=transport._auth_label(auth),
         redirect="present")
     if warning:
         out_headers["X-Connector-Warning"] = warning
@@ -228,9 +263,12 @@ def _shim_text(source=None, connector=None):
     source = source or os.path.abspath(__file__)
     inject = ""
     if connector:
+        # 无条件赋值：环境里已有 TEAM_GH_CONNECTOR（如成员
+        # 连接名）时 setdefault 会让组织仓 shim 错走成员凭据，
+        # shim 的连接名必须压过 ambient 环境。
         inject = (f"import os\n"
-                  f"os.environ.setdefault('TEAM_GH_CONNECTOR', "
-                  f"{connector!r})  # 组织仓连接注入\n")
+                  f"os.environ['TEAM_GH_CONNECTOR'] = "
+                  f"{connector!r}  # 组织仓连接注入（无条件）\n")
     return f'''#!/usr/bin/env python3
 # {SHIM_MARKER}：转调克隆内共享实现 connector_gh.py（REST 打点入
 # gh.transport 同一账本，by940528-sudo/muse-ops#486）。
@@ -523,7 +561,7 @@ _ONELINE_USAGE = """usage: gh.py <一行命令>（日常正路，stdout 纯 JSON
                                          二进制/大文件才逐 blob 且限量）并读回核 sha
   gh.py repo-read <repo> [branch]        整仓读到本地缓存树
 底层兜底：gh.py [--raw] GET|POST|PUT|PATCH|DELETE /path [--data-file f]
-repo 可短名（补 by940528-sudo）或 owner/name。"""
+repo 可注册短名/仓名或 owner/name；未注册裸名报错，须写 owner/name。"""
 
 
 def _oneline_main(args):

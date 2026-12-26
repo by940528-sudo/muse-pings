@@ -3,6 +3,8 @@
 状态分支（board/stamps/world）推送豁免写侧计数，代码分支
 照旧——防逐文件批量写仓的门不许误拦板/戳/快照正常推送。
 短时高频判断：滚动 60 秒窗口连发超阈才拦，间隔拉开不拦。
+fail-fast：kind 非法抛错、状态损坏隔离重建告警、阈值
+配置非整数响亮报错，不静默回退。
 """
 
 import os
@@ -125,6 +127,58 @@ class ShortWindowTest(unittest.TestCase):
                        "第 41 次", "拦的原因", "二次限流",
                        "gh.py repo-read o/r", "等窗口滑过约 30 秒"):
             self.assertIn(phrase, text)
+
+
+class FailFastTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self._tmp = tempfile.TemporaryDirectory()
+        self.state = os.path.join(self._tmp.name, "window.json")
+        self._env = unittest.mock.patch.dict(
+            os.environ, {"TEAM_FILE_READ_STATE": self.state})
+        self._env.start()
+
+    def tearDown(self):
+        self._env.stop()
+        self._tmp.cleanup()
+
+    def test_illegal_kind_raises(self):
+        for kind in ("Read", "reads", "", None):
+            with self.assertRaises(ValueError):
+                tw._tripwire_check("o/r", kind, now=1000)
+
+    def test_corrupt_state_quarantined_and_rebuilt(self):
+        import glob
+        import io
+        import json
+        with open(self.state, "w", encoding="utf-8") as f:
+            f.write("{not json")
+        err = io.StringIO()
+        with unittest.mock.patch("sys.stderr", err):
+            blocked, _ = tw._tripwire_check("o/r", "read", now=1000)
+        self.assertIsNone(blocked)
+        self.assertIn("隔离", err.getvalue())
+        quarantined = glob.glob(self.state + ".quarantine-*")
+        self.assertEqual(len(quarantined), 1)
+        with open(quarantined[0], encoding="utf-8") as f:
+            self.assertEqual(f.read(), "{not json")
+        with open(self.state, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), {"read:o/r": [1000]})
+
+    def test_wrong_shape_state_quarantined(self):
+        import glob
+        with open(self.state, "w", encoding="utf-8") as f:
+            f.write('{"read:o/r": "oops"}')
+        with unittest.mock.patch("sys.stderr", __import__("io").StringIO()):
+            blocked, _ = tw._tripwire_check("o/r", "read", now=1000)
+        self.assertIsNone(blocked)
+        self.assertEqual(len(glob.glob(self.state + ".quarantine-*")), 1)
+
+    def test_invalid_threshold_raises(self):
+        with unittest.mock.patch.dict(
+                os.environ, {"TEAM_FILE_READ_WARN": "abc"}):
+            with self.assertRaises(ValueError):
+                tw._tripwire_check("o/r", "read", now=1000)
 
 
 if __name__ == "__main__":

@@ -92,11 +92,15 @@ def _file_write_repo(method, path):
     return f"{m.group(1)}/{m.group(2)}" if m else None
 
 
-def _threshold(raw, default):
+def _threshold(name, raw):
+    """阈值 env 解析：非整数响亮报错指明开关名，不静默
+    回退缺省把配置错误藏起来（fail-fast）。"""
     try:
         return int(raw)
     except (TypeError, ValueError):
-        return default
+        raise ValueError(
+            f"绊线阈值 {name}={raw!r} 非整数；改整数"
+            "（<=0 关该线）或取消该环境变量用登记缺省") from None
 
 
 def _file_read_state_path():
@@ -116,14 +120,24 @@ def _tripwire_check(repo, kind="read", now=None):
     read:/write: 分开。
     计数在发送时记（含 HTTP 错误响应，已达 GitHub 占池；网络层
     失败抛 URLError 前已记，保守侧可接受）。拦截时不记、不发送。
-    状态文件读写失败不拦正常调用（绊线是防呆不是门禁）。
+    kind 非 read/write 响亮抛 ValueError（调用方 bug 不许
+    默认按 read 计数蒙混）。状态文件损坏隔离留存、告警后
+    重建空窗口；读写失败告警但不拦正常调用（绊线是防呆
+    不是门禁），不静默吞错。
     """
+    if kind not in ("read", "write"):
+        raise ValueError(
+            f"绊线 kind 非法：{kind!r}（只许 'read'/'write'）")
     if kind == "write":
-        warn = _threshold(flags.get("TEAM_FILE_WRITE_WARN"), 3)
-        block = _threshold(flags.get("TEAM_FILE_WRITE_BLOCK"), 10)
+        warn = _threshold("TEAM_FILE_WRITE_WARN",
+                          flags.get("TEAM_FILE_WRITE_WARN"))
+        block = _threshold("TEAM_FILE_WRITE_BLOCK",
+                           flags.get("TEAM_FILE_WRITE_BLOCK"))
     else:
-        warn = _threshold(flags.get("TEAM_FILE_READ_WARN"), 15)
-        block = _threshold(flags.get("TEAM_FILE_READ_BLOCK"), 40)
+        warn = _threshold("TEAM_FILE_READ_WARN",
+                          flags.get("TEAM_FILE_READ_WARN"))
+        block = _threshold("TEAM_FILE_READ_BLOCK",
+                           flags.get("TEAM_FILE_READ_BLOCK"))
     key = f"{kind}:{repo}"
     if warn <= 0 and block <= 0:
         return None, None
@@ -137,14 +151,25 @@ def _tripwire_check(repo, kind="read", now=None):
             try:
                 with open(state_path, encoding="utf-8") as f:
                     state = json.load(f)
-                if not isinstance(state, dict):
-                    state = {}
-            except (OSError, ValueError):
+            except FileNotFoundError:
+                state = {}  # 首跑无状态，正常
+            except (OSError, ValueError) as e:
+                transport._quarantine_file(
+                    state_path,
+                    f"绊线状态损坏不可读（{type(e).__name__}: {e}）")
+                state = {}
+            if not isinstance(state, dict) or any(
+                    not isinstance(v, list) or any(
+                        not isinstance(t, (int, float))
+                        or isinstance(t, bool) for t in v)
+                    for v in state.values()):
+                transport._quarantine_file(
+                    state_path, "绊线状态结构损坏（非 dict 或"
+                    "窗口记录非时间戳列表）")
                 state = {}
             cutoff = now - _WINDOW
-            state = {k: [t for t in v if isinstance(t, (int, float))
-                         and t > cutoff]
-                     for k, v in state.items() if isinstance(v, list)}
+            state = {k: [t for t in v if t > cutoff]
+                     for k, v in state.items()}
             state = {k: v for k, v in state.items() if v}
             count = len(state.get(key, []))
             if block > 0 and count >= block:
@@ -199,7 +224,12 @@ def _tripwire_check(repo, kind="read", now=None):
                 json.dump(state, f)
             os.replace(tmp, state_path)
             count += 1
-    except OSError:
+    except OSError as e:
+        # 状态读写失败不拦调用，但告警可见：绊线失效期间
+        # 逐文件高频无人拦，静默吞错会把失效藏起来。
+        print(f"[connector_tripwire] 警告：绊线状态读写失败"
+              f"（{state_path}），本次未计数放行："
+              f"{type(e).__name__}: {e}", file=sys.stderr)
         return None, None
     if warn > 0 and count >= warn:
         if kind == "write":

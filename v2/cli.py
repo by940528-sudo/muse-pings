@@ -22,7 +22,6 @@ import hashlib
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -99,8 +98,8 @@ class GhChannel:
     def _api_blob(self, path):
         """blob 读回：shim 打印的是解码后的文件内容本身——JSON 内容
         解析成对象返回，其余原样返回字符串（与 shim 的 _payload_json
-        同契约）。_api 的无条件 json.loads 会在纯文本 blob（首行是
-        数字的戳文件）上抛 Extra data，故 blob 只走这里。"""
+        同契约）。_api 的无条件 json.loads 会在纯文本 blob 上抛
+        Extra data，故 blob 只走这里。"""
         args = [sys.executable, self._bin_for(path), "--raw", "GET", path]
         out = subprocess.run(args, capture_output=True, text=True)
         text = out.stdout or ""
@@ -145,20 +144,36 @@ class GhChannel:
             raise CliError(f"ref 无法解析: {ref!r}")
         return repo, int(num)
 
+    @staticmethod
+    def _is_not_found(err):
+        return "HTTP 404" in str(err)
+
     def get_fact(self, ref):
-        """ref -> derive 所需的 GitHub 事实 dict；对象不存在返回 None。"""
+        """ref -> derive 所需的 GitHub 事实 dict；对象不存在返回 None。
+
+        只有 pulls 404（该号是 issue 而非 PR）才回退 issues，
+        issues 404 才是不存在。其余错误（429/5xx/通道失败）事实
+        未知：抛 CliError，调用方保留旧缓存并警告——不许把读不到
+        冒充不存在、把缓存里的活事实洗掉。"""
         repo, num = self._repo_num(ref)
         try:
             pr = self._api("GET", f"/repos/{repo}/pulls/{num}")
-        except CliError:
+        except CliError as e:
+            if not self._is_not_found(e):
+                raise CliError(f"{ref} 事实未知（pulls 读失败）: {e}") from e
             pr = None
-        if isinstance(pr, dict) and "head" in pr:
+        if pr is not None:
+            if not isinstance(pr, dict) or "head" not in pr:
+                raise CliError(f"{ref} 事实未知：pulls 响应形状不合法")
             comments = []
             page = 1
             while True:
                 batch = self._api(
                     "GET", f"/repos/{repo}/issues/{num}/comments"
                            f"?per_page=100&page={page}") or []
+                if not isinstance(batch, list):
+                    raise CliError(
+                        f"{ref} 事实未知：comments 响应形状不合法")
                 comments += batch
                 if len(batch) < 100:
                     break
@@ -179,10 +194,12 @@ class GhChannel:
             }
         try:
             issue = self._api("GET", f"/repos/{repo}/issues/{num}")
-        except CliError:
-            return None
+        except CliError as e:
+            if self._is_not_found(e):
+                return None
+            raise CliError(f"{ref} 事实未知（issues 读失败）: {e}") from e
         if not isinstance(issue, dict):
-            return None
+            raise CliError(f"{ref} 事实未知：issues 响应形状不合法")
         return {
             "kind": "issue",
             "state": "closed" if issue.get("state") == "closed" else "open",
@@ -206,6 +223,7 @@ class GhChannel:
         known = set(known or ())
         out = {}
         for alias, repo in self.repos.items():
+            refs = []
             page = 1
             try:
                 while True:
@@ -219,22 +237,28 @@ class GhChannel:
                                 or not obj.get("pull_request"):
                             continue
                         ref = f"{alias}#{obj.get('number')}"
-                        if ref in known:
-                            continue
-                        fact = self.get_fact(ref)
-                        if fact:
-                            out[ref] = fact
+                        if ref not in known:
+                            refs.append(ref)
                     if len(batch) < 100:
                         break
                     page += 1
             except CliError:
                 continue
+            # get_fact 的非 404 错误事实未知：不在这里吞掉，
+            # 抛给调用方保留旧缓存（见 get_fact）。
+            for ref in refs:
+                fact = self.get_fact(ref)
+                if fact:
+                    out[ref] = fact
         return out
 
     def checks(self, ref):
         """当前头 checks 聚合：green/red/pending/unknown。读不到就是
         unknown——不许替代核实（DESIGN 接缝原则）。"""
-        fact = self.get_fact(ref)
+        try:
+            fact = self.get_fact(ref)
+        except CliError:
+            return "unknown"
         if not fact or not fact.get("head"):
             return "unknown"
         repo, _ = self._repo_num(ref)
@@ -245,7 +269,7 @@ class GhChannel:
         except CliError:
             return "unknown"
         runs = (data or {}).get("check_runs") or []
-        if not runs:
+        if not runs or not all(isinstance(r, dict) for r in runs):
             return "unknown"
         # 同名检查重跑时旧 run 仍在列表：按名只取最新一次
         # （started_at 最大，同刻 id 最大），旧 failure 不许把
@@ -263,6 +287,9 @@ class GhChannel:
                "startup_failure"}
         if any(r.get("conclusion") in bad for r in runs):
             return "red"
+        if any(not r.get("conclusion") for r in runs):
+            # completed 却无 conclusion：结果未知，不许判 green。
+            return "unknown"
         return "green"
 
     def post_comment(self, ref, body):
@@ -363,127 +390,77 @@ def _stamps_push(stamps_dir):
 
 # ---------------------------------------------------------------- 成员戳
 
-def _parse_txt_stamp(path):
-    """旧格式 .txt 戳 -> 同形记录。成员名册以戳分支全集为准：
-    只有 .txt 戳的成员同样是成员（身份、用量、重置时刻都在 .txt 里）。"""
-    with open(path, encoding="utf-8") as f:
-        lines = f.read().splitlines()
-    kv = {}
-    last_seen = None
-    for i, ln in enumerate(lines):
-        if i == 0:
-            try:
-                last_seen = int(ln.strip())
-            except ValueError:
-                pass
-            continue
-        if ": " in ln:
-            k, v = ln.split(": ", 1)
-            kv[k.strip()] = v.strip()
-    rec = {"used_pct": 0, "last_seen": last_seen}
-    if kv.get("used_pct"):
-        try:
-            rec["used_pct"] = float(kv["used_pct"]) / 100.0  # .txt 是百分数
-        except ValueError:
-            pass
-    if kv.get("gm_cum"):
-        try:
-            rec["gm_cum"] = int(kv["gm_cum"])
-        except ValueError:
-            pass
-    if kv.get("gm_segments"):
-        rec["gm_segments"] = _parse_gm_segments(kv["gm_segments"])
-    if kv.get("reset_at"):
-        try:
-            dt = datetime.strptime(kv["reset_at"], "%Y-%m-%d %H:%M JST")
-            rec["reset_at"] = int(
-                dt.replace(tzinfo=timezone(timedelta(hours=9))).timestamp())
-        except ValueError:
-            pass
-    return rec
-
-
-def _parse_gm_segments(text):
-    """gm_segments 戳行 -> [{reset, counts}]（reststamp 同形状，
-    v2 独立实现不跨层 import）；坏段跳过。"""
-    out = []
-    for part in str(text or "").split(";"):
-        head, _, rest = part.strip().partition(":")
-        _res, _, reset = head.rpartition("@")
-        try:
-            reset_i = int(reset)
-        except ValueError:
-            continue
-        counts = {}
-        for item in rest.split(","):
-            k, _, v = item.strip().rpartition("=")
-            if k and v.strip().isdigit() and int(v) > 0:
-                counts[k] = counts.get(k, 0) + int(v)
-        if counts:
-            out.append({"reset": reset_i, "counts": counts})
-    return out
+def _warn_txt_only(names):
+    """只有旧 .txt 戳、无 .json 戳的成员：名册未知，不解析
+    .txt 冒充成员记录。警告点名；该成员下次 stamp 写出
+    .json 即自愈进名册，无需人工处置。"""
+    for name in sorted(names):
+        print(f"警告：{name} 只有旧 .txt 戳、无 .json 戳，"
+              "名册未知（暂不计入成员表）；下次 stamp 写出 "
+              ".json 后自愈", file=sys.stderr)
 
 
 def merge_stamps(stamps_dir):
-    """stamps/<成员>.{json,txt} -> members 快照
-    {成员: {used_pct, last_seen}}。名册覆盖戳分支全集：
-    .json 优先（v2 自报），无 .json 的成员用 .txt 补名册。
-    单个 .json 戳坏了整轮抛 CliError：宁可不发，不拿半份成员表算义务；
-    .txt 坏行只跳过该字段，名册本身不丢人。"""
+    """stamps/<成员>.json -> members 快照
+    {成员: {used_pct, last_seen, ...}}。成员戳只有 .json
+    一种格式（旧 .txt 解析/字段继承已删）：txt-only 成员
+    警告名册未知、不进表，下次 stamp 自愈。单个 .json 戳
+    坏（读不到/形状不对/used_pct 不在 0..1）只隔离该成员
+    并警告，其余成员照常汇表——一份坏戳不许停掉整表，
+    被隔离者下次 stamp 写出好戳即自愈。"""
     members = {}
     if not stamps_dir or not os.path.isdir(stamps_dir):
         return members
-    for name in sorted(os.listdir(stamps_dir)):
-        if not name.endswith(".txt"):
-            continue
-        try:
-            members[name[:-len(".txt")]] = _parse_txt_stamp(
-                os.path.join(stamps_dir, name))
-        except OSError:
-            continue
-    for name in sorted(os.listdir(stamps_dir)):
+    names = sorted(os.listdir(stamps_dir))
+    json_members = {n[:-len(".json")] for n in names
+                    if n.endswith(".json")}
+    _warn_txt_only({n[:-len(".txt")] for n in names
+                    if n.endswith(".txt")} - json_members)
+    for name in names:
         if not name.endswith(".json"):
             continue
+        member = name[:-len(".json")]
         path = os.path.join(stamps_dir, name)
         try:
             with open(path, encoding="utf-8") as f:
                 stamp = json.load(f)
+            if not isinstance(stamp, dict):
+                raise ValueError(f"戳形状不合法: {type(stamp).__name__}")
+            # 统一契约只认 0..1 小数，不兼容旧版百分数整数：
+            # 异常值隔离该成员并警告指路更新，不纠正不钳制
+            # 凑显示——兼容会掩盖成员没更新。
+            used = stamp.get("used_pct")
+            if isinstance(used, bool) \
+                    or not isinstance(used, (int, float)) \
+                    or not 0 <= used <= 1:
+                raise ValueError(
+                    f"used_pct={used!r} 不在 0..1：该成员落戳"
+                    "工具是旧版，pull 最新 main 后重新 stamp"
+                    "（用量自动读取，不手填）")
         except (OSError, ValueError) as e:
-            raise CliError(f"戳文件读不到: {path}: {e}") from e
-        # json 戳逐字段覆盖 txt 戳，缺的字段继承 txt：新格式
-        # 落戳没带 reset_at/gm 时不能把旧戳里已有的重置时刻与
-        # 归因整份丢掉——reset_at 一丢 √t 门就失效（t=1 不拦
-        # 人），全队对谁有量的判断随之失真。
-        rec = dict(members.get(name[:-len(".json")]) or {})
-        # 统一契约只认 0..1 小数，不兼容旧版百分数整数：
-        # 异常值响亮报错指路更新，不纠正不钳制凑显示——
-        # 兼容会让代码变复杂、掩盖成员没更新。
-        used = stamp.get("used_pct") or 0
-        if not isinstance(used, (int, float)) or not 0 <= used <= 1:
-            raise CliError(
-                f"{name} used_pct={used!r} 不在 0..1：该成员落戳"
-                "工具是旧版，pull 最新 main 后重新 stamp"
-                "（用量自动读取，不手填）")
-        rec["used_pct"] = used
-        rec["last_seen"] = stamp.get("last_seen")
-        if stamp.get("reset_at") is not None:
-            rec["reset_at"] = stamp["reset_at"]
-        if stamp.get("gm_cum") is not None:
-            rec["gm_cum"] = stamp["gm_cum"]
+            print(f"警告：戳文件 {name} 损坏，已隔离 {member}"
+                  f"（其余成员照常）：{e}；下次 stamp 自愈",
+                  file=sys.stderr)
+            continue
+        rec = {"used_pct": used, "last_seen": stamp.get("last_seen")}
+        for field in ("reset_at", "gm_cum"):
+            if stamp.get(field) is not None:
+                rec[field] = stamp[field]
         if stamp.get("gm_segments"):
             rec["gm_segments"] = stamp["gm_segments"]
-        members[name[:-len(".json")]] = rec
+        members[member] = rec
     return members
 
 
 def sync_stamps_dir(gh, stamps_dir, repo, branch="stamps"):
-    """读戳前先把 stamps 分支镜像到本地戳目录：戳的权威存放在
-    分支上，本地目录只是镜像。读法走整仓快照（gh.repo_snapshot，
-    ≤2 次 REST）：逐 blob 读有绊线计数、且戳量每轮全读必自噬，
-    整包读不计。两种戳都镜像：.json（v2 自报）与 .txt（旧格式，
-    名册补全靠它，merge_stamps 同口径）；分支没有的本地同类
-    文件删掉。同步失败抛 CliError——整轮不发，旧产出继续
-    服役。"""
+    """读戳前先把 stamps 分支的 .json 戳镜像到本地戳目录：
+    戳的权威存放在分支上，本地目录只是镜像。读法走整仓
+    快照（gh.repo_snapshot，≤2 次 REST）：逐 blob 读有
+    绊线计数、且戳量每轮全读必自噬，整包读不计。旧 .txt
+    戳不再镜像：分支上 txt-only 成员只警告名册未知（下次
+    stamp 自愈），本地残留 .txt 一并清掉。分支没有的本地
+    .json 删掉。同步失败抛 CliError——整轮不发，旧产出
+    继续服役。"""
     try:
         tree_dir = gh.repo_snapshot(repo, branch)
     except CliError as e:
@@ -491,9 +468,15 @@ def sync_stamps_dir(gh, stamps_dir, repo, branch="stamps"):
     src = os.path.join(tree_dir, "stamps")
     os.makedirs(stamps_dir, exist_ok=True)
     present = set()
+    txt_only = set()
     if os.path.isdir(src):
-        for fn in sorted(os.listdir(src)):
-            if not (fn.endswith(".json") or fn.endswith(".txt")):
+        branch_names = sorted(os.listdir(src))
+        json_members = {n[:-len(".json")] for n in branch_names
+                        if n.endswith(".json")}
+        txt_only = {n[:-len(".txt")] for n in branch_names
+                    if n.endswith(".txt")} - json_members
+        for fn in branch_names:
+            if not fn.endswith(".json"):
                 continue
             with open(os.path.join(src, fn), "rb") as f:
                 raw = f.read()
@@ -502,9 +485,10 @@ def sync_stamps_dir(gh, stamps_dir, repo, branch="stamps"):
                 f.write(raw)
             os.replace(tmp, os.path.join(stamps_dir, fn))
             present.add(fn)
+    _warn_txt_only(txt_only)
     for fn in os.listdir(stamps_dir):
-        if (fn.endswith(".json") or fn.endswith(".txt")) \
-                and fn not in present:
+        if fn.endswith(".txt") or (fn.endswith(".json")
+                                   and fn not in present):
             os.unlink(os.path.join(stamps_dir, fn))
     return sorted(present)
 
@@ -609,13 +593,50 @@ def cmd_add(pos, flags, ctx):
     return 0
 
 
+def _quota_of(rec, now):
+    """成员记录 -> (used, t)；额度未知（无记录/used_pct 缺失
+    或不在 0..1/reset_at 缺失过期）返回 None。"""
+    used = (rec or {}).get("used_pct")
+    if isinstance(used, bool) or not isinstance(used, (int, float)) \
+            or not 0 <= used <= 1:
+        return None
+    t = derive.window_t(now, rec)
+    if t is None:  # reset_at 缺失/过期：窗进度未知，额度未知
+        return None
+    return (used, t)
+
+
 def cmd_claim(pos, flags, ctx):
     row_id = _need_id(pos, "claim")
-    rec = ctx.member_rec()
-    quota = None
-    if "used_pct" in rec:
-        quota = (rec.get("used_pct") or 0,
-                 derive.window_t(ctx.now, rec))
+    quota = _quota_of(ctx.member_rec(), ctx.now)
+    if quota is None:
+        # 额度未知不许静默绕过 √t 门：先自动刷新共享缓存
+        # 重读名册；仍未知只阻断池认领（指名/续租照常，
+        # 与额度门本身只拦池行同一口径）。
+        row0 = ctx.board.rows.get(row_id)
+        effective_pool = row0 is not None \
+            and row0.get("state") != "done" and (
+            row0.get("owner") == ledger.POOL
+            or (row0.get("state") == "doing"
+                and not (row0.get("lease_until") is not None
+                         and row0["lease_until"] > ctx.now)))
+        if effective_pool:
+            if ctx.gh is not None \
+                    and not os.environ.get("PINGS2_NO_REFRESH"):
+                try:
+                    _facts, members = refresh_cache(
+                        ctx, list(ctx.board.rows.values()),
+                        load_cache(ctx.board))
+                    ctx.members = members
+                except Exception as e:
+                    print(f"警告：claim 前自动刷新缓存失败，"
+                          f"额度仍未知：{e}", file=sys.stderr)
+            quota = _quota_of(ctx.member_rec(), ctx.now)
+            if quota is None:
+                raise CliError(
+                    f"额度未知（名册无 {ctx.member} 的 "
+                    "used_pct/reset_at，自动刷新后仍未知），"
+                    "拒绝池认领；指名行不受影响，先 stamp 后重试")
     row = ctx.board.claim(row_id, ctx.member,
                           quota=quota, now=ctx.now)
     print(f"claimed #{row['id']} by {ctx.member} "
@@ -878,21 +899,21 @@ def cmd_find(pos, flags, ctx):
 
 def quota_ok(rec, now):
     """额度门：used_pct ≤ √t。"""
-    rec = rec or {}
-    return (rec.get("used_pct") or 0) <= math.sqrt(
-        derive.window_t(now, rec))
+    quota = _quota_of(rec, now)
+    return quota is not None and quota[0] <= math.sqrt(quota[1])
 
 
 def on_duty(rec, now, cfg):
-    """在岗判读（给别人看的过滤）：静默阈内且额度门内。
-    publish 的 inbox 用它决定别把活派给静默的人；cli next
-    本人呈现不许用它——跑 next 的人已经醒了，按静默藏池活
-    是自锁：睡醒的人看不到活、接不了活、戳也刷不新。"""
+    """在岗判读（给别人看的过滤）：静默阈内且额度门内，
+    额度未知不算在岗。publish 的 inbox 用它决定别把活派给
+    静默的人；cli next 本人呈现不许用它——跑 next 的人已经
+    醒了，按静默藏池活是自锁。"""
     rec = rec or {}
     seen = rec.get("last_seen")
     if seen is not None and now - seen > cfg["silence_sec"]:
         return False
-    return quota_ok(rec, now)
+    quota = _quota_of(rec, now)
+    return quota is not None and quota[0] <= math.sqrt(quota[1])
 
 
 def collect_facts(gh, rows):
@@ -905,10 +926,8 @@ def collect_facts(gh, rows):
             facts[ref] = fact
     open_prs = getattr(gh, "open_prs", None)
     if callable(open_prs):
-        try:
-            extra = open_prs(known=facts.keys())
-        except TypeError:
-            extra = open_prs()
+        # 单一签名 open_prs(known=...)，不留无参旧签名回退。
+        extra = open_prs(known=facts.keys())
         for ref, fact in (extra or {}).items():
             if fact is not None:
                 facts.setdefault(ref, fact)
@@ -941,22 +960,51 @@ def _blob_sha(raw):
                         + b"\0" + raw).hexdigest()
 
 
+def _isolate_bad_cache(path, why):
+    """坏缓存隔离改名 .bad 并警告：不静默清零，调用方随即
+    重采（load_cache 回 None 触发刷新）。"""
+    try:
+        os.replace(path, path + ".bad")
+        print(f"警告：共享缓存损坏，已隔离 {path}.bad"
+              f"（{why}），将重采", file=sys.stderr)
+    except OSError as e:
+        print(f"警告：共享缓存损坏且隔离失败 {path}"
+              f"（{why}；{e}），将重采", file=sys.stderr)
+
+
 def load_cache(board):
     """读共享缓存 -> {facts, members, generated_at, sha} 或 None。
-    形状不对/坏 JSON 返回 None（调用方刷新或降级派生）。"""
+    文件缺失回 None（首跑/未同步，调用方刷新）；坏 JSON/形状
+    不对隔离该文件改名 .bad 并警告后回 None 重采，不拿半份
+    缓存派生。generated_at 在未来不算新鲜：原样返回，
+    cmd_next 按陈旧处理触发刷新。"""
     d = snapshot_dir(board)
+    facts_path = os.path.join(d, "facts.json")
+    members_path = os.path.join(d, "members.json")
+    if not os.path.isfile(facts_path) \
+            or not os.path.isfile(members_path):
+        return None
     try:
-        with open(os.path.join(d, "facts.json"), "rb") as f:
+        with open(facts_path, "rb") as f:
             raw = f.read()
         doc = json.loads(raw)
-        with open(os.path.join(d, "members.json"),
-                  encoding="utf-8") as f:
-            members = json.load(f)
-    except (OSError, ValueError):
+    except (OSError, ValueError) as e:
+        _isolate_bad_cache(facts_path, str(e))
         return None
-    if not isinstance(doc.get("generated_at"), int) \
-            or not isinstance(doc.get("facts"), dict) \
-            or not isinstance(members, dict):
+    if not isinstance(doc, dict) \
+            or isinstance(doc.get("generated_at"), bool) \
+            or not isinstance(doc.get("generated_at"), int) \
+            or not isinstance(doc.get("facts"), dict):
+        _isolate_bad_cache(facts_path, "形状不合法")
+        return None
+    try:
+        with open(members_path, encoding="utf-8") as f:
+            members = json.load(f)
+    except (OSError, ValueError) as e:
+        _isolate_bad_cache(members_path, str(e))
+        return None
+    if not isinstance(members, dict):
+        _isolate_bad_cache(members_path, "形状不合法")
         return None
     return {"facts": doc["facts"], "members": members,
             "generated_at": doc["generated_at"],
@@ -994,9 +1042,10 @@ def write_cache(cache_dir, facts, members, now):
 
 def refresh_cache(ctx, rows, old_cache):
     """刷新共享缓存：同步戳汇名册＋采集 facts＋写本地＋CAS
-    推 world 分支。返回 (facts, members)。推送竞态输了不抛错
-    （赢家的新缓存已在分支上，本人用刚采的 facts 派生）；
-    采集本身失败抛 CliError，调用方降级用旧缓存/空 facts。"""
+    推 world 分支。返回 (facts, members)。推送只吞 CAS
+    expect 不符（竞态输家，赢家的新缓存已在分支上，本人用
+    刚采的 facts 派生）；其余推送/采集失败抛 CliError，
+    调用方保留旧缓存并警告。"""
     board = ctx.board
     stamps_dir = os.environ.get(
         "PINGS2_STAMPS_DIR",
@@ -1029,8 +1078,12 @@ def refresh_cache(ctx, rows, old_cache):
             f"v2 facts 缓存刷新 {ctx.now}",
             expects={"snapshot/facts.json":
                      old_cache["sha"] if old_cache else "none"})
-    except CliError:
-        pass  # CAS 输家：分支上已有更新的缓存，本轮本地派生照常
+    except CliError as e:
+        if "expect_shas" not in str(e):
+            # 只吞 CAS expect 不符（竞态输家，赢家缓存已在
+            # 分支上）；429/鉴权/绊线等真失败响亮抛出，
+            # 调用方保留旧缓存并警告，不静默假装已刷新。
+            raise
     return facts, members
 
 
@@ -1090,14 +1143,18 @@ def cmd_next(pos, flags, ctx):
         lines.append(f"数据：共享缓存（{age // 60} 分钟前）本地派生")
     elif ctx.gh is not None \
             and not os.environ.get("PINGS2_NO_REFRESH") \
-            and (cache is None or age is None
+            and (cache is None or age is None or age < 0
                  or age > CACHE_MAX_AGE_SEC
                  + _refresh_offset(member)):
+        # age<0：generated_at 在未来，按陈旧立即刷新，
+        # 不许未来戳冒充新鲜把缓存冻结。
         try:
             facts, members = refresh_cache(ctx, rows, cache)
             lines.append("数据：本轮刷新共享缓存后本地派生")
-        except Exception:
+        except Exception as e:
             facts = members = None
+            lines.append(f"警告：缓存刷新失败（{e}），"
+                         "保留旧缓存派生")
     if facts is None:
         # 缓存陈旧未到本人刷新槽、或刷新失败：用旧 facts（没有
         # 就空）按板面派生——池活/名下活不许被缓存问题藏住。
@@ -1310,7 +1367,7 @@ _ALLOWED_FLAGS = {
 def _run(cmd, argv, board, gh, members, config, now, member):
     if board is None:
         board = _default_board()
-    if gh is None and cmd in ("next", "verdict", "merge"):
+    if gh is None and cmd in ("next", "verdict", "merge", "claim"):
         gh = GhChannel()
     if members is None:
         # 成员表与 next 共用共享缓存一份（snapshot/members.json）：

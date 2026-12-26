@@ -17,9 +17,14 @@ import type { Tone } from "./widget-kit";
 export function Widget() {
   const size = useWidgetSize();
   const compact = size === "small" || size === "watch" || size === "watch_round";
+  // 与 App 同一查询键共享缓存；5 分钟自动 refetch、失败指数
+  // 退避自动重试，有缓存时继续显缓存并在 caption 标陈旧。
   const data = useQuery({
-    queryKey: ["monitor-view", "members", 8, "actor"],
+    queryKey: ["monitor-view", 8, "b"],
     queryFn: () => api.getMonitorView({ cycles: 8, counter: "b" }),
+    refetchInterval: 5 * 60_000,
+    retry: 3,
+    retryDelay: (attempt: number) => Math.min(30_000, 1000 * 2 ** attempt),
   });
   const view = data.data;
   const windows = view?.available ? view.windows : [];
@@ -42,11 +47,13 @@ export function Widget() {
       view.lastReadingAt != null ? `${formatClock(view.lastReadingAt * 1000)} 采样` : null;
     // The small box fits one short line: at that size the caption is
     // just the reset clock time; larger sizes get the countdown too.
-    const caption = compact
-      ? `${formatClock(resetTs)} 重置`
-      : readingClock
-        ? `距重置 ${formatCountdownShort(resetTs - Date.now())} · ${readingClock}`
-        : `距重置 ${formatCountdownShort(resetTs - Date.now())}`;
+    const staleMark = data.error ? " · 陈旧重试中" : "";
+    const caption =
+      (compact
+        ? `${formatClock(resetTs)} 重置`
+        : readingClock
+          ? `距重置 ${formatCountdownShort(resetTs - Date.now())} · ${readingClock}`
+          : `距重置 ${formatCountdownShort(resetTs - Date.now())}`) + staleMark;
     body = (
       <Glance
         label="REST 余量"

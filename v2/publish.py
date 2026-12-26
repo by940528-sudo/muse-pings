@@ -8,7 +8,7 @@ world 模式就是「顺手刷新一次缓存」的中心侧备份（成员唤�
 （形状与线上兼容，前端零改动），输入是共享 readings 缓存
 （snapshot/readings.json）＋成员戳归因，任何成员可跑。
 
-成员戳单一来源：stamps 分支 stamps/<成员>.{json,txt}，汇算
+成员戳单一来源：stamps 分支 stamps/<成员>.json，汇算
 实现在 cli.merge_stamps（成员刷新缓存与本模块共用一个）。
 
 失败语义：任一输入读不到/空板/空名册 → 不覆盖上一份好产出，
@@ -91,7 +91,8 @@ def run_world(board, gh, members, out_dir, now, config=None):
     except PublishError:
         existing = {}
     if existing.get("generated_at") \
-            and now - existing["generated_at"] <= cli.CACHE_MAX_AGE_SEC \
+            and 0 <= now - existing["generated_at"] \
+            <= cli.CACHE_MAX_AGE_SEC \
             and isinstance(existing.get("facts"), dict) \
             and existing["facts"]:
         cli.write_cache(out_dir, existing["facts"], members,
@@ -174,25 +175,25 @@ def merge_readings_cache(old, new_readings, members, now):
         readings.append(r)
     readings.sort(key=lambda r: (r.get("read_at") or 0,
                                  str(r.get("counter"))))
-    calls = [c for c in old.get("calls") or []
-             if c.get("reset_at", 0) >= now - READINGS_KEEP_SEC]
-    call_ids = {c.get("id") for c in calls}
-    seen_cum = dict(old.get("seen_cum") or {})
     # 段计数是账本累积快照（同一 reset 内只涨不跌），入账只记
     # 增量：seen_seg 记每人每段每类已入账量，delta=现值-已入账。
     # 整段重复入账会随 cum 每涨一次把全段再记一遍（过归因）。
-    # 旧缓存无 seen_seg 时从存量 calls 反推已入账量。
+    # 旧缓存无 seen_seg 不反推已入账量（反推靠猜主人）：归因
+    # 部分（calls/seen_cum）整份丢弃重建，读数本身有效保留；
+    # 文件层隔离在 load_readings_cache。
     seen_seg = old.get("seen_seg")
-    if not isinstance(seen_seg, dict):
-        seen_seg = {}
-        for c in calls:
-            k = (f"{c.get('reset_at')}|{c.get('credential')}|"
-                 f"{c.get('actor')}|{c.get('category')}")
-            # calls 不带戳主人，actor 即归因人；反推键以 actor 为
-            # 主人近似（2 段键形态下主人=actor，精确）。
-            seen_seg.setdefault(c.get("actor"), {})[k] = \
-                seen_seg.setdefault(c.get("actor"), {}).get(k, 0) \
-                + (c.get("count") or 0)
+    if isinstance(seen_seg, dict) and all(
+            isinstance(v, dict) for v in seen_seg.values()) \
+            and isinstance(old.get("seen_cum") or {}, dict):
+        calls = [c for c in old.get("calls") or []
+                 if c.get("reset_at", 0) >= now - READINGS_KEEP_SEC]
+        seen_cum = dict(old.get("seen_cum") or {})
+    else:
+        if old.get("calls") or old.get("seen_cum"):
+            print("警告：readings 旧缓存无 seen_seg，归因整份"
+                  "丢弃重建（不反推）", file=sys.stderr)
+        calls, seen_cum, seen_seg = [], {}, {}
+    call_ids = {c.get("id") for c in calls}
     for actor, rec in sorted((members or {}).items()):
         cum = (rec or {}).get("gm_cum")
         if not isinstance(cum, int) or cum <= seen_cum.get(actor, -1):
@@ -204,17 +205,18 @@ def merge_readings_cache(old, new_readings, members, now):
                 continue
             for key, count in sorted((seg.get("counts") or {}).items()):
                 parts = key.split("|")
-                if len(parts) == 3:
-                    label, who, category = parts
-                    # actor 空：文员凭据归文员，其余归戳主人；
-                    # actor 明示（world/clerk）原样保留成饼图块。
-                    who = who or ("clerk" if label == "clerk-pat"
-                                  else actor)
-                elif len(parts) == 2:
-                    label, category = parts
-                    who = "clerk" if label == "clerk-pat" else actor
-                else:
+                if len(parts) != 3:
+                    # 段键只有 凭据|actor|类别 三段一种形态，
+                    # 旧两段键已删：跳过并警告，不猜 actor。
+                    print(f"警告：gm_segments 段键形状不合法"
+                          f"（{actor}: {key!r}），跳过该段",
+                          file=sys.stderr)
                     continue
+                label, who, category = parts
+                # actor 空：文员凭据归文员，其余归戳主人；
+                # actor 明示（world/clerk）原样保留成饼图块。
+                who = who or ("clerk" if label == "clerk-pat"
+                              else actor)
                 if not isinstance(count, int) or count <= 0:
                     continue
                 skey = f"{reset}|{label}|{who}|{category}"
@@ -246,19 +248,29 @@ def load_readings_cache(cache_dir):
     try:
         doc = _load_json_file(path, "readings 缓存")
     except PublishError:
-        # 坏缓存隔离改名不静默清零：48h 归因账本丢了要看得见。
+        doc = None
+    if not isinstance(doc, dict) \
+            or not isinstance(doc.get("readings"), list) \
+            or not isinstance(doc.get("calls"), list) \
+            or not isinstance(doc.get("seen_cum"), dict) \
+            or not isinstance(doc.get("seen_seg"), dict):
+        # 坏/旧形缓存（无 seen_seg 的旧缓存同列）隔离改名
+        # 不静默清零：48h 归因账本丢了要看得见；回 None
+        # 由调用方重建，不反推已入账量。
         try: os.replace(path, path + ".bad")
         except OSError: pass
-        print(f"警告：readings 缓存损坏，已隔离 {path}.bad",
-              file=sys.stderr)
+        print(f"警告：readings 缓存损坏/旧形，已隔离 {path}.bad，"
+              "将重建", file=sys.stderr)
         return None
-    return doc if isinstance(doc, dict) else None
+    return doc
 
 
 def read_counters(gh, now):
     """双计数器直读 -> meter 读数列表。A=/rate_limit 体，
-    B=issues 探针头（gh 通道若提供 counter_b）；读不到的
-    跳过，单计数器仍可用，构成从窗 counters 看得出。"""
+    B=issues 探针头（gh 通道若提供 counter_b）。单路坏只
+    警告该路、另一路照常入账（构成从窗 counters 看得出）；
+    双路都坏返回空表，调用方保留旧缓存不推进 generated_at，
+    不拿空读数冒充新鲜。"""
     out = []
     raw = None
     try:
@@ -269,14 +281,15 @@ def read_counters(gh, now):
             core = ((body or {}).get("resources") or {}).get("core") or {}
             raw = {"used": core.get("used"), "limit": core.get("limit"),
                    "reset_at": core.get("reset")}
-    except Exception:
-        raw = None
-    if raw:
-        try:
-            out.append(meter.stamp_reading("account", "A", raw, now,
-                                           via="member"))
-        except meter.MeterError:
-            pass
+        else:
+            raise PublishError("无 rate_limit 通道")
+        if not raw:
+            raise PublishError("rate_limit 读数为空")
+        out.append(meter.stamp_reading("account", "A", raw, now,
+                                       via="member"))
+    except Exception as e:
+        print(f"警告：计数器 A 直读失败，本轮只用另一路：{e}",
+              file=sys.stderr)
     probe = None
     try:
         if gh is not None and hasattr(gh, "counter_b"):
@@ -290,17 +303,19 @@ def read_counters(gh, now):
             probe = probe_counter_b_reading(
                 "member", "panel", auth="surrogate:custom.github",
                 auth_label="member")
-    except Exception:
-        probe = None
-    if probe:
-        try:
-            out.append(meter.stamp_reading(
-                "account", "B",
-                {"used": probe.get("used"), "limit": probe.get("limit"),
-                 "reset_at": probe.get("reset")},
-                int(probe.get("at") or now), via="member"))
-        except meter.MeterError:
-            pass
+        if not probe:
+            raise PublishError("探针读数为空")
+        out.append(meter.stamp_reading(
+            "account", "B",
+            {"used": probe.get("used"), "limit": probe.get("limit"),
+             "reset_at": probe.get("reset")},
+            int(probe.get("at") or now), via="member"))
+    except Exception as e:
+        print(f"警告：计数器 B 直读失败，本轮只用另一路：{e}",
+              file=sys.stderr)
+    if not out:
+        print("警告：双计数器直读都失败，保留旧 readings 缓存"
+              "不推进", file=sys.stderr)
     return out
 
 
@@ -549,41 +564,21 @@ def _board_items(rows):
     return items
 
 
-def _fact_item(ref, fact):
-    """无枚举通道时的降级条目：字段只取 get_fact 事实里有的，
-    没有的（title/url/时间戳）留空——生产通道是 PanelGhChannel，
-    不走这里；降级形状在交付说明里明示。"""
-    repo, number = _parse_ref(ref)
-    return {
-        "id": f"{repo}#{number}" if repo else ref,
-        "ref": repo_ref(repo, number) if repo else ref,
-        "kind": "pull" if fact.get("kind") == "pr" else "issue",
-        "repo": repo,
-        "number": number,
-        "title": fact.get("title") or "",
-        "state": fact.get("state") or "open",
-        "created_at": fact.get("created_at"),
-        "updated_at": fact.get("updated_at") or 0,
-        "blocked_by": [],
-        "owner": fact.get("author") or "",
-        "url": fact.get("url") or "",
-    }
-
-
 def _panel_items(gh, rows):
-    """面板条目全集：open issue/PR 枚举（或事实降级）＋板行。"""
+    """面板条目全集：open issue/PR 枚举＋板行。gh 通道必须
+    提供 open_items 全量枚举；无枚举通道不降级用 facts 拼
+    截断条目（title/url/时间戳缺失会发假快照），响亮拒绝
+    保旧产出。gh=None（离线显式模式）只发板行。"""
     gh_items = []
     if gh is not None:
         open_items = getattr(gh, "open_items", None)
-        if callable(open_items):
-            try:
-                gh_items = list(open_items() or [])
-            except Exception as e:
-                raise PublishError(f"GitHub 条目枚举读不到: {e}") from e
-        else:
-            facts = _facts(gh, rows)
-            gh_items = [_fact_item(ref, f) for ref, f in facts.items()
-                        if f.get("state") == "open"]
+        if not callable(open_items):
+            raise PublishError(
+                "gh 通道无 open_items 枚举，拒绝降级拼面板条目")
+        try:
+            gh_items = list(open_items() or [])
+        except Exception as e:
+            raise PublishError(f"GitHub 条目枚举读不到: {e}") from e
     return gh_items + _board_items(rows)
 
 
@@ -642,7 +637,7 @@ def _work_status(rows, direct_blockers=()):
     blocked（读同一张阻塞图）> doing > ready > awaiting_close
     > no_row。blocked 的责任人只取「带着活阻塞边的 open 行」
     的非 pool owner；done 行不点名。"""
-    live = [r for r in rows if r.get("board_state") != "cancelled"]
+    live = list(rows)
     if direct_blockers:
         gates = set(direct_blockers)
         owners = sorted({r.get("owner") for r in live
@@ -949,11 +944,14 @@ def _panel_warnings(summary):
 
 def run_panel(board, gh, summary, out_dir, now, readings=None,
               collector_clone=None, members=None):
-    if members is not None and not members:
-        raise PublishError(
-            "panel 成员名册为空，拒绝发布覆盖上一份好产出；"
-            "先同步 stamps/world 检出再跑")
     rows = list(board.rows.values())
+    if not rows or not members:
+        # 空板/空名册只可能是目录指错或同步坏了：拒发保旧
+        # 产出（在写任何文件之前抛错），不发假空面板。
+        raise PublishError(
+            f"panel 拒绝发布：板行 {len(rows)}、"
+            f"成员 {len(members or {})}，保留上一份好产出；"
+            "先同步 board/stamps/world 检出再跑")
     items = _panel_items(gh, rows)
     panel = meter.panel_payload(summary, now)
     warnings = _panel_warnings(summary)
@@ -1008,6 +1006,18 @@ def main(argv=None):
     if not out_dir:
         print("缺 --out DIR", file=sys.stderr)
         return 2
+    # 模式值只认 api/未设：未知值（拼错/旧值）响亮报错，
+    # 不静默当未设跳过同步/推送。
+    sync_mode = opts.get("stamps-sync") or os.environ.get(
+        "PINGS2_STAMPS_SYNC")
+    snap_mode = opts.get("snapshot-push") or os.environ.get(
+        "PINGS2_SNAPSHOT_PUSH")
+    for flag, value in (("--stamps-sync", sync_mode),
+                        ("--snapshot-push", snap_mode)):
+        if value not in (None, "api"):
+            print(f"未知模式值: {flag} {value!r}（只认 api）",
+                  file=sys.stderr)
+            return 2
     now = int(opts["now"]) if opts.get("now") else int(time.time())
     # publish 采集是系统消耗，归因 actor=world（饼图 world
     # 块），不记在跑 publish 的宿主成员头上。
@@ -1020,8 +1030,6 @@ def main(argv=None):
         # 镜像进 --stamps 目录；离线模式（PINGS2_NO_GH=1）跳过，
         # 用本地目录原样。仓/分支可经 --stamps-repo/
         # --stamps-branch 或同名 PINGS2_ 环境覆盖。
-        sync_mode = opts.get("stamps-sync") or os.environ.get(
-            "PINGS2_STAMPS_SYNC")
         if sync_mode == "api" \
                 and os.environ.get("PINGS2_NO_GH") != "1":
             if not opts.get("stamps"):
@@ -1067,25 +1075,36 @@ def main(argv=None):
                 cache_dir = opts.get("snapshot-dir") or os.environ.get(
                     "PINGS2_SNAPSHOT_DIR") or cli.snapshot_dir(board)
                 old = load_readings_cache(cache_dir)
-                stale = not old or now - (old.get("generated_at") or 0) \
-                    > cli.CACHE_MAX_AGE_SEC
-                fresh = read_counters(gh, now) if (
-                    stale and gh is not None
-                    and not os.environ.get("PINGS2_NO_REFRESH")) else []
-                readings_doc = merge_readings_cache(
-                    old, fresh, members, now)
-                readings = readings_doc["readings"]
-                summary = _meter_summary(readings,
-                                         readings_doc["calls"],
-                                         meter.REGISTRY)
-                write_json(os.path.join(cache_dir, "readings.json"),
-                           readings_doc)
-                write_json(os.path.join(out_dir, "readings.json"),
-                           readings_doc)
+                age = now - (old.get("generated_at") or 0) if old \
+                    else None
+                stale = age is None or age < 0 \
+                    or age > cli.CACHE_MAX_AGE_SEC
+                attempted = stale and gh is not None \
+                    and not os.environ.get("PINGS2_NO_REFRESH")
+                fresh = read_counters(gh, now) if attempted else []
+                if attempted and not fresh:
+                    # 双计数器都坏（read_counters 已逐路警告）：
+                    # 保留旧缓存原样派生，不写回、不推进
+                    # generated_at、不推送，下轮重试。
+                    readings = (old or {}).get("readings") or []
+                    summary = _meter_summary(
+                        readings, (old or {}).get("calls") or [],
+                        meter.REGISTRY)
+                    readings_doc = None
+                else:
+                    readings_doc = merge_readings_cache(
+                        old, fresh, members, now)
+                    readings = readings_doc["readings"]
+                    summary = _meter_summary(readings,
+                                             readings_doc["calls"],
+                                             meter.REGISTRY)
+                    write_json(os.path.join(cache_dir,
+                                            "readings.json"),
+                               readings_doc)
+                    write_json(os.path.join(out_dir, "readings.json"),
+                               readings_doc)
         snap_status = None
         push_failures = []
-        snap_mode = opts.get("snapshot-push") or os.environ.get(
-            "PINGS2_SNAPSHOT_PUSH")
         if mode in ("all", "world"):
             run_world(board, gh, members, out_dir, now)
             # 快照分发（world 产物的跨机出口）：--snapshot-push

@@ -29,7 +29,6 @@ import {
 COLORS,
 WEEK_SECONDS,
 compareCodename,
-mergeMemberSeries,
 parseResetAt,
 recentSegments,
 type Segment,
@@ -54,6 +53,57 @@ type SnapshotItem
 } from "./quota";
 
 const REFETCH_MS = 5 * 60_000;
+
+/** 查询失败自动重试（指数退避封顶 30 秒）：有缓存时页面继续
+ * 显缓存＋陈旧徽标、后台自愈，不靠人点重试；无缓存才显失败态
+ * 与手动重试按钮。全部查询共用这一份口径。 */
+const QUERY_RETRY = {
+  retry: 3,
+  retryDelay: (attempt: number) => Math.min(30_000, 1000 * 2 ** attempt),
+} as const;
+
+/** 错误但有缓存时的陈旧徽标：数据是上一次成功的、正在自动重试。 */
+function StaleBadge() {
+  return (
+    <span
+      className="mb-2 inline-block rounded-full border px-2 py-0.5 font-mono text-xs"
+      style={{ color: YELLOW, borderColor: YELLOW }}
+      role="status"
+    >
+      数据陈旧 · 自动重试中
+    </span>
+  );
+}
+
+type Diagnostic = { code: string; detail: string; count: number };
+type PayloadWarning = {
+  code: string;
+  detail: string;
+  pool: string | null;
+  resetAt: number | null;
+  severity: string;
+};
+
+/** 诊断通道的页面出口：服务端隔离/自动修复计数与 payload
+ * warnings 原样显一行小字——坏数据被隔离不等于没发生。 */
+function DiagnosticsLine({
+  diagnostics,
+  warnings,
+}: {
+  diagnostics?: readonly Diagnostic[];
+  warnings?: readonly PayloadWarning[];
+}) {
+  const parts = [
+    ...(warnings ?? []).map((w) => `${w.code}: ${w.detail}`),
+    ...(diagnostics ?? []).map((d) => `${d.code}×${d.count} ${d.detail}`),
+  ];
+  if (parts.length === 0) return null;
+  return (
+    <p className="mb-2 font-mono text-xs break-words" style={{ color: YELLOW }} role="status">
+      {parts.join("；")}
+    </p>
+  );
+}
 
 // 用量面板配色（与 theme.css 令牌同源，图表侧需要字面值时用这组常量）。
 const BLUE = "#7aa2f7";
@@ -336,21 +386,25 @@ export function App() {
     queryKey: ["usage-data"],
     queryFn: () => api.getUsageData({}),
     refetchInterval: REFETCH_MS,
+    ...QUERY_RETRY,
   });
   useQuery({
     queryKey: ["monitor-view", 8, "b"],
     queryFn: () => api.getMonitorView({ cycles: 8, counter: "b" }),
     refetchInterval: REFETCH_MS,
+    ...QUERY_RETRY,
   });
   useQuery({
     queryKey: ["world"],
     queryFn: () => api.getSnapshot({}),
     refetchInterval: REFETCH_MS,
+    ...QUERY_RETRY,
   });
   useQuery({
     queryKey: ["intervention"],
     queryFn: () => api.getInterventionSeries({}),
     refetchInterval: REFETCH_MS,
+    ...QUERY_RETRY,
   });
   // 当前页签存进会话存储：整页重载（下拉刷新）后恢复到刷新前
   // 所在的页签，而不是跳回第一个；首次打开默认第一页签「单子和 PR」。
@@ -389,12 +443,13 @@ function QuotaTab() {
     queryKey: ["monitor-view", cycles, counter],
     queryFn: () => api.getMonitorView({ cycles, counter }),
     refetchInterval: REFETCH_MS,
+    ...QUERY_RETRY,
   });
   useRefreshRefetch(view.refetch);
   const data = view.data;
-  // 数据源不合格（任一所选窗未归因为负）由服务端动作直接抛错：
-  // 前端不渲染任何错误态，查询失败时 React Query 保留上一次成功
-  // 的数据继续展示（见下方渲染分支）。
+  // 坏窗（无标记/负未归因）由服务端隔离并经 diagnostics 上报，
+  // 好窗照常出图；查询本身失败且有缓存时显陈旧徽标、自动重试，
+  // 无缓存才显失败态（见下方渲染分支）。
   // 曲线窗＝响应窗口的 segments 原样换算（curveWindowsFromView）：
   // 一窗一线、段间断线，点值一个不动。available 为 false 或窗口
   // 为空时无窗可画，走既有无数据文案。
@@ -451,6 +506,8 @@ function QuotaTab() {
             </div>
           </div>
 
+          {view.error && view.data ? <StaleBadge /> : null}
+          <DiagnosticsLine diagnostics={data?.diagnostics} warnings={data?.warnings} />
           {view.isPending ? (
             <p className="py-14 text-center font-mono text-sm text-[var(--dim)]">读取中…</p>
           ) : view.error && !view.data ? (
@@ -799,10 +856,9 @@ function BreakdownSection({
   // 前 7、其余并成「其他」；「未归因」恒为独立灰色切片、永不
   // 并入「其他」，哪怕为 0 也保留数据项（扇区自然不可见）。
   // 中心总数＝counts.total，与构成同出一源：pie 各项之和恒等
-  // 于中心总数（归因＋未归因＝总量，服务端构造保证）；未归因
-  // ≥ 0 是服务端不变量——任一窗未归因为负（测量坏了）时动作
-  // 直接抛错、数据根本到不了这里，前端不判错、不渲染错误态；
-  // 查询失败时保留上一次成功的数据继续画。
+  // 于中心总数（归因＋未归因＝总量，服务端构造保证）；负未归因
+  // 窗已在服务端隔离并报诊断，到这里的窗未归因恒 ≥ 0；查询
+  // 失败时保留上一次成功的数据继续画（陈旧徽标在 QuotaTab）。
   const displayTotal = Math.round(data?.counts.total ?? 0);
   const slices = useMemo(() => {
     if (!data) return [];
@@ -939,10 +995,8 @@ function minuteLabel(epochMs: number): string {
 
 /**
  * 全空间时间序列图的通则（本组件写死，新图一律继承，不靠临场记得）：
- * 一、缺测默认断线：v 为 null 的点不画、不连线（Line 的
- *     connectNulls 接 connectMissing、默认 false）；把 null 当 0
- *     画是显式选择——只有调用方传 fillZero 时才补 0，默认不传
- *     即关闭。「没测到」与「测到是 0」是两回事，绝不默认混同。
+ * 一、缺测断线：v 为 null 的点不画、不连线、不补 0——「没测到」
+ *     与「测到是 0」是两回事，永不混同（无开关）。
  * 二、横轴范围从数据覆盖推导：domain 取第一个与最后一个非 null
  *     点的 x，不许把没测过的时段画出来（XAxis 须开
  *     allowDataOverflow 锁住 domain，否则覆盖外的 null 点会把
@@ -970,8 +1024,6 @@ function HourlySeriesChart({
   ariaLabel,
   selectedX,
   onSelect,
-  fillZero = false,
-  connectMissing = false,
 }: {
   points: Array<{ x: number; v: number | null }>;
   ariaLabel: string;
@@ -979,17 +1031,10 @@ function HourlySeriesChart({
   selectedX: number | null;
   /** 按压/拖动吸附到新点时回报其 x。 */
   onSelect: (x: number) => void;
-  /** 显式开关：true 才把 null 当 0 画；默认 false（缺测断线）。 */
-  fillZero?: boolean;
-  /** 显式开关：true 才跨过 null 点连线；默认 false（缺测断线）。 */
-  connectMissing?: boolean;
 }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const scrubbingRef = useRef(false);
-  const chartData = useMemo(
-    () => points.map((p) => ({ x: p.x, v: fillZero && p.v == null ? 0 : p.v })),
-    [points, fillZero],
-  );
+  const chartData = points;
   const present = chartData.filter((p) => p.v != null);
   const firstPresent = present[0];
   const lastPresent = present[present.length - 1];
@@ -1137,7 +1182,7 @@ function HourlySeriesChart({
                   />
                 );
               }}
-              connectNulls={connectMissing}
+              connectNulls={false}
               isAnimationActive={false}
             />
           </LineChart>
@@ -1152,6 +1197,7 @@ function InterventionTab({ now }: { now: number }) {
     queryKey: ["intervention"],
     queryFn: () => api.getInterventionSeries({}),
     refetchInterval: REFETCH_MS,
+    ...QUERY_RETRY,
   });
   useRefreshRefetch(series.refetch);
   const data = series.data;
@@ -1170,6 +1216,8 @@ function InterventionTab({ now }: { now: number }) {
 
   return (
     <section className="pt-5">
+      {series.error && series.data ? <StaleBadge /> : null}
+      <DiagnosticsLine diagnostics={data?.diagnostics} />
       {available && staleMin != null && staleMin > 30 ? (
         <p className="mb-2 font-mono text-xs" style={{ color: YELLOW }}>
           快照已 {staleMin} 分钟未更新
@@ -1178,7 +1226,7 @@ function InterventionTab({ now }: { now: number }) {
 
       {series.isPending ? (
         <p className="py-14 text-center font-mono text-sm text-[var(--dim)]">读取中…</p>
-      ) : series.error ? (
+      ) : series.error && !series.data ? (
         <div className="py-14 text-center">
           <p className="text-sm text-[var(--dim)]">读取失败</p>
           <button
@@ -1430,6 +1478,7 @@ function WorldSection({ now }: { now: number }) {
     queryKey: ["world"],
     queryFn: () => api.getSnapshot({}),
     refetchInterval: REFETCH_MS,
+    ...QUERY_RETRY,
   });
   useRefreshRefetch(world.refetch);
   // 默认展开「未阻塞」（单子的第一个分类），其余收起；手风琴单开不变。
@@ -1481,10 +1530,12 @@ function WorldSection({ now }: { now: number }) {
 
   return (
     <section className="pt-5">
+      {world.error && world.data ? <StaleBadge /> : null}
+      <DiagnosticsLine diagnostics={data?.diagnostics} warnings={data?.warnings} />
       <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-4">
         {world.isPending ? (
           <p className="py-8 text-center font-mono text-sm text-[var(--dim)]">读取中…</p>
-        ) : world.error ? (
+        ) : world.error && !world.data ? (
           <div className="py-8 text-center">
             <p className="text-sm text-[var(--dim)]">读取失败</p>
             <button
@@ -1667,8 +1718,8 @@ function PrRow({ item, now }: { item: SnapshotItem; now: number }) {
 // （team-quota-data.jsonl 快照＋team-usage-history.jsonl 历史，
 // 采集器每 5 分钟字节级镜像），页面每 5 分钟自动重拉。
 //
-// 关键口径：成员集合完全由快照行驱动、只排除 who === "main"，
-// 按代号自然序（bai2 在 bai10 前）；每人单行一条（左名字、中
+// 关键口径：成员集合完全由快照行驱动（不按代号过滤，发布方
+// 发谁显谁），按代号自然序（bai2 在 bai10 前）；每人单行一条（左名字、中
 // 轨道、右百分比），used_pct 非纯数字时轨道为空、百分比留空、
 // 不出现 unknown 字样；填充琥珀、轨道 #1d242f、柱高 14px；香肠
 // 分段从戳时刻往回按 24 小时窗倒数（段内不标数字），段界以
@@ -1870,8 +1921,7 @@ const STALE_OVER_GATE_SECONDS = 2 * 60 * 60;
  * Member card: one usage bar per team member, every row fed by
  * the quota snapshot — bai0 included, on exactly the same footing
  * as everyone else. The member set comes from the snapshot rows
- * alone — no hardcoded list; only the "main" row is filtered out
- * (display only; the data still returns in full). Rows sort in
+ * alone — no hardcoded list, no codename filtered out. Rows sort in
  * natural codename order and names are generated from the
  * codename (memberDisplayName in quota.ts).
  *
@@ -1893,8 +1943,7 @@ const STALE_OVER_GATE_SECONDS = 2 * 60 * 60;
  * gate: 1h.
  *
  * The cycle reset for segmentation is the snapshot's reset_at
- * when it parses, else the largest reset in the member's merged
- * series (real merged over seed via mergeMemberSeries).
+ * when it parses, else the largest reset in the member's series.
  *
  * At the top and bottom edges of the list, six grey ticks at
  * 1/7…6/7 of the track width mark the sevenths of the week:
@@ -1918,15 +1967,11 @@ function TeamCard({
   }, []);
 
   const rows = useMemo(
-    () =>
-      quotaRecords
-        .filter((row) => row.who !== "main")
-        .sort((a, b) => compareCodename(a.who, b.who)),
+    () => [...quotaRecords].sort((a, b) => compareCodename(a.who, b.who)),
     [quotaRecords],
   );
 
-  // Member history grouped by codename, split real vs seed for
-  // mergeMemberSeries.
+  // Member history grouped by codename.
   const historyByWho = useMemo(() => {
     const map = new Map<string, HistoryRecord[]>();
     for (const row of historyRecords) {
@@ -2015,10 +2060,8 @@ function TeamCard({
             const staleThreshold = overGate ? STALE_OVER_GATE_SECONDS : STALE_SECONDS;
             const stale =
               row.stamp_ts === null || now - row.stamp_ts > staleThreshold;
-            const memberHistory = historyByWho.get(row.who) ?? [];
-            const merged = mergeMemberSeries(
-              memberHistory.filter((r) => !r.seed),
-              memberHistory.filter((r) => r.seed),
+            const merged = [...(historyByWho.get(row.who) ?? [])].sort(
+              (a, b) => a.ts - b.ts,
             );
             const segReset =
               reset ??
@@ -2049,6 +2092,7 @@ function UsageTab() {
     queryKey: ["usage-data"],
     queryFn: () => api.getUsageData({}),
     refetchInterval: REFETCH_MS,
+    ...QUERY_RETRY,
   });
   useRefreshRefetch(query.refetch);
 
@@ -2060,11 +2104,13 @@ function UsageTab() {
 
   return (
     <div className="pt-5">
+      {query.error && query.data ? <StaleBadge /> : null}
+      <DiagnosticsLine diagnostics={query.data?.diagnostics} />
       {query.isPending ? (
         <p className="py-16 text-center text-sm" style={{ color: COLORS.dim }}>
           读取中…
         </p>
-      ) : query.isError ? (
+      ) : query.isError && !query.data ? (
         <div className="py-16 text-center">
           <p className="text-sm" style={{ color: COLORS.danger }}>
             数据读取失败

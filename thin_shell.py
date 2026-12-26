@@ -41,6 +41,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -52,6 +53,9 @@ _VER_RE = re.compile(r"模板版本[:：]\s*(\S+)")
 
 # 内嵌最小兜底：只在仓内正文与缓存双双不可用时启用。内容故意
 # 极简且永不变——它不是第二份模板正文，只保证不停摆＋告警。
+# 占位符只有 <代号>/<克隆路径>/<board目录>/<快照目录> 四个，
+# render 全部替换成实际值（board/快照目录按环境或克隆同级
+# 约定自动派生），渲染后指令可直接执行、无人工填空。
 _FALLBACK_BODY = """模板版本: team-next-template-fallback
 身份：我是 <代号>。仓内模板正文与本地缓存均装载失败，本轮
 按最小兜底正文运行（告警见装载器输出首行 alert，不得静默）：
@@ -61,7 +65,7 @@ _FALLBACK_BODY = """模板版本: team-next-template-fallback
 agent，主 agent 过审办完后交回你继续。本轮报告与首个证据
 帖注明装载失败与 alert 值，并落 check 行进池报装载故障。
 
-    cd <克隆路径> && PINGS2_BOARD_DIR=<board检出>/board PINGS2_BOARD_PUSH=api PINGS2_SNAPSHOT_DIR=<world检出>/snapshot PINGS2_STAMPS_PUSH=api python3 v2/cli.py next --as <代号>
+    cd <克隆路径> && PINGS2_BOARD_DIR=<board目录> PINGS2_BOARD_PUSH=api PINGS2_SNAPSHOT_DIR=<快照目录> PINGS2_STAMPS_PUSH=api python3 v2/cli.py next --as <代号>
 """
 
 
@@ -262,9 +266,22 @@ def load_body(member, root, state_dir, fetch=True, drill=False,
 
 
 def render(text, member, root):
+    """占位符替换单点：<代号>/<克隆路径> 直接替换；
+    <board目录>/<快照目录> 自动派生——环境
+    PINGS2_BOARD_DIR/PINGS2_SNAPSHOT_DIR 明示优先，否则按
+    装机约定取克隆同级 muse-pings-board/board 与
+    muse-pings-world/snapshot（v2/install.py 同口径）。
+    路径经 shlex.quote，含空格亦可直接执行。旧占位别名
+    <本机 muse-pings 克隆路径> 已删，不再认。"""
+    sibling = os.path.dirname(os.path.abspath(root))
+    board_dir = os.environ.get("PINGS2_BOARD_DIR") or os.path.join(
+        sibling, "muse-pings-board", "board")
+    snapshot_dir = os.environ.get("PINGS2_SNAPSHOT_DIR") \
+        or os.path.join(sibling, "muse-pings-world", "snapshot")
     return (text.replace("<代号>", member)
-            .replace("<克隆路径>", root)
-            .replace("<本机 muse-pings 克隆路径>", root))
+            .replace("<克隆路径>", shlex.quote(root))
+            .replace("<board目录>", shlex.quote(board_dir))
+            .replace("<快照目录>", shlex.quote(snapshot_dir)))
 
 
 

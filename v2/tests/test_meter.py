@@ -82,7 +82,8 @@ class ResidualTest(unittest.TestCase):
 
     def test_negative_residual_voids_window(self):
         s = meter.summarize(
-            [reading("A", 100), reading("A", 900, reset_at=R + 3600)],
+            [reading("A", 100),
+             reading("A", 900, reset_at=R + 3600, read_at=R + 100)],
             [call("member:bai3", 150)], REG)
         wins = s["accounts"]["acct"]["windows"]
         self.assertEqual([w["reset_at"] for w in wins], [R + 3600])
@@ -205,7 +206,9 @@ class PanelPayloadTest(unittest.TestCase):
     def test_series_24h_and_shared_current(self):
         now = T0 + 1800
         s = meter.summarize(
-            [reading("A", 1000), reading("A", 800, reset_at=R - 90000)],
+            [reading("A", 1000),
+             reading("A", 800, reset_at=R - 90000,
+                     read_at=R - 90000 - 100)],
             [call("member:bai3", 300)], REG)
         p = meter.panel_payload(s, now)
         wins = p["accounts"]["acct"]["windows"]
@@ -220,6 +223,70 @@ class PanelPayloadTest(unittest.TestCase):
         self.assertEqual(p["accounts"]["acct"]["windows"], [])
         self.assertEqual(p["voided_count"], 1)
         self.assertEqual(len(p["warnings"]), 1)
+
+
+
+class FailFastTest(unittest.TestCase):
+    """隔离/org 披露、多窗歧义、重复 id 异载荷、窗外读数不钳。"""
+
+    def test_quarantine_and_org_disclosed_in_warnings_and_panel(self):
+        s = meter.summarize(
+            [reading("A", 1000)],
+            [call("mystery-pat", 50),
+             call("tssl-org", 200, actor="org-bot")], REG)
+        self.assertTrue(any("隔离调用 unregistered" in w
+                            for w in s["warnings"]))
+        self.assertTrue(any("org_excluded=200" in w
+                            for w in s["warnings"]))
+        p = meter.panel_payload(s, T0 + 1800)
+        self.assertEqual(p["quarantine"][0]["reason"], "unregistered")
+        self.assertEqual(p["accounts"]["acct"]["org_excluded"], 200)
+        self.assertEqual(p["warnings"], s["warnings"])
+
+    def test_ambiguous_near_windows_quarantined(self):
+        # 两个窗 reset 只差 4 秒，调用 reset 落在两者 ±5 内：歧义隔离。
+        s = meter.summarize(
+            [reading("A", 1000),
+             reading("B", 1000, reset_at=R + 4, read_at=T0 + 100)],
+            [call("member:bai3", 50, reset_at=R + 2)], REG)
+        self.assertEqual(s["quarantine"][0]["reason"],
+                         "ambiguous_window")
+        self.assertTrue(all(w["attributed"] == 0
+                            for w in s["accounts"]["acct"]["windows"]))
+
+    def test_duplicate_id_different_payload_quarantined(self):
+        s = meter.summarize(
+            [reading("A", 1000)],
+            [call("member:bai3", 50, id="x1"),
+             call("member:bai3", 999, id="x1")], REG)
+        self.assertEqual(only_window(s)["attributed"], 50)
+        self.assertEqual(s["quarantine"][0]["reason"],
+                         "duplicate_id_conflict")
+        self.assertTrue(any("duplicate_id_conflict" in w
+                            for w in s["warnings"]))
+
+    def test_reading_outside_window_quarantined_not_clamped(self):
+        # read_at 在窗开始之前：隔离披露，不进总量/current，t 不钳。
+        s = meter.summarize(
+            [reading("A", 1000, read_at=T0 - 10),
+             reading("B", 500, read_at=T0 + 1800)], [], REG)
+        self.assertEqual(only_window(s)["total"], 500)
+        self.assertEqual(s["quarantined_readings"][0]["reason"],
+                         "reading_outside_window")
+        self.assertTrue(any("reading_outside_window" in w
+                            for w in s["warnings"]))
+        cur = meter.gate_view(s)["acct"]
+        self.assertEqual((cur["counter"], cur["t"]), ("B", 0.5))
+        p = meter.panel_payload(s, T0 + 1800)
+        self.assertEqual(len(p["quarantined_readings"]), 1)
+
+    def test_malformed_call_quarantined_rest_still_counts(self):
+        s = meter.summarize(
+            [reading("A", 1000)],
+            [{"credential": "member:bai3", "count": -1},
+             call("member:bai3", 50)], REG)
+        self.assertEqual(only_window(s)["attributed"], 50)
+        self.assertEqual(s["quarantine"][0]["reason"], "malformed_call")
 
 
 if __name__ == "__main__":

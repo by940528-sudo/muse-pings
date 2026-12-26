@@ -9,20 +9,21 @@
 // exact calibre of the publisher's own panel view:
 //
 // - `getMonitorView` (quota tab + widget): one switch combination
-//   (cycles) derived once — the curve windows, the
-//   pie and the totals all come from this one response. The pool
-//   read is pools.account, the publisher's account-level merged
-//   pool — the only pool read. Windows are the
-//   effective pool's last `cycles` published windows (a slice,
-//   never a recompute); the curve carries each window's
-//   {resetAt, start, total, segments} verbatim; the pie sums the
-//   per-member attribution over the selected windows
-//   and always adds an "unattributed" slice (Σ unattributed, even
-//   when 0), returned sorted by key. A selected window with a
-//   negative unattributed means the measurement itself is broken:
-//   the action throws — a program error for the server log, never
-//   an error state or a negative number shipped to the page,
-//   which keeps showing its last good data.
+//   (cycles × counter, both required) derived once — the curve
+//   windows, the pie and the totals all come from this one
+//   response. The pool read is pools.account, the publisher's
+//   account-level merged pool — the only pool read. Windows are
+//   that counter's last `cycles` marked windows (a slice, never a
+//   recompute); the curve carries each window's {resetAt, start,
+//   total, segments} verbatim; the pie sums the per-member
+//   attribution over the selected windows and always adds an
+//   "unattributed" slice (Σ unattributed, even when 0), returned
+//   sorted by key. Broken windows — no counter mark, or negative
+//   unattributed (attribution over total) — are isolated from the
+//   view and counted in `diagnostics`; one bad window never
+//   blanks the whole tab, and the isolation is never silent.
+//   Payload schema + warnings pass through on both payload
+//   actions so publisher-side problems show on the page.
 // - `getSnapshot` (单子/PR tab): the payload's snapshot section
 //   as-is — the flat item list (blocked_by stays an array of item
 //   ids; each issue/pull also carries the publisher's board-derived
@@ -35,8 +36,8 @@
 // contracts (unchanged):
 // - The member usage tab: the collector mirrors the panel's
 //   team-quota-data.jsonl (member snapshot) and
-//   team-usage-history.jsonl (per-member history, plus an
-//   optional seed file) into this space's root every 5 minutes;
+//   team-usage-history.jsonl (per-member history) into this
+//   space's root every 5 minutes;
 //   `getUsageData` returns the same shape as the panel's getdata
 //   (quotaRecords + historyRecords) and all presentation math
 //   happens on the client, per MERGE-PLAN.md.
@@ -57,11 +58,25 @@
 
 import { defineAction, z, type ActionsModule } from "@hatch/space-sdk";
 import { QuotaContracts } from "@space/privileged";
-import { windowsForCounter, type Counter } from "./counter";
+import { selectCounterWindows, type Counter } from "./counter";
 
 const bucketShape = z.object({
   key: z.string(),
   count: z.number(),
+});
+
+const diagnosticShape = z.object({
+  code: z.string(),
+  detail: z.string(),
+  count: z.number(),
+});
+
+const warningShape = z.object({
+  code: z.string(),
+  detail: z.string(),
+  pool: z.string().nullable(),
+  resetAt: z.number().nullable(),
+  severity: z.string(),
 });
 
 const monitorWindowShape = z.object({
@@ -76,7 +91,6 @@ const snapshotCountsShape = z.object({
   openPulls: z.number(),
   boardRows: z.number(),
   blocked: z.number(),
-  staleIssues: z.number(),
   bai0Mentions: z.number(),
 });
 
@@ -97,27 +111,15 @@ const snapshotItemShape = z.object({
   url: z.string(),
   blockedBy: z.array(z.string()),
   blocked: z.boolean(),
-  stale: z.boolean(),
   mentionsBai0: z.boolean(),
   // 发布方按板行派生的工作状态与在干的人（issue/pull 才有）：
   // workStatus ∈ doing/blocked/ready/awaiting_close/no_row（板行
-  // 条目与旧发布物为空串），workOwners 是 doing/blocked 行主的
+  // 条目为空串），workOwners 是 doing/blocked 行主的
   // 成员代号。页面据此在编号下恢复状态标签（谁在干／待接／
   // 待关／被阻塞），原样透传、不在服务端加工。
   workStatus: z.string(),
   workOwners: z.array(z.string()),
 });
-
-const HOUR_MS = 60 * 60 * 1000;
-const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
-
-/** The "HH:MM" JST label of an epoch-seconds moment. */
-function jstClockLabel(tsSec: number): string {
-  const shifted = tsSec * 1000 + JST_OFFSET_MS;
-  const hh = Math.floor(shifted / HOUR_MS) % 24;
-  const mm = Math.floor(shifted / 60_000) % 60;
-  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
-}
 
 type PoolWindowData = {
   resetAt: number;
@@ -146,26 +148,28 @@ const zeroSnapshotCounts = {
   openPulls: 0,
   boardRows: 0,
   blocked: 0,
-  staleIssues: 0,
   bai0Mentions: 0,
 };
 
 export const Actions = {
   getMonitorView: defineAction({
     description:
-      "Returns one derived view of the gitmonitor payload (cycles: 8 | 1), member dimension only. Pool source is pools.account. Windows are the last cycles published windows; pie sums by_actor over selected windows plus unattributed slice.",
+      "Returns one derived view of the gitmonitor payload (cycles: 8 | 1, counter: a | b, both required), member dimension only. Pool source is pools.account. Windows are the counter's last cycles marked windows; unmarked and negative-unattributed windows are isolated and counted in diagnostics. Pie sums by_actor over selected windows plus unattributed slice. Payload schema/warnings pass through.",
     privileged: [QuotaContracts.readMonitorPayload],
     request: z.object({
       cycles: z.union([z.literal(8), z.literal(1)]),
       // 两个偏移重置计数器拆开看：a=/rate_limit core，b=issues
-      // 响应头。分套认发布方记录的计数器身份（window.counter），
-      // 无身份的旧窗按相位连续性聚类（counter.ts）；重置相位
-      // 会漂移，起始分钟分界分套会混。缺省 a（widget）。
-      counter: z.enum(["a", "b"]).optional(),
+      // 响应头。分套只认发布方记录的计数器身份（window.counter），
+      // 无标记窗隔离报诊断、不猜套（counter.ts）。必填、无缺省：
+      // 调用方必须明说看哪一套。
+      counter: z.enum(["a", "b"]),
     }),
     response: z.object({
       available: z.boolean(),
+      schema: z.number().nullable(),
       generatedAt: z.number().nullable(),
+      warnings: z.array(warningShape),
+      diagnostics: z.array(diagnosticShape),
       lastReadingAt: z.number().nullable(),
       windows: z.array(monitorWindowShape),
       pie: z.array(bucketShape),
@@ -182,7 +186,10 @@ export const Actions = {
       });
       const empty = {
         available: false,
+        schema: payload.schema,
         generatedAt: null as number | null,
+        warnings: payload.warnings,
+        diagnostics: payload.diagnostics,
         lastReadingAt: null as number | null,
         windows: [] as Array<z.infer<typeof monitorWindowShape>>,
         pie: [] as Array<z.infer<typeof bucketShape>>,
@@ -191,24 +198,35 @@ export const Actions = {
       if (!payload.found) return empty;
       const pool: PoolData | null = payload.pools.account ?? null;
       if (!pool) return { ...empty, generatedAt: payload.generatedAt };
-      // 先按计数器分套，再取该套最后 cycles 个窗：两套交错
-      // 混排时 8 档实际只覆盖约 4 小时，分开后每套 8 窗即
-      // 最近约 8 小时。身份标记优先、旧窗相位聚类，见
-      // counter.ts（固定分钟线会随相位漂移混套，已退役）。
-      const counter = args.counter ?? "a";
-      const counterWindows = windowsForCounter(pool.windows, counter);
-      const windows = counterWindows.slice(-args.cycles);
-      // 负未归因＝测量损坏（归因超过窗口真值总量）：直接抛错、
-      // 点名第一个违规窗，错误只进服务端日志；不把错误态或负
-      // 数发给页面，页面保留上一次成功的数据。
-      const badWindow = windows.find((w) => w.unattributed < 0);
-      if (badWindow) {
-        throw new Error(
-          `getMonitorView 不变量被破坏：窗口 ${badWindow.start}–${badWindow.resetAt}` +
-            `（JST ${jstClockLabel(badWindow.start)}–${jstClockLabel(badWindow.resetAt)}）` +
-            `未归因为负（${badWindow.unattributed}），窗口总量 ${badWindow.total}`,
-        );
+      // 先按计数器标记分套，再取该套最后 cycles 个好窗：两套
+      // 交错混排时 8 档实际只覆盖约 4 小时，分开后每套 8 窗即
+      // 最近约 8 小时。无标记窗隔离（不猜套）；负未归因窗
+      // （归因超过窗口总量＝测量损坏）同样隔离该窗——都不整
+      // 动作抛错、不把负数发给页面，隔离计数进 diagnostics
+      // 在页面上可见，好窗照常出图。
+      const { windows: marked, unmarked } = selectCounterWindows(
+        pool.windows,
+        args.counter,
+      );
+      const negative = marked.filter((w) => w.unattributed < 0);
+      const diagnostics = [...payload.diagnostics];
+      if (unmarked.length > 0) {
+        diagnostics.push({
+          code: "unmarked_counter_windows",
+          detail: "窗缺计数器标记，已隔离（不按相位猜套）",
+          count: unmarked.length,
+        });
       }
+      if (negative.length > 0) {
+        diagnostics.push({
+          code: "negative_unattributed_windows",
+          detail: "窗未归因为负（归因超过总量），已隔离该窗",
+          count: negative.length,
+        });
+      }
+      const windows = marked
+        .filter((w) => w.unattributed >= 0)
+        .slice(-args.cycles);
       const pieTotals = new Map<string, number>();
       let total = 0;
       let unattributed = 0;
@@ -227,7 +245,10 @@ export const Actions = {
         .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
       return {
         available: true,
+        schema: payload.schema,
         generatedAt: payload.generatedAt,
+        warnings: payload.warnings,
+        diagnostics,
         lastReadingAt: pool.lastReadingAt,
         windows: windows.map((w) => ({
           resetAt: w.resetAt,
@@ -253,7 +274,10 @@ export const Actions = {
     request: z.object({}),
     response: z.object({
       available: z.boolean(),
+      schema: z.number().nullable(),
       generatedAt: z.number().nullable(),
+      warnings: z.array(warningShape),
+      diagnostics: z.array(diagnosticShape),
       items: z.array(snapshotItemShape),
       counts: snapshotCountsShape,
       countsByRepo: z.record(
@@ -272,7 +296,10 @@ export const Actions = {
       if (!payload.found || !payload.snapshot) {
         return {
           available: false,
+          schema: payload.schema,
           generatedAt: null,
+          warnings: payload.warnings,
+          diagnostics: payload.diagnostics,
           items: [],
           counts: { ...zeroSnapshotCounts },
           countsByRepo: {},
@@ -280,7 +307,10 @@ export const Actions = {
       }
       return {
         available: true,
+        schema: payload.schema,
         generatedAt: payload.snapshot.generatedAt,
+        warnings: payload.warnings,
+        diagnostics: payload.diagnostics,
         items: payload.snapshot.items,
         counts: payload.snapshot.counts,
         countsByRepo: payload.snapshot.countsByRepo,
@@ -308,6 +338,7 @@ export const Actions = {
         bai0Named: z.number(),
         stalePool: z.number().nullable(),
       }),
+      diagnostics: z.array(diagnosticShape),
     }),
     async handler(ctx) {
       const series = await ctx.executePrivileged(QuotaContracts.readInterventionSeries, {
@@ -319,13 +350,14 @@ export const Actions = {
         bucketSeconds: series.bucketSeconds,
         buckets: series.buckets,
         totals: series.totals,
+        diagnostics: series.diagnostics,
       };
     },
   }),
 
   getUsageData: defineAction({
     description:
-      "Returns the team member usage snapshot rows (quotaRecords, from the mirrored team-quota-data.jsonl) and the merged per-member usage history (historyRecords, real rows seed=false plus seed rows seed=true, from the mirrored team-usage-history files), read live on every call — the same shape as the usage panel's getdata. Empty lists while the mirror files are missing or empty.",
+      "Returns the team member usage snapshot rows (quotaRecords, from the mirrored team-quota-data.jsonl) and the per-member usage history (historyRecords, from the mirrored team-usage-history.jsonl), read live on every call — the same shape as the usage panel's getdata. Malformed rows are isolated and counted in diagnostics; a numeric used_pct is coerced to string and reported. Empty lists while the mirror files are missing or empty.",
     privileged: [QuotaContracts.readTeamQuotaData, QuotaContracts.readUsageHistory],
     request: z.object({}),
     response: z.object({
@@ -345,9 +377,9 @@ export const Actions = {
           ts: z.number(),
           pct: z.number(),
           reset: z.number(),
-          seed: z.boolean(),
         }),
       ),
+      diagnostics: z.array(diagnosticShape),
     }),
     async handler(ctx) {
       const quota = await ctx.executePrivileged(QuotaContracts.readTeamQuotaData, {
@@ -356,7 +388,11 @@ export const Actions = {
       const history = await ctx.executePrivileged(QuotaContracts.readUsageHistory, {
         dir: ctx.spaceDir,
       });
-      return { quotaRecords: quota.records, historyRecords: history.records };
+      return {
+        quotaRecords: quota.records,
+        historyRecords: history.records,
+        diagnostics: [...quota.diagnostics, ...history.diagnostics],
+      };
     },
   }),
 } satisfies ActionsModule;

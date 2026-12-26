@@ -43,9 +43,10 @@ class FakeGh:
     def get_fact(self, ref):
         return self.facts.get(ref)
 
-    def open_prs(self):
+    def open_prs(self, known=()):
         return {r: f for r, f in self.facts.items()
-                if f.get("kind") == "pr" and f.get("state") == "open"}
+                if r not in set(known or ())
+                and f.get("kind") == "pr" and f.get("state") == "open"}
 
     def open_items(self):
         return list(self.items)
@@ -140,6 +141,7 @@ class PanelTest(PublishTestBase):
 
     def _run(self, **kw):
         kw.setdefault("collector_clone", "")
+        kw.setdefault("members", self.members)
         return publish.run_panel(self.board, self.gh, self._summary(),
                                  self.out, T0 + 3700,
                                  readings=self._readings(), **kw)
@@ -259,7 +261,8 @@ class PanelTest(PublishTestBase):
         ]
         payload = publish.run_panel(
             self.board, self.gh, self._summary(readings), self.out,
-            T0 + 600, readings=readings, collector_clone="")
+            T0 + 600, readings=readings, collector_clone="",
+            members=self.members)
         windows = payload["pools"]["account"]["windows"]
         self.assertEqual(len(windows), 1)
         self.assertEqual(windows[0]["total"], 150)  # 取大不相加
@@ -414,32 +417,33 @@ class StampMergeTest(unittest.TestCase):
         members = cli.merge_stamps(self.stamps)
         self.assertEqual(members["bai1"]["gm_cum"], 12)
 
-    def test_merge_stamps_txt_only_member_joins_roster(self):
-        # 名册以戳分支全集为准：只有 .txt 戳的成员也要进 members
-        # （用量百分数换算成分数、reset_at 的 JST 字符串换算成 epoch、
-        # 无自报字段）。
+    def test_merge_stamps_txt_only_member_unknown(self):
+        # .txt 解析已删：txt-only 成员不进名册，警告名册
+        # 未知、下次 stamp 自愈。
         os.makedirs(self.stamps, exist_ok=True)
         with open(os.path.join(self.stamps, "bai5.txt"), "w",
                   encoding="utf-8") as f:
-            f.write("1798288826\nused_pct: 100\nquota_rem: 4820\n"
-                    "reset_at: 2026-12-28 21:40 JST\n"
-                    "template_ver: team-next-template-v18\n")
-        members = cli.merge_stamps(self.stamps)
-        self.assertIn("bai5", members)
-        self.assertEqual(members["bai5"]["used_pct"], 1.0)
-        self.assertEqual(members["bai5"]["last_seen"], 1798288826)
-        self.assertEqual(members["bai5"]["reset_at"], 1798461600)
+            f.write("1798288826\nused_pct: 100\n"
+                    "reset_at: 2026-12-28 21:40 JST\n")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            members = cli.merge_stamps(self.stamps)
+        self.assertNotIn("bai5", members)
+        self.assertIn("bai5", err.getvalue())
+        self.assertIn("名册未知", err.getvalue())
 
-    def test_merge_stamps_json_overrides_txt(self):
+    def test_merge_stamps_json_ignores_txt(self):
         os.makedirs(self.stamps, exist_ok=True)
         with open(os.path.join(self.stamps, "bai5.txt"), "w",
                   encoding="utf-8") as f:
-            f.write("1798288826\nused_pct: 100\n")
+            f.write("1798288826\nused_pct: 100\n"
+                    "reset_at: 2026-12-28 21:40 JST\n")
         with open(os.path.join(self.stamps, "bai5.json"), "w",
                   encoding="utf-8") as f:
             json.dump({"used_pct": 0.3, "last_seen": T0}, f)
         members = cli.merge_stamps(self.stamps)
         self.assertEqual(members["bai5"]["used_pct"], 0.3)
+        self.assertNotIn("reset_at", members["bai5"])  # 不继承 txt
 
     def test_merge_stamps_passes_reset_at_through(self):
         # S14：戳带的 reset_at 透传进 members 快照；没带的键不出现。
@@ -541,23 +545,25 @@ class StampSyncWiringTest(unittest.TestCase):
 
     def test_main_syncs_then_merges(self):
         out = os.path.join(self.root, "out")
-        with contextlib.redirect_stdout(io.StringIO()):
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(err):
             rc = publish.main(["world", "--out", out, "--board", self.board.dir,
                                "--stamps", self.stamps,
                                "--stamps-sync", "api",
                                "--now", str(T0)])
         self.assertEqual(rc, 0)
         members = read_json(os.path.join(out, "members.json"))
-        # bai9 走 .json；bai0 只有 .txt 戳，同步后同样进名册
-        # （内容无字段 → 用量 0、无 last_seen）。
+        # bai9 走 .json 进名册；bai0 只有 .txt 戳：不解析、
+        # 不镜像，警告名册未知，下次 stamp 自愈。
         self.assertEqual(members, {"bai9": {
             "used_pct": 0.33, "last_seen": T0,
-            "reset_at": 1799999999},
-            "bai0": {"used_pct": 0, "last_seen": None}})
+            "reset_at": 1799999999}})
+        self.assertIn("bai0", err.getvalue())
+        self.assertIn("名册未知", err.getvalue())
         self.assertFalse(os.path.exists(
             os.path.join(self.stamps, "ghost.json")))
-        # .txt 戳同样镜像到本地（名册补全靠它）。
-        self.assertTrue(os.path.exists(
+        self.assertFalse(os.path.exists(
             os.path.join(self.stamps, "bai0.txt")))
 
     def test_sync_failure_keeps_old_output(self):
@@ -756,10 +762,10 @@ class ReadingsCacheTest(unittest.TestCase):
         old={"generated_at":T0-100,"readings":[
           {"account":"account","counter":"A","used":10,"limit":5000,"reset_at":T0+100,"read_at":T0-50},
           {"account":"account","counter":"A","used":5,"limit":5000,"reset_at":T0-49*3600,"read_at":T0-49*3600}],
-         "calls":[],"seen_cum":{"bai1":100}}
+         "calls":[],"seen_cum":{"bai1":100},"seen_seg":{}}
         new=[{"account":"account","counter":"A","used":10,"limit":5000,"reset_at":T0+100,"read_at":T0-50},
              {"account":"account","counter":"B","used":20,"limit":5000,"reset_at":T0+200,"read_at":T0}]
-        members={"bai1":{"gm_cum":130,"gm_segments":[{"reset":T0+100,"counts":{"member|repo_read":3}}]},
+        members={"bai1":{"gm_cum":130,"gm_segments":[{"reset":T0+100,"counts":{"member||repo_read":3}}]},
                  "bai2":{"gm_cum":50,"gm_segments":[{"reset":T0+100,"counts":{"member|bai2|repo_write":2}}]}}
         doc=publish.merge_readings_cache(old,new,members,T0)
         self.assertEqual(len(doc["readings"]),2)
@@ -792,7 +798,8 @@ class ReadingsCacheTest(unittest.TestCase):
 class SystemActorAttributionTest(unittest.TestCase):
     def test_world_and_clerk_slices(self):
         # 饼图须有 world 与文员块：world 明示 actor 原样保留，
-        # 文员凭据（actor 空或旧两段键）归 clerk，不记成员头上。
+        # 文员凭据（actor 空）归 clerk，不记成员头上；旧两段
+        # 键已删，跳过并警告不猜 actor。
         members = {"bai1": {"gm_cum": 30, "gm_segments": [
             {"reset": T0 + 3600, "counts": {
                 "member|world|repo_read": 12,
@@ -805,7 +812,7 @@ class SystemActorAttributionTest(unittest.TestCase):
             by_actor[c["actor"]] = by_actor.get(c["actor"], 0) \
                 + c["count"]
         self.assertEqual(by_actor,
-                         {"world": 12, "clerk": 10, "bai1": 8})
+                         {"world": 12, "clerk": 7, "bai1": 8})
 
 
 class MergeReadingsDeltaTest(unittest.TestCase):
@@ -813,17 +820,192 @@ class MergeReadingsDeltaTest(unittest.TestCase):
         # 段计数是累积快照：cum 涨时只入账增量，整段不重记。
         members = {"bai1": {"gm_cum": 10, "gm_segments": [
             {"reset": T0 + 3600,
-             "counts": {"member|repo_read": 10}}]}}
+             "counts": {"member||repo_read": 10}}]}}
         doc = publish.merge_readings_cache(None, [], members, T0)
         self.assertEqual(sum(c["count"] for c in doc["calls"]), 10)
         members["bai1"]["gm_cum"] = 15
         members["bai1"]["gm_segments"][0]["counts"][
-            "member|repo_read"] = 15
+            "member||repo_read"] = 15
         doc = publish.merge_readings_cache(doc, [], members, T0 + 60)
         self.assertEqual(sum(c["count"] for c in doc["calls"]), 15)
         # 同戳重读不重复入账。
         doc = publish.merge_readings_cache(doc, [], members, T0 + 120)
         self.assertEqual(sum(c["count"] for c in doc["calls"]), 15)
+
+
+
+class ReadCountersTest(unittest.TestCase):
+    """单路坏警告、另一路照常；双路坏空表（调用方保旧）。"""
+
+    def test_single_route_failure_warns_other_survives(self):
+        class Gh:
+            def rate_limit(self):
+                raise RuntimeError("A 坏（假）")
+
+            def counter_b(self):
+                return {"used": 20, "limit": 5000,
+                        "reset": T0 + 3600, "at": T0}
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            out = publish.read_counters(Gh(), T0)
+        self.assertEqual([r["counter"] for r in out], ["B"])
+        self.assertIn("计数器 A", err.getvalue())
+
+    def test_both_routes_failure_empty_and_warns(self):
+        class Gh:
+            def rate_limit(self):
+                raise RuntimeError("A 坏（假）")
+
+            def counter_b(self):
+                return None
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            out = publish.read_counters(Gh(), T0)
+        self.assertEqual(out, [])
+        self.assertIn("计数器 A", err.getvalue())
+        self.assertIn("计数器 B", err.getvalue())
+        self.assertIn("保留旧", err.getvalue())
+
+
+class PanelGuardTest(PublishTestBase):
+    def test_empty_board_or_roster_refused_keeps_old(self):
+        os.makedirs(self.out, exist_ok=True)
+        sentinel = '{"sentinel": true}'
+        with open(os.path.join(self.out, "payload.json"), "w") as f:
+            f.write(sentinel)
+        empty = Board(os.path.join(self.root, "empty-board"))
+        summary = meter.summarize([], [], meter.REGISTRY)
+        with self.assertRaises(publish.PublishError):
+            publish.run_panel(empty, self.gh, summary, self.out, T0,
+                              collector_clone="",
+                              members=self.members)
+        with self.assertRaises(publish.PublishError):
+            publish.run_panel(self.board, self.gh, summary,
+                              self.out, T0, collector_clone="",
+                              members={})
+        with open(os.path.join(self.out, "payload.json")) as f:
+            self.assertEqual(f.read(), sentinel)
+
+    def test_no_open_items_channel_refused_not_downgraded(self):
+        class FactsOnlyGh:
+            def get_fact(self, ref):
+                return issue_fact()
+
+            def open_prs(self, known=()):
+                return {}
+        with self.assertRaises(publish.PublishError):
+            publish._panel_items(FactsOnlyGh(),
+                                 list(self.board.rows.values()))
+
+
+class ModeValueTest(unittest.TestCase):
+    def test_unknown_mode_values_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            for argv in (["bogus", "--out", d],
+                         ["world", "--out", d,
+                          "--stamps-sync", "bogus"],
+                         ["world", "--out", d,
+                          "--snapshot-push", "bogus"]):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err):
+                    rc = publish.main(argv)
+                self.assertEqual(rc, 2, argv)
+                self.assertIn("未知模式", err.getvalue())
+
+
+class LegacyReadingsCacheTest(unittest.TestCase):
+    def test_legacy_cache_isolated_and_rebuilt(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "readings.json")
+            publish.write_json(path, {
+                "generated_at": T0, "readings": [],
+                "calls": [{"credential": "member", "actor": "bai1",
+                           "category": "repo_read", "count": 5,
+                           "reset_at": T0 + 3600, "id": "x"}],
+                "seen_cum": {"bai1": 5}})  # 无 seen_seg：旧形
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertIsNone(publish.load_readings_cache(d))
+            self.assertTrue(os.path.isfile(path + ".bad"))
+            self.assertIn("已隔离", err.getvalue())
+
+    def test_merge_legacy_old_rebuilds_attribution(self):
+        # 直接喂旧形 old 也不反推：归因丢弃、按现段重建，
+        # 读数保留。
+        old = {"generated_at": T0,
+               "readings": [{"account": "account", "counter": "A",
+                             "used": 10, "limit": 5000,
+                             "reset_at": T0 + 3600, "read_at": T0}],
+               "calls": [{"credential": "member", "actor": "bai1",
+                          "category": "repo_read", "count": 5,
+                          "reset_at": T0 + 3600, "id": "x"}],
+               "seen_cum": {"bai1": 5}}
+        members = {"bai1": {"gm_cum": 8, "gm_segments": [
+            {"reset": T0 + 3600,
+             "counts": {"member||repo_read": 8}}]}}
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            doc = publish.merge_readings_cache(old, [], members, T0)
+        self.assertEqual(len(doc["readings"]), 1)
+        self.assertEqual([c["count"] for c in doc["calls"]], [8])
+        self.assertIn("不反推", err.getvalue())
+
+
+class DualCounterFailureKeepsOldTest(unittest.TestCase):
+    def test_main_panel_both_bad_keeps_old_readings(self):
+        root = tempfile.mkdtemp(prefix="dual-bad-")
+        board = Board(os.path.join(root, "board"))
+        board.add("池活", ref="ops#10", now=T0)
+        out = os.path.join(root, "out")
+        cache_dir = os.path.join(root, "snapshot")
+        os.makedirs(cache_dir)
+        old_doc = {
+            "generated_at": T0 - 10000,
+            "readings": [meter.stamp_reading(
+                "account", "A",
+                {"used": 100, "limit": 5000,
+                 "reset_at": T0 + 3600}, T0 - 10000, via="member")],
+            "calls": [], "seen_cum": {}, "seen_seg": {}}
+        publish.write_json(os.path.join(cache_dir, "readings.json"),
+                           old_doc)
+        members_path = os.path.join(root, "members.json")
+        publish.write_json(members_path, {
+            "bai1": {"used_pct": 0.1, "last_seen": T0}})
+
+        class BadCountersGh(FakeGh):
+            def rate_limit(self):
+                raise RuntimeError("A 坏（假）")
+
+            def counter_b(self):
+                raise RuntimeError("B 坏（假）")
+        orig = publish.PanelGhChannel
+        publish.PanelGhChannel = lambda *a, **k: BadCountersGh()
+        env = {k: os.environ.pop(k, None)
+               for k in ("PINGS2_NO_GH", "PINGS2_NO_REFRESH")}
+        try:
+            err = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(err):
+                rc = publish.main([
+                    "panel", "--out", out, "--board", board.dir,
+                    "--members", members_path,
+                    "--snapshot-dir", cache_dir,
+                    "--collector-clone", "", "--now", str(T0)])
+        finally:
+            publish.PanelGhChannel = orig
+            for k, v in env.items():
+                if v is not None:
+                    os.environ[k] = v
+        self.assertEqual(rc, 0)
+        self.assertIn("双计数器", err.getvalue())
+        # 旧缓存原样保留：generated_at 不推进，文件未重写。
+        kept = read_json(os.path.join(cache_dir, "readings.json"))
+        self.assertEqual(kept["generated_at"], T0 - 10000)
+        self.assertEqual(kept["readings"], old_doc["readings"])
+        self.assertFalse(os.path.exists(
+            os.path.join(out, "readings.json")))
+        self.assertTrue(os.path.exists(
+            os.path.join(out, "payload.json")))
 
 
 if __name__ == "__main__":

@@ -3,12 +3,12 @@
 
 圈选三层取并集，语言挂在条目上：
 - 所有者层（kind=owner）：按所有者 ID 整圈，该所有者名下全部仓
-  （含今后新建）一律生效；login 别名作无 ID 入参的回退匹配，
-  覆盖所有者改名（改名只变 login 不变 ID）。
+  （含今后新建）一律生效；无 ID 入参按现行 login 匹配。
 - 项目层（kind=project）：本工具内的仓分组，repos 为成员仓登记。
 - 单仓层（kind=repo）：repo 为单仓登记。
 成员仓登记以仓库 ID 为主键（不随改名/转移变化），full_name/
-name/owner_aliases 只作显示与回退匹配。不在列表内＝不设规矩。
+name 只作显示与无 ID 时的名字匹配；旧 login 别名（TSSR-ISI）
+与别名回退已删，只认现行名。不在列表内＝不设规矩。
 
 外组织仓不进仓注册表：注册表派生面全仓假定 owner 为团队账号，
 硬塞外组织仓会拼错全名并污染 ref/对账面；语言条目独立登记，
@@ -25,18 +25,15 @@ name/owner_aliases 只作显示与回退匹配。不在列表内＝不设规矩�
 # 与个人仓两仓。
 REPO_LANG = (
     {"kind": "owner", "lang": "ja",
-     "owner": {"id": 371498927, "login": "TSSL-ISI",
-               "login_aliases": ("TSSL-ISI", "TSSR-ISI")}},
+     "owner": {"id": 371498927, "login": "TSSL-ISI"}},
     {"kind": "project", "project": "SW2.5", "lang": "ja",
      "repos": (
          {"id": 1504564110,
           "full_name": "TSSL-ISI/sword-world-2-5-1",
-          "name": "sword-world-2-5-1",
-          "owner_aliases": ("TSSL-ISI", "TSSR-ISI")},
+          "name": "sword-world-2-5-1"},
          {"id": 1504342118,
           "full_name": "by940528-sudo/sword-world-2-5",
-          "name": "sword-world-2-5",
-          "owner_aliases": ("by940528-sudo",)},
+          "name": "sword-world-2-5"},
      )},
 )
 
@@ -110,9 +107,9 @@ def repo_lang(repo):
     后旧 login 被他人注册时误圈）；所有者 ID 命中则即使仓 ID
     未登记也生效（整圈含未登记新仓），仓 ID 命中则即使所有者
     ID 不符也生效（转移后 ID 主键）。无任何 ID 时才回退名字层：
-    所有者 login 别名命中整圈、全名 owner 命中登记别名、无所有者
-    信息时裸仓名按登记 name 命中；带未登记所有者信息的同名仓
-    不靠裸仓名误认。
+    所有者现行 login 命中整圈、全名与登记 full_name 相符、无
+    所有者信息时裸仓名按登记 name 命中；带未登记所有者信息的
+    同名仓不靠裸仓名误认。旧 login 别名不认。
     """
     repo_id, owner_id, owner_login, full_name, name = _parse(repo)
     # ID 层（并集）：仓 ID / 所有者 ID
@@ -127,29 +124,19 @@ def repo_lang(repo):
                     if rec.get("id") == repo_id:
                         return entry.get("lang")
         return None
-    # 名字层：所有者 login 别名整圈（改名兼容）
+    # 名字层：所有者现行 login 整圈
     if owner_login:
         for entry in REPO_LANG:
             if entry.get("kind") != "owner":
                 continue
             rec = entry.get("owner") or {}
-            aliases = {str(a).lower()
-                       for a in rec.get("login_aliases") or ()}
-            if not aliases and rec.get("login"):
-                aliases = {str(rec["login"]).lower()}
-            if owner_login in aliases:
+            if owner_login == str(rec.get("login") or "").lower():
                 return entry.get("lang")
-    # 名字层：成员仓全名（owner 须命中登记别名）
+    # 名字层：成员仓全名与登记 full_name 相符
     if full_name:
-        owner_part, _, bare = full_name.rpartition("/")
         for entry in REPO_LANG:
             for rec in _entry_repos(entry):
-                owners = {str(o).lower()
-                           for o in rec.get("owner_aliases") or ()}
-                if not owners and "/" in str(rec.get("full_name") or ""):
-                    owners = {str(rec["full_name"]).split("/", 1)[0].lower()}
-                if bare == str(rec.get("name") or "").lower() \
-                        and owner_part in owners:
+                if full_name == str(rec.get("full_name") or "").lower():
                     return entry.get("lang")
         return None
     # 名字层：裸仓名（仅无所有者信息时，防同名异仓误认）
@@ -179,7 +166,8 @@ def org_repo_lang(repo):
     == "ja" 为生效条件。"""
     if not _reporeg.is_org_repo(repo):
         return None
-    return repo_lang(_reporeg.repo_full_target(repo) or repo)
+    # is_org_repo 命中即注册仓，full_target 必非 None，不留死回退
+    return repo_lang(_reporeg.repo_full_target(repo))
 
 
 import re as _re

@@ -9,8 +9,11 @@ GhError 409 零写入；新树同基树不建空提交（幂等重入）。
 逐次调用经 gh.transport 收口入账恰一次。返回
 {changed, commit, tree, branch}，任一步非预期抛 GhError。
 """
+import functools
 import json
 import sys
+
+import reporeg  # 仓注册表凭据规格单点
 
 from . import transport
 
@@ -92,7 +95,18 @@ def batch_commit(repo, branch, files, message, base_branch=None,
     parents = list(parents or ())
     if any(not isinstance(p, str) or not p for p in parents):
         raise ValueError("batch_commit: parents 须为非空 sha 文本列表")
-    api = api or transport.call_api
+    repo = str(repo or "").strip().strip("/")
+    repo = reporeg.repo_full_target(repo) or repo
+    if "/" not in repo:
+        raise ValueError(
+            f"未注册仓裸名 {repo!r}：不猜 owner，请写 owner/name 全称")
+    if api is None:
+        # 缺省通道凭据按 reporeg 注册自动派生：组织仓走其
+        # 连接规格（标签随凭据派生），其余走 ambient 缺省。
+        auth = reporeg.repo_auth(repo)
+        api = functools.partial(
+            transport.call_api, auth=auth,
+            auth_label=transport._auth_label(auth) if auth else None)
     creating = False
     status, data = api("GET", repo, f"git/ref/heads/{branch}")
     if status == 404 and base_branch:

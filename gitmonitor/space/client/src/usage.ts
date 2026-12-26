@@ -63,27 +63,6 @@ export interface HistoryPoint {
   reset: number;
 }
 
-/**
- * Merge one member's real history records with their seed records
- * into a single ascending series. The boundary is the earliest real
- * record's ts: seed records before that boundary are kept, seed
- * records at or after it are dropped (real data takes over from
- * there). With no real records the whole seed series is used; with
- * no seed records the whole real series is used.
- */
-export function mergeMemberSeries<T extends HistoryPoint>(
-  real: readonly T[],
-  seed: readonly T[],
-): T[] {
-  const sortedReal = [...real].sort((a, b) => a.ts - b.ts);
-  const sortedSeed = [...seed].sort((a, b) => a.ts - b.ts);
-  const firstReal = sortedReal[0];
-  if (!firstReal) return sortedSeed;
-  if (sortedSeed.length === 0) return sortedReal;
-  const keptSeed = sortedSeed.filter((r) => r.ts < firstReal.ts);
-  return [...keptSeed, ...sortedReal].sort((a, b) => a.ts - b.ts);
-}
-
 /** One segment of a member's bar: a stretch of fill between two
  *  neighbouring window boundaries, in percent of the weekly
  *  limit. Segments carry no day number — the first (leftmost)

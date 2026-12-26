@@ -3,6 +3,7 @@
 import os
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -346,6 +347,85 @@ class PurposeFixTest(unittest.TestCase):
         with self.assertRaises(LedgerError):
             b.correct(r["id"], "excluded", "", actor="bai6", now=1000)
         b.correct(r["id"], "excluded", "", actor="bai7", now=1000)
+
+
+
+class FailFastTest(unittest.TestCase):
+    """悬空阻断/隔离警告/幂等不涨 gen/progress 自动 now/额度未知。"""
+
+    def test_dangling_blocker_blocks_claim_until_ungate(self):
+        b, _ = fresh_board()
+        row = b.add("后继", now=T0)
+        # 手工塞悬空指针（模拟目标行被删/隔离后的板面）
+        row["blocked_by"] = [999]
+        with open(b.path_of(row["id"]), "w", encoding="utf-8") as f:
+            f.write(ledger.serialize_row(row))
+        b2 = Board(b.dir)
+        self.assertEqual(b2.unresolved_blockers(b2.get(row["id"])), [999])
+        with self.assertRaises(ClaimDenied):
+            b2.claim(row["id"], "bai3", now=T0)
+        b2.ungate(row["id"], 999, now=T0)  # 摘掉坏指针即解
+        self.assertEqual(b2.claim(row["id"], "bai3", now=T0)["state"],
+                         "doing")
+
+    def test_load_isolates_unknown_mismatch_and_bad_files(self):
+        b, _ = fresh_board()
+        good = b.add("好行", now=T0)
+        def put(name, text):
+            with open(os.path.join(b.dir, name), "w",
+                      encoding="utf-8") as f:
+                f.write(text)
+        put("README.txt", "不是行文件\n")                 # 未知文件
+        put("77.tsv", ledger.serialize_row(
+            dict(good, id=78, title="id 不符")))          # 文件名≠行 id
+        put("88.tsv", "坏行只有一列\n")                    # 解析失败
+        put("099.tsv", ledger.serialize_row(
+            dict(good, id=99, title="先到")))             # 合法（stem 99）
+        put("99.tsv", ledger.serialize_row(
+            dict(good, id=99, title="重复")))             # id 重复
+        b2 = Board(b.dir)
+        self.assertEqual(sorted(b2.rows), [good["id"], 99])
+        warned = {w["file"] for w in b2.warnings}
+        self.assertEqual(warned,
+                         {"README.txt", "77.tsv", "88.tsv", "99.tsv"})
+        self.assertTrue(all(w["reason"] for w in b2.warnings))
+        # 新行 id 不复用隔离文件占用的号
+        self.assertGreater(b2.add("新行", now=T0)["id"], 99)
+
+    def test_gate_ungate_idempotent_no_gen_bump(self):
+        push = FakePush()
+        b, _ = fresh_board(push=push)
+        a = b.add("甲", now=T0)
+        c = b.add("乙", now=T0)
+        r = b.gate(c["id"], a["id"], now=T0)
+        gen, calls = r["gen"], len(push.calls)
+        r = b.gate(c["id"], a["id"], now=T0 + 10)      # 重复 gate
+        self.assertEqual((r["gen"], len(push.calls)), (gen, calls))
+        r = b.ungate(c["id"], 424242, now=T0 + 10)     # 摘不存在的
+        self.assertEqual((r["gen"], len(push.calls)), (gen, calls))
+        r = b.ungate(c["id"], a["id"], now=T0 + 20)
+        gen = r["gen"]
+        r = b.ungate(c["id"], now=T0 + 30)             # 本就全清
+        self.assertEqual(r["gen"], gen)
+
+    def test_progress_now_defaults_to_current_time(self):
+        b, _ = fresh_board()
+        row = b.add("长活", now=T0)
+        b.claim(row["id"], "bai3", now=T0)
+        before = int(time.time())
+        r = b.progress(row["id"], "bai3")              # 不给 now
+        self.assertGreaterEqual(r["lease_until"],
+                                before + ledger.LEASE_SEC)
+        self.assertGreaterEqual(r["updated"], before)
+
+    def test_quota_unknown_blocks_pool_claim_only(self):
+        b, _ = fresh_board()
+        pool_row = b.add("池活", now=T0)
+        with self.assertRaises(ClaimDenied):
+            b.claim(pool_row["id"], "bai3", quota=(0.0, None), now=T0)
+        named = b.add("指名活", owner="bai3", now=T0)
+        r = b.claim(named["id"], "bai3", quota=(0.0, None), now=T0)
+        self.assertEqual(r["state"], "doing")
 
 
 if __name__ == "__main__":

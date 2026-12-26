@@ -228,7 +228,6 @@ function snapItem(partial: Partial<SnapshotItem>): SnapshotItem {
     url: "",
     blockedBy: [],
     blocked: false,
-    stale: false,
     mentionsBai0: false,
     workStatus: "",
     workOwners: [],

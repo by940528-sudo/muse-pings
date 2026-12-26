@@ -217,6 +217,61 @@ class SpaceFrontend(unittest.TestCase):
         sources = {e["source"] for e in sf.wake_entries(str(self.wake))}
         self.assertEqual(sources, {"payload"})  # only own entry cleared
 
+    def test_bad_wake_file_quarantined_preserved_not_overwritten(self):
+        # 坏 wake 文件隔离保全：原字节存 .bad-<哈希>，新唤醒
+        # 照常写入，不把坏文件静默当空表覆盖销毁。
+        self.wake.write_text("{坏 json")
+        self.bump_main()
+        r = self.check()
+        self.assertEqual(r["status"], "stale")
+        preserved = list(self.wake.parent.glob("guard-wake.json.bad-*"))
+        self.assertEqual(len(preserved), 1)
+        self.assertEqual(preserved[0].read_text(), "{坏 json")
+        entries = sf.wake_entries(str(self.wake))
+        self.assertEqual([e["source"] for e in entries],
+                         ["space-frontend"])
+
+    def test_mixed_wake_entries_preserve_original_copy(self):
+        self.wake.write_text(json.dumps({"wakes": [
+            {"wake_id": "payload:1:x", "source": "payload",
+             "at": NOW, "faults": ["payload_stale"],
+             "reason": "r", "detail": {}},
+            "坏条目"]}, ensure_ascii=False))
+        entries = sf.wake_entries(str(self.wake))
+        self.assertEqual([e["source"] for e in entries], ["payload"])
+        preserved = list(self.wake.parent.glob("guard-wake.json.bad-*"))
+        self.assertEqual(len(preserved), 1)
+        self.assertIn("坏条目", preserved[0].read_text())
+
+    def test_bad_state_section_quarantined_not_crash(self):
+        self.state = {"space_frontend": "坏形状"}
+        r = self.check()
+        self.assertEqual(r["status"], "current")
+        self.assertEqual(
+            self.state["space_frontend_quarantined"], "坏形状")
+        self.assertIsInstance(self.state["space_frontend"], dict)
+
+    def test_fetch_failure_is_degraded_not_current(self):
+        # 测试仓无 origin remote：fetch 必失败。与旧 ref 一致
+        # 只能报 degraded，不清 pending wake、不记 published。
+        sf.merge_wake(str(self.wake), {
+            "wake_id": "space-frontend:1:x",
+            "source": "space-frontend", "at": NOW,
+            "faults": ["space_frontend_stale"], "reason": "r",
+            "detail": {"wake_key": "old"}})
+        r = sf.check_frontend(str(self.clone), str(self.space_dir),
+                              str(self.wake), self.state, NOW,
+                              fetch=True)
+        self.assertEqual(r["status"], "degraded")
+        self.assertTrue(r["degraded"])
+        self.assertEqual(r["fault"], "space_frontend_fetch_failed")
+        self.assertNotIn(
+            "published_hash",
+            self.state.get("space_frontend") or {})
+        entries = sf.wake_entries(str(self.wake))
+        self.assertEqual(entries[0]["faults"],
+                         ["space_frontend_fetch_failed"])
+
     def test_broken_clone_wakes_check_failed_not_silent(self):
         git(self.clone, "update-ref", "-d", "refs/remotes/origin/main")
         r = self.check()
