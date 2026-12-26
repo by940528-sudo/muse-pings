@@ -94,8 +94,8 @@ check("无门槛行全员可认领（11）", claims.get(11) == ["bai1", "bai2", 
 check("excluded 的人不出现在 claimable_by", claims.get(12) == ["bai2", "bai3"])
 check("被未完行阻塞不可认领", 13 not in claims)
 check("阻塞者已 done 则可认领", claims.get(15) == ["bai1", "bai2", "bai3"])
-check("pool doing 行不可认领", 17 not in claims)
-check("容量 claimable 只数有人能认领的行", out["capacity"]["claimable"] == 4)
+check("pool doing 无租约视同过期可认领", 17 in claims)
+check("容量 claimable 只数有人能认领的行", out["capacity"]["claimable"] == 6)
 
 # ---------------------------------------------------------------- ③ PR 待审
 print("③ PR 待审")
@@ -220,7 +220,7 @@ members = dict(MEMBERS)
 members["bai9"] = mkmember(last_seen=NOW - 7200)
 out = derive(rows, gh, members, NOW)
 check("doing 超租约 → lease_expired",
-      [f["target"]["id"] for f in findings_of(out, "lease_expired")] == [30])
+      sorted(f["target"]["id"] for f in findings_of(out, "lease_expired")) == [30, 45])
 check("ready 行租约过期不报 lease_expired",
       all(f["target"]["id"] != 32 for f in findings_of(out, "lease_expired")))
 check("doing 租约过期行进可认领池（与 ledger.claim 同口径）",

@@ -16,6 +16,7 @@ if [ -d "$PINGS2/board" ] || [ -d "$PINGS2/world" ]; then
   echo "sched 只装 bai0 机，运行目录须与检出容器分开" >&2
   exit 1
 fi
+git -C "$CLONE" fetch --quiet origin main || { echo "拒绝：fetch 失败不装旧版" >&2; exit 1; }
 if [ ! -f "$PINGS2/deploy/run-sched.sh" ]; then
   mkdir -p "$PINGS2"
   git -C "$CLONE" archive origin/main v2 | tar -x -C "$PINGS2" --strip-components=1
@@ -34,10 +35,11 @@ for unit in /etc/systemd/system/pings2-*.service /etc/systemd/system/pings2-*.ti
   [ -e "$unit" ] || continue
   case "$(basename "$unit")" in
     pings2-sched.service|pings2-sched.timer) ;;
-    *) systemctl disable --now "$(basename "$unit")" 2>/dev/null || true
+    *) systemctl disable --now "$(basename "$unit")" || echo "警告：disable $(basename "$unit") 失败" >&2
        rm -f "$unit" ;;
   esac
 done
 systemctl daemon-reload
 systemctl enable --now pings2-sched.timer
 systemctl is-active pings2-sched.timer
+python3 "$PINGS2/sched.py" status --registry "$PINGS2/deploy/jobs-prod.json" --ledger "$PINGS2/state/sched-ledger.json" || echo "警告：sched status degraded，见上" >&2

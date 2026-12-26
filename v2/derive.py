@@ -77,6 +77,19 @@ def _row_shape_errors(row):
         errors.append(f"blocked_by 须为 list[int]: {blocked!r}")
     elif len(set(blocked)) != len(blocked):
         errors.append(f"blocked_by 有重复: {blocked!r}")
+    for k in ("title","kind","owner","state","ref","next"):
+        if k in row and row.get(k) is not None and not isinstance(row.get(k), str):
+            errors.append(f"{k} 须为 str: {row.get(k)!r}")
+    if row.get("kind") is not None and row.get("kind") not in ("work","review","decide","check"):
+        errors.append(f"kind 非法: {row.get('kind')!r}")
+    if row.get("state") is not None and row.get("state") not in ("ready","doing","done"):
+        errors.append(f"state 非法: {row.get('state')!r}")
+    for k in ("created","updated","lease_until"):
+        v=row.get(k)
+        if v is not None and (isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v) or v<0):
+            errors.append(f"{k} 须为非负 epoch 或 None: {v!r}")
+    if isinstance(row.get("owner"),str) and row.get("owner") in _excluded_names(row):
+        errors.append("owner 同时在 excluded 里，死局")
     excluded = row.get("excluded")
     if not isinstance(excluded, str):
         errors.append(f"excluded 须为逗号串: {excluded!r}")
@@ -113,7 +126,7 @@ def _blocked_ids(row):
 
 def _excluded_names(row):
     excluded = row.get("excluded") if isinstance(row, dict) else None
-    return excluded.split(",") if excluded else []
+    return excluded.split(",") if isinstance(excluded,str) and excluded else []
 
 
 def _unresolved_blockers(row, by_id):
@@ -175,7 +188,7 @@ def is_big_pr(pr, cfg):
             or (pr.get("additions") or 0) >= cfg["big_additions"])
 
 
-def review_state(pr, cfg):
+def review_state(pr, cfg, members=None):
     """PR 审查链状态（唯一实现，合入门/关单共用同一判读）。
 
     只认绑当前头的 verdict；作者自审不算；changes 之后此前的 approve
@@ -191,6 +204,8 @@ def review_state(pr, cfg):
         # 只认与当前头 head8 等值的 verdict，前缀相近不算绑上。
         if v["head8"] != head8 or v["by"] == pr.get("author"):
             continue
+        if members is not None and v["by"] not in members:
+            continue  # 非名册署名不计票，伪造/拼错不进合入门
         if v["verdict"] == "changes":
             approvers = []
             status = "changes"
@@ -214,7 +229,7 @@ def _claimable_shape(row, now):
         return True
     if row.get("state") == "doing":
         lease = row.get("lease_until")
-        return lease is not None and now is not None and lease < now
+        return now is not None and (lease is None or lease < now)
     return False
 
 
@@ -239,9 +254,9 @@ def _exp_lease_expired(ctx, row):
     if row.get("state") != "doing":
         return None
     lease = row.get("lease_until")
-    if lease is None or lease >= ctx["now"]:
+    if lease is not None and lease >= ctx["now"]:
         return None
-    return {"lease_until": lease, "overdue_sec": ctx["now"] - lease}
+    return {"lease_until": lease, "overdue_sec": ctx["now"] - lease if lease else None}
 
 
 def _exp_ready_unclaimed(ctx, row):
@@ -441,12 +456,27 @@ def window_t(now, rec):
 def derive(rows, github, members, now, config=None):
     """状态 → {每人的义务清单, findings, 池容量}。纯函数，不写任何东西。"""
     cfg = dict(DEFAULT_CONFIG)
+    cfg_errors=[]
     if config:
-        cfg.update(config)
+        if not isinstance(config,dict): cfg_errors.append(f"config 非 dict: {config!r}")
+        else:
+            for k,v in config.items():
+                if k not in DEFAULT_CONFIG: cfg_errors.append(f"config 未知键 {k}")
+                elif type(v) is not type(DEFAULT_CONFIG[k]) or (isinstance(v,(int,float)) and (not math.isfinite(v) or v<0)):
+                    cfg_errors.append(f"config {k} 形状非法: {v!r}，回退默认")
+                else: cfg[k]=v
     all_rows = list(rows or [])
     rows, bad_rows = _partition_rows(all_rows)  # 坏行隔离，只出 finding
-    github = github or {}
-    members = members or {}
+    github = github if isinstance(github,dict) else {}
+    members_in = members if isinstance(members,dict) else {}
+    members={}; member_errors=[]
+    for name,rec in members_in.items():
+        if not isinstance(name,str) or not _NAME_RE.match(name) or name=="pool" or not isinstance(rec,dict):
+            member_errors.append((name,"成员名/记录形状非法，隔离")); continue
+        bad=[k for k in ("last_seen","reset_at","used_pct") if rec.get(k) is not None and (isinstance(rec.get(k),bool) or not isinstance(rec.get(k),(int,float)) or not math.isfinite(rec.get(k)))]
+        if bad: member_errors.append((name,f"字段非数 {bad}，隔离")); continue
+        members[name]=rec
+    github={r:f for r,f in github.items() if isinstance(f,dict)}
     by_id = {r["id"]: r for r in rows}
     ctx = {"rows": rows, "github": github, "members": members,
            "by_id": by_id, "now": now, "cfg": cfg}
@@ -485,7 +515,7 @@ def derive(rows, github, members, now, config=None):
     for ref, fact in github.items():
         if fact.get("kind") != "pr" or fact.get("state") != "open":
             continue
-        st = review_state(fact, cfg)
+        st = review_state(fact, cfg, members)
         author = fact.get("author")
         if st["status"] == "changes":
             # 最新结论是 changes：活回到作者手里（返工），不再欠审查。
@@ -554,6 +584,14 @@ def derive(rows, github, members, now, config=None):
     }
 
     findings = run_expectations(ctx)
+    for e in cfg_errors:
+        findings.append({"expectation":"malformed_config","target":{"type":"member","id":None},"evidence":{"errors":[e]},"tier":"human"})
+    for name,e in member_errors:
+        findings.append({"expectation":"malformed_member","target":{"type":"member","id":name},"evidence":{"errors":[e]},"tier":"human"})
+    for row in rows:
+        o=row.get("owner")
+        if o not in (None,"pool") and o not in members and row.get("state")!="done":
+            findings.append({"expectation":"unknown_owner","target":{"type":"row","id":row.get("id")},"evidence":{"owner":o},"tier":"human"})
     for row, errors in bad_rows:
         findings.append({
             "expectation": "malformed_row",

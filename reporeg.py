@@ -25,6 +25,10 @@ REPO_REGISTRY = ( ("muse-ops", "ops", "main"),
 ORG_REPO_REGISTRY = (("TSSL-ISI", "sword-world-2-5-1", "tssl",
                       "dev", "surrogate:custom.github-tssl"),)
 
+_all=[x[0] for x in REPO_REGISTRY]+[x[1] for x in ORG_REPO_REGISTRY]
+assert len(_all)==len(set(_all)), "仓名重复注册"
+_shorts=[x[1] for x in REPO_REGISTRY]+[x[2] for x in ORG_REPO_REGISTRY]
+assert len(_shorts)==len(set(_shorts)), "仓短名重复注册"
 REPO_SHORT = {name: short for name, short, _base in REPO_REGISTRY}
 REPO_SHORT.update({name: short for _o, name, short, _b, _a
                    in ORG_REPO_REGISTRY})

@@ -16,6 +16,7 @@
 阻断认领，等 ungate 摘掉坏指针，不冒充已解。
 """
 
+import copy
 import hashlib
 import math
 import os
@@ -310,7 +311,7 @@ class Board:
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(serialize_row(row))
         os.replace(tmp, path)
-        prev_row = self.rows.get(row["id"])
+        prev_row = copy.deepcopy(self.rows.get(row["id"]))
         prev_gen = self._gen.get(row["id"])
         self.rows[row["id"]] = row
         self._gen[row["id"]] = row["gen"]

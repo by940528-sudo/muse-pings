@@ -205,6 +205,10 @@ def request(method, path, body=None, raw=False, accept=None,
     返回并打点；网络层失败抛 URLError 且不打点（未达 GitHub）。
     逐文件读绊线（ops#581）：达拦截线发送前本地拒绝（429，不打点），
     达提醒线响应 headers 加 X-Connector-Warning。"""
+    if not isinstance(method,str) or method.upper() not in ("GET","POST","PUT","PATCH","DELETE","HEAD"):
+        raise ValueError(f"method 非法 {method!r}")
+    if not isinstance(path,str) or not path: raise ValueError("path 须非空 str")
+    if headers and any(k.lower()=="authorization" for k in headers): raise ValueError("调用方不许设 Authorization")
     method = method.upper()
     gate = _lang_gate(method, path, body)
     if gate is not None:

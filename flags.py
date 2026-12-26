@@ -68,7 +68,16 @@ def get(name, environ=None):
                        "新开关先登记（默认值/负责规则/引入/"
                        "到期）再读取")
     env = os.environ if environ is None else environ
-    # 空字符串视为未设置，返回登记默认值。
-    return env.get(name) or REGISTRY[name][1]
+    kind,default,_r,_i,expires=REGISTRY[name]
+    if expires:
+        import datetime
+        if datetime.date.today().isoformat()>expires:
+            raise KeyError(f"开关 {name} 已过期 {expires}，删或续登记")
+    v=env.get(name) or default
+    if name=="TEAM_LANG_EXEMPT" and v not in ("","1"):
+        raise ValueError("TEAM_LANG_EXEMPT 只认 1")
+    if default.isdigit() and v and not v.isdigit():
+        raise ValueError(f"{name} 须为数字: {v!r}")
+    return v
 
 

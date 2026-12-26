@@ -492,8 +492,9 @@ class Ctx:
         self.member = member
         self.board = board
         self.gh = gh
-        self.members = members or {}
-        self.config = config or {}
+        self.members = members if isinstance(members,dict) else {}
+        self.config = config if isinstance(config,dict) else {}
+        self.warnings=[]
         self.now = int(time.time()) if now is None else int(now)
 
     def cfg(self):
@@ -523,8 +524,9 @@ def _default_board():
         # 配置错误必须响亮，不许冒充空板。
         raise CliError(f"board 目录不存在: {board_dir}（装机见 "
                        "team-next-task.md）")
-    push = (_api_push(board_dir)
-            if os.environ.get("PINGS2_BOARD_PUSH") == "api" else None)
+    _bp=os.environ.get("PINGS2_BOARD_PUSH")
+    if _bp not in (None,"","api","local"): raise CliError(f"PINGS2_BOARD_PUSH 非法 {_bp!r}，只认 api/local")
+    push = _api_push(board_dir) if _bp=="api" else None
     return Board(board_dir, push=push)
 
 
@@ -537,9 +539,11 @@ def _parse(argv):
         if a.startswith("--"):
             if "=" in a:
                 k, v = a[2:].split("=", 1)
+                if k in flags: raise CliError(f"--{k} 重复")
                 flags[k] = v
                 i += 1
-            elif i + 1 < len(argv):
+            elif i + 1 < len(argv) and not argv[i+1].startswith("--"):
+                if a[2:] in flags: raise CliError(f"--{a[2:]} 重复")
                 flags[a[2:]] = argv[i + 1]
                 i += 2
             else:
@@ -551,6 +555,7 @@ def _parse(argv):
 
 
 def _need_id(pos, cmd):
+    if len(pos)>1: raise CliError(f"{cmd} 多余参数 {pos[1:]}")
     if not pos or not pos[0].isdigit():
         raise CliError(f"{cmd} 需要行号")
     return int(pos[0])
@@ -573,10 +578,16 @@ def cmd_add(pos, flags, ctx):
     blocked = flags.get("blocked-by")
     if blocked is not None and not blocked.isdigit():
         raise CliError("add --blocked-by 须为行号数字")
+    _own=flags.get("owner",ledger.POOL); _exc=[x.strip() for x in flags.get("excluded","").split(",") if x.strip()]
+    if _own in _exc: raise CliError("owner 同时在 excluded 里")
+    if ctx.members and _own!=ledger.POOL and _own not in ctx.members: raise CliError(f"owner {_own} 不在名册，拼错会派幽灵义务")
+    if ctx.members:
+        _bad=[x for x in _exc if x not in ctx.members]
+        if _bad: raise CliError(f"excluded 不在名册: {_bad}")
     row = ctx.board.add(
         title, kind=flags.get("kind", "work"),
         owner=flags.get("owner", ledger.POOL), ref=ref,
-        excluded=flags.get("excluded", ""), next=flags.get("next", ""),
+        excluded=",".join(dict.fromkeys(_exc)), next=flags.get("next", ""),
         blocked_by=int(blocked) if blocked else None,
         actor=ctx.member, now=ctx.now)
     print(f"added #{row['id']} [{row['state']}] {row['title']}")
@@ -1233,6 +1244,8 @@ def cmd_next(pos, flags, ctx):
     findings = out["findings"]
     pool_ready = None
 
+    for w in list(ctx.warnings)+[f"{x.get('file')}: {x.get('reason')}" for x in getattr(board,"warnings",[])]:
+        lines.append(f"警告：{w}")
     lines.append(f"-- 本人活（{member}）--")
     lines.extend(_named_ob_lines(mine, by_id) or ["（无）"])
 
@@ -1294,9 +1307,11 @@ def cmd_next(pos, flags, ctx):
         t = f["target"]
         if t["type"] == "member" and t["id"] == member:
             rel.append(f)
+        elif t["type"] == "pr":
+            rel.append(f)  # 畸形 verdict 明细给所有人看，作者能重发
         elif t["type"] == "row":
             row = by_id.get(t["id"]) or {}
-            if row.get("owner") != member:
+            if row.get("owner") not in (member,"pool"):
                 continue
             # 阻塞行明细不呈现；悬空阻塞/租约过期是能处置的，
             # 照常出声（ungate/接手），其余等阻塞解了再说。
@@ -1324,7 +1339,7 @@ def cmd_next(pos, flags, ctx):
 # ---------------------------------------------------------------- 裁决
 
 def cmd_verdict(pos, flags, ctx):
-    if len(pos) < 2 or pos[1] not in ("approve", "changes"):
+    if len(pos) != 2 or pos[1] not in ("approve", "changes"):
         raise CliError("verdict 需要 <PR ref> <approve|changes>")
     ref, v = pos[0], pos[1]
     if ctx.gh is None:
@@ -1337,12 +1352,12 @@ def cmd_verdict(pos, flags, ctx):
         raise CliError(
             f"{ref} 是你自己的 PR，作者自审不计票；"
             "落审查行进池请他人审")
-    if v == "changes" and not flags.get("reason"):
+    if v == "changes" and not (flags.get("reason") or "").strip():
         raise CliError(
             "verdict changes 须带 --reason <改什么>，"
             "返工者要知道改哪")
     head8 = (fact.get("head") or "")[:8].lower()
-    if not head8:
+    if not re.fullmatch(r"[0-9a-f]{8}",head8):
         raise CliError(f"{ref} 读不到当前头")
     # 署名尾行与散文一句：组织仓全日语口径下机读行不许裸发；
     # 个人仓同样带署名，评论出处一眼可查。
@@ -1448,14 +1463,18 @@ def _run(cmd, argv, board, gh, members, config, now, member):
         board = _default_board()
     if gh is None and cmd in ("next", "verdict", "merge", "claim"):
         gh = GhChannel()
-    if members is None:
-        # 成员表与 next 共用共享缓存一份（snapshot/members.json）：
-        # 另设 env/路径只会让 claim 额度门读到空表静默失效。
-        members = _load_json_env(default_path=os.path.join(
-            snapshot_dir(board), "members.json"))
-    if config is None:
-        config = _load_json_env("PINGS2_CONFIG")
-    ctx = Ctx(member, board, gh, members, config, now)
+    warnings=[]
+    if members is None and cmd in ("next","claim","add"):
+        try: members=_load_json_env(default_path=os.path.join(snapshot_dir(board),"members.json"))
+        except Exception as e: members={}; warnings.append(f"members.json 坏已隔离降级: {e}")
+        if not isinstance(members,dict): members={}; warnings.append("members.json 非 dict 已隔离降级")
+    if config is None and cmd=="next":
+        cp=os.environ.get("PINGS2_CONFIG")
+        if cp and not os.path.isfile(cp): warnings.append(f"PINGS2_CONFIG 不存在 {cp}，回退默认")
+        try: config=_load_json_env("PINGS2_CONFIG")
+        except Exception as e: config={}; warnings.append(f"config 坏已隔离回退默认: {e}")
+    if member=="pool": raise CliError("身份禁 pool 保留名")
+    ctx = Ctx(member, board, gh, members, config, now); ctx.warnings=warnings
     pos, flags = _parse(argv)
     unknown = set(flags) - _ALLOWED_FLAGS.get(cmd, set())
     if unknown:

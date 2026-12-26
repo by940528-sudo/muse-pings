@@ -8,7 +8,7 @@ status 只读账本——不另设看守程序（DESIGN：调度一个、看守�
 注册表 JSON：只认列表 [{"name", "every_seconds", "argv", "cwd"}, ...]，
 {"jobs": [...]} 等旧形状直接拒绝。单个坏作业条目隔离披露
 （stderr + 退出码 1），其余作业照跑，不砖整轮。
-账本 JSON：{name: {"last_start", "last_ok", "last_rc"}}，原子写；
+账本 JSON：{name: {"last_start", "last_ok", "last_rc", "last_error"}}，原子写；
 坏账本条目隔离披露、该作业按从没跑过处置。
 
 用法：sched.py run    --registry deploy/jobs-prod.json --ledger ledger.json
@@ -67,6 +67,8 @@ def _job_error(job, seen_names):
         return f"作业 {name!r} argv 非法: {argv!r}"
     if job.get("cwd") is not None and not isinstance(job["cwd"], str):
         return f"作业 {name!r} cwd 非法: {job['cwd']!r}"
+    if "cwd" in job and (not isinstance(job["cwd"],str) or not job["cwd"].strip()):
+        return f"作业 {name!r} cwd 空"
     timeout = job.get("timeout_seconds", DEFAULT_TIMEOUT_SEC)
     if isinstance(timeout, bool) \
             or not isinstance(timeout, (int, float)) \
@@ -112,21 +114,27 @@ def load_ledger_report(path):
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
     except (OSError, ValueError) as e:
-        raise SchedError(f"账本读不到: {path}: {e}") from e
+        bad=path+".bad"
+        try: os.replace(path,bad)
+        except OSError: pass
+        return {}, [f"账本损坏已隔离 {bad} 并重建: {e}"]
     if not isinstance(doc, dict):
-        raise SchedError("账本须为对象")
+        bad=path+".bad"
+        try: os.replace(path,bad)
+        except OSError: pass
+        return {}, [f"账本非对象已隔离 {bad} 并重建"]
     ledger, warnings = {}, []
     for name, entry in doc.items():
         err = None
         if not isinstance(entry, dict):
             err = f"账本条目 {name!r} 非对象: {entry!r}"
-        elif set(entry) - {"last_start", "last_ok", "last_rc"}:
+        elif set(entry) - {"last_start", "last_ok", "last_rc", "last_error"}:
             err = f"账本条目 {name!r} 有未知键: {sorted(entry)}"
         else:
             for k in ("last_start", "last_ok"):
                 v = entry.get(k)
                 if v is not None and (isinstance(v, bool)
-                                      or not isinstance(v, (int, float))):
+                                      or not isinstance(v, (int, float)) or not math.isfinite(v) or v<0):
                     err = f"账本条目 {name!r} {k} 非法: {v!r}"
             rc = entry.get("last_rc")
             if rc is not None and (isinstance(rc, bool)
@@ -172,8 +180,8 @@ def _subprocess_executor(argv, cwd, timeout=DEFAULT_TIMEOUT_SEC):
         print(f"sched: job timed out after {timeout}s: {argv}",
               file=sys.stderr)
         return -124
-    except OSError:
-        return -1
+    except OSError as e:
+        print(f"sched: executor OSError: {e}",file=sys.stderr); return -1
 
 
 def run_due(jobs, ledger, now, executor=None, save=None):
@@ -200,13 +208,18 @@ def run_due(jobs, ledger, now, executor=None, save=None):
             print(f"sched: job {name} executor crashed: {e}",
                   file=sys.stderr)
             rc = -1
+        if isinstance(rc,bool) or not isinstance(rc,int):
+            entry["last_error"]=f"executor rc 非法 {rc!r}"; rc=-1
         entry["last_rc"] = rc
         if rc == 0:
-            entry["last_ok"] = now
+            entry["last_ok"] = now; entry.pop("last_error",None)
+        elif "last_error" not in entry:
+            entry["last_error"]=f"rc={rc}"
         ledger[name] = entry
         ran.append((name, rc))
         if save is not None:
-            save()
+            try: save()
+            except Exception as e: print(f"sched: save 失败隔离继续: {e}",file=sys.stderr)
     return ran
 
 
@@ -225,10 +238,11 @@ def status_lines(jobs, ledger, now):
             due = "DUE"
         else:
             due = f"next in {last_start + job['every_seconds'] - now}s"
+        stale = entry.get("last_ok") is None or entry.get("last_rc") not in (None,0) or (last_start is not None and now-last_start>job["every_seconds"]*3)
         lines.append(
             f"{name}: last_start={_ago(last_start, now)} "
             f"last_ok={_ago(entry.get('last_ok'), now)} "
-            f"last_rc={entry.get('last_rc')} {due}")
+            f"last_rc={entry.get('last_rc')} {due}" + (" STALE" if stale else "") + (f" err={entry.get('last_error')}" if entry.get("last_error") else ""))
     return lines
 
 
@@ -284,7 +298,7 @@ def main(argv=None, executor=None):
               file=sys.stderr)
     for warning in ledger_warnings:
         print(f"sched: {warning}", file=sys.stderr)
-    degraded = bool(invalid or ledger_warnings)
+    degraded = bool(invalid or ledger_warnings or not jobs)
     if cmd == "status":
         lines = status_lines(jobs, ledger, now)
         lines += [f"INVALID [#{bad['index']}]: {bad['reason']}"
@@ -293,7 +307,8 @@ def main(argv=None, executor=None):
         return 1 if degraded else 0
     ran = run_due(jobs, ledger, now, executor=executor,
                   save=lambda: save_ledger(opts["ledger"], ledger))
-    save_ledger(opts["ledger"], ledger)
+    try: save_ledger(opts["ledger"], ledger)
+    except Exception as e: print(f"sched: final save 失败: {e}",file=sys.stderr); degraded=True
     for name, rc in ran:
         print(f"ran {name} rc={rc}")
     if not ran:

@@ -86,14 +86,15 @@ def read_counters(source, account, now, via=None):
     读不到（返回 None 或抛错）的计数器跳过：单计数器读数仍可用，
     缺了谁从汇总窗的 counters 构成上看得出来，不假装读全了。
     """
-    out = []
+    out, errors = [], []
     for counter in COUNTERS:
         try:
             raw = source(counter)
-        except Exception:
-            raw = None
-        if raw is not None:
+            if raw is None: errors.append(f"计数器{counter} 无读数"); continue
             out.append(stamp_reading(account, counter, raw, now, via=via))
+        except Exception as e:
+            errors.append(f"计数器{counter} 读失败隔离: {e}")
+    read_counters.last_errors = errors
     return out
 
 
@@ -147,6 +148,8 @@ def _reading_error(r):
             _check_int(f, r.get(f), lo)
         except MeterError as e:
             return str(e)
+    if r["used"] > r["limit"]:
+        return f"used>limit 隔离: {r['used']}>{r['limit']}"
     return None
 
 
@@ -169,8 +172,10 @@ def summarize(readings, calls, registry):
     坏读数/坏调用只隔离自己、其余照算；注册表形状非法是配置
     错误，整份拒绝（MeterError），不猜。
     """
-    if not isinstance(registry, dict):
-        raise MeterError(f"注册表须为 dict: {registry!r}")
+    if not isinstance(readings,(list,tuple)) or not isinstance(calls,(list,tuple)):
+        raise MeterError("readings/calls 须为 list")
+    if not isinstance(registry, dict) or not registry:
+        raise MeterError(f"注册表须为非空 dict: {registry!r}")
     for cred, reg in registry.items():
         if not isinstance(reg, dict) or reg.get("kind") not in CRED_KINDS \
                 or not isinstance(reg.get("account"), str) \
@@ -285,6 +290,7 @@ def summarize(readings, calls, registry):
                 "不进归因维度）")
         if w["unattributed"] < 0:
             voided.append(w)
+            accounts.setdefault(w["account"],{"windows":[],"current":None})
             warnings.append(
                 f"窗作废 {w['account']}@{w['reset_at']}: "
                 f"归因 {w['attributed']} > 总量 {w['total']}")
@@ -295,8 +301,11 @@ def summarize(readings, calls, registry):
     for acct in accounts.values():
         acct["windows"].sort(key=lambda w: w["reset_at"])
 
+    voided_keys={(w["account"],w["reset_at"]) for w in voided}
     latest = {}
     for r in good_readings:
+        if (r["account"],r["reset_at"]) in voided_keys:
+            continue  # 作废窗坏读数不作 current
         k = (r["account"], r["counter"])
         if k not in latest or r["read_at"] > latest[k]["read_at"]:
             latest[k] = r
@@ -307,7 +316,7 @@ def summarize(readings, calls, registry):
         best = max(rs, key=lambda r: r["used"] / r["limit"])
         acct = accounts.setdefault(
             account, {"windows": [], "current": None})
-        acct["current"] = _current(best)
+        cur=_current(best); cur["stale"]=bool(voided_keys and max((x[1] for x in voided_keys if x[0]==account),default=0)>best["reset_at"]); acct["current"]=cur
 
     return {"accounts": accounts, "voided": voided,
             "quarantine": quarantine,

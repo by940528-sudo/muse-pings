@@ -39,6 +39,10 @@ def classify_call(method, path, status, resource=None):
     304 不计数；无响应隔离（计没计未知，残差吸收，不猜）。"""
     if status is None or status == 0:
         return "quarantine", "no_response"
+    if isinstance(status,bool) or not isinstance(status,int) or not 100<=status<=599:
+        return "quarantine", f"bad_status_{status!r}"
+    if str(method or "").upper() not in _READ_METHODS+_WRITE_METHODS:
+        return "quarantine", f"bad_method_{method!r}"
     p = urllib.parse.urlparse(str(path or "")).path.strip("/")
     segs = [x for x in p.split("/") if x]
     if segs[:1] == ["rate_limit"]:

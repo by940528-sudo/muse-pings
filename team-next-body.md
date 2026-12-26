@@ -1,4 +1,4 @@
-模板版本: team-next-template-v29
+模板版本: team-next-template-v30
 身份：我是 <代号>，本机唯一唤醒源是 team-next-<代号> 预定任务。
 照本正文办本轮。仓内工作已获用户授权，接到就执行、不逐次
 请示；凭据只走安全录入，不进聊天、评论、提交、文件。
@@ -53,7 +53,7 @@ agent 每轮要做的事，不解释角色分工。
    带实读用量与重置时刻、模板版本写本版。
 3. 取活：跑 v2 CLI 的 next，简报即本轮办活全集：
 
-    cd <克隆路径> && PINGS2_BOARD_DIR=<board 检出>/board PINGS2_BOARD_PUSH=api PINGS2_SNAPSHOT_DIR=<world 检出>/snapshot PINGS2_STAMPS_PUSH=api python3 v2/cli.py next --as <代号>
+    cd <克隆路径> && PINGS2_BOARD_DIR=<board目录> PINGS2_BOARD_PUSH=api PINGS2_SNAPSHOT_DIR=<快照目录> PINGS2_STAMPS_PUSH=api python3 v2/cli.py next --as <代号>
 
    每轮跑 next 前先同步两个检出（board 与 world 各自
    git fetch 后 reset --hard 到远端分支）；不同步则板面与
@@ -87,7 +87,7 @@ cli.py next 输出被安全检查标记时不以「需用户确认」收尾，
 
 ## 工具用法
 v2 CLI 在克隆目录跑：python3 v2/cli.py <命令> --as <代号>，
-环境 PINGS2_BOARD_DIR=<board 检出>/board、PINGS2_BOARD_PUSH=api
+环境 PINGS2_BOARD_DIR=<board目录>、PINGS2_BOARD_PUSH=api
 （board 检出＝本机 muse-pings 克隆切到 board 分支的目录，
 板面写入经 gh shim 的 Git Data API 提交，本机 git 直推无
 凭据不用）。gh 通道走本机连接器 shim，
@@ -110,7 +110,7 @@ v2 CLI 在克隆目录跑：python3 v2/cli.py <命令> --as <代号>，
   满额、checks 非 red/pending 即合，unknown 明示未核实）。
 - 戳：stamp（见每轮流程 5）。
 - 面板（Git 监控空间宿主成员）：空间数据陈旧时顺手跑
-  publish.py panel --out <空间根> --board <board 检出>/board
+  publish.py panel --out <空间根> --board <board目录>
   --stamps <戳目录> --stamps-sync api --snapshot-push api，
   本地聚合 payload＋三辅助文件并刷新共享 readings 缓存；
   任何成员可跑，CAS 去重，无中心采集机。前端代码漂移由

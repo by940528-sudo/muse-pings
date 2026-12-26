@@ -576,6 +576,12 @@ def request_raw(method, path, body=None, headers=None, auth=None,
     raise 防误跟、连接器面 present 呈现 3xx、CI poll 面 follow
     与旧 urlopen 同）。收到响应（含 HTTP 错误）即 record_response
     入同一账本恰一次，打点零新增请求。"""
+    if not isinstance(path,str) or not path: raise ValueError("path 须非空 str")
+    if path.startswith("http"):
+        import urllib.parse as _up
+        _h=_up.urlparse(path).hostname
+        if _h not in ("api.github.com","github.com","codeload.github.com") and not (_h or "").endswith(".githubusercontent.com"):
+            raise ValueError(f"带凭据请求 host 不在白名单: {_h}")
     url = path if path.startswith("http") else API + (
         path if path.startswith("/") else "/" + path)
     if body is None:

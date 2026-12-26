@@ -4,6 +4,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+TimeoutStartSec=1200
 Type=oneshot
 WorkingDirectory=/home/hatch/workspace/pings2
 Environment=HOME=/home/hatch

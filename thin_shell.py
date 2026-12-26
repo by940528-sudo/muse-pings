@@ -87,6 +87,9 @@ def validate_body(text):
         return False, "正文无模板版本标记"
     if "v2/cli.py" not in text or "next" not in text:
         return False, "正文缺 v2 cli next 承重命令"
+    import re as _re
+    bad=[x for x in _re.findall(r"<[^>\n]{1,30}>",text) if "检出" in x or "克隆路径" in x and x!="<克隆路径>"]
+    if bad: return False, f"正文未决占位符 {bad[:3]}"
     return True, ""
 
 
