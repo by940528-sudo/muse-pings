@@ -150,8 +150,7 @@ def claim_with_freshness_note(me, fn):
 def clone_freshness_line(me, t, stamps=None, meta=None):
     """克隆/spec/stamps 过期自报一行（ops#589，next 开头与
     doctor 共用）：克隆落后 origin/main 提交数、stamps 分支
-    fetch 覆盖与本人戳龄、brief_ver 来源（本人戳，不新增
-    REST）。全走本地 git 读，读不到明示未知不冒充新鲜。"""
+    fetch 覆盖与本人戳龄。全走本地 git 读，读不到明示未知不冒充新鲜。"""
     behind = "?"
     try:
         cnt = git("rev-list", "--left-right", "--count",
@@ -171,17 +170,15 @@ def clone_freshness_line(me, t, stamps=None, meta=None):
     fr_stamp = teamlib.freshness(
         stamp_epoch, "stamps 分支本人戳", t,
         teamlib.stamp_ttl_sec(meta, t, member=me))
-    brief_ver = meta.get("brief_ver") or "none"
     stale = behind not in ("0",) or not stamps_ok or fr_stamp["stale"]
     return (f"{'⚠ ' if stale else ''}克隆落后 origin/main {behind} 提交"
             f"｜stamps fetch {'覆盖' if stamps_ok else '未覆盖'}"
-            f"｜brief_ver={brief_ver}（来源本人戳）"
             f"｜{teamlib.format_freshness('本人戳', fr_stamp)}")
 
 
 def doctor_freshness_check(me, t, stamp_text):
     """doctor 新鲜度环（by940528-sudo/muse-ops#589 返工）：真读本人戳
-    文本解析 epoch 与 meta（brief_ver）后判读，不传空 stamps——
+    文本解析 epoch 与 meta 后判读，不传空 stamps——
     空传会恒报时刻未知/过期，假信号。戳缺失/不可解析才 WARN。"""
     ts, meta = stamp_epoch_meta(stamp_text or "")
     stamps = {me: ts} if ts else {}
@@ -989,8 +986,6 @@ def claim_quota_gate(me, t):
     机械执行（用户 2026-12-10 15:56 亲示，#349 停接裁定撤销后实测）。
     返回 (verdict, message)：verdict ∈ {"block", "pass"}，block 时
     message 即拒绝理由，由 cmd_claim 在落盘前上抛。"""
-    if me in teamlib.AUTO_ASSIGN_EXCLUDED:
-        return ("pass", teamlib.quota_route_text(me, {}, t))
     rep_ = BEGIN_INFO.get("report") or {}
     qn = teamlib.quota_numbers(rep_, t)
     if qn is None:
@@ -1103,6 +1098,8 @@ def fmt_row(r, by_id=None):
     _hold = teamlib.hold_reason(r)
     if _hold and r["state"] != "done":
         s += f"（hold 暂停：{_hold}；/ready 恢复）"
+    if r.get("due") and r.get("kind") != "decide":
+        s += f"（到期 {fmt_jst(int(r['due']), '%m-%d %H:%M')} JST）"
     if r.get("kind") == "decide":
         _m = teamlib.parse_meta(r.get("meta") or "")
         _bits = ["decide 决断行"]
@@ -1194,7 +1191,6 @@ def pool_split(pool_rows, me, qn, t, members=None,
     """池行按查看者适格分段（纯函数）：返回 (可接列表, [(行, 原因)])，
     两段均按已等时长降序、同等时长按行号升序。只影响呈现，不改行数据。
     接不了判据（复用 teamlib 口径；carried＝已被聚合承接的存量归因行）：
-    - me 在 teamlib.AUTO_ASSIGN_EXCLUDED（bai0 不接池行，只走点名行）；
     - 审查行且作者＝me（防自审，作者机械键见 row_author）；
     - 名下优先（all_rows 给全板面时与 claim 硬门同判据 poolqueue.named_first_claim_block，出处见 rules.registry）：名下有未卡 ready 实质行时池 work 行移入接不了段；
     - 查看者已超 √t 软线（qn 为 teamlib.quota_numbers 的四数；
@@ -1214,8 +1210,6 @@ def pool_split(pool_rows, me, qn, t, members=None,
             reason = None  # decider 专属行对本人等同点名行（A5）
         elif _dec and _dec != me:
             reason = f"decider={_dec} 专属 decide 行（只 {_dec} 可认领）"
-        elif me in teamlib.AUTO_ASSIGN_EXCLUDED:
-            reason = "bai0 不接池行（只走点名行）"
         elif teamlib.personal_owner(r) and teamlib.personal_owner(r) != me:
             reason = (f"个人机绑定行（personal_owner="
                       f"{teamlib.personal_owner(r)}，只本人可认领）")
@@ -1232,7 +1226,7 @@ def pool_split(pool_rows, me, qn, t, members=None,
                       + (f"；缺席 {'、'.join(_miss)}" if _miss
                          else "；份额已齐可 --close-broadcast 关行")
                       + "）")
-        elif all_rows is not None and (_named_block := poolqueue.named_first_claim_block(all_rows, me, r, archived_ids, decider=_dec)):
+        elif all_rows is not None and (_named_block := poolqueue.named_first_claim_block(all_rows, me, r, archived_ids, decider=_dec, now=t)):
             reason = _named_block
         elif over and _dec != me:
             reason = "你已超软档（停接池行新活）"
@@ -1242,8 +1236,7 @@ def pool_split(pool_rows, me, qn, t, members=None,
             ok.append(r)
     # 用户点名 pool 行最高优先级（设计 §2.4 第 3/5 点，ops#462）：
     # 池呈现排其余行之前，段内仍按已等时长降序。
-    ok.sort(key=lambda r: (0 if teamlib.is_user_mention_row(r) else 1,
-                           -wait_minutes(r, t), r["id"]))
+    ok.sort(key=lambda r: poolqueue.pool_ok_key(r, t, wait_minutes(r, t), teamlib.is_user_mention_row(r)))
     no.sort(key=lambda p: (-wait_minutes(p[0], t), p[0]["id"]))
     return ok, no
 
@@ -1941,6 +1934,8 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
         if no_default and default:
             raise BusinessError(
                 "add refused: --no-default 与 --default 互斥，未落行")
+    if (_duty_err := poolqueue.duty_due_guard(title, kind, due_text)):
+        raise BusinessError(_duty_err)
     if decider:
         if kind != "decide":
             raise BusinessError(
@@ -2314,13 +2309,6 @@ def _claim_pool_gate(me, tid, r, t, confirm_ob, contract_decider,
         if _cblock:
             raise BusinessError(
                 f"#{tid} {_cblock}：claim 拒绝")
-    # bai0 不认领池任务硬拦（ops#361）：呈现排除之外 claim
-    # 动作本身拒绝；点名行 owner 已是本人不进本分支照常办。
-    _pool_block = None if contract_decider == me else \
-        teamlib.claim_pool_block(
-            me, "pool" if as_pool else r["owner"], r)
-    if _pool_block:
-        raise BusinessError(_pool_block)
     # 额度门硬拦（落盘前判）：超线抛 BusinessError，commit 不写
     # 任何行即上抛，认领不成立。点名行（owner 已是我）不经本门。
     verdict, gate_msg = COMMANDS.quota_check("claim", me, t)
@@ -2440,7 +2428,7 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
                 "文员回收会把行回绑定人")
         gate_msg = None
         if r["owner"] == "pool" or takeover_from:
-            poolqueue.named_first_claim_gate(rows, me, r, ARCHIVED_IDS, teamlib.effective_decider(r, _contract_decider), BusinessError)
+            poolqueue.named_first_claim_gate(rows, me, r, ARCHIVED_IDS, teamlib.effective_decider(r, _contract_decider), BusinessError, now=t)
             gate_msg = _claim_pool_gate(
                 me, tid, r, t, _confirm_ob, _contract_decider,
                 as_pool=bool(takeover_from))
@@ -2479,10 +2467,6 @@ def _guard_claim_ref_eligibility(me, norm, ob, t):
         raise BusinessError(
             f"{norm} 是 decider={_ob_decider} 专属 decide 义务，"
             f"你（{me}）不是 decider，认领门硬拦截：claim 拒绝")
-    if _ob_decider != me:
-        block = teamlib.claim_pool_block(me, "pool")
-        if block:
-            raise BusinessError(block)
     if ob.get("suspended"):
         raise BusinessError(
             f"{norm} 义务挂起：{ob.get('suspend_reason') or '挂起'}"
@@ -5143,7 +5127,7 @@ COMMANDS = cli.Registry([
         example="team handoff 4245 --action '推新头'",
         value_flags=('--action', '--tried', '--file', '--out'), bool_flags=('--json',),
         mutator=_run_handoff, positional='row'),
-    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--capability slug] [--personal|--personal-owner baiN] [--hold <原因，须含恢复责任人代号 baiN>] [--bai0-reason <类别，owner bai0 必填，见拒落提示>] [--parties <当事人，decide 用>] [--decider <代号，专属裁定>] [--no-default] [--due <时刻> --default <默认裁定>] [--design <出处URL>] [--supersedes <行号>] [--supersedes-cross-ref-reason <跨 ref 取代理由>] [--idem <键>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
+    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--capability slug] [--personal|--personal-owner baiN] [--hold <原因，须含恢复责任人代号 baiN>] [--bai0-reason <类别，owner bai0 必填，见拒落提示>] [--parties <当事人，decide 用>] [--decider <代号，专属裁定>] [--no-default] [--due <时刻>（时限行必填） --default <默认裁定>] [--design <出处URL>] [--supersedes <行号>] [--supersedes-cross-ref-reason <跨 ref 取代理由>] [--idem <键>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
         example="team add '[工具] 标题' --owner pool --ref ops#591",
         value_flags=('--owner', '--ref', '--supersedes', '--supersedes-cross-ref-reason', '--design', '--kind', '--due', '--default', '--excluded', '--decider', '--parties', '--idem', '--blocked-by', '--roster', '--batch', '--hold', '--personal-owner', '--capability', '--wait-until', '--wait-evidence', '--covers-ref', '--bai0-reason', '--not-before', '--not-before-approved'), bool_flags=('--no-default', '--broadcast', '--evidence-anchor', '--personal'),
         mutator=_run_add, positional='title'),

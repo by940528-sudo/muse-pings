@@ -71,6 +71,12 @@ BLOCKER_IDLE_SEC = 3600
 BLOCKER_IDLE_BAI0_RELAY_SEC = 24 * 3600
 PATROL_COOLDOWN_SEC = STALE_ENTITY_SEC
 
+# 时限池行紧迫窗（出处见 rules.registry）：due 已到或此窗
+# 内到期的 pool 行派生为紧迫——池呈现排已等时长之前、名下
+# 优先硬门豁免（与高 rank/用户点名同级）。值班行 due=班次
+# 开始时刻，到班即紧迫，不等 stale 阈值检出。
+DUE_URGENT_SEC = 3600
+
 # pool 队列容量聚合（出处见 rules.registry）：
 # pool ready 可认领深度达下限且超过可派人数的倍数时判产能
 # 受限，同根因排队项合并为一条聚合义务；容量只作派生信号

@@ -134,15 +134,15 @@ class WakeBriefTest(unittest.TestCase):
         self.assertIn("认领：team claim 8155",
                       render._ob_line(cases[1], NOW))
 
-    def test_bai0_no_pool_segment(self):
+    def test_bai0_pool_segment_like_members(self):
         pool = [{"kind": "review", "target": {"type": "pr",
                                               "ref": "muse-pings#1"},
                  "evidence": "待审", "origin": "ops#265"}]
         lines = render.render_wake_brief(
             "bai0", rows=[row(owner="bai0")], pool=pool, now=NOW)
         text = "\n".join(lines)
-        self.assertIn("池接活段：不适用", text)
-        self.assertNotIn("muse-pings#1", text)
+        self.assertIn("池里可认领", text)
+        self.assertIn("muse-pings#1", text)
         lines = render.render_wake_brief("bai2", rows=[], pool=pool,
                                             now=NOW)
         self.assertIn("muse-pings#1", "\n".join(lines))
