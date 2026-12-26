@@ -381,8 +381,8 @@ class CountingGh(FakeGh):
 
 
 class NextCacheTest(CliTestBase):
-    """去中心化 next：新鲜共享缓存本地 derive（零 gh 调用）；
-    缓存缺失/陈旧且刷新失败时按板面派生，池活不被藏住。"""
+    """去中心化 next：永不阻塞呈现——缓存先出带年龄，过期
+    只触发后台单飞刷新；缓存缺失按板面派生，池活不藏。"""
 
     def setUp(self):
         super().setUp()
@@ -413,23 +413,57 @@ class NextCacheTest(CliTestBase):
         self.assertIn("指名活", out)
         self.assertIn("池活", out)
 
-    def test_missing_cache_refresh_fails_still_shows_pool(self):
-        # gh 假通道无 repo_snapshot：刷新失败降级板面派生，
-        # 池活照常呈现，不呈现假「没活」。
-        rc, out = self._next()
+    def test_missing_cache_still_shows_pool_no_block(self):
+        # 无缓存：板面派生立刻呈现，只触发后台刷新（假通道
+        # 计数为零证明呈现不等采集），不呈现假「没活」。
+        spawned = []
+        orig = cli.spawn_background_refresh
+        cli.spawn_background_refresh = \
+            lambda ctx: spawned.append(1) or True
+        try:
+            rc, out = self._next()
+        finally:
+            cli.spawn_background_refresh = orig
         self.assertEqual(rc, 0)
-        self.assertIn("保留旧缓存", out)  # 刷新失败警告不静默
+        self.assertEqual(spawned, [1])
+        self.assertEqual(self.gh.calls, 0)
         self.assertIn("板面本地派生", out)
+        self.assertIn("后台刷新中", out)
+        self.assertIn("池活", out)
+
+    def test_stale_cache_presented_with_age_no_block(self):
+        cli.write_cache(self.snap, {}, self.members,
+                        T0 - 3600)
+        spawned = []
+        orig = cli.spawn_background_refresh
+        cli.spawn_background_refresh = \
+            lambda ctx: spawned.append(1) or True
+        try:
+            rc, out = self._next()
+        finally:
+            cli.spawn_background_refresh = orig
+        self.assertEqual(rc, 0)
+        self.assertEqual(spawned, [1])
+        self.assertEqual(self.gh.calls, 0)
+        self.assertIn("共享缓存（60 分钟前）", out.splitlines()[0])
+        self.assertIn("后台刷新中", out.splitlines()[0])
         self.assertIn("池活", out)
 
     def test_future_cache_treated_stale(self):
-        # generated_at 在未来不算新鲜：触发刷新（假通道刷新
-        # 失败则警告保留旧缓存），不许未来戳冻结缓存。
+        # generated_at 在未来不算新鲜：触发后台刷新，不许
+        # 未来戳冒充新鲜冻结缓存；呈现本身不阻塞。
         cli.write_cache(self.snap, {}, self.members, T0 + 100000)
-        rc, out = self._next()
+        spawned = []
+        orig = cli.spawn_background_refresh
+        cli.spawn_background_refresh = \
+            lambda ctx: spawned.append(1) or True
+        try:
+            rc, out = self._next()
+        finally:
+            cli.spawn_background_refresh = orig
         self.assertEqual(rc, 0)
-        self.assertNotIn("共享缓存（", out.splitlines()[0])
-        self.assertIn("保留旧缓存", out)
+        self.assertEqual(spawned, [1])
+        self.assertIn("时间异常", out.splitlines()[0])
         self.assertIn("池活", out)
 
     def test_bad_cache_isolated_for_recollect(self):
@@ -461,7 +495,7 @@ class NextCacheTest(CliTestBase):
         self.assertEqual(rc, 0)
         self.assertEqual(calls, [])
         self.assertEqual(self.gh.calls, 0)
-        self.assertIn("板面本地派生", out.splitlines()[0])
+        self.assertIn("共享缓存（", out.splitlines()[0])
         self.assertIn("池活", out)
 
     def test_cache_dir_env_override(self):
@@ -485,7 +519,7 @@ class IdentityTest(CliTestBase):
 
 class StampTransportTest(unittest.TestCase):
     """戳传输（S6/S14）：stamp 写本地＋推 stamps 分支；reset_at
-    随戳走并在重戳时沿用。推送通道以假 _branch_push 截获。"""
+    随戳走并在重戳时沿用。推送通道以假 branch_batch_push 截获。"""
 
     def setUp(self):
         d = tempfile.mkdtemp(prefix="stamp-push-")
@@ -495,23 +529,24 @@ class StampTransportTest(unittest.TestCase):
                          "PINGS2_STAMPS_REPO", "PINGS2_STAMPS_BRANCH")
         self._env = {k: os.environ.get(k) for k in self.env_keys}
         os.environ["PINGS2_STAMPS_DIR"] = self.stamps
-        self.pushes = []          # (root, repo, branch)
-        self.sent = []            # (paths, message)
-        self._orig_branch_push = cli._branch_push
+        self.pushes = []          # (repo, branch)
+        self.sent = []            # (pairs, message, deletes)
+        self._orig_branch_push = cli.branch_batch_push
 
-        def fake_branch_push(root, repo, branch, gh_bin=None):
-            self.pushes.append((root, repo, branch))
+        def fake_batch_push(repo, branch, gh_bin=None):
+            self.pushes.append((repo, branch))
 
-            def push(paths, message):
-                self.sent.append((list(paths), message))
+            def push(pairs, message, deletes=(), expects=None):
+                self.sent.append((list(pairs), message,
+                                  list(deletes)))
             return push
-        cli._branch_push = fake_branch_push
+        cli.branch_batch_push = fake_batch_push
         self._orig_auto = cli._auto_usage
         self.auto = (0.3, 1799999999)
         cli._auto_usage = lambda now: self.auto
 
     def tearDown(self):
-        cli._branch_push = self._orig_branch_push
+        cli.branch_batch_push = self._orig_branch_push
         cli._auto_usage = self._orig_auto
         for k, v in self._env.items():
             if v is None:
@@ -534,15 +569,17 @@ class StampTransportTest(unittest.TestCase):
         rc, out = self._stamp(["--as", "bai1", "stamp"])
         self.assertEqual(rc, 0)
         self.assertEqual(len(self.pushes), 1)
-        _root, repo, branch = self.pushes[0]
+        repo, branch = self.pushes[0]
         self.assertEqual(repo, "by940528-sudo/muse-pings")
         self.assertEqual(branch, "stamps")
-        paths, message = self.sent[0]
-        self.assertEqual(paths, [os.path.join(self.stamps,
-                                              "bai1.json")])
+        pairs, message, deletes = self.sent[0]
+        self.assertEqual(pairs, [("stamps/bai1.json",
+                                  os.path.join(self.stamps,
+                                               "bai1.json"))])
+        self.assertEqual(deletes, [])
         self.assertEqual(message, "stamp bai1")
         self.assertIn("pushed stamps/bai1.json -> stamps", out)
-        with open(paths[0], encoding="utf-8") as f:
+        with open(pairs[0][1], encoding="utf-8") as f:
             stamp = json.load(f)
         self.assertEqual(stamp["reset_at"], 1799999999)
 
@@ -808,7 +845,7 @@ class GetFactFallbackTest(unittest.TestCase):
 
 
 class ClaimQuotaUnknownTest(CliTestBase):
-    """额度未知：先自动刷新，仍未知只阻断池认领，
+    """额度未知：读本人戳，不全队刷新；仍未知只阻断池认领，
     指名行照常。"""
 
     def setUp(self):
@@ -816,40 +853,44 @@ class ClaimQuotaUnknownTest(CliTestBase):
         self.board.add("池活", ref="ops#20", now=T0)              # 1
         self.board.add("指名活", owner="bai3", ref="ops#21",
                        now=T0)                                    # 2
-        self._env = os.environ.pop("PINGS2_NO_REFRESH", None)
+        self.stamps = os.path.join(
+            os.path.dirname(self.board.dir), "stamps")
+        os.makedirs(self.stamps, exist_ok=True)
+        self._env = os.environ.get("PINGS2_STAMPS_DIR")
+        os.environ["PINGS2_STAMPS_DIR"] = self.stamps
         self._orig_refresh = cli.refresh_cache
+        self.refresh_calls = []
+        cli.refresh_cache = lambda *a: \
+            self.refresh_calls.append(1) or ({}, {})
 
     def tearDown(self):
         cli.refresh_cache = self._orig_refresh
-        if self._env is not None:
-            os.environ["PINGS2_NO_REFRESH"] = self._env
+        if self._env is None:
+            os.environ.pop("PINGS2_STAMPS_DIR", None)
+        else:
+            os.environ["PINGS2_STAMPS_DIR"] = self._env
 
-    def test_unknown_blocks_pool_not_named(self):
-        calls = []
-
-        def fail_refresh(ctx, rows, old):
-            calls.append(1)
-            raise cli.CliError("刷新失败（假）")
-        cli.refresh_cache = fail_refresh
+    def test_unknown_blocks_pool_not_named_no_refresh(self):
         rc, out = run(self.board, self.gh, {},
                       ["--as", "bai3", "claim", "1"])
         self.assertEqual(rc, 1)
         self.assertIn("额度未知", out)
-        self.assertEqual(calls, [1])  # 先自动刷新过
+        self.assertEqual(self.refresh_calls, [])  # 不全队刷新
         self.assertEqual(self.board.get(1)["state"], "ready")
         rc, out = run(self.board, self.gh, {},
                       ["--as", "bai3", "claim", "2"])
         self.assertEqual(rc, 0)
         self.assertIn("claimed #2 by bai3", out)
 
-    def test_auto_refresh_recovers_quota(self):
-        cli.refresh_cache = lambda ctx, rows, old: (
-            {}, {"bai3": {"used_pct": 0.1, "last_seen": T0,
-                          "reset_at": T0 + 3 * 86400}})
+    def test_own_stamp_recovers_quota(self):
+        with open(os.path.join(self.stamps, "bai3.json"), "w") as f:
+            json.dump({"used_pct": 0.1, "last_seen": T0,
+                       "reset_at": T0 + 3 * 86400}, f)
         rc, out = run(self.board, self.gh, {},
                       ["--as", "bai3", "claim", "1"])
         self.assertEqual(rc, 0)
         self.assertIn("claimed #1 by bai3", out)
+        self.assertEqual(self.refresh_calls, [])
 
 
 class CollectFactsSignatureTest(unittest.TestCase):
@@ -940,6 +981,77 @@ class CollectFactsIsolateTest(unittest.TestCase):
         self.assertIn("ops#1075", facts)   # 全格式自动规范化采到
         self.assertIn("ops#3", facts)      # 其余照常
         self.assertEqual(len(warnings), 2)  # 坏行+读失败各一警告
+
+
+class CollectFactsIncrementalTest(unittest.TestCase):
+    """增量采集：未变/已关闭复用，只采新与变化 ref。"""
+
+    def test_only_changed_and_new_collected(self):
+        calls = []
+
+        class Gh:
+            def open_refs(self):
+                return {"ops#1": ("issue", 100),
+                        "ops#2": ("issue", 200),
+                        "ops#4": ("pr", 400)}
+
+            def get_fact(self, ref):
+                calls.append(ref)
+                return {"kind": "issue", "state": "open",
+                        "updated_at": 999, "ref": ref}
+        known = {
+            "ops#1": {"kind": "issue", "state": "open",
+                      "updated_at": 100},
+            "ops#2": {"kind": "issue", "state": "open",
+                      "updated_at": 150},
+            "ops#3": {"kind": "issue", "state": "closed",
+                      "updated_at": 50},
+        }
+        facts = cli.collect_facts(
+            Gh(), [{"ref": "ops#1"}, {"ref": "ops#2"},
+                   {"ref": "ops#3"}], known=known)
+        self.assertEqual(sorted(calls), ["ops#2", "ops#4"])
+        self.assertIs(facts["ops#1"], known["ops#1"])
+        self.assertIs(facts["ops#3"], known["ops#3"])
+        self.assertIn("ops#4", facts)  # open PR 审查义务来源
+
+
+class StampOldFormatTest(CliTestBase):
+    """落戳清本人旧格式文件，旧字段不沿用。"""
+
+    def test_stamp_clears_own_txt_and_capabilities(self):
+        root = os.path.dirname(self.board.dir)
+        stamps = os.path.join(root, "stamps")
+        os.makedirs(stamps, exist_ok=True)
+        with open(os.path.join(stamps, "bai1.txt"), "w") as f:
+            f.write("used_pct 93\n")
+        with open(os.path.join(stamps, "bai1.json"), "w") as f:
+            json.dump({"used_pct": 0.5, "last_seen": T0,
+                       "capabilities": ["x"]}, f)
+        with open(os.path.join(stamps, "bai2.txt"), "w") as f:
+            f.write("keep\n")
+        orig = cli._auto_usage
+        cli._auto_usage = lambda now: (0.2, T0 + 86400)
+        env = os.environ.pop("PINGS2_STAMPS_PUSH", None)
+        try:
+            rc, out = run(self.board, self.gh, self.members,
+                          ["--as", "bai1", "stamp",
+                           "--template-ver", "team-next-template-v35"])
+        finally:
+            cli._auto_usage = orig
+            if env is not None:
+                os.environ["PINGS2_STAMPS_PUSH"] = env
+        self.assertEqual(rc, 0)
+        self.assertFalse(os.path.exists(
+            os.path.join(stamps, "bai1.txt")))
+        self.assertTrue(os.path.exists(
+            os.path.join(stamps, "bai2.txt")))  # 只清本人
+        with open(os.path.join(stamps, "bai1.json")) as f:
+            stamp = json.load(f)
+        self.assertNotIn("capabilities", stamp)
+        self.assertEqual(stamp["template_ver"],
+                         "team-next-template-v35")
+
 
 
 if __name__ == "__main__":

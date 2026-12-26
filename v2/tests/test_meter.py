@@ -222,7 +222,8 @@ class PanelPayloadTest(unittest.TestCase):
         p = meter.panel_payload(s, T0 + 1800)
         self.assertEqual(p["accounts"]["acct"]["windows"], [])
         self.assertEqual(p["voided_count"], 1)
-        self.assertEqual(len(p["warnings"]), 1)
+        # 诊断不进 payload 刷用户，只留计数（后端聚合另走）
+        self.assertNotIn("warnings", p)
 
 
 
