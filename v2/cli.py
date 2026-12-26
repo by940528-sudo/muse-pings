@@ -1469,11 +1469,34 @@ def cmd_merge(pos, flags, ctx):
     return 0
 
 
+def cmd_patrol_list(pos, flags, ctx):
+    """巡扫待扫清单：纯派生呈现，不写板。--scanned 1,2 标本班已扫。"""
+    scanned = [int(x) for x in (flags.get("scanned") or "").split(",")
+               if x.strip().isdigit()]
+    out = derive.patrol_scan_list(list(ctx.board.rows.values()),
+                                  ctx.now, scanned=scanned)
+    by_id = {r["id"]: r for r in ctx.board.rows.values()}
+    lines = [f"-- 巡扫待扫（{len(out['scan'])} 件，未扫 "
+             f"{out['remaining']}）--"]
+    for e in out["scan"]:
+        age = "年龄未知" if e["age_sec"] is None else f"{e['age_sec'] // 60}分前更新"
+        mark = "已扫" if e["scanned"] else "待扫"
+        title = (by_id.get(e["id"]) or {}).get("title", "")
+        lines.append(f"#{e['id']} [{mark}/{e['state']}/{e['owner']}] "
+                     f"{age} {title}")
+    lines.append(f"不扫：更新<1h {len(out['skipped_fresh'])} 件、"
+                 f"blocked {len(out['skipped_blocked'])} 件、"
+                 f"done {out['done_count']} 件")
+    print("\n".join(lines))
+    return 0
+
+
 COMMANDS = {
     "add": cmd_add, "claim": cmd_claim, "done": cmd_done,
     "release": cmd_release, "gate": cmd_gate, "ungate": cmd_ungate,
     "note": cmd_note, "progress": cmd_progress, "correct": cmd_correct,
     "show": cmd_show, "find": cmd_find, "next": cmd_next,
+    "patrol-list": cmd_patrol_list,
     "stamp": cmd_stamp, "verdict": cmd_verdict, "merge": cmd_merge,
     "refresh-cache": cmd_refresh_cache,
 }
@@ -1526,6 +1549,7 @@ _ALLOWED_FLAGS = {
     "note": {"next"}, "progress": {"next"},
     "stamp": {"template-ver"},
     "verdict": {"reason"},
+    "patrol-list": {"scanned"},
 }
 
 

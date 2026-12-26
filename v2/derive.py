@@ -183,3 +183,54 @@ def derive(rows, github, members, now):
         })
 
     return {"obligations": dict(obligations)}
+
+
+# ---------------------------------------------------------------- 巡扫清单
+
+PATROL_FRESH_SEC = 3600  # 巡扫：updated 距今小于此秒数不扫
+
+
+def patrol_scan_list(rows, now, scanned=None, fresh_sec=PATROL_FRESH_SEC):
+    """巡扫待扫清单（纯函数）：现行规则 derive 本班待扫集。
+
+    规则：done 行不扫；有未解 blocked_by 的行不扫（等前置，
+    不空转，判读正本 ledger.unresolved_blockers）；updated
+    距今 < fresh_sec（默认 1h）的行不扫（刚动过）。updated
+    缺失/非法按年龄未知处理：进待扫集并标 age_sec=None，
+    不静默漏扫。scanned 为本班已扫行 id 集合：待扫集中已扫
+    的标 scanned=True，remaining 只数未扫，供值班者判本班
+    是否扫完。输出按 updated 升序（最久未动先扫），年龄
+    未知排最前。输入行形由上游单形保证，不做防御校验。
+    """
+    scanned_ids = set(scanned or [])
+    by_id = {r["id"]: r for r in rows}
+    scan, skipped_fresh, skipped_blocked, done_count = [], [], [], 0
+    for row in rows:
+        if row["state"] == "done":
+            done_count += 1
+            continue
+        if ledger.unresolved_blockers(row, by_id):
+            skipped_blocked.append(row["id"])
+            continue
+        updated = row.get("updated")
+        if isinstance(updated, bool) or not isinstance(updated, (int, float)):
+            age = None
+        else:
+            age = now - updated
+        if age is not None and age < fresh_sec:
+            skipped_fresh.append(row["id"])
+            continue
+        scan.append({
+            "id": row["id"], "owner": row["owner"],
+            "state": row["state"], "ref": row["ref"],
+            "age_sec": age, "scanned": row["id"] in scanned_ids,
+        })
+    scan.sort(key=lambda e: (e["age_sec"] is not None,
+                             -(e["age_sec"] or 0), e["id"]))
+    return {
+        "scan": scan,
+        "remaining": sum(1 for e in scan if not e["scanned"]),
+        "skipped_fresh": sorted(skipped_fresh),
+        "skipped_blocked": sorted(skipped_blocked),
+        "done_count": done_count,
+    }
