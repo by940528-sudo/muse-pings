@@ -33,6 +33,42 @@ LEASE_SEC = 3600
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
+# ref 规范形：短别名#号（ops#1075）。全格式 owner/repo#号、
+# 裸仓名 muse-ops#号在入口自动规范化——错误在最早处被后端
+# 修掉，不进板面、不停管线；认不出的仓响亮拒绝带指路。
+REF_ALIASES = {
+    "pings": "by940528-sudo/muse-pings",
+    "ops": "by940528-sudo/muse-ops",
+    "trpg": "by940528-sudo/muse-trpg",
+    "btc": "by940528-sudo/muse-btc",
+    "exp": "by940528-sudo/muse-exp",
+    "math": "by940528-sudo/muse-math",
+    "sw": "by940528-sudo/sword-world-2-5",
+    "tssl": "TSSL-ISI/sword-world-2-5-1",
+}
+_REF_FULL_TO_ALIAS = {v: k for k, v in REF_ALIASES.items()}
+_REF_BARE_TO_ALIAS = {v.split("/", 1)[1]: k
+                      for k, v in REF_ALIASES.items()}
+
+
+def normalize_ref(ref):
+    """ref -> 规范形短别名#号；空 ref 返空；认不出抛 LedgerError。"""
+    ref = _clean_text(ref or "")
+    if not ref:
+        return ""
+    head, sep, num = ref.partition("#")
+    if not sep or not num.isdigit():
+        raise LedgerError(
+            f"ref 非法: {ref!r}；写短别名#号，如 ops#1075"
+            f"（别名：{'/'.join(REF_ALIASES)}）")
+    alias = head if head in REF_ALIASES else (
+        _REF_FULL_TO_ALIAS.get(head) or _REF_BARE_TO_ALIAS.get(head))
+    if alias is None:
+        raise LedgerError(
+            f"ref 仓认不出: {ref!r}；写短别名#号，如 ops#1075"
+            f"（别名：{'/'.join(REF_ALIASES)}）")
+    return f"{alias}#{int(num)}"
+
 
 class LedgerError(Exception):
     """账本拒绝一次操作（业务规则不允许或数据不合法）。"""
@@ -327,7 +363,7 @@ class Board:
             "id": max([*self.rows, *self._reserved_ids], default=0) + 1,
             "title": title, "kind": kind, "owner": owner, "state": "ready",
             "blocked_by": blockers, "lease_until": None, "gen": 1,
-            "ref": _clean_text(ref),
+            "ref": normalize_ref(ref),
             "excluded": ",".join(_split_list(excluded)),
             "next": _clean_text(next), "created": now, "updated": now,
         }
@@ -516,6 +552,8 @@ class Board:
             row[field] = ",".join(_split_list(value))
         else:
             v = _clean_text(value)
+            if field == "ref":
+                v = normalize_ref(v)
             if field == "title" and not v:
                 raise LedgerError("title 不可为空")
             row[field] = v

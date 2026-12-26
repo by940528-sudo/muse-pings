@@ -29,16 +29,7 @@ import derive
 import ledger
 from ledger import Board, LedgerError
 
-REPOS = {
-    "pings": "by940528-sudo/muse-pings",
-    "ops": "by940528-sudo/muse-ops",
-    "trpg": "by940528-sudo/muse-trpg",
-    "btc": "by940528-sudo/muse-btc",
-    "exp": "by940528-sudo/muse-exp",
-    "math": "by940528-sudo/muse-math",
-    "sw": "by940528-sudo/sword-world-2-5",
-    "tssl": "TSSL-ISI/sword-world-2-5-1",
-}
+REPOS = dict(ledger.REF_ALIASES)
 GH_BIN = os.path.expanduser(
     "~/workspace/custom-connectors/custom.github/bin/gh.py")
 GH_BIN_TSSL = os.path.expanduser(
@@ -138,11 +129,14 @@ class GhChannel:
         return path
 
     def _repo_num(self, ref):
-        alias, _, num = (ref or "").partition("#")
-        repo = self.repos.get(alias)
-        if repo is None or not num.isdigit():
-            raise CliError(f"ref 无法解析: {ref!r}")
-        return repo, int(num)
+        # 存量全格式 ref 在读取处自动规范化（后端修，不停摆）；
+        # 认不出的抛错由 collect_facts 隔离该行并警告。
+        try:
+            canonical = ledger.normalize_ref(ref)
+        except ledger.LedgerError as e:
+            raise CliError(str(e)) from e
+        alias, _, num = canonical.partition("#")
+        return self.repos[alias], int(num)
 
     @staticmethod
     def _is_not_found(err):
@@ -912,14 +906,34 @@ def on_duty(rec, now, cfg):
     return quota is not None and quota[0] <= math.sqrt(quota[1])
 
 
-def collect_facts(gh, rows):
+def collect_facts(gh, rows, warnings=None):
+    """逐 ref 采集；单行坏（ref 认不出/事实读失败）隔离该行、
+    警告计数、其余照常——一行坏不停整条管线（fail fast 真义：
+    错误最早暴露给后端并自动隔离修复，不藏、不抛前端、不停摆）。
+    warnings 给出时逐条 append，调用方落看得见处。"""
     facts = {}
     if gh is None:
         return facts
     for ref in sorted({r.get("ref") for r in rows if r.get("ref")}):
-        fact = gh.get_fact(ref)
+        try:
+            canonical = ledger.normalize_ref(ref)
+        except ledger.LedgerError as e:
+            msg = f"坏 ref 隔离跳过: {e}"
+            print(f"警告：{msg}", file=sys.stderr)
+            if warnings is not None:
+                warnings.append(msg)
+            continue
+        try:
+            fact = gh.get_fact(canonical)
+        except Exception as e:
+            msg = f"{canonical} 事实采集失败隔离跳过: {e}"
+            print(f"警告：{msg}", file=sys.stderr)
+            if warnings is not None:
+                warnings.append(msg)
+            continue
         if fact is not None:
             facts[ref] = fact
+            facts.setdefault(canonical, fact)
     open_prs = getattr(gh, "open_prs", None)
     if callable(open_prs):
         # 单一签名 open_prs(known=...)，不留无参旧签名回退。

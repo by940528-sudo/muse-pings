@@ -350,6 +350,28 @@ class PurposeFixTest(unittest.TestCase):
 
 
 
+class NormalizeRefTest(unittest.TestCase):
+    """ref 入口规范化：全格式自动修、认不出响亮拒绝。"""
+
+    def test_full_and_bare_normalized_at_add_and_correct(self):
+        b, _ = fresh_board()
+        row = b.add("活", ref="by940528-sudo/muse-ops#1075", now=T0)
+        self.assertEqual(row["ref"], "ops#1075")
+        row = b.correct(row["id"], "ref",
+                        "TSSL-ISI/sword-world-2-5-1#233", now=T0)
+        self.assertEqual(row["ref"], "tssl#233")
+        self.assertEqual(ledger.normalize_ref("muse-pings#510"),
+                         "pings#510")
+        self.assertEqual(ledger.normalize_ref(""), "")
+
+    def test_unknown_ref_rejected_with_guidance(self):
+        b, _ = fresh_board()
+        with self.assertRaises(ledger.LedgerError):
+            b.add("活", ref="someone/else#1", now=T0)
+        with self.assertRaises(ledger.LedgerError):
+            b.add("活", ref="ops1075", now=T0)
+
+
 class FailFastTest(unittest.TestCase):
     """悬空阻断/隔离警告/幂等不涨 gen/progress 自动 now/额度未知。"""
 

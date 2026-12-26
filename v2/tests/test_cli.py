@@ -878,5 +878,25 @@ class RefreshCasTest(unittest.TestCase):
                 "分支推送失败 o/r@world: HTTP 429 绊线")
 
 
+class CollectFactsIsolateTest(unittest.TestCase):
+    """一行坏 ref/读失败隔离警告，其余照常采集不停管线。"""
+
+    def test_bad_ref_and_read_failure_isolated(self):
+        class Gh:
+            def get_fact(self, ref):
+                if ref == "ops#2":
+                    raise cli.CliError("boom")
+                return {"state": "open", "ref": ref}
+        warnings = []
+        facts = cli.collect_facts(Gh(), [
+            {"ref": "by940528-sudo/muse-ops#1075"},
+            {"ref": "someone/else#1"},
+            {"ref": "ops#2"},
+            {"ref": "ops#3"}], warnings=warnings)
+        self.assertIn("ops#1075", facts)   # 全格式自动规范化采到
+        self.assertIn("ops#3", facts)      # 其余照常
+        self.assertEqual(len(warnings), 2)  # 坏行+读失败各一警告
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -56,9 +56,11 @@ def write_json(path, obj):
     os.replace(tmp, path)
 
 
-def _facts(gh, rows):
+def _facts(gh, rows, warnings=None):
+    # 单行坏在 collect_facts 内隔离警告、其余照常发；
+    # 这里只剩整通道级失败才拒发保旧产出。
     try:
-        return cli.collect_facts(gh, rows)
+        return cli.collect_facts(gh, rows, warnings=warnings)
     except Exception as e:
         raise PublishError(f"GitHub 事实读不到: {e}") from e
 
@@ -73,7 +75,8 @@ def _meter_summary(readings, calls, registry):
 
 # ---------------------------------------------------------------- world
 
-def run_world(board, gh, members, out_dir, now, config=None):
+def run_world(board, gh, members, out_dir, now, config=None,
+              warnings=None):
     """刷新共享缓存（facts＋members）到 out_dir。空板/空名册
     响亮失败保旧缓存——只可能是目录指错或戳同步坏了。"""
     rows = list(board.rows.values())
@@ -98,7 +101,7 @@ def run_world(board, gh, members, out_dir, now, config=None):
         cli.write_cache(out_dir, existing["facts"], members,
                         existing["generated_at"])
         return existing["facts"]
-    facts = _facts(gh, rows)
+    facts = _facts(gh, rows, warnings=warnings)
     cli.write_cache(out_dir, facts, members, now)
     return facts
 
@@ -943,7 +946,7 @@ def _panel_warnings(summary):
 
 
 def run_panel(board, gh, summary, out_dir, now, readings=None,
-              collector_clone=None, members=None):
+              collector_clone=None, members=None, extra_warnings=None):
     rows = list(board.rows.values())
     if not rows or not members:
         # 空板/空名册只可能是目录指错或同步坏了：拒发保旧
@@ -955,6 +958,12 @@ def run_panel(board, gh, summary, out_dir, now, readings=None,
     items = _panel_items(gh, rows)
     panel = meter.panel_payload(summary, now)
     warnings = _panel_warnings(summary)
+    # 采集隔离警告进面板诊断（后端看得见、自动处置中，
+    # 不是把原始报错抛给用户）：坏行跳过、其余数据照常新鲜。
+    for text in extra_warnings or []:
+        warnings.append({"code": "collect_isolated", "detail": text,
+                         "pool": None, "reset_at": None,
+                         "severity": "warn"})
     collector = collector_code(_collector_clone(collector_clone))
     payload = build_payload(panel, rows, now, warnings, items=items,
                             segments=_segments_by_window(readings),
@@ -1105,8 +1114,10 @@ def main(argv=None):
                                readings_doc)
         snap_status = None
         push_failures = []
+        collect_warnings = []
         if mode in ("all", "world"):
-            run_world(board, gh, members, out_dir, now)
+            run_world(board, gh, members, out_dir, now,
+                      warnings=collect_warnings)
             # 快照分发（world 产物的跨机出口）：--snapshot-push
             # api（或环境 PINGS2_SNAPSHOT_PUSH=api）时把刚产出的
             # world＋inbox 推到 world 分支 snapshot/；离线模式
@@ -1135,7 +1146,8 @@ def main(argv=None):
             run_panel(board, gh, summary, out_dir, now,
                       readings=readings,
                       collector_clone=opts.get("collector-clone"),
-                      members=members)
+                      members=members,
+                      extra_warnings=collect_warnings)
         if mode == "panel" and snap_mode == "api" \
                 and os.environ.get("PINGS2_NO_GH") != "1" \
                 and readings_doc is not None:
@@ -1165,7 +1177,9 @@ def main(argv=None):
               "mode": mode,
               "warnings": [{"code": "push_failed", "detail": d,
                             "severity": "error"}
-                           for d in push_failures]}
+                           for d in push_failures]
+              + [{"code": "collect_isolated", "detail": d,
+                  "severity": "warn"} for d in collect_warnings]}
     if snap_status is not None:
         status["snapshot_push"] = snap_status
     write_json(os.path.join(out_dir, "publish-status.json"), status)
