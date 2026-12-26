@@ -1,7 +1,30 @@
 {
- "generated_at": 1798271230,
+ "generated_at": 1798271365,
  "member": "bai17",
  "obligations": [
+  {
+   "assignee": "bai17",
+   "command": "先解阻塞行，下游在等",
+   "created_at": 1798271032.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "卡住 1 件：板行 10598；最老已等 5 分钟",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "079ee8dcfef0",
+   "kind": "unblock",
+   "origin": "",
+   "pool": false,
+   "streak": 2,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "10689",
+    "type": "board"
+   }
+  },
   {
    "assignee": "bai17",
    "command": "在办行续做",
@@ -16,7 +39,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 11,
+   "streak": 12,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -39,7 +62,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 28,
+   "streak": 29,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -62,7 +85,7 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 49,
+   "streak": 50,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -85,12 +108,35 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 28,
+   "streak": 29,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "10654",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai17",
+   "command": "在办行续做",
+   "created_at": 1798271078.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "[SW2.5][migration修文件] dev仓2件坏migration的DO块CTE v作用域缺陷(42P01)修复PR合入dev：supabase/migrations/20261224160000_item_ability_modifiers.sql与20261225093000_entries_data_corrections.sql——v只定义在首条SELECT INTO、后续语句再引用v致relation \"v\" does not exist；改临时表或每语句重定义v，保留照合ガード与幂等语义、计数口径从文件头注（item_ability行数以9198终态632件为准），组织仓PR池审合入dev，证据回ops#1109；合入后板行10598(bai0)按新文件重适用2件到开发DB（本番不触）",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "7c975d2b48eb",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 2,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "10689",
     "type": "board"
    }
   }
