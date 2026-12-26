@@ -367,7 +367,7 @@ export function App() {
     <AppShell tab={tab} onTabChange={setTab}>
       {tab === "usage" ? <UsageTab /> : null}
       {tab === "quota" ? <QuotaTab /> : null}
-      {tab === "world" ? <WorldSection /> : null}
+      {tab === "world" ? <WorldSection now={now} /> : null}
       {tab === "intervention" ? <InterventionTab now={now} /> : null}
     </AppShell>
   );
@@ -1425,7 +1425,7 @@ function BlockerCard({
 
 type WorldCategory = "free" | "one" | "multi" | "pr";
 
-function WorldSection() {
+function WorldSection({ now }: { now: number }) {
   const world = useQuery({
     queryKey: ["world"],
     queryFn: () => api.getSnapshot({}),
