@@ -69,12 +69,6 @@ BLOCKER_IDLE_SEC = 3600
 # blocker owner=bai0 的 blocker_idle relay-pending 窗：窗内
 # finding 保留单列不进聚合唤醒，超窗恢复报告防无限掩盖。
 BLOCKER_IDLE_BAI0_RELAY_SEC = 24 * 3600
-# capability confirmed 行行级静默抑制窗：pool
-# ready＋meta capability 合法 slug 的行等能力持有侧，静默段
-# 未超本窗时行级 stale_unblocked/ready_unclaimed 不派生通用
-# 归因行（归因者同样无该能力、无向持有者的派发出口）；超窗
-# 照报防无限掩盖。24h 与 bai0 relay 窗同为防掩盖口径。
-CAPABILITY_GATE_PENDING_SEC = 24 * 3600
 PATROL_COOLDOWN_SEC = STALE_ENTITY_SEC
 
 # pool 队列容量聚合（出处见 rules.registry）：
