@@ -779,9 +779,9 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings, stamp_meta=N
         # 单点，出处见 rules.registry）：池认领者不能替 owner 本人/
         # 用户面依赖推进，行级抑制后单级再报只繁殖归因行；任一
         # 可行动行 owner 未耗尽/未知/已重置照报，无行单照报。
-        # 静默链覆盖同理（判据 boardactivity.silence_chain_covered
-        # 单点，出处见 rules.registry），防单级再繁殖归因行。
-        if teamlib.quota_exhausted((stamp_meta or {}).get(r.get("owner") or ""), now) or boardactivity.bai0_user_facing_pending(r, now) or boardactivity.silence_chain_covered(r.get("owner"), snap["all_rows"], now):
+        # 静默链覆盖、capability confirmed 同理（判据 boardactivity.
+        # silence_chain_covered/capability_gate_pending 单点，出处见 rules.registry），防单级再繁殖归因行。
+        if teamlib.quota_exhausted((stamp_meta or {}).get(r.get("owner") or ""), now) or boardactivity.bai0_user_facing_pending(r, now) or boardactivity.silence_chain_covered(r.get("owner"), snap["all_rows"], now) or boardactivity.capability_gate_pending(r):
             return True
         bb = r.get("blocked_by") or []
         if not bb: return False

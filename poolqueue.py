@@ -15,8 +15,8 @@ resolved_stock_closeable）。容量只作派生聚合信号呈现
 落行只写板目录（apply_row/close_stock），patrol 消费。"""
 import json
 import os
-import re
 
+import boardactivity
 import stuckloop
 import teamgraph
 import teamlib
@@ -24,14 +24,11 @@ from rules.policy import (  # noqa: E402 阈值单点
     POOL_QUEUE_DEPTH_PER_ASSIGNABLE, POOL_QUEUE_MIN_DEPTH,
     POOL_QUEUE_REREPORT_SEC)
 
-CAPABILITY_SLUG_RE = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
-
-
-def valid_capability_slug(value):
-    """能力门机读标记 slug 形态单点：meta capability=<slug>
-    （如 supabase-mcp-deploy）才算 confirmed；add/correct-meta
-    入口与本模块分列共用，坏值不冒充机读标记。"""
-    return bool(CAPABILITY_SLUG_RE.fullmatch((value or "").strip()))
+# slug 判读单点在 boardactivity（stale_entity 单级抑制与本模块
+# 分列同源复用，不复制判读，出处见 rules.registry）；此处
+# 再导出供既有调用点（add/correct-meta 入口）不变。
+CAPABILITY_SLUG_RE = boardactivity.CAPABILITY_SLUG_RE
+valid_capability_slug = boardactivity.valid_capability_slug
 
 
 def marker_value_error(key, value):

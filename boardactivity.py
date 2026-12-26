@@ -47,6 +47,30 @@ def bai0_user_facing_pending(r, now, since=None):
         now - base <= BLOCKER_IDLE_BAI0_RELAY_SEC
 
 
+CAPABILITY_SLUG_RE = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+
+
+def valid_capability_slug(value):
+    """能力门机读标记 slug 形态单点：meta capability=<slug>
+    （如 supabase-mcp-deploy）才算 confirmed；poolqueue 分列、
+    add/correct-meta 入口与本模块判据共用，坏值不冒充机读
+    标记（出处见 rules.registry）。"""
+    return bool(CAPABILITY_SLUG_RE.fullmatch((value or "").strip()))
+
+
+def capability_gate_pending(r):
+    """pool ready 行是否等能力持有侧：meta capability 为合法
+    slug（confirmed）时 True。只供 stale_entity 单级面认阻塞
+    ——同一静默段已在行级 stale_unblocked／pool 队列聚合面
+    出声，单级再报只叠归因行；行级检出不消费本判据、照旧
+    逐行报，不掩盖真卡死。suspected 标题启发、具名 owner、
+    非 ready、坏 slug 均不抑制（出处见 rules.registry）。"""
+    if r.get("owner") != "pool" or r.get("state") != "ready":
+        return False
+    meta = teamlib.parse_meta(r.get("meta") or "")
+    return valid_capability_slug(meta.get("capability"))
+
+
 def silence_chain_covered(owner, rows, now):
     """指名 owner 是否已在文员静默链处置中：活的静默问行
     （owner 本人、kind=silence/src=clerk-silence-<代号>）或静默
