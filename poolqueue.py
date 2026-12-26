@@ -49,7 +49,8 @@ def marker_value_error(key, value):
 # 只认机读 meta capability=<slug>（valid_capability_slug 单点）。
 CAPABILITY_SUSPECTED_WORDS = (
     "migration", "部署", "デプロイ", "supabase mcp", "mcp",
-    "deploy")
+    "deploy", "ログイン済み", "実機確認", "を持つ者のみ",
+    "logged-in")
 
 
 def capability_suspected(row):
