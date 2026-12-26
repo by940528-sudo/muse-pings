@@ -10,13 +10,11 @@
 
 ## 统一安装（按身份选件，一次装入）
 
-一键装机：`python3 v2/install.py --as <代号>`（幂等：主克隆＋
-board/world 双检出＋同步＋环境变量＋薄壳文本，末尾 doctor 自检
 逐项 PASS/FAIL；`--check` 只自检）。cron 薄壳脚本装不了，
 照脚本打印的正文由主 agent 用 cron 工具装入并读回。
 
 - 同一工具包（本仓克隆）：`v2/` 六个模块（ledger/derive/cli/
-  meter/publish/sched）随克隆更新，不按人改脚本、不手工改
+  meter/publish）随克隆更新，不按人改脚本、不手工改
   正文或间隔。
 - board 检出：另备一个切到 board 分支的克隆目录，v2 CLI 以
   环境 PINGS2_BOARD_DIR=<该检出>/board、PINGS2_BOARD_PUSH=api、

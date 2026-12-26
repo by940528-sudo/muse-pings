@@ -10,7 +10,6 @@ board 目录：环境 PINGS2_BOARD_DIR，缺省 ~/workspace/pings2/board。
         额度门共用同一成员表；缓存新鲜线 10 分钟，过期顺手
         刷新（PINGS2_NO_REFRESH=1 时只读不刷新），刷新失败
         按板面派生不藏活。成员表缺文件视为空表。
-配置：JSON 文件，环境 PINGS2_CONFIG，覆盖 derive.DEFAULT_CONFIG 的阈值。
 """
 
 import calendar
@@ -98,28 +97,6 @@ class GhChannel:
                 f"gh {method} {path} 失败: {(out.stderr or '')[:200]}")
         return json.loads(text) if text.strip() else None
 
-    def _api_blob(self, path):
-        """blob 读回：shim 打印的是解码后的文件内容本身——JSON 内容
-        解析成对象返回，其余原样返回字符串（与 shim 的 _payload_json
-        同契约）。_api 的无条件 json.loads 会在纯文本 blob 上抛
-        Extra data，故 blob 只走这里。"""
-        args = [sys.executable, self._bin_for(path), "--raw", "GET", path]
-        out = subprocess.run(args, capture_output=True, text=True)
-        text = out.stdout or ""
-        if text.startswith("HTTP "):
-            status, _, text = text.partition("\n")
-            if not status.startswith("HTTP 200"):
-                raise CliError(f"gh GET {path}: {status}")
-        if out.returncode != 0 and not text:
-            raise CliError(
-                f"gh GET {path} 失败: {(out.stderr or '')[:200]}")
-        if not text.strip():
-            return None
-        try:
-            return json.loads(text)
-        except ValueError:
-            return text
-
     def repo_snapshot(self, repo, branch):
         """整仓快照读（shim 的 repo-read 入口，≤2 次 REST）：返回
         快照树目录。逐文件/blob 读有绊线计数，整树读不计——
@@ -196,9 +173,6 @@ class GhChannel:
                                                 ).get("login"),
                 "head": (pr.get("head") or {}).get("sha") or "",
                 "comments": [c.get("body") or "" for c in comments],
-                "labels": [lb.get("name") for lb in pr.get("labels") or []],
-                "changed_files": pr.get("changed_files") or 0,
-                "additions": pr.get("additions") or 0,
             }
         try:
             issue = self._api("GET", f"/repos/{repo}/issues/{num}")
@@ -217,8 +191,6 @@ class GhChannel:
             "author": (issue.get("user") or {}).get("login"),
             "head": "",
             "comments": [],
-            "labels": [lb.get("name") for lb in issue.get("labels") or []],
-            "changed_files": 0, "additions": 0,
         }
 
     def open_prs(self, known=()):
@@ -504,19 +476,13 @@ def sync_stamps_dir(gh, stamps_dir, repo, branch="stamps"):
 # ---------------------------------------------------------------- 上下文
 
 class Ctx:
-    def __init__(self, member, board, gh, members, config, now):
+    def __init__(self, member, board, gh, members, now):
         self.member = member
         self.board = board
         self.gh = gh
-        self.members = members if isinstance(members,dict) else {}
-        self.config = config if isinstance(config,dict) else {}
-        self.warnings=[]
+        self.members = members if isinstance(members, dict) else {}
+        self.warnings = []
         self.now = int(time.time()) if now is None else int(now)
-
-    def cfg(self):
-        cfg = dict(derive.DEFAULT_CONFIG)
-        cfg.update(self.config)
-        return cfg
 
     def member_rec(self):
         return self.members.get(self.member) or {}
@@ -584,26 +550,19 @@ def cmd_add(pos, flags, ctx):
     if not title:
         raise CliError("add 需要 --title")
     ref = flags.get("ref", "")
-    clean = ledger._clean_text(title)
-    # 防重放（BUILD 裁定 2）：同 ref＋title 的活行已有则返回既有行。
+    # 防重放：同 ref＋title 的活行已有则返回既有行。
     for row in ctx.board.rows.values():
         if (row["state"] != "done" and row["ref"] == ref
-                and row["title"] == clean):
+                and row["title"] == ledger._clean_text(title)):
             print(f"exists #{row['id']} [{row['state']}] {row['title']}")
             return 0
     blocked = flags.get("blocked-by")
     if blocked is not None and not blocked.isdigit():
         raise CliError("add --blocked-by 须为行号数字")
-    _own=flags.get("owner",ledger.POOL); _exc=[x.strip() for x in flags.get("excluded","").split(",") if x.strip()]
-    if _own in _exc: raise CliError("owner 同时在 excluded 里")
-    if ctx.members and _own!=ledger.POOL and _own not in ctx.members: raise CliError(f"owner {_own} 不在名册，拼错会派幽灵义务")
-    if ctx.members:
-        _bad=[x for x in _exc if x not in ctx.members]
-        if _bad: raise CliError(f"excluded 不在名册: {_bad}")
     row = ctx.board.add(
         title, kind=flags.get("kind", "work"),
         owner=flags.get("owner", ledger.POOL), ref=ref,
-        excluded=",".join(dict.fromkeys(_exc)), next=flags.get("next", ""),
+        excluded=flags.get("excluded", ""), next=flags.get("next", ""),
         blocked_by=int(blocked) if blocked else None,
         actor=ctx.member, now=ctx.now)
     print(f"added #{row['id']} [{row['state']}] {row['title']}")
@@ -920,19 +879,6 @@ def quota_ok(rec, now):
     return quota is not None and quota[0] <= math.sqrt(quota[1])
 
 
-def on_duty(rec, now, cfg):
-    """在岗判读（给别人看的过滤）：静默阈内且额度门内，
-    额度未知不算在岗。publish 的 inbox 用它决定别把活派给
-    静默的人；cli next 本人呈现不许用它——跑 next 的人已经
-    醒了，按静默藏池活是自锁。"""
-    rec = rec or {}
-    seen = rec.get("last_seen")
-    if seen is not None and now - seen > cfg["silence_sec"]:
-        return False
-    quota = _quota_of(rec, now)
-    return quota is not None and quota[0] <= math.sqrt(quota[1])
-
-
 def collect_facts(gh, rows, warnings=None):
     """逐 ref 采集；单行坏（ref 认不出/事实读失败）隔离该行、
     警告计数、其余照常——一行坏不停整条管线（fail fast 真义：
@@ -1130,16 +1076,6 @@ def _refresh_offset(member):
     return int(hashlib.sha1(member.encode()).hexdigest()[:4], 16) % 241
 
 
-def _unresolved_blockers(row, by_id):
-    """行未解阻塞者：指向未 done 或不存在的行（与 derive 同口径）。"""
-    out = []
-    for bid in row.get("blocked_by") or []:
-        target = by_id.get(bid)
-        if target is None or target.get("state") != "done":
-            out.append(bid)
-    return out
-
-
 def _named_ob_lines(obs, by_id):
     """指名义务 -> 简报行。阻塞中的 work 行不呈现（办不了，
     列出来只占版面；阻塞者完成自动出现），计数由 cmd_next
@@ -1162,14 +1098,6 @@ def _named_ob_lines(obs, by_id):
     return lines
 
 
-_NEED_TAGS = (
-    (("GM/PL", "ログイン", "登录", "実機", "实机", "ブラウザ",
-      "浏览器", "スクショ", "截图"), "需登录/实机"),
-    (("再デプロイ", "デプロイする", "函数部署", "部署する"),
-     "含部署"),
-)
-
-
 def _age_text(since, now):
     if not since or now is None:
         return ""
@@ -1182,34 +1110,20 @@ def _age_text(since, now):
 
 
 def _pool_ob_line(ob, by_id, now=None):
-    """一条池义务 -> 推荐行：为何现在办（等了多久）、办它需
-    什么（登录/实机/部署如实标，成员自选不限制）、入口在哪
-    （next 说明或 ref 单据）。标题墙和无信息行没人拿，推荐
-    质量在呈现层补齐，不靠限制认领。"""
+    """一条池义务 -> 呈现行：等了多久、标题、入口（行上 next
+    原样，无则 ref 单据）。不做关键词标签与入口清洗。"""
     if ob["kind"] == "review":
-        title = (ob.get("title") or "")[:90]
-        age = _age_text(ob.get("since"), now)
-        return (f"{ob['ref']} [审查] {age} 待审 approve "
-                f"{ob['approvals']}/{ob['needed']} {title}").strip()
-    if ob["kind"] != "claim":
-        return None
-    row = by_id.get(ob["row"]) or {}
-    if not row:
-        return f"#{ob['row']}"
-    tags = [label for words, label in _NEED_TAGS
-            if any(w in row["title"] for w in words)]
+        return (f"{ob['ref']} [审查] {_age_text(ob.get('since'), now)} "
+                f"待审 approve {ob['approvals']}/1 "
+                f"{(ob.get('title') or '')[:90]}").strip()
+    row = by_id[ob["row"]]
     lease = row.get("lease_until")
-    if row.get("state") == "doing" and lease is not None \
-            and now is not None and lease < now:
-        tags.append("租约过期可接手")
+    takeover = " 租约过期可接手" if row["state"] == "doing" \
+        and (lease is None or lease < now) else ""
     head = (f"#{row['id']} [{row['kind']}] "
-            f"{_age_text(row.get('created'), now)} "
-            + (" ".join(tags) + " " if tags else "")
-            + row["title"][:100])
-    entry = (row.get("next") or "").strip().lstrip("｜| ")
-    entry = entry.removeprefix("入口：").removeprefix("入口:")
-    if "autoclose" in entry or entry.startswith("工具实测"):
-        entry = ""  # 历史恢复/实测留痕不是入口，不冒充下一步
+            f"{_age_text(row['created'], now)}{takeover} "
+            f"{row['title'][:100]}")
+    entry = (row.get("next") or "").strip()
     if entry:
         return head + f"\n    入口：{entry[:160]}"
     return head + (f"\n    入口：{row['ref']} 单据"
@@ -1267,106 +1181,43 @@ def cmd_next(pos, flags, ctx):
         # 真实额度判（未知拒绝池认领并指路 stamp）。
         members = dict(members)
         members[member] = {}
-    out = derive.derive(rows, facts, members, ctx.now, ctx.config)
-    mine = out["obligations"].get(member, [])
-    findings = out["findings"]
-    pool_ready = None
+    out = derive.derive(rows, facts, members, ctx.now)
 
-    for w in list(ctx.warnings)+[f"{x.get('file')}: {x.get('reason')}" for x in getattr(board,"warnings",[])]:
+    for w in ctx.warnings:
         lines.append(f"警告：{w}")
+    for w in board.warnings:
+        lines.append(f"警告：{w['file']}: {w['reason']}")
     lines.append(f"-- 本人活（{member}）--")
-    lines.extend(_named_ob_lines(mine, by_id) or ["（无）"])
+    lines.extend(_named_ob_lines(
+        out["obligations"].get(member, []), by_id) or ["（无）"])
 
-    # 阻塞行不呈现：只给能接的。阻塞数一行计数带过，不列单；
-    # 阻塞者完成后行自动进可认领/本人活，无需人工处置。
+    # 池过滤只认 derive 一份判读：claimable_by/eligible 含本人
+    # 即呈现（阻塞/excluded/租约已在 derive 判完），cli 不再
+    # 二次过滤；额度只作状态明示，不藏池活，claim 门照常判。
+    lines.append("-- 可认领 --")
+    rec = members.get(member) or {}
+    if _quota_of(rec, ctx.now) is None:
+        lines.append("（额度未知：无 json 戳，先 stamp "
+                     "自动直读更新；池活照常呈现，"
+                     "claim 按真实额度判）")
+    elif not quota_ok(rec, ctx.now):
+        lines.append("（额度门外：本轮不认领池新活，在办/点名照常）")
+    pool = [ob for ob in out["obligations"].get("pool", [])
+            if member in ob.get("claimable_by", ob.get("eligible", []))]
+    pool.sort(key=_pool_order_key)
+    shown = pool[:20]
+    lines.extend(_pool_ob_line(ob, by_id, ctx.now) for ob in shown)
+    if not shown:
+        lines.append("（无）")
     blocked_n = sum(
         1 for r in rows
-        if r.get("state") in ("ready", "doing")
-        and _unresolved_blockers(r, by_id))
-    lines.append("-- 可认领 --")
-    rec = members.get(member) or ctx.member_rec()
-    quota = _quota_of(rec, ctx.now)
-    if quota is not None and not quota_ok(rec, ctx.now):
-        # 已知额度且门外才不呈现池活；跑 next 即已醒，
-        # 静默不藏活。额度未知（无 json 戳）照常呈现，
-        # 明示先 stamp 更新，claim 按真实额度判。
-        lines.append("（额度门外：本轮不认领池新活，在办/点名照常）")
-        if blocked_n:
-            lines.append(f"（阻塞 {blocked_n} 件不呈现）")
-    else:
-        if quota is None:
-            lines.append("（额度未知：无 json 戳，先 stamp "
-                         "自动直读更新；池活照常呈现，"
-                         "claim 按真实额度判）")
-        pool_ready = [
-            ob for ob in out["obligations"].get("pool", [])
-            if (ob["kind"] == "claim"
-                and member in ob["claimable_by"]
-                and not _unresolved_blockers(
-                    by_id.get(ob["row"]) or {}, by_id))
-            or (ob["kind"] == "review"
-                and member in ob["eligible"])]
-        # 排序口径：优先 PR 审查，然后单子；两组内部都按时间
-        # 久的排前边（since=创建时间）。不轮转打散。总数明示。
-        pool_ready.sort(key=_pool_order_key)
-        total = len(pool_ready)
-        pool_ready = pool_ready[:20]
-        shown = [ln for ln in
-                 (_pool_ob_line(ob, by_id, ctx.now) for ob in pool_ready)
-                 if ln]
-        lines.extend(shown or ["（无）"])
-        lines.append(
-            f"（可认领共 {total} 件，本轮呈现 {len(shown)} 件，"
-            f"按序认领第一件办完再取"
-            + (f"；阻塞 {blocked_n} 件不呈现" if blocked_n else "")
-            + "）")
-
-    rec = out.get("reconcile") or {}
-    if rec:
-        lines.append(
-            f"-- 对账覆盖 open {rec.get('open_rows')} 行 "
-            f"未分类 {rec.get('unclassified')} "
-            f"auto候选 {rec.get('auto_candidates')} --")
-    if findings:
-        from collections import Counter
-        tally = Counter(f["expectation"] for f in findings)
-        lines.append("-- findings 全队摘要（处置走池行认领）--")
-        lines.append(" ".join(f"{k}={v}" for k, v in
-                              sorted(tally.items())))
-        lines.append("处置：pr_merged/issue_closed 行核证据后关行"
-                     "置 done；lease_expired 行可直接 claim 接手；"
-                     "ready_unclaimed 认领最旧一件")
-    lines.append("-- findings（与本人相关）--")
-    rel = []
-    for f in findings:
-        t = f["target"]
-        if t["type"] == "member" and t["id"] == member:
-            rel.append(f)
-        elif t["type"] == "pr":
-            rel.append(f)  # 畸形 verdict 明细给所有人看，作者能重发
-        elif t["type"] == "row":
-            row = by_id.get(t["id"]) or {}
-            if row.get("owner") not in (member,"pool"):
-                continue
-            # 阻塞行明细不呈现；悬空阻塞/租约过期是能处置的，
-            # 照常出声（ungate/接手），其余等阻塞解了再说。
-            if _unresolved_blockers(row, by_id) and \
-                    f["expectation"] not in ("dangling_blocker",
-                                             "lease_expired"):
-                continue
-            rel.append(f)
-    if not rel:
-        lines.append("（无）")
-    for f in rel:
-        t = f["target"]
-        where = f"成员 {t['id']}" if t["type"] == "member" else f"#{t['id']}"
-        lines.append(f"! {f['expectation']} {where} {f['evidence']}")
-
-    if len(lines) > 40:
-        # 截断只砍池段中段，对账/findings 尾段保底呈现：
-        # 简报目的是让人知道卡在哪，尾段正是卡点。
-        lines = (lines[:24] + [f"…… 中段 {len(lines) - 39} 行略"]
-                 + lines[-15:])
+        if r["state"] != "done"
+        and ledger.unresolved_blockers(r, by_id))
+    lines.append(
+        f"（可认领共 {len(pool)} 件，本轮呈现 {len(shown)} 件，"
+        "按序认领第一件办完再取"
+        + (f"；阻塞 {blocked_n} 件不呈现" if blocked_n else "")
+        + "）")
     print("\n".join(lines))
     return 0
 
@@ -1382,11 +1233,7 @@ def cmd_verdict(pos, flags, ctx):
     fact = ctx.gh.get_fact(ref)
     if not fact or fact.get("kind") != "pr":
         raise CliError(f"{ref} 不是可读的 PR")
-    author = fact.get("author") or ""
-    if author and author.strip("[]") == ctx.member:
-        raise CliError(
-            f"{ref} 是你自己的 PR，作者自审不计票；"
-            "落审查行进池请他人审")
+    # 作者自审不计票由 derive.review_state 一份判读，这里不拦。
     if v == "changes" and not (flags.get("reason") or "").strip():
         raise CliError(
             "verdict changes 须带 --reason <改什么>，"
@@ -1414,11 +1261,11 @@ def cmd_merge(pos, flags, ctx):
     fact = ctx.gh.get_fact(ref)
     if not fact or fact.get("kind") != "pr":
         raise CliError(f"{ref} 不是可读的 PR")
-    st = derive.review_state(fact, ctx.cfg())
+    st = derive.review_state(fact)
     if st["status"] != "approved":
         raise CliError(
-            f"拒合：verdict 未满额 approve {st['approvals']}/"
-            f"{st['needed']}（{st['status']}）")
+            f"拒合：verdict 未满额 approve {st['approvals']}/1"
+            f"（{st['status']}）")
     checks = ctx.gh.checks(ref)
     if checks in ("red", "pending"):
         raise CliError(f"拒合：checks={checks}")
@@ -1441,8 +1288,7 @@ COMMANDS = {
 }
 
 
-def main(argv=None, board=None, gh=None, members=None, config=None,
-         now=None):
+def main(argv=None, board=None, gh=None, members=None, now=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     # 身份先行抽出：--as 可出现在任意位置。
     member = os.environ.get("PINGS2_AS") or None
@@ -1472,7 +1318,7 @@ def main(argv=None, board=None, gh=None, members=None, config=None,
         return 2
     cmd, argv = rest[0], rest[1:]
     try:
-        return _run(cmd, argv, board, gh, members, config, now, member)
+        return _run(cmd, argv, board, gh, members, now, member)
     except (LedgerError, CliError) as e:
         print(f"拒绝：{e}", file=sys.stderr)
         return 1
@@ -1492,23 +1338,26 @@ _ALLOWED_FLAGS = {
 }
 
 
-def _run(cmd, argv, board, gh, members, config, now, member):
+def _run(cmd, argv, board, gh, members, now, member):
     if board is None:
         board = _default_board()
     if gh is None and cmd in ("next", "verdict", "merge", "claim"):
         gh = GhChannel()
-    warnings=[]
-    if members is None and cmd in ("next","claim","add"):
-        try: members=_load_json_env(default_path=os.path.join(snapshot_dir(board),"members.json"))
-        except Exception as e: members={}; warnings.append(f"members.json 坏已隔离降级: {e}")
-        if not isinstance(members,dict): members={}; warnings.append("members.json 非 dict 已隔离降级")
-    if config is None and cmd=="next":
-        cp=os.environ.get("PINGS2_CONFIG")
-        if cp and not os.path.isfile(cp): warnings.append(f"PINGS2_CONFIG 不存在 {cp}，回退默认")
-        try: config=_load_json_env("PINGS2_CONFIG")
-        except Exception as e: config={}; warnings.append(f"config 坏已隔离回退默认: {e}")
-    if member=="pool": raise CliError("身份禁 pool 保留名")
-    ctx = Ctx(member, board, gh, members, config, now); ctx.warnings=warnings
+    warnings = []
+    if members is None and cmd in ("next", "claim"):
+        try:
+            members = _load_json_env(default_path=os.path.join(
+                snapshot_dir(board), "members.json"))
+        except Exception as e:
+            members = {}
+            warnings.append(f"members.json 坏已隔离降级: {e}")
+        if not isinstance(members, dict):
+            members = {}
+            warnings.append("members.json 非 dict 已隔离降级")
+    if member == "pool":
+        raise CliError("身份禁 pool 保留名")
+    ctx = Ctx(member, board, gh, members, now)
+    ctx.warnings = warnings
     pos, flags = _parse(argv)
     unknown = set(flags) - _ALLOWED_FLAGS.get(cmd, set())
     if unknown:

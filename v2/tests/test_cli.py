@@ -54,8 +54,7 @@ class FakeGh:
 
 def pr_fact(head="abcdef1234567890", author="bai2", **kw):
     fact = {"kind": "pr", "state": "open", "merged": False,
-            "author": author, "head": head, "comments": [],
-            "labels": [], "changed_files": 1, "additions": 10}
+            "author": author, "head": head, "comments": []}
     fact.update(kw)
     return fact
 
@@ -64,8 +63,7 @@ def run(board, gh, members, argv, now=T0):
     buf, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(buf), \
             contextlib.redirect_stderr(err):
-        rc = cli.main(argv, board=board, gh=gh, members=members,
-                      config={}, now=now)
+        rc = cli.main(argv, board=board, gh=gh, members=members, now=now)
     # 错误指路走 stderr，测试要能断言它，不能吞掉。
     return rc, buf.getvalue() + err.getvalue()
 
@@ -147,7 +145,8 @@ class ClaimDoneTest(CliTestBase):
         rc, out = run(self.board, self.gh, self.members,
                       ["--as", "bai1", "next"], now=T0 + 90000)
         self.assertEqual(rc, 0)
-        self.assertIn("[check] 等了1天 需登录/实机", out)
+        self.assertIn("[check] 等了1天", out)
+        self.assertNotIn("需登录/实机", out)
         self.assertIn("入口：ops#9 单据", out)
 
     def test_release_returns_to_pool(self):
@@ -193,13 +192,13 @@ class ClaimQuotaWiringTest(CliTestBase):
                 contextlib.redirect_stderr(io.StringIO()):
             rc = cli.main(["--as", "bai6", "claim", "1"],
                           board=self.board, gh=self.gh,
-                          members=None, config={}, now=T0)
+                          members=None, now=T0)
         self.assertEqual(rc, 1)
         self.assertEqual(self.board.get(1)["state"], "ready")
 
 
 class CorrectTest(CliTestBase):
-    def test_correct_whitelist(self):
+    def test_correct_any_field_except_identity(self):
         self.board.add("活", ref="ops#4", now=T0)
         rc, out = run(self.board, self.gh, self.members,
                       ["--as", "bai1", "correct", "1", "excluded",
@@ -208,7 +207,11 @@ class CorrectTest(CliTestBase):
         self.assertEqual(self.board.get(1)["excluded"], "bai2")
         rc, _ = run(self.board, self.gh, self.members,
                     ["--as", "bai1", "correct", "1", "owner", "bai2"])
-        self.assertEqual(rc, 1)  # 白名单外字段拒
+        self.assertEqual(rc, 0)  # 无白名单：owner 也可订正
+        self.assertEqual(self.board.get(1)["owner"], "bai2")
+        rc, _ = run(self.board, self.gh, self.members,
+                    ["--as", "bai1", "correct", "1", "gen", "9"])
+        self.assertEqual(rc, 1)  # gen 是 CAS，不可订正
 
 
 class VerdictMergeTest(CliTestBase):
@@ -275,14 +278,14 @@ class NextTest(CliTestBase):
         self.board.add("指名活", owner="bai9", ref="ops#9", now=T0)
         # 池里人人可认领的活
         self.board.add("池活", ref="ops#10", now=T0)
-        # bai1 的 doing 行，租约已过期 -> lease_expired finding
+        # bai1 的 doing 行，租约已过期 -> 池里可接手
         self.board.add("在办的活", ref="ops#11", now=T0 - 7200)
         self.board.claim(3, "bai1", now=T0 - 7200)
         self.members["bai9"] = {"used_pct": 0.1,
                                 "last_seen": T0 - 20000,
                                 "reset_at": T0 + 3 * 86400}
 
-    def test_next_three_sections_and_on_duty_filter(self):
+    def test_next_sections_and_silent_member_pool_shown(self):
         rc, out = run(self.board, self.gh, self.members,
                       ["--as", "bai9", "next"], now=T0)
         self.assertEqual(rc, 0)
@@ -293,8 +296,7 @@ class NextTest(CliTestBase):
         self.assertIn("池活", out)
         self.assertIn("在办的活", out)
         self.assertIn("租约过期可接手", out)
-        self.assertIn("-- findings（与本人相关）--", out)
-        self.assertLessEqual(len(out.rstrip().splitlines()), 40)
+        self.assertNotIn("findings", out)
 
     def test_next_order_pr_first_then_oldest(self):
         # 排序契约：优先 PR 审查，然后单子；组内久的在前。
@@ -353,13 +355,13 @@ class NextTest(CliTestBase):
         self.assertIn("池活", seg)
         self.assertNotIn("额度未知", seg)
 
-    def test_next_claimable_shown_when_on_duty(self):
+    def test_next_claimable_shown(self):
         rc, out = run(self.board, self.gh, self.members,
                       ["--as", "bai1", "next"], now=T0)
         self.assertEqual(rc, 0)
         self.assertIn("池活", out)
-        self.assertIn("lease_expired", out)   # 本人相关 finding 出现
-        self.assertIn("在办的活", out)
+        self.assertIn("在办的活", out)        # 租约过期行进池呈现
+        self.assertIn("租约过期可接手", out)
 
 
 class CountingGh(FakeGh):
@@ -777,7 +779,7 @@ class GetFactFallbackTest(unittest.TestCase):
         ch, _ = self._channel(
             cli.CliError("gh GET x: HTTP 404 Not Found"),
             {"state": "open", "user": {"login": "bai1"},
-             "labels": []})
+             })
         fact = ch.get_fact("ops#1")
         self.assertEqual(fact["kind"], "issue")
 
@@ -785,7 +787,7 @@ class GetFactFallbackTest(unittest.TestCase):
         ch, calls = self._channel(
             cli.CliError("gh GET x: HTTP 500 Server Error"),
             {"state": "open", "user": {"login": "bai1"},
-             "labels": []})
+             })
         with self.assertRaises(cli.CliError) as cm:
             ch.get_fact("ops#1")
         self.assertIn("事实未知", str(cm.exception))
@@ -884,7 +886,7 @@ class RefreshCasTest(unittest.TestCase):
 
             def open_prs(inner, known=()):
                 return {}
-        self.ctx = cli.Ctx("bai1", self.board, Gh(), {}, {}, T0)
+        self.ctx = cli.Ctx("bai1", self.board, Gh(), {}, T0)
         self._env = {k: os.environ.get(k) for k in
                      ("PINGS2_STAMPS_DIR", "PINGS2_SNAPSHOT_DIR")}
         os.environ["PINGS2_STAMPS_DIR"] = os.path.join(

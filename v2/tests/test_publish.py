@@ -372,7 +372,7 @@ class StampMergeTest(unittest.TestCase):
     def _stamp(self, argv, now):
         with contextlib.redirect_stdout(io.StringIO()):
             return cli.main(argv, board=self.board, gh=None,
-                            members={}, config={}, now=now)
+                            members={}, now=now)
 
     def test_stamp_then_merge(self):
         rc = self._stamp(["--as", "bai1", "stamp"], T0)

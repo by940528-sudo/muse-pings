@@ -32,7 +32,6 @@ from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import cli
-import derive
 import ledger
 import meter
 
@@ -75,7 +74,7 @@ def _meter_summary(readings, calls, registry):
 
 # ---------------------------------------------------------------- world
 
-def run_world(board, gh, members, out_dir, now, config=None,
+def run_world(board, gh, members, out_dir, now,
               warnings=None):
     """刷新共享缓存（facts＋members）到 out_dir。空板/空名册
     响亮失败保旧缓存——只可能是目录指错或戳同步坏了。"""

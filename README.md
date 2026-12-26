@@ -6,9 +6,9 @@ by940528-sudo/muse-ops `spec/`，本仓不承载规范文本。
 ## 工具构成
 
 - `v2/`：成员工具本体。`ledger.py` 账本（板行状态机）、
-  `derive.py` 派生（义务/对账 finding/池容量，纯函数）、
+  `derive.py` 派生（义务派生，纯函数）、
   `cli.py` 成员命令入口、`meter.py` 用量计量、`publish.py`
-  发布（共享缓存刷新与面板本地聚合）、`sched.py` 调度器；
+  发布（共享缓存刷新与面板本地聚合）；
   测试在 `v2/tests/`，装机件在
   `v2/deploy/`，设计说明 `v2/DESIGN.md`，现行裁定 `v2/BUILD.md`。
 - 根目录连接器链：`connector_gh.py`＋`gh/`（GitHub API 通道、
@@ -33,9 +33,7 @@ by940528-sudo/muse-ops `spec/`，本仓不承载规范文本。
   及根目录 `test_connector_tripwire.py`、
   `gitmonitor/test_space_frontend.py`。
 - 同步就一句话：把旧的删掉、把新的安上。克隆 pull 到最新
-  main 并 `git clean -fd v2 gitmonitor gh` 删旧残留；sched
-  运行目录由 `v2/deploy/run-sched.sh` 每轮整份删旧换新
-  （state/、board-checkout/ 保留）。
+  main 并 `git clean -fd v2 gitmonitor gh` 删旧残留。
 - 发布：`python3 v2/publish.py world|panel|all`；调度作业清单
   `v2/deploy/jobs-prod.json`（现行只有 world-publish 备份刷新一项）。
 

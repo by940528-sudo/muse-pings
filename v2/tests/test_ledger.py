@@ -342,12 +342,12 @@ class PurposeFixTest(unittest.TestCase):
         with self.assertRaises(LedgerError):
             b.gate(c["id"], a["id"], now=1000)
 
-    def test_correct_excluded_self_rejected(self):
+    def test_correct_excluded_self_allowed(self):
+        # 无限制人规则：被排除者本人也可订正 excluded。
         b, _ = fresh_board()
         r = b.add("排除行", excluded="bai6", now=1000)
-        with self.assertRaises(LedgerError):
-            b.correct(r["id"], "excluded", "", actor="bai6", now=1000)
-        b.correct(r["id"], "excluded", "", actor="bai7", now=1000)
+        b.correct(r["id"], "excluded", "", actor="bai6", now=1000)
+        self.assertEqual(b.get(r["id"])["excluded"], "")
 
 
 
