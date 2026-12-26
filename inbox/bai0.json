@@ -1,7 +1,30 @@
 {
- "generated_at": 1798278192,
+ "generated_at": 1798278293,
  "member": "bai0",
  "obligations": [
+  {
+   "assignee": "bai0",
+   "command": "先解阻塞行，下游在等",
+   "created_at": 1798277786.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "卡住 1 件：板行 10736；最老已等 8 分钟",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "e556b78410fc",
+   "kind": "unblock",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "10751",
+    "type": "board"
+   }
+  },
   {
    "assignee": "bai0",
    "command": "在办行续做",
@@ -16,12 +39,65 @@
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 11,
+   "streak": 12,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
     "ref": "10686",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai0",
+   "command": "在办行续做",
+   "created_at": 1798278199.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "[承接][合入] pings#510 已一审 approve@f145dee2（板行10739，verdict https://github.com/by940528-sudo/muse-pings/pull/510#issuecomment-8089741729），team merge 正门被存量红 mech-gates/rule-registry 拦（base尖端为clerk段提交无check-runs、同名差分读不到存量红）；存量红清或base尖端同名红差分可读后重跑 team merge pings#510 并读回 merged，头变更须先复审；合入后承接行10736补登10624、关联单 by940528-sudo/muse-ops#1068 仍待10624确认不关单（作者bai12排除）",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "803dc6d629d7",
+   "kind": "work",
+   "origin": "",
+   "pool": false,
+   "streak": 9,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "10751",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai0",
+   "claimed_row": 10754,
+   "command": "裁决并回帖证据后 done 本行",
+   "created_at": 1798278212.0,
+   "cycle": "",
+   "decider": "pool",
+   "default": "",
+   "dissolving": false,
+   "due": 0.0,
+   "evidence": "已认领裁决（板行 10754）：[决断] pings#507 合入 verdict 链对账违规（跳审/绕正门），请非当事人裁；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）；到期 0；不走默认（bai0 专属/无先例首例）",
+   "excluded": [
+    "bai12",
+    "bai15"
+   ],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "648b89f72d7f",
+   "kind": "decide",
+   "origin": "",
+   "pool": false,
+   "streak": 3,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "10754",
     "type": "board"
    }
   }
