@@ -188,8 +188,7 @@ class AcceptRingVerdictTest(unittest.TestCase):
                          "WARN")
         # 现行薄壳：极短一句指向仓内正文即 PASS（被安全拦截则
         # 整轮失败，故不带命令与版本标记），版本核对移至落戳
-        shell = ("主 agent 看正文，派子 agent 干活。"
-                 "正文：/home/x/muse-pings/team-next-body.md\n")
+        shell = "主 agent 看这个文档：/home/x/muse-pings/team-next-body.md\n"
         st, detail = team.teamlib.template_verdict(shell, tpl)
         self.assertEqual(st, "PASS")
         self.assertIn("team-next-shell-v2", detail)

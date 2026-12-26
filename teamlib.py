@@ -794,8 +794,7 @@ def template_verdict(body_text, template_text):
     # 现行薄壳：极短一句指向仓内正文（被安全拦截则整轮失败，
     # 故不带命令与版本标记；版本在工具 KNOWN_SHELL_VER 里），
     # 正文版本以心跳落戳核对
-    if re.fullmatch(r"主 agent 看正文，派子 agent 干活。"
-                    r"正文：\S+/team-next-body\.md\s*",
+    if re.fullmatch(r"主 agent 看这个文档：\S+/team-next-body\.md\s*",
                     body_text or ""):
         return "PASS", (f"本机正文为薄壳 {KNOWN_SHELL_VER}（极短一句），"
                         "模板正文版本以每轮心跳 template_ver/template_src 落戳核对")

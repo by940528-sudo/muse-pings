@@ -34,7 +34,7 @@
 - 仓内正文正本：`team-next-body.md`（首行模板版本，升级只
   改此文件并升版、PR 池审合入，试点下一轮自动生效）。
 - 薄壳：给主 agent 看，本机任务正文只有极短一句「主 agent
-  看正文，派子 agent 干活。正文：<克隆路径>/team-next-body.md」，
+  看这个文档：<克隆路径>/team-next-body.md」，
   由 `python3 thin_shell.py shell --as <代号> --root <克隆路径>`
   生成后装入（成员间只差克隆路径）。薄壳被安全拦截则整轮
   失败，故不带命令、说明与版本标记；版本在工具里

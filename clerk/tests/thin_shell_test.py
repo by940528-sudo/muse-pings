@@ -104,12 +104,11 @@ class ThinShellTest(unittest.TestCase):
 
     def test_shell_is_one_short_sentence(self):
         # 薄壳极短一句：被安全拦截则整轮失败，故不带命令/说明，
-        # 只让主 agent 看正文、派子 agent 干活（成员间只差路径）
+        # 只让主 agent 看这个文档（成员间只差路径）
         shell = thin_shell.shell_text("bai6", self.root)
         self.assertEqual(
             shell,
-            "主 agent 看正文，派子 agent 干活。"
-            f"正文：{self.root}/team-next-body.md\n")
+            f"主 agent 看这个文档：{self.root}/team-next-body.md\n")
         self.assertNotIn("thin_shell.py", shell)
         self.assertNotIn("doorbell.py", shell)
         self.assertNotIn("v2", shell)  # 版本在工具里，薄壳不带标记
