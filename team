@@ -3593,8 +3593,8 @@ CORRECT_META_ORIGIN_KEYS = ("origin", "design", "ref")  # ref 改列，见 board
 # correct-meta personal_owner baiN 补登，文员 personal-restore 回绑定人。
 CORRECT_META_PERSONAL_KEYS = ("personal_owner",)
 # 可认领性标记补登键（出处见 rules.registry）：ref_anchor 只许 evidence、
-# capability 能力门 slug；reason 必填、no-op/done 硬拒、留痕照旧。
-CORRECT_META_MARKER_KEYS = ("ref_anchor", "capability")
+# capability 能力门 slug、excluded 排除名单只增不减；no-op/done 硬拒、留痕照旧。
+CORRECT_META_MARKER_KEYS = ("ref_anchor", "capability", "excluded")
 CORRECT_META_ALL = (CORRECT_META_KEYS + CORRECT_META_ORIGIN_KEYS
                     + CORRECT_META_PERSONAL_KEYS + CORRECT_META_MARKER_KEYS)
 _CORRECT_META_SINGLE = ("superseded_by", "rewired_to")
@@ -3652,7 +3652,9 @@ def _apply_correct_meta_simple(rows, me, tid, key, value, reason, t):
         raise BusinessError(f"#{tid} 已 done，{key} 补登无意义，硬拒")
     meta = teamlib.parse_meta(r.get("meta") or "")
     old = (meta.get(key) or "").strip()
-    if old == value:
+    if key == "excluded":
+        old, value = poolqueue.merge_excluded_backfill(r, meta, value, BusinessError)
+    elif old == value:
         raise BusinessError(
             f"#{tid} {key} 已是 {value}（no-op），"
             f"correct-meta 硬拒")
@@ -3675,7 +3677,7 @@ def apply_correct_meta(rows, me, tid, key, value, reason="", t=0,
     unmirrored_waiver 非空才放行且豁免记 meta。返回
     (被改行, 旧值文本, 新值文本, 是否走了互指豁免)。"""
     if key not in CORRECT_META_ALL:
-        raise BusinessError(f"correct-meta 只许订正白名单键 {'/'.join(CORRECT_META_ALL)}，{key!r} 硬拒（正解：引用型四键填行号，origin/design/ref 填 URL 或仓#号，personal_owner 填 baiN，ref_anchor 只填 evidence，capability 填能力门 slug）")
+        raise BusinessError(f"correct-meta 只许订正白名单键 {'/'.join(CORRECT_META_ALL)}，{key!r} 硬拒（正解：引用型四键填行号，origin/design/ref 填 URL 或仓#号，personal_owner 填 baiN，ref_anchor 只填 evidence，capability 填能力门 slug，excluded 填含既有成员的完整 baiN 名单只增不减）")
     reason = (reason or "").strip()
     if not re.fullmatch(r"https?://\S+", reason):
         raise BusinessError(
@@ -5016,20 +5018,17 @@ def _run_correct_meta(ctx):
     me, args = ctx.me, ctx.args
     rest = args[1:]
     tid = _row_id_arg(rest, "correct-meta")
+    usage = ("usage: team correct-meta <行号> <key> <行号[,行号...]|"
+             "URL|仓#号|baiN[,baiM]|evidence|slug> --reason <链接出处> "
+             "[--unmirrored-waiver <说明>] --as <代号>")
     if tid is None or len(rest) < 3:
         if tid is not None:
-            print("usage: team correct-meta <行号> <key> "
-                  "<行号[,行号...]> --reason <链接出处> "
-                  "[--unmirrored-waiver <说明>] --as <代号>",
-                  file=sys.stderr)
+            print(usage, file=sys.stderr)
         return 2
     vals = cli.parse_value_opts(
         rest, {"--reason": "", "--unmirrored-waiver": ""}, start=3)
     if vals is None:
-        print("usage: team correct-meta <行号> <key> "
-              "<行号[,行号...]> --reason <链接出处> "
-              "[--unmirrored-waiver <说明>] --as <代号>",
-              file=sys.stderr)
+        print(usage, file=sys.stderr)
         return 2
     return cmd_correct_meta(
         me, tid, rest[1], rest[2], vals["--reason"],
@@ -5150,8 +5149,8 @@ COMMANDS = cli.Registry([
         example='team gate 4245 --blocked-by 4244 --reason <出处链接>',
         value_flags=('--blocked-by', '--unblocked-by', '--reason', '--not-before', '--not-before-approved'), bool_flags=(),
         mutator=_run_gate, positional='row'),
-    cli.Command('correct-meta', usage='team correct-meta <行号> <key> <行号[,行号...]|URL|仓#号|baiN|evidence|slug> --reason <链接出处> [--unmirrored-waiver <说明>] [--as <代号>]',
-        example='team correct-meta 4245 origin ops#591 --reason <帖子链接>；ref 写错仓订正：team correct-meta 4245 ref tssl#195 --reason <帖子链接>', value_flags=('--reason', '--unmirrored-waiver'), bool_flags=(),
+    cli.Command('correct-meta', usage='team correct-meta <行号> <key> <行号[,行号...]|URL|仓#号|baiN[,baiM]|evidence|slug> --reason <链接出处> [--unmirrored-waiver <说明>] [--as <代号>]',
+        example='team correct-meta 4245 origin ops#591 --reason <帖子链接>；ref 写错仓订正：team correct-meta 4245 ref tssl#195 --reason <帖子链接>；excluded 补登（完整名单只增不减）：team correct-meta 4245 excluded bai12,bai15 --reason <帖子链接>', value_flags=('--reason', '--unmirrored-waiver'), bool_flags=(),
         mutator=_run_correct_meta, positional='row+key+value'),
     cli.Command('command', usage='team command <ask|blocked|hold|ready|close|done|handoff|verdict|round> --ref <仓#号> [--idem <键>] [--pr] [参数...]',
         example="team command hold --ref ops#657 --idem c1 '等上游'", mutator=_run_command, positional='',
