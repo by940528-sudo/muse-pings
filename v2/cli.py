@@ -1070,11 +1070,6 @@ def refresh_cache(ctx, rows, old_cache):
     return facts, members
 
 
-def _refresh_offset(member):
-    """成员错峰秒数（0..240）：缓存过期后不是全员同拍齐刷，
-    哈希排在前面的先刷，其余看到新鲜缓存直接用。"""
-    return int(hashlib.sha1(member.encode()).hexdigest()[:4], 16) % 241
-
 
 def _named_ob_lines(obs, by_id):
     """指名义务 -> 简报行。阻塞中的 work 行不呈现（办不了，
@@ -1125,6 +1120,7 @@ def _pool_ob_line(ob, by_id, now=None):
             f"{row['title'][:100]}")
     entry = (row.get("next") or "").strip()
     if entry:
+        entry = entry.removeprefix("入口：")
         return head + f"\n    入口：{entry[:160]}"
     return head + (f"\n    入口：{row['ref']} 单据"
                    "（行上无下一步说明）" if row.get("ref")
@@ -1154,8 +1150,7 @@ def cmd_next(pos, flags, ctx):
     elif ctx.gh is not None \
             and not os.environ.get("PINGS2_NO_REFRESH") \
             and (cache is None or age is None or age < 0
-                 or age > CACHE_MAX_AGE_SEC
-                 + _refresh_offset(member)):
+                 or age > CACHE_MAX_AGE_SEC):
         # age<0：generated_at 在未来，按陈旧立即刷新，
         # 不许未来戳冒充新鲜把缓存冻结。
         try:
