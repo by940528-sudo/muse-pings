@@ -1019,6 +1019,7 @@ def main(argv=None):
                 write_json(os.path.join(out_dir, "readings.json"),
                            readings_doc)
         snap_status = None
+        push_failures = []
         snap_mode = opts.get("snapshot-push") or os.environ.get(
             "PINGS2_SNAPSHOT_PUSH")
         if mode in ("all", "world"):
@@ -1027,8 +1028,9 @@ def main(argv=None):
             # api（或环境 PINGS2_SNAPSHOT_PUSH=api）时把刚产出的
             # world＋inbox 推到 world 分支 snapshot/；离线模式
             # 跳过。目标仓/分支可经 --snapshot-repo/
-            # --snapshot-branch 或同名 PINGS2_ 环境覆盖。失败
-            # 只记状态（push_snapshot 永不抛错），本机产出为准。
+            # --snapshot-branch 或同名 PINGS2_ 环境覆盖。推送
+            # 失败本机产出照常落盘，但 publish 非零退出——
+            # sched 账本须记失败触发重试，不许缓存静默停更。
             if snap_mode == "api" \
                     and os.environ.get("PINGS2_NO_GH") != "1":
                 snap_status = push_snapshot(
@@ -1041,6 +1043,8 @@ def main(argv=None):
                     or "world",
                     now)
                 if not snap_status.get("ok"):
+                    push_failures.append(
+                        f"snapshot-push: {snap_status.get('detail')}")
                     print(f"快照分发失败（本机产出不受影响）："
                           f"{snap_status.get('detail')}",
                           file=sys.stderr)
@@ -1061,6 +1065,7 @@ def main(argv=None):
                       os.path.join(out_dir, "readings.json"))],
                     f"v2 readings 缓存刷新 {now}", [])
             except Exception as e:
+                push_failures.append(f"readings-push: {e}")
                 print(f"readings 缓存分发失败：{e}", file=sys.stderr)
     except (PublishError, ledger.LedgerError, cli.CliError) as e:
         try:
@@ -1073,13 +1078,16 @@ def main(argv=None):
             pass
         print(f"发布失败：{e}", file=sys.stderr)
         return 1
-    status = {"generated_at": now, "ok": True, "mode": mode,
-              "warnings": []}
+    status = {"generated_at": now, "ok": not push_failures,
+              "mode": mode,
+              "warnings": [{"code": "push_failed", "detail": d,
+                            "severity": "error"}
+                           for d in push_failures]}
     if snap_status is not None:
         status["snapshot_push"] = snap_status
     write_json(os.path.join(out_dir, "publish-status.json"), status)
     print(f"published mode={mode} -> {out_dir}")
-    return 0
+    return 1 if push_failures else 0
 
 
 if __name__ == "__main__":

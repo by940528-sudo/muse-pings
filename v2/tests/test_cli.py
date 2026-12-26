@@ -516,5 +516,51 @@ class BranchPushTest(unittest.TestCase):
             push([("snapshot/world.json", self._file("a.json"))], "s")
 
 
+
+class ChecksLatestRunTest(unittest.TestCase):
+    """同名检查重跑：只认最新一次，旧 failure 不永久判 red。"""
+
+    def _checks(self, runs):
+        ch = cli.GhChannel(gh_bin="/nonexistent", repos={"pings": "o/r"})
+        ch.get_fact = lambda ref: {"head": "abc123"}
+        ch._api = lambda method, path, data=None: {"check_runs": runs}
+        return ch.checks("pings#1")
+
+    def test_rerun_success_overrides_old_failure(self):
+        runs = [
+            {"name": "test", "status": "completed",
+             "conclusion": "failure", "started_at": "2026-01-01T00:00:00Z",
+             "id": 1},
+            {"name": "test", "status": "completed",
+             "conclusion": "success", "started_at": "2026-01-01T01:00:00Z",
+             "id": 2},
+        ]
+        self.assertEqual(self._checks(runs), "green")
+
+    def test_rerun_failure_is_red(self):
+        runs = [
+            {"name": "test", "status": "completed",
+             "conclusion": "success", "started_at": "2026-01-01T00:00:00Z",
+             "id": 1},
+            {"name": "test", "status": "completed",
+             "conclusion": "failure", "started_at": "2026-01-01T01:00:00Z",
+             "id": 2},
+        ]
+        self.assertEqual(self._checks(runs), "red")
+
+    def test_other_check_failure_still_red(self):
+        runs = [
+            {"name": "test", "status": "completed",
+             "conclusion": "failure", "started_at": "2026-01-01T00:00:00Z",
+             "id": 1},
+            {"name": "test", "status": "completed",
+             "conclusion": "success", "started_at": "2026-01-01T01:00:00Z",
+             "id": 2},
+            {"name": "lint", "status": "completed",
+             "conclusion": "failure", "started_at": "2026-01-01T00:30:00Z",
+             "id": 3},
+        ]
+        self.assertEqual(self._checks(runs), "red")
+
 if __name__ == "__main__":
     unittest.main()

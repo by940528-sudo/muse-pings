@@ -312,5 +312,29 @@ class GenConflictTest(unittest.TestCase):
                          ("doing", "bai3", 2))
 
 
+
+class ClaimQuotaScopeTest(unittest.TestCase):
+    """额度门只拦池行新认领：指名/在办超线照常（正文口径）。"""
+
+    def setUp(self):
+        self.b, _ = fresh_board()
+        self.over = (0.74, 0.23)  # used > sqrt(elapsed)
+
+    def test_pool_row_over_quota_refused(self):
+        row = self.b.add("池活", now=T0)
+        with self.assertRaises(ClaimDenied):
+            self.b.claim(row["id"], "bai6", quota=self.over, now=T0)
+
+    def test_named_row_over_quota_allowed(self):
+        row = self.b.add("指名活", owner="bai6", now=T0)
+        r = self.b.claim(row["id"], "bai6", quota=self.over, now=T0)
+        self.assertEqual((r["state"], r["owner"]), ("doing", "bai6"))
+
+    def test_own_doing_renewal_over_quota_allowed(self):
+        row = self.b.add("在办活", owner="bai6", now=T0)
+        self.b.claim(row["id"], "bai6", now=T0)
+        r = self.b.claim(row["id"], "bai6", quota=self.over, now=T0 + 60)
+        self.assertEqual(r["state"], "doing")
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

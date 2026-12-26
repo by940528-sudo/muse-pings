@@ -116,7 +116,7 @@ import langrules  # noqa: E402 语言设置与语言门判据单点
 import flags  # noqa: E402 开关统一登记入口（ops#645）
 from connector_tripwire import (  # noqa: E402,F401 re-export 兼容旧引用
     _clean_path, _file_read_repo, _file_read_state_path,
-    _file_write_repo, _threshold, _tripwire_check)
+    _file_write_repo, _is_state_write, _threshold, _tripwire_check)
 
 
 SHIM_MARKER = "connector-gh-shim v2"
@@ -180,7 +180,7 @@ def request(method, path, body=None, raw=False, accept=None,
         return gate
     trip_repo = _file_read_repo(method, path)
     trip_kind = "read"
-    if not trip_repo:
+    if not trip_repo and not _is_state_write(method, path, body):
         trip_repo = _file_write_repo(method, path)
         trip_kind = "write"
     warning = None
@@ -596,9 +596,10 @@ def cmd_push(repo, branch, message, files, base_branch=None,
         if mode:
             entry["mode"] = mode
         spec[path] = entry
-    result = gh.batch_commit(
-        repo, branch, spec, message, base_branch=base_branch,
-        expect_shas=expect_shas, parents=parents, api=_api)
+    with connector_tripwire.push_branch(branch):
+        result = gh.batch_commit(
+            repo, branch, spec, message, base_branch=base_branch,
+            expect_shas=expect_shas, parents=parents, api=_api)
     ref = _must("读回分支 ref", _api(
         "GET", repo, f"git/ref/heads/{branch}"))
     readback = (ref.get("object") or {}).get("sha") or ""

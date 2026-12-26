@@ -245,6 +245,16 @@ class GhChannel:
         runs = (data or {}).get("check_runs") or []
         if not runs:
             return "unknown"
+        # 同名检查重跑时旧 run 仍在列表：按名只取最新一次
+        # （started_at 最大，同刻 id 最大），旧 failure 不许把
+        # 重跑 success 的同头永久判 red。
+        latest = {}
+        for r in runs:
+            key = r.get("name") or ""
+            rank = (r.get("started_at") or "", r.get("id") or 0)
+            if key not in latest or rank > latest[key][0]:
+                latest[key] = (rank, r)
+        runs = [r for _rank, r in latest.values()]
         if any(r.get("status") != "completed" for r in runs):
             return "pending"
         bad = {"failure", "timed_out", "cancelled", "action_required",

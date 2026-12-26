@@ -9,12 +9,17 @@ contents/git/blobs 按仓滚动 60 分钟计数，提醒线（缺省 15）由
 GitHub 不入账本）；写侧逐次提交（PUT/DELETE contents、POST
 git/commits）同窗计数，提醒 3/拦截 10，指路整树批量写
 （gh.py push）或 git 直推，POST git/blobs、git/trees 不计
-（整树多 blob 一提交只计 1）。阈值 env TEAM_FILE_READ_WARN/
+（整树多 blob 一提交只计 1）。状态分支（board/stamps/
+world）推送不计写侧：板行认领/办结、戳、快照缓存是新链
+正常单文件状态推送，频率天然高，与逐文件批量写代码仓
+不是一类；豁免只认分支类别，代码分支照旧计数拦截。阈值 env TEAM_FILE_READ_WARN/
 BLOCK、TEAM_FILE_WRITE_WARN/BLOCK 可调（<=0 关该线），状态
 文件 env TEAM_FILE_READ_STATE 覆盖，键分 read:/write: 前缀
 （旧裸仓名键按读侧兼容）。入口仍是 connector_gh.request，
 本模块只做识别与计数，connector_gh re-export 兼容旧引用。
 """
+import contextlib
+import contextvars
 import fcntl
 import json
 import os
@@ -33,6 +38,27 @@ _FILE_READ_RE = re.compile(
 _FILE_WRITE_RE = re.compile(
     r"^/repos/([^/]+)/([^/]+)/(?:contents(?:/|$)|git/commits/?$)")
 _FILE_READ_WINDOW = 3600
+STATE_BRANCHES = frozenset({"board", "stamps", "world"})
+# cmd_push 整树提交期间的目标分支（POST git/commits 本身
+# 不带分支，只能由推送入口声明）；状态分支据此豁免写计数。
+_push_branch = contextvars.ContextVar("push_branch", default=None)
+
+
+@contextlib.contextmanager
+def push_branch(branch):
+    token = _push_branch.set(branch)
+    try:
+        yield
+    finally:
+        _push_branch.reset(token)
+
+
+def _is_state_write(method, path, body):
+    """状态分支写识别：contents 写看 body.branch，整树提交
+    看推送入口声明的分支。"""
+    if isinstance(body, dict) and body.get("branch") in STATE_BRANCHES:
+        return True
+    return _push_branch.get() in STATE_BRANCHES
 
 
 def _clean_path(path):

@@ -284,7 +284,9 @@ class Board:
         - blocked_by 未解不可 claim；
         - member 在 excluded 内不可 claim；
         - 额度门：quota 给出 (used, elapsed) 或 member->(used, elapsed)
-          的可调用对象时，须 used <= sqrt(elapsed)。
+          的可调用对象时，须 used <= sqrt(elapsed)；只拦池行新
+          认领，指名行/在办续租照常（正文口径：超线只停从池
+          认领新活，在办、点名、已接审查照常）。
         """
         row = self.get(row_id)
         now = _now(now)
@@ -309,7 +311,7 @@ class Board:
                 f"#{row_id} 被 {self.unresolved_blockers(row)} 卡住，未解")
         if member in excluded_members(row):
             raise ClaimDenied(f"#{row_id} 已排除 {member}")
-        if quota is not None:
+        if quota is not None and owner == POOL:
             used, elapsed = quota(member) if callable(quota) else quota
             if used > math.sqrt(max(elapsed, 0.0)):
                 raise ClaimDenied(

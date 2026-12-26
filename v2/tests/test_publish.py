@@ -690,6 +690,41 @@ class SnapshotPushTest(PublishTestBase):
         self.assertTrue(status["snapshot_push"]["ok"])
         self.assertEqual(len(fake_push.calls), 1)
 
+    def test_main_snapshot_push_failure_nonzero(self):
+        # 推送失败 publish 必须非零退出（sched 账本记失败重试），
+        # 本机产出照常落盘，状态 ok=False 带 push_failed 警告。
+        class FakeChannelGh(FakeGh):
+            def _api(self, method, path):
+                assert "/git/trees/" in path, path
+                return {"truncated": False, "tree": []}
+
+        channel = FakeChannelGh()
+        channel.facts = self.gh.facts
+        members_path = os.path.join(self.root, "members.json")
+        publish.write_json(members_path, self.members)
+        fake_push = FakePush(fail=True)
+        orig_gh, orig_batch = cli.GhChannel, cli.branch_batch_push
+        cli.GhChannel = lambda *a, **k: channel
+        cli.branch_batch_push = lambda repo, branch, gh_bin=None: fake_push
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                rc = publish.main([
+                    "world", "--out", self.out,
+                    "--board", os.path.join(self.root, "board"),
+                    "--members", members_path,
+                    "--snapshot-push", "api", "--now", str(T0)])
+        finally:
+            cli.GhChannel, cli.branch_batch_push = orig_gh, orig_batch
+        self.assertEqual(rc, 1)
+        status = read_json(os.path.join(self.out,
+                                        "publish-status.json"))
+        self.assertFalse(status["ok"])
+        self.assertFalse(status["snapshot_push"]["ok"])
+        self.assertEqual(status["warnings"][0]["code"], "push_failed")
+        self.assertTrue(os.path.exists(
+            os.path.join(self.out, "facts.json")))
+
 
 class ReadingsCacheTest(unittest.TestCase):
     def test_merge_dedup_trim_and_calls_from_stamps(self):
