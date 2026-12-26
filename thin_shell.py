@@ -20,17 +20,15 @@
 3. 仓内正文缺失/损坏/无版本标记：用上一版缓存正文
    （source=cache，alert 记因）；
 4. 无缓存：用装载器内嵌最小兜底正文（source=fallback，
-   alert 记因），只够跑门铃＋team next 并响亮报告。
+   alert 记因），只够跑 v2 cli next 并响亮报告。
 每次装载写状态文件 <state>/<代号>-template.json（版本、来源、
-sha256、时刻、alert），门铃心跳同轮读它落 template_ver/
-template_src 版本戳——版本核对的消费者是巡查/文员读戳，
+sha256、时刻、alert）；版本核对读戳（stamp --template-ver），
 不靠成员自报。校验通过的仓内/本地正文刷新缓存（原子写，
 非新鲜远端正文只进不退、不把新版缓存降级）；写缓存/状态
-失败降级为 alert 记因、仍输出已装载正文，legacy 同理。
+失败降级为 alert 记因、仍输出已装载正文。
 
-回退：`legacy` 子命令输出旧版（team-next-task.md 内 v3 模板
-段）正文并写 template_src=rollback 状态留痕；试点成员主
-agent 把它装回本机任务即一键回退，旧正文通道试点期并行保留。
+旧工具已于 2026-12-26 整类退役（归档分支
+old-tools-archive-20261226），本装载器与 v2/ 同为现行新链。
 演练：`load --drill-fallback` 强制仓内读取失败，走缓存兜底
 并落 alert（验收用，不动缓存内容）。
 
@@ -40,7 +38,6 @@ agent 把它装回本机任务即一键回退，旧正文通道试点期并行�
       --body-file <本机任务正文导出件>
   python3 thin_shell.py load   --as baiN --root <克隆路径>
       [--state-dir <目录>] [--no-fetch] [--drill-fallback]
-  python3 thin_shell.py legacy --as baiN --root <克隆路径>
 """
 import argparse
 import hashlib
@@ -53,7 +50,6 @@ import time
 
 SHELL_VER = "team-next-shell-v2"
 BODY_FILE = "team-next-body.md"
-LEGACY_FILE = "team-next-task.md"
 _MEMBER = re.compile(r"^bai\d+$")
 _VER_RE = re.compile(r"模板版本[:：]\s*(\S+)")
 
@@ -62,20 +58,18 @@ _VER_RE = re.compile(r"模板版本[:：]\s*(\S+)")
 _FALLBACK_BODY = """模板版本: team-next-template-fallback
 身份：我是 <代号>。仓内模板正文与本地缓存均装载失败，本轮
 按最小兜底正文运行（告警见装载器输出首行 alert，不得静默）：
-在本机克隆目录 <克隆路径> 先跑门铃、再跑 team next，照输出
-办在办与点名行；板只能用 team 命令改。遇到安全审查拦下
-任何一步，不要停工、不要找用户放行，把被拦的具体动作与
-已试路径交主 agent，主 agent 过审办完后交回你继续。本轮
-报告与首个证据帖注明装载失败与 alert 值，并落 check 行
-进池报装载故障。
+在克隆目录跑 v2 cli next 取活、照简报办在办与点名行，轮末
+落戳；板只能用 v2 CLI 改。遇到安全审查拦下任何一步，不要
+停工、不要找用户放行，把被拦的具体动作与已试路径交主
+agent，主 agent 过审办完后交回你继续。本轮报告与首个证据
+帖注明装载失败与 alert 值，并落 check 行进池报装载故障。
 
-    cd <克隆路径> && TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<克隆路径> python3 ./doorbell.py --as <代号> --root <克隆路径>
-    cd <克隆路径> && TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<克隆路径> python3 ./team next --as <代号>
+    cd <克隆路径> && PINGS2_BOARD_DIR=<board检出>/board PINGS2_BOARD_PUSH=api PINGS2_SNAPSHOT_DIR=<world检出>/snapshot PINGS2_STAMPS_PUSH=api python3 v2/cli.py next --as <代号>
 """
 
 
 def default_state_dir():
-    # 与门铃同一状态目录，门铃心跳从这里读装载状态落版本戳。
+    # 装载状态目录（路径沿用历史名，各机已有状态在此）。
     return os.path.expanduser("~/.local/state/team-doorbell")
 
 
@@ -85,14 +79,14 @@ def body_version(text):
 
 
 def validate_body(text):
-    """正文可用性机械判定：有版本标记、长度足够、含门铃与
-    team next 两条承重命令。返回 (ok, 原因)。"""
+    """正文可用性机械判定：有版本标记、长度足够、含 v2 cli
+    取活承重命令。返回 (ok, 原因)。"""
     if not text or len(text) < 500:
         return False, "正文缺失或过短"
     if not body_version(text):
         return False, "正文无模板版本标记"
-    if "doorbell.py" not in text or "team next" not in text:
-        return False, "正文缺门铃/team next 承重命令"
+    if "v2/cli.py" not in text or "next" not in text:
+        return False, "正文缺 v2 cli next 承重命令"
     return True, ""
 
 
@@ -277,31 +271,6 @@ def render(text, member, root):
             .replace("<本机 muse-pings 克隆路径>", root))
 
 
-def legacy_body(root):
-    """旧版正文：team-next-task.md 内 v3 模板段（回退通道）。"""
-    with open(os.path.join(root, LEGACY_FILE), encoding="utf-8") as f:
-        text = f.read()
-    idx = text.find("模板版本:")
-    if idx < 0:
-        raise ValueError(f"{LEGACY_FILE} 无模板版本标记")
-    return text[idx:].strip() + "\n"
-
-
-def legacy_load(member, root, state_dir, now=None):
-    """回退装载：输出旧版正文＋写 rollback 状态留痕；状态写
-    失败降级为 alert 记因，不得吞掉回退正文（出处同 load_body）。"""
-    text = legacy_body(root)
-    alert = "回退旧版正文（试点回退路径留痕）"
-    now = time.time() if now is None else now
-    try:
-        state = write_state(state_dir, member, body_version(text),
-                            "rollback", text, alert, now)
-    except OSError as e:
-        alert = _join_alert(alert, f"写 rollback 状态失败（正文照常输出）：{e}")
-        state = _state_dict(member, body_version(text), "rollback",
-                            text, alert, now)
-    return text, state
-
 
 def shell_text(member, root):
     """薄壳正文（装入本机定时任务的全部内容）：极短一句，
@@ -324,7 +293,7 @@ def check_shell(member, root, body_text):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="team-next 薄壳装载器")
-    ap.add_argument("cmd", choices=("shell", "check-shell", "load", "legacy"))
+    ap.add_argument("cmd", choices=("shell", "check-shell", "load"))
     ap.add_argument("--as", dest="member", required=True)
     ap.add_argument("--root", required=True)
     ap.add_argument("--state-dir", default=None)
@@ -356,12 +325,6 @@ def main(argv=None):
         status, ver = check_shell(args.member, root, body_text)
         print(f"shell_ver={ver} status={status}")
         return 0 if status == "current" else 1
-    if args.cmd == "legacy":
-        text, state = legacy_load(args.member, root, state_dir)
-        print(f"[thin-shell] template_ver={state['template_ver']} "
-              f"template_src=rollback alert={state['alert']}")
-        print(render(text, args.member, root), end="")
-        return 0
     text, state = load_body(args.member, root, state_dir,
                             fetch=not args.no_fetch,
                             drill=args.drill_fallback)

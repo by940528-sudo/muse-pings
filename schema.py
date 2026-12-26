@@ -564,10 +564,6 @@ def checked_owner(name, members=None, fallback="pool"):
 STAMPS_BRANCH = "stamps"  # 戳所在孤儿分支
 BOARD_REPO = "by940528-sudo/muse-pings"
 
-def default_clone_dir():
-    """克隆目录缺省：TEAM_CLONE 环境优先，否则本机约定路径。"""
-    return flags.get("TEAM_CLONE") or os.path.expanduser(
-        "~/workspace/team-pilot/pings-work")
 
 def _git(clone, *args, check=True):
     r = subprocess.run(["git", "-C", clone] + list(args),
@@ -577,106 +573,7 @@ def _git(clone, *args, check=True):
             f"git {' '.join(args)} failed: {r.stderr.strip()[:300]}")
     return r
 
-def ensure_clone(clone):
-    if not os.path.isdir(os.path.join(clone, ".git")):
-        os.makedirs(os.path.dirname(clone), exist_ok=True)
-        r = subprocess.run(
-            ["git", "clone", "-q", f"https://github.com/{BOARD_REPO}.git",
-             clone], capture_output=True, text=True, timeout=180,
-            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
-        if r.returncode != 0:
-            raise RuntimeError(f"clone failed: {r.stderr.strip()[:300]}")
 
-def read_board_state(clone):
-    """经 git fetch 拉全分片目录，本地拼表（板面唯一读法）。
-
-    返回 dict：rows（活板行）、stamps（{代号: epoch}）、shas
-    （{仓内路径: blob sha}，CAS 写靠它）、stamp_meta
-    （{代号: 戳 raw dict}）、bad_files（跳过的坏板文件）、
-    archived_ids（archive 分支归档行 id）、timings（分段毫秒，
-    调用方日志用）。零 REST。"""
-    ensure_clone(clone)
-    bad_files = []
-    archived_ids = set()
-    _t0 = time.time()
-    # 显式 refspec 拉 main+archive，拉不到抛错 fail-closed。
-    _f = _git(clone, *fetch_args("main", ARCHIVE_BRANCH),
-              check=False)
-    if _f.returncode != 0:
-        raise RuntimeError(
-            f"fetch main/archive 失败：{_f.stderr.strip()[:200]}")
-    _git(clone, *fetch_args(STAMPS_BRANCH), check=False)
-    # 活板孤儿分支单独 fetch：远端明确无此 ref 即正本缺席，
-    # fail-closed 抛错（不读本地残留旧引用、不退 main，
-    # main 上无 board/）；其余失败（离线等）仍读本地
-    # origin/board，CAS expect 兜底陈旧。
-    _bf = _git(clone, *fetch_args(BOARD_BRANCH), check=False)
-    if _bf.returncode != 0 and "couldn't find remote ref" \
-            in (_bf.stderr or ""):
-        raise RuntimeError(
-            f"活板孤儿分支 {BOARD_BRANCH} 不存在，拒绝读板"
-            "（fail-closed，不退 main）")
-    _t1 = time.time()
-    tree = _git(clone, "ls-tree", "-r", "origin/main").stdout.splitlines()
-    _t2 = time.time()
-    shas, paths = {}, []
-    for line in tree:
-        meta, path = line.split("\t", 1)
-        parts = meta.split()
-        if len(parts) >= 3 and parts[1] == "blob":
-            paths.append(path)
-            if not path.startswith("board/"):
-                shas[path] = parts[2]
-    stamps, stamp_meta = {}, {}
-    # 戳读 stamps 孤儿分支：ls-tree origin/stamps 取戳路径清单；分支尚不存在（迁移前）时回退 main 树的 stamps/ 条目（仅 迁移过渡，分支建成后此回退永不触发）。
-    stamp_paths, stamp_ref = [], "origin/stamps"
-    _st = _git(clone, "ls-tree", "-r", "origin/stamps", check=False)
-    if _st.returncode == 0 and _st.stdout.strip():
-        for line in _st.stdout.splitlines():
-            _meta, _p = line.split("\t", 1)
-            if _p.startswith("stamps/") and _p.endswith(".txt"):
-                stamp_paths.append(_p)
-    else:
-        stamp_ref = "origin/main"
-        stamp_paths = [p for p in paths
-                       if p.startswith("stamps/") and p.endswith(".txt")]
-    import archiveio
-    archived_ids = archiveio.archived_ids_branch(clone)
-    # 克隆工作区对齐 origin/main（代码正本面；活板不在 main
-    # 工作区里，下方直读 board 分支树）。
-    disk_ok = _git(clone, "reset", "--hard", "-q", "origin/main",
-                   check=False).returncode == 0
-    # 读板只读 board 孤儿分支（归档墓碑过滤在 boardio）；
-    # 本地引用亦不可读即 fail-closed 抛错，不拿空板冒充
-    # 活板（空板会双落 claim）。board shas 配 board 树，
-    # 与上方 main 非 board 路径 shas 并集供 CAS。
-    import boardio
-    rows, board_shas, present = boardio.read_board_branch(
-        clone, archived_ids, bad_files)
-    if not present:
-        raise RuntimeError(
-            f"活板孤儿分支 {BOARD_BRANCH} 不可读，拒绝读板"
-            "（fail-closed，不退 main）")
-    shas.update(board_shas)
-    # 戳文件只有个位数：直接 git show 自 stamps 分支读（reset--hard 只对 main 工作区，戳不在 main 工作区里）。
-    for path in stamp_paths:
-        text = _git(clone, "show", f"{stamp_ref}:{path}",
-                    check=False).stdout
-        st = parse_stamp(text)
-        if st and st["epoch"]:
-            who = path[len("stamps/"):-len(".txt")]
-            stamps[who] = st["epoch"]
-            stamp_meta[who] = st["raw"]
-    rows.sort(key=lambda r: r["id"])
-    return {"rows": rows, "stamps": stamps, "shas": shas,
-            "board_src": BOARD_BRANCH,
-            "board_write_branch": BOARD_BRANCH,
-            "stamp_meta": stamp_meta, "bad_files": bad_files,
-            "archived_ids": archived_ids,
-            "timings": {"fetch": int((_t1 - _t0) * 1000),
-                        "tree": int((_t2 - _t1) * 1000),
-                        "read": int((time.time() - _t2) * 1000),
-                        "mode": "disk" if disk_ok else "show"}}
 
 def parse_time(v):
     """epoch 数 / ISO8601 -> epoch 秒；不可解析 -> None（时刻事实解析单点，R2 自 derive 下沉：gh.xrepo 事实收集与 derive 判据共用）。"""
@@ -940,63 +837,8 @@ def parse_block_line(line):
 
 # ---- 只读快照----
 
-def snapshot_clone_dir():
-    return default_clone_dir()
 
-def _stamp_from_raw(epoch, raw):
-    """read_board_state 的 (epoch, raw 字符串 dict) -> parse_stamp
-    同形状 dict（eligible/quota_numbers 的输入口径）。"""
-    def _int(v):
-        try:
-            return int(str(v).strip())
-        except (TypeError, ValueError):
-            return None
 
-    reset_at = None
-    rv = (raw or {}).get("reset_at")
-    if rv and rv != "unknown":
-        try:
-            reset_at = int(datetime.strptime(
-                rv, "%Y-%m-%d %H:%M JST").replace(
-                    tzinfo=JST).timestamp())
-        except ValueError:
-            reset_at = None
-    return {"epoch": epoch, "used_pct": _int((raw or {}).get("used_pct")),
-            "quota_rem": _int((raw or {}).get("quota_rem")),
-            "reset_at": reset_at,
-            "team_ver": (raw or {}).get("team_ver"),
-            "round_gap": (raw or {}).get("round_gap"),
-            "raw": raw or {}}
-
-def board_snapshot():
-    """当前板只读快照 dict：
-    rows（活板行）、archived_rows（归档行，带 archived=True）、
-    all_rows、stamps（schema 形状 {代号: parsed}）、stamp_epochs、
-    stamp_meta、archived_ids、bad_files、members（现算人员集合）。"""
-    clone = snapshot_clone_dir()
-    state = read_board_state(clone)
-    rows = state["rows"]
-    stamp_epochs = state["stamps"]
-    stamp_meta = state["stamp_meta"]
-    import archiveio
-    arch = archiveio.load_archive_rows(clone)
-    for r in arch:
-        r["archived"] = True
-    archived_ids = set(state["archived_ids"]) | {r["id"] for r in arch}
-    stamps = {who: _stamp_from_raw(ep, stamp_meta.get(who, {}))
-              for who, ep in stamp_epochs.items()}
-    all_rows = list(rows) + arch
-    return {
-        "rows": rows,
-        "archived_rows": arch,
-        "all_rows": all_rows,
-        "stamps": stamps,
-        "stamp_epochs": stamp_epochs,
-        "stamp_meta": stamp_meta,
-        "archived_ids": archived_ids,
-        "bad_files": list(state["bad_files"]),
-        "members": derive_members(all_rows, stamps.keys()),
-    }
 
 # ---- 板 git 历史----
 
