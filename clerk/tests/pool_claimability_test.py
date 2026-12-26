@@ -335,6 +335,11 @@ class CapacityBreakdownTest(unittest.TestCase):
     def test_suspected_not_suppressed_from_claim(self):
         row = mkrow(320, title="migration 適用とデプロイ")
         self.assertTrue(poolqueue.capability_suspected(row))
+        # 実機/スマホ标题进 suspected 分列（出处见 registry）
+        self.assertTrue(poolqueue.capability_suspected(
+            mkrow(321, title="実機確認")))
+        self.assertTrue(poolqueue.capability_suspected(
+            mkrow(322, title="スマホで確認")))
         # 登录/ログイン标题进 suspected 分列（出处见 registry）
         self.assertTrue(poolqueue.capability_suspected(
             mkrow(323, title="需已存登录持有者确认")))
