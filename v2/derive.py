@@ -159,11 +159,22 @@ def review_state(pr, cfg):
 
 # ---------------------------------------------------------------- 可认领
 
-def can_claim(member, member_rec, row, by_id):
-    """某人能否认领某行（通则②）：pool 的 ready 行、无未解 blocked_by、
-    本人不在 excluded。capability 只是行上的提示，不设认领门
-    （用户 2026-12-26 裁定：能力锁卡活即删）。"""
-    if row.get("owner") != "pool" or row.get("state") != "ready":
+def _claimable_shape(row, now):
+    """行形状是否可认领：pool ready，或 doing 且租约已过期（视同回池，
+    与 ledger.claim 同口径——只判不写回收动作）。"""
+    if row.get("owner") == "pool" and row.get("state") == "ready":
+        return True
+    if row.get("state") == "doing":
+        lease = row.get("lease_until")
+        return lease is not None and now is not None and lease < now
+    return False
+
+
+def can_claim(member, member_rec, row, by_id, now=None):
+    """某人能否认领某行（通则②）：pool ready 或租约过期 doing 行、
+    无未解 blocked_by、本人不在 excluded。capability 只是行上的
+    提示，不设认领门（用户 2026-12-26 裁定：能力锁卡活即删）。"""
+    if not _claimable_shape(row, now):
         return False
     if _unresolved_blockers(row, by_id):
         return False
@@ -389,13 +400,14 @@ def derive(rows, github, members, now, config=None):
             "evidence": f"owner={owner} state={row.get('state')}",
         })
 
-    # ② 池里可认领：pool 的 ready 行逐行算 claimable_by（通则见 can_claim）。
+    # ② 池里可认领：pool ready + 租约过期 doing 行逐行算
+    # claimable_by（通则见 can_claim）。
     claim_rows = []
     for row in rows:
-        if row.get("owner") != "pool" or row.get("state") != "ready":
+        if not _claimable_shape(row, now):
             continue
         claimable_by = [name for name in members
-                        if can_claim(name, members[name], row, by_id)]
+                        if can_claim(name, members[name], row, by_id, now)]
         if claimable_by:
             claim_rows.append(row)
             obligations["pool"].append({

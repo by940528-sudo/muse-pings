@@ -222,6 +222,12 @@ check("doing 超租约 → lease_expired",
       [f["target"]["id"] for f in findings_of(out, "lease_expired")] == [30])
 check("ready 行租约过期不报 lease_expired",
       all(f["target"]["id"] != 32 for f in findings_of(out, "lease_expired")))
+check("doing 租约过期行进可认领池（与 ledger.claim 同口径）",
+      any(ob["row"] == 30 for ob in out["obligations"].get("pool", [])
+          if ob["kind"] == "claim"))
+check("doing 租约未过期行不进可认领池",
+      all(ob["row"] != 31 for ob in out["obligations"].get("pool", [])
+          if ob["kind"] == "claim"))
 check("pool ready 久置 → ready_unclaimed",
       [f["target"]["id"] for f in findings_of(out, "ready_unclaimed")] == [33])
 check("具名 ready 久置不报 ready_unclaimed（①已覆盖）",
