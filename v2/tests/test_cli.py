@@ -439,15 +439,42 @@ class StampTransportTest(unittest.TestCase):
 
     def test_reset_at_carried_forward(self):
         rc, _ = self._stamp(["--as", "bai1", "stamp",
+                             "--used-pct", "0.3",
                              "--reset-at", "1799999999"])
         self.assertEqual(rc, 0)
-        rc, _ = self._stamp(["--as", "bai1", "stamp"], now=T0 + 5)
+        rc, _ = self._stamp(["--as", "bai1", "stamp",
+                             "--used-pct", "0.4"], now=T0 + 5)
         self.assertEqual(rc, 0)
         with open(os.path.join(self.stamps, "bai1.json"),
                   encoding="utf-8") as f:
             stamp = json.load(f)
         self.assertEqual(stamp["reset_at"], 1799999999)
         self.assertEqual(stamp["last_seen"], T0 + 5)
+        self.assertEqual(stamp["used_pct"], 0.4)
+
+    def test_stamp_requires_fresh_used_pct(self):
+        # 缺 --used-pct 不许沿用旧值冒充现状（陈旧用量让全队
+        # 误判谁有量、额度门误拦/漏拦）。
+        rc, out = self._stamp(["--as", "bai1", "stamp"])
+        self.assertNotEqual(rc, 0)
+        self.assertIn("--used-pct", out)
+
+    def test_merge_stamps_json_inherits_txt_fields(self):
+        # json 戳没带 reset_at/gm 时继承 txt 戳：reset_at 一丢
+        # √t 门失效（t=1 不拦人）。
+        os.makedirs(self.stamps, exist_ok=True)
+        with open(os.path.join(self.stamps, "bai1.txt"), "w") as f:
+            f.write("1798290000\nused_pct: 70\n"
+                    "reset_at: 2026-12-30 14:11 JST\n"
+                    "gm_cum: 123\n"
+                    "gm_segments: core@1798295613:member|repo_read=2\n")
+        with open(os.path.join(self.stamps, "bai1.json"), "w") as f:
+            json.dump({"used_pct": 0.83, "last_seen": 1798295000}, f)
+        members = cli.merge_stamps(self.stamps)
+        self.assertEqual(members["bai1"]["used_pct"], 0.83)
+        self.assertEqual(members["bai1"]["reset_at"], 1798607460)
+        self.assertEqual(members["bai1"]["gm_cum"], 123)
+        self.assertTrue(members["bai1"]["gm_segments"])
 
 
 class BranchPushTest(unittest.TestCase):

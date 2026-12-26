@@ -80,6 +80,18 @@ def run_world(board, gh, members, out_dir, now, config=None):
     if not rows or not members:
         raise PublishError(
             f"拒绝发布空缓存：板行 {len(rows)}、成员 {len(members or {})}")
+    # facts 缓存还在新鲜线内就不重采：采集一轮实测 144 次
+    # REST、2 分多钟，调度每 5 分钟跑一遍等于系统自己吃掉
+    # 全队额度大头。成员表照常刷新（戳同步便宜），facts 沿用。
+    existing = _load_json_file(
+        os.path.join(out_dir, "facts.json"), "facts 缓存") or {}
+    if existing.get("generated_at") \
+            and now - existing["generated_at"] <= cli.CACHE_MAX_AGE_SEC \
+            and isinstance(existing.get("facts"), dict) \
+            and existing["facts"]:
+        cli.write_cache(out_dir, existing["facts"], members,
+                        existing["generated_at"])
+        return existing["facts"]
     facts = _facts(gh, rows)
     cli.write_cache(out_dir, facts, members, now)
     return facts
@@ -718,6 +730,17 @@ def _build_snapshot(items, now):
             "board_rows": sum(1 for x in out if x["kind"] == "board"),
             "blocked": sum(1 for x in out if x["blocked"]),
             "bai0_mentions": len(bai0_ids),
+            # 面板要让用户一眼看清活在动：open 列表里完成的行
+            # 不出现，只看条目更新时间会误判停滞。最近活动与
+            # 近 24h 完成数随 counts 发布（含 done 板行）。
+            "last_activity_at": max(
+                (it.get("updated_at") or 0 for it in items),
+                default=0),
+            "done_24h": sum(
+                1 for it in items
+                if it.get("kind") == "board"
+                and it.get("board_state") == "done"
+                and (it.get("updated_at") or 0) >= now - 24 * 3600),
         },
         "counts_by_repo": {
             repo: {

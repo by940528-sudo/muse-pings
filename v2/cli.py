@@ -193,39 +193,41 @@ class GhChannel:
             "changed_files": 0, "additions": 0,
         }
 
-    def open_prs(self):
+    def open_prs(self, known=()):
         """全部已知仓的 open PR 事实 {ref: fact}（供 review 义务派生）。
 
-        经 shim 列表端点时 state=open 会被滤空（实测），故取
-        state=all 后本地按 state 过滤；单仓读失败只跳过该仓，
-        不拖垮整轮简报。
+        枚举走 issues 列表 state=open（一遍出 issue 与 PR，靠
+        pull_request 键区分）：pulls?state=all 要把全仓历史 PR
+        分页拉完（pings 一仓 6 页），每轮刷新白吃额度——额度是
+        全队共享的，采集本身不能成最大消耗。known 里已采过的
+        ref 不重采。单仓读失败只跳过该仓，不拖垮整轮简报。
         """
+        known = set(known or ())
         out = {}
         for alias, repo in self.repos.items():
-            prs = []
             page = 1
             try:
                 while True:
                     batch = self._api(
-                        "GET", f"/repos/{repo}/pulls?state=all"
+                        "GET", f"/repos/{repo}/issues?state=open"
                                f"&per_page=100&page={page}")
                     if not isinstance(batch, list):
                         break
-                    prs += batch
+                    for obj in batch:
+                        if not isinstance(obj, dict) \
+                                or not obj.get("pull_request"):
+                            continue
+                        ref = f"{alias}#{obj.get('number')}"
+                        if ref in known:
+                            continue
+                        fact = self.get_fact(ref)
+                        if fact:
+                            out[ref] = fact
                     if len(batch) < 100:
                         break
                     page += 1
             except CliError:
                 continue
-            if not isinstance(prs, list):
-                continue
-            for pr in prs:
-                if not isinstance(pr, dict) or pr.get("state") != "open":
-                    continue
-                ref = f"{alias}#{pr.get('number')}"
-                fact = self.get_fact(ref)
-                if fact:
-                    out[ref] = fact
         return out
 
     def checks(self, ref):
@@ -447,10 +449,13 @@ def merge_stamps(stamps_dir):
                 stamp = json.load(f)
         except (OSError, ValueError) as e:
             raise CliError(f"戳文件读不到: {path}: {e}") from e
-        rec = {
-            "used_pct": stamp.get("used_pct") or 0,
-            "last_seen": stamp.get("last_seen"),
-        }
+        # json 戳逐字段覆盖 txt 戳，缺的字段继承 txt：新格式
+        # 落戳没带 reset_at/gm 时不能把旧戳里已有的重置时刻与
+        # 归因整份丢掉——reset_at 一丢 √t 门就失效（t=1 不拦
+        # 人），全队对谁有量的判断随之失真。
+        rec = dict(members.get(name[:-len(".json")]) or {})
+        rec["used_pct"] = stamp.get("used_pct") or 0
+        rec["last_seen"] = stamp.get("last_seen")
         if stamp.get("reset_at") is not None:
             rec["reset_at"] = stamp["reset_at"]
         if stamp.get("gm_cum") is not None:
@@ -740,13 +745,17 @@ def cmd_stamp(pos, flags, ctx):
     if os.path.isfile(path):
         with open(path, encoding="utf-8") as f:
             old = json.load(f)
-    if "used-pct" in flags:
-        try:
-            used_pct = float(flags["used-pct"])
-        except ValueError:
-            raise CliError("--used-pct 须为小数")
-    else:
-        used_pct = old.get("used_pct", 0.0)
+    # used-pct 必须本轮实读后明示：缺省沿用旧值会让戳把
+    # 陈旧用量冒充现状，全队据此判谁有量、额度门据此拦人，
+    # 假数比没数更坏。没读到用量就响亮失败，不落假戳。
+    if "used-pct" not in flags:
+        raise CliError(
+            "stamp 须带 --used-pct <本轮实读订阅用量 0..1>，"
+            "不沿用旧戳值")
+    try:
+        used_pct = float(flags["used-pct"])
+    except ValueError:
+        raise CliError("--used-pct 须为小数")
     stamp = {"used_pct": used_pct, "last_seen": ctx.now}
     if "reset-at" in flags:
         try:
@@ -755,6 +764,17 @@ def cmd_stamp(pos, flags, ctx):
             raise CliError("--reset-at 须为 epoch 整数")
     elif old.get("reset_at") is not None:
         stamp["reset_at"] = old["reset_at"]
+    else:
+        # 旧 json 戳没带 reset_at 时从同目录 txt 戳继承：
+        # reset_at 一丢 √t 门失效，全队看不出谁真超线。
+        txt = os.path.join(stamps_dir, f"{ctx.member}.txt")
+        if os.path.isfile(txt):
+            try:
+                rec = _parse_txt_stamp(txt)
+            except OSError:
+                rec = {}
+            if rec.get("reset_at") is not None:
+                stamp["reset_at"] = rec["reset_at"]
     if "template-ver" in flags:
         stamp["template_ver"] = flags["template-ver"]
     elif old.get("template_ver"):
@@ -837,7 +857,11 @@ def collect_facts(gh, rows):
             facts[ref] = fact
     open_prs = getattr(gh, "open_prs", None)
     if callable(open_prs):
-        for ref, fact in (open_prs() or {}).items():
+        try:
+            extra = open_prs(known=facts.keys())
+        except TypeError:
+            extra = open_prs()
+        for ref, fact in (extra or {}).items():
             if fact is not None:
                 facts.setdefault(ref, fact)
     return facts

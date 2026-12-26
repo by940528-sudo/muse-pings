@@ -78,6 +78,8 @@ const snapshotCountsShape = z.object({
   blocked: z.number(),
   staleIssues: z.number(),
   bai0Mentions: z.number(),
+  lastActivityAt: z.number(),
+  done24h: z.number(),
 });
 
 const snapshotItemShape = z.object({
@@ -148,6 +150,8 @@ const zeroSnapshotCounts = {
   blocked: 0,
   staleIssues: 0,
   bai0Mentions: 0,
+  lastActivityAt: 0,
+  done24h: 0,
 };
 
 export const Actions = {

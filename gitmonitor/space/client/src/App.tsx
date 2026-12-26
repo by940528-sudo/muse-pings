@@ -1463,9 +1463,17 @@ function WorldSection({ now }: { now: number }) {
 
   return (
     <section className="pt-5">
-      {available && staleMin != null && staleMin > 30 ? (
-        <p className="mb-2 font-mono text-xs" style={{ color: YELLOW }}>
-          快照已 {staleMin} 分钟未更新
+      {available && generatedMs != null ? (
+        <p
+          className="mb-2 font-mono text-xs"
+          style={{ color: staleMin != null && staleMin > 30 ? YELLOW : "var(--dim)" }}
+        >
+          数据 {minuteLabel(generatedMs)}
+          {staleMin != null && staleMin > 0 ? `（${staleMin} 分钟前）` : ""}
+          {data?.counts.lastActivityAt
+            ? ` · 最近活动 ${minuteLabel(data.counts.lastActivityAt * 1000)}`
+            : ""}
+          {data?.counts.done24h ? ` · 近24h完成 ${data.counts.done24h}` : ""}
         </p>
       ) : null}
 
