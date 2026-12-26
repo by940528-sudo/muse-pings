@@ -449,16 +449,16 @@ def board_findings(index, rows, stamp_epochs, now, ages=None, stamp_meta=None,
         # 靠巡查同判据检出（单点 teamlib.title_gate_errors，
         # 出处见 rules.registry）。
         if r["state"] != "done":
-            for err in teamlib.title_gate_errors(
-                    rows, r.get("title") or "",
-                    r.get("blocked_by") or (), kind=r.get("kind") or "",
-                    meta=r.get("meta") or "",
-                    archived_ids=index.get("archived_ids") or ()):
+            for err in (teamlib.title_gate_errors(
+                    rows, r.get("title") or "", r.get("blocked_by") or (),
+                    kind=r.get("kind") or "", meta=r.get("meta") or "",
+                    archived_ids=index.get("archived_ids") or ())
+                    + boardactivity.capability_title_gate_errors(
+                        r.get("title") or "", r.get("meta") or "")):
                 add("title_gate_mismatch", r, err, r.get("updated"),
-                    "按标题声明补机读门控（team gate 挂 blocked_by，"
-                    "或 /hold 写明恢复责任人），或确认标题声明已"
-                    "失效后落行说明并关行/取代换行改标题；结论"
-                    "登记 by940528-sudo/muse-ops#379")
+                    "按标题声明补机读门控（team gate 挂 blocked_by，/hold 写明"
+                    "恢复责任人，或 correct-meta capability 补登 slug），或"
+                    "确认标题声明已失效后落行说明并关行/取代换行改标题；结论登记 by940528-sudo/muse-ops#379")
         # blocker_idle：被卡等待自被卡行 updated 起算、blocker
         # 静默自 blocker 行 updated 起算，双超 blocker_idle_sec
         # 才报，静默看行不看人；环内互卡由 cycle 覆盖。

@@ -51,16 +51,13 @@ CAPABILITY_SLUG_RE = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 
 
 def valid_capability_slug(value):
-    """单个能力 slug 形态单点：小写 slug 才合法，坏值不冒充
-    机读标记（出处见 rules.registry）。"""
+    """单个能力 slug 形态单点：小写 slug 才合法，坏值不冒充机读标记（出处见 rules.registry）。"""
     v = value.strip() if isinstance(value, str) else ""
     return bool(CAPABILITY_SLUG_RE.fullmatch(v))
 
 
 def parse_capability_value(value):
-    """meta capability 值严格解析单点：逗号分隔 slug 清单
-    （多 slug＝同一认领者须全持，AND）-> 去重排序元组；任一
-    分量非法/为空整值作废，不部分认读（出处见 rules.registry）。"""
+    """meta capability 值严格解析单点：逗号分隔 slug 清单（多 slug＝同一认领者须全持，AND）-> 去重排序元组；任一分量非法/为空整值作废，不部分认读（出处见 rules.registry）。"""
     parts = [p.strip() for p in str(value or "").split(",")]
     if any(not valid_capability_slug(p) for p in parts):
         return ()
@@ -73,8 +70,7 @@ def valid_capability_value(value):
 
 
 def capability_confirmed_slugs(r):
-    """行 meta capability 合法 slug 元组（confirmed），无/坏值
-    空元组；不认 suspected 标题启发。"""
+    """行 meta capability 合法 slug 元组（confirmed），无/坏值空元组；不认 suspected 标题启发。"""
     meta = teamlib.parse_meta((r or {}).get("meta") or "")
     return parse_capability_value(meta.get("capability"))
 
@@ -85,23 +81,14 @@ def capability_confirmed_slug(r):
 
 
 def capability_gate_pending(r):
-    """pool ready 行是否等能力持有侧：meta capability 为合法
-    slug 清单（confirmed）时 True。供 stale_entity 单级面认阻塞
-    ——同一静默段已在行级 capability_pending 单列面出声，
-    单级再报只叠归因行。suspected 标题启发、具名 owner、
-    非 ready、坏 slug 均不抑制（出处见 rules.registry）。"""
+    """pool ready 行是否等能力持有侧：meta capability 为合法 slug 清单（confirmed）时 True。供 stale_entity 单级面认阻塞——同一静默段已在行级 capability_pending 单列面出声，单级再报只叠归因行。suspected 标题启发、具名 owner、非 ready、坏 slug 均不抑制（出处见 rules.registry）。"""
     if r.get("owner") != "pool" or r.get("state") != "ready":
         return False
     return bool(capability_confirmed_slug(r))
 
 
 def capability_pending_candidate(r, now):
-    """capability_pending 单列候选 slug 规范串（不合返回空串，
-    出处见 rules.registry）：pool ready、无未满足前置由调用方
-    以 stale 静默段同源确认，本判据只判行形态——合法 slug 清单、
-    非广播/held、decide 裁决窗内不进单列。归因行与真缺陷
-    （title_gate/dangling/全员 excluded）排除在 teamgraph
-    组装面（同 poolqueue 真卡死面口径），不在此复刻。"""
+    """capability_pending 单列候选 slug 规范串（不合返回空串，出处见 rules.registry）：pool ready、无未满足前置由调用方以 stale 静默段同源确认，本判据只判行形态——合法 slug 清单、非广播/held、decide 裁决窗内不进单列。归因行与真缺陷（title_gate/dangling/全员 excluded）排除在 teamgraph 组装面（同 poolqueue 真卡死面口径），不在此复刻。"""
     if not capability_gate_pending(r):
         return ""
     if teamlib.is_broadcast(r) or teamlib.is_held(r):
@@ -111,10 +98,30 @@ def capability_pending_candidate(r, now):
     return capability_confirmed_slug(r)
 
 
+# 能力限定认领标题声明（出处见 rules.registry）：标题明示仅限能力持有者认领而 meta capability 非合法 slug 清单时，行在机读面呈真可认领、capability_pending 无从路由。
+_CAPABILITY_TITLE_RE = re.compile(
+    r"を持つ者のみ|持つ者のみ|ログイン済み[^，。；]{0,24}のみ"
+    r"|実機(?:を持つ|所有)者?のみ|只有[^，。；]{0,32}才能(?:认领|claim)"
+    r"|仅限[^，。；]{0,32}(?:认领|claim)|能力持有者(?:のみ|才能|才可)")
+_CAPABILITY_TITLE_QUOTED_RE = re.compile(
+    r"「[^」\n]*」|『[^』\n]*』|“[^”\n]*”|`[^`\n]*`")
+
+
+def capability_title_gate_errors(title, meta=""):
+    """能力限定认领标题与机读 capability 不一致 -> 错误文案列表（空＝一致，出处见 rules.registry）。引号段描述性提及不触发；合法 slug 清单（多 slug 全持）放行，任一分量坏整值作废照报。"""
+    text = _CAPABILITY_TITLE_QUOTED_RE.sub("", title or "")
+    if not _CAPABILITY_TITLE_RE.search(text):
+        return []
+    meta_d = meta if isinstance(meta, dict) else teamlib.parse_meta(meta or "")
+    if valid_capability_value(meta_d.get("capability")):
+        return []
+    return ["能力限定认领标题（仅限能力持有者 claim）须带机读 capability："
+            "落行带 --capability <slug[,slug...]>（如 live-browser，多能力逗号清单全持），存量行用 team correct-meta <行号> capability <slug[,slug...]> --reason <链接> 补登；"
+            "只有标题声明的行呈现为真可认领、capability_pending 无从路由到持有者（出处见 rules.registry）"]
+
+
 def parse_capability_slugs(value):
-    """戳 capability_slugs 自报值解析单点：逗号分隔 slug
-    清单（或可迭代）-> 去重排序的合法 slug 元组；坏值逐项
-    丢弃、不冒充持有声明（出处见 rules.registry）。"""
+    """戳 capability_slugs 自报值解析单点：逗号分隔 slug 清单（或可迭代）-> 去重排序的合法 slug 元组；坏值逐项丢弃、不冒充持有声明（出处见 rules.registry）。"""
     parts = value.split(",") if isinstance(value, str) \
         else list(value or ())
     return tuple(sorted({p.strip() for p in parts
@@ -124,11 +131,7 @@ def parse_capability_slugs(value):
 
 def capability_holders(slug, stamp_epochs, stamp_meta, now,
                        excluded=()):
-    """机读能力持有者中当前可派者（出处见 rules.registry）：
-    戳 capability_slugs 自报全含所需 slug（单值/逗号串/可迭代，
-    多 slug AND：分持者拼不出一名认领者）、戳新鲜（TTL 内）、
-    额度已知未 over/未硬耗尽、非 excluded。无机读持有证据返回
-    空，不拿 assignable 冒充；bai0/pool 不算持有者。"""
+    """机读能力持有者中当前可派者（出处见 rules.registry）：戳 capability_slugs 自报全含所需 slug（单值/逗号串/可迭代，多 slug AND：分持者拼不出一名认领者）、戳新鲜（TTL 内）、额度已知未 over/未硬耗尽、非 excluded。无机读持有证据返回空，不拿 assignable 冒充；bai0/pool 不算持有者。"""
     required = set(parse_capability_value(slug) if isinstance(
         slug, str) else parse_capability_slugs(slug))
     if not required:
@@ -193,15 +196,7 @@ def relay_gate_blockers(r, by_id, archived_ids, now):
 def capability_pending_resolution(candidates, prior_findings,
                                   rows, stamp_epochs, stamp_meta,
                                   now, ready_unclaimed_sec):
-    """capability_pending 候选定性组装（出处见 rules.registry）：
-    候选 (行, slug 规范串, 静默起算) 中同行有真
-    缺陷（prior_findings 含 title_gate/dangling）或属真卡死
-    面（holder/personal_owner/ref 损坏/kind 未登记/全员
-    excluded，同 poolqueue 口径）者退回 report 清单由调用方
-    照报 stale_unblocked；其余按 slug 规范串分组（多 slug 同组须同一持有者全持），静默超 24h 或
-    全持持有者可派且行龄超 ready_unclaimed_sec 时整组合并
-    一条 active finding，否则逐行单列 finding。返回
-    (findings, 单列行号->slug, report 清单)。"""
+    """capability_pending 候选定性组装（出处见 rules.registry）：候选 (行, slug 规范串, 静默起算) 中同行有真缺陷（prior_findings 含 title_gate/dangling）或属真卡死面（holder/personal_owner/ref 损坏/kind 未登记/全员excluded，同 poolqueue 口径）者退回 report 清单由调用方照报 stale_unblocked；其余按 slug 规范串分组（多 slug 同组须同一持有者全持），静默超 24h 或全持持有者可派且行龄超 ready_unclaimed_sec 时整组合并一条 active finding，否则逐行单列 finding。返回(findings, 单列行号->slug, report 清单)。"""
     bad_ids = {f["row_id"] for f in prior_findings
                if f["category"] in ("title_gate_mismatch",
                                     "dangling_block")}
@@ -782,6 +777,8 @@ def add_row_warnings(rows, row, title, blocked_by, kind,
     errs = teamlib.title_gate_errors(
         rows, row["title"], row["blocked_by"], kind=kind,
         meta=row["meta"], archived_ids=archived_ids)
+    errs += capability_title_gate_errors(row["title"],
+                                         row["meta"])
     if errs:
         raise error("add refused: " + "；".join(errs) + "，未落行")
     warns = teamlib.hard_dep_warnings(rows, title, blocked_by)
@@ -826,9 +823,7 @@ ATTRIBUTION_TITLE_MARKERS = ("[行级久未动归因]", "[久未更新归因]",
 
 
 def is_attribution_row(row):
-    """归因行判读单点（出处见 rules.registry）：stale/pool
-    队列 src，或标题标记起头的人工归因行；[巡扫处置] 为巡扫
-    轮人工处置形态，须题内含「归因」才认，泛处置不误认。"""
+    """归因行判读单点（出处见 rules.registry）：stale/pool队列 src，或标题标记起头的人工归因行；[巡扫处置] 为巡扫轮人工处置形态，须题内含「归因」才认，泛处置不误认。"""
     row, title = row or {}, (row or {}).get("title") or ""
     src = row.get("src") or ""
     return (src.startswith((teamlib.STALE_ENTITY_SRC_PREFIX,
