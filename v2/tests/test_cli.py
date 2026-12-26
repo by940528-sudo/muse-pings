@@ -672,6 +672,82 @@ class StampTransportTest(unittest.TestCase):
         self.assertNotEqual(rc, 0)
 
 
+class AutoUsageParseTest(unittest.TestCase):
+    """_parse_usage_output：subscription-status 输出的时区标签
+    必须认（10843：bai7 本机输出 CST，只认 JST 时落不了戳）。
+    now 固定 2026-12-26 14:14 UTC（JST 23:14、CST 08:14），
+    期望 epoch 在测试内按标签偏移独立算出，不借被测实现。"""
+
+    NOW = 1798294440  # 2026-12-26 14:14:00 UTC
+
+    def _epoch(self, y, mo, d, h, mi, offset):
+        import calendar as _cal
+        return _cal.timegm((y, mo, d, h, mi, 0)) - offset
+
+    def test_jst_shape_unchanged(self):
+        pct, reset = cli._parse_usage_output(
+            "Usage: 27% of weekly limit.\n"
+            "Weekly limit resets Jan 2 at 3:04 AM JST\n", self.NOW)
+        self.assertEqual(pct, 0.27)
+        # 2027-01-02 03:04 JST（2026 年内该时刻已过，顺延一年）
+        self.assertEqual(reset, self._epoch(2027, 1, 2, 3, 4, 9 * 3600))
+
+    def test_cst_shape_bai7_repro(self):
+        # 复现原文：Usage 14% / resets Jan 1 11:29 PM CST。
+        # CST 按 bai7 本机实测口径 UTC+8：其包装换算落戳
+        # reset_at=1798817340 已读回（10843 行），解析必须
+        # 复现同一个值，去包装直落戳才验得过。
+        pct, reset = cli._parse_usage_output(
+            "Usage: 14% of weekly limit.\n"
+            "Weekly limit resets Jan 1 at 11:29 PM CST\n", self.NOW)
+        self.assertEqual(pct, 0.14)
+        self.assertEqual(reset, self._epoch(2027, 1, 1, 23, 29, 8 * 3600))
+        self.assertEqual(reset, 1798817340)
+
+    def test_cst_and_jst_same_moment_agree(self):
+        # 同一时刻两种标签写法必须换算出同一个 epoch：
+        # Jan 1 23:29 CST(UTC+8) = Jan 2 00:29 JST。
+        _, cst = cli._parse_usage_output(
+            "Usage: 14%\nresets Jan 1 at 11:29 PM CST\n", self.NOW)
+        _, jst = cli._parse_usage_output(
+            "Usage: 14%\nresets Jan 2 at 12:29 AM JST\n", self.NOW)
+        self.assertEqual(cst, jst)
+
+    def test_utc_shape(self):
+        pct, reset = cli._parse_usage_output(
+            "Usage: 3%\nresets Jan 1 at 5:29 AM UTC\n", self.NOW)
+        self.assertEqual(pct, 0.03)
+        self.assertEqual(reset, self._epoch(2027, 1, 1, 5, 29, 0))
+
+    def test_unknown_tz_label_is_loud(self):
+        with self.assertRaises(cli.CliError):
+            cli._parse_usage_output(
+                "Usage: 14%\nresets Jan 1 at 11:29 PM XYZ\n", self.NOW)
+
+    def test_auto_usage_end_to_end_cst_binary(self):
+        # _auto_usage 全路径：假 subscription-status 出 CST 形状，
+        # 经 PINGS2_SUBSCRIPTION_STATUS_BIN 注入，必须落得出戳值。
+        import stat as _stat
+        d = tempfile.mkdtemp(prefix="substat-")
+        binp = os.path.join(d, "subscription-status")
+        with open(binp, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\n"
+                    "echo 'Usage: 14% of weekly limit.'\n"
+                    "echo 'Weekly limit resets Jan 1 at 11:29 PM CST'\n")
+        os.chmod(binp, os.stat(binp).st_mode | _stat.S_IEXEC)
+        old = os.environ.get("PINGS2_SUBSCRIPTION_STATUS_BIN")
+        os.environ["PINGS2_SUBSCRIPTION_STATUS_BIN"] = binp
+        try:
+            pct, reset = cli._auto_usage(self.NOW)
+        finally:
+            if old is None:
+                os.environ.pop("PINGS2_SUBSCRIPTION_STATUS_BIN", None)
+            else:
+                os.environ["PINGS2_SUBSCRIPTION_STATUS_BIN"] = old
+        self.assertEqual(pct, 0.14)
+        self.assertEqual(reset, 1798817340)
+
+
 class BranchPushTest(unittest.TestCase):
     """分支推送通道的形态：_branch_push 逐文件一提交（board/
     stamps 既有口径），branch_batch_push 整批一提交（快照分发

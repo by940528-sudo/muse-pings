@@ -799,26 +799,60 @@ def _auto_usage(now):
         raise CliError(
             f"用量自动读取失败 rc={r.returncode}："
             f"{r.stderr.strip()[:200]}")
-    m_pct = re.search(r"Usage: (\d+)%", r.stdout or "")
+    return _parse_usage_output(r.stdout or "", now)
+
+
+# subscription-status 输出的时区标签 -> UTC 偏移（秒）。输出
+# 时区随成员本机而异（JST 本机出 JST、bai7 本机出 CST），只认
+# JST 会让异时区成员落不了戳；认标签、按偏移换算到同一时刻。
+# CST 按中国标准时间 UTC+8：bai7 本机实测口径——其包装把
+# Jan 1 23:29 CST 换算成 Jan 2 00:29 JST 落戳，reset_at
+# 1798817340 已读回（10843 行 next 字段），只与 +8 自洽；
+# 美洲中部 UTC-6 与该实测差 14 小时，不取。
+_TZ_OFFSETS = {
+    "UTC": 0, "GMT": 0,
+    "JST": 9 * 3600, "KST": 9 * 3600,
+    "CST": 8 * 3600, "CDT": -5 * 3600,
+    "EST": -5 * 3600, "EDT": -4 * 3600,
+    "MST": -7 * 3600, "MDT": -6 * 3600,
+    "PST": -8 * 3600, "PDT": -7 * 3600,
+}
+
+
+def _parse_usage_output(text, now):
+    """解析 subscription-status 输出 -> (used_pct 0..1, reset_at)。
+
+    resets 行形如 "resets Jan 2 at 3:04 AM JST"：月份日时分按
+    行尾时区标签的本地时刻读，年份取该时区在 now 的本地年，
+    再按偏移换算成 epoch（跨年已过则顺延一年，与旧 JST 口径
+    一致）。形状不合或时区标签未知一样响亮失败，拒绝落假戳。
+    """
+    m_pct = re.search(r"Usage: (\d+)%", text or "")
     m_reset = re.search(
-        r"resets ([A-Z][a-z]{2} \d+ at \d+:\d+ [AP]M) JST",
-        r.stdout or "")
+        r"resets ([A-Z][a-z]{2} \d+ (?:at )?\d+:\d+ [AP]M) ([A-Z]+)",
+        text or "")
     if not m_pct or not m_reset:
         raise CliError(
             "用量自动读取解析失败，输出形状变了，拒绝落假戳："
-            + (r.stdout or "")[:200])
+            + (text or "")[:200])
+    tz = m_reset.group(2)
+    if tz not in _TZ_OFFSETS:
+        raise CliError(
+            f"重置时刻时区标签 {tz} 未知，拒绝落假戳："
+            + (text or "")[:200])
+    offset = _TZ_OFFSETS[tz]
     pct = int(m_pct.group(1))
     if not 0 <= pct <= 100:
         raise CliError(f"用量读数 {pct}% 不在 0..100，拒绝落戳")
     raw = m_reset.group(1).replace(" at ", " ")
-    year = time.gmtime(now + 9 * 3600).tm_year
+    year = time.gmtime(now + offset).tm_year
     try:
         st = time.strptime(f"{year} {raw}", "%Y %b %d %I:%M %p")
-        epoch = calendar.timegm(st) - 9 * 3600
+        epoch = calendar.timegm(st) - offset
         if epoch < now - 86400:
             st = time.strptime(f"{year + 1} {raw}",
                                "%Y %b %d %I:%M %p")
-            epoch = calendar.timegm(st) - 9 * 3600
+            epoch = calendar.timegm(st) - offset
     except ValueError as e:
         raise CliError(f"重置时刻解析失败：{e}")
     return pct / 100.0, epoch
