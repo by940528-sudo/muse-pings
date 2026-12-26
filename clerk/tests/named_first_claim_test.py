@@ -122,7 +122,7 @@ class NamedFirstClaimTest(unittest.TestCase):
         self.assertEqual([r["id"] for r in ok2], [10415])
 
     def test_due_urgent_duty_row_exempt_and_sorted_first(self):
-        # 板行 10635 形态：值班行 due=班次开始（已到），
+        # 值班时限行形态：值班行 due=班次开始（已到），
         # 名下有 ready 行也不挡认领；due 在紧迫窗外照旧挡。
         named = mkrow(10433, owner="bai9")
         duty = mkrow(10564, kind="", due=NOW - 3600,
@@ -140,6 +140,13 @@ class NamedFirstClaimTest(unittest.TestCase):
             all_rows=[named, old, duty])
         self.assertEqual([r["id"] for r in ok], [10564])
         self.assertEqual([r["id"] for r, _ in no], [9000])
+        # 无名下阻挡：旧普通行与紧迫行同在 ok 段，紧迫行
+        # 排在已等更久的普通行之前（呈现排序本体）
+        ok3, no3 = team.pool_split(
+            [old, duty], "bai9", None, NOW,
+            all_rows=[old, duty])
+        self.assertEqual([r["id"] for r in ok3], [10564, 9000])
+        self.assertEqual(no3, [])
 
     def test_add_duty_title_requires_due(self):
         title = "全单巡扫值班 2026-12-26 12:00-18:00 JST"

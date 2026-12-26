@@ -429,9 +429,9 @@ def parse_head_single_declaration(body):
 
 # schema_ver 新戳恒带、缺位/坏值＝0；兼容逼删见 flags
 _STAMP_KEYS = ("schema_ver", "used_pct", "quota_rem", "reset_at",
-               "team_ver", "brief_ver", "brief_gap", "round_gap",
+               "team_ver", "brief_gap", "round_gap",
                # 能力位与 REST 打点（旧戳缺位＝未报）
-               "board_read", "shell", "brief_ver_verified", "quota", "capability_slugs",
+               "board_read", "shell", "quota", "capability_slugs",
                "doorbell_ver", "template_ver", "template_src", "gm_cum", "gm_segments")  # 旧 rest_* 行不在键表：解析容忍忽略
 
 def _stamp_int(v):
@@ -443,17 +443,17 @@ def _stamp_int(v):
 def parse_stamp(text):
     """stamps/<代号>.txt -> dict 或 None（首行 epoch 非法即 None）。
 
-    返回 {epoch, schema_ver, used_pct, quota_rem, reset_at, team_ver, brief_ver, round_gap, board_read,
-    shell, brief_ver_verified, quota, raw}：数值字段为 int 或 None（reset_at 为 epoch），
+    返回 {epoch, schema_ver, used_pct, quota_rem, reset_at, team_ver, round_gap, board_read,
+    shell, quota, raw}：数值字段为 int 或 None（reset_at 为 epoch），
     raw 为原文字符串 dict（team 内存判读上一戳时用）。"""
     lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
     if not lines or not lines[0].isdigit():
         return None
     out = {"epoch": int(lines[0]), "schema_ver": 0, "used_pct": None,
-           "reset_at": None, "team_ver": None, "brief_ver": None,
+           "reset_at": None, "team_ver": None,
            "brief_gap": None, "round_gap": None,
            "board_read": None, "shell": None,
-           "brief_ver_verified": None, "quota": None, "capability_slugs": None,
+           "quota": None, "capability_slugs": None,
            "doorbell_ver": None, "template_ver": None, "template_src": None,
            "gm_cum": None, "gm_segments": None,
            "raw": {}}
@@ -965,7 +965,6 @@ def _stamp_from_raw(epoch, raw):
             "quota_rem": _int((raw or {}).get("quota_rem")),
             "reset_at": reset_at,
             "team_ver": (raw or {}).get("team_ver"),
-            "brief_ver": (raw or {}).get("brief_ver"),
             "round_gap": (raw or {}).get("round_gap"),
             "raw": raw or {}}
 

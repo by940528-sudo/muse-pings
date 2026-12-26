@@ -223,14 +223,14 @@ class DoctorFreshnessTest(unittest.TestCase):
             stdout = "0\t0\n" if "rev-list" in args else ""
         return R()
 
-    def test_fresh_stamp_passes_with_brief_ver(self):
+    def test_fresh_stamp_passes(self):
         now = 1_800_000_000
         text = (f"{now - 60}\nused_pct: 10\nquota_rem: 4000\n"
                 "reset_at: 2027-01-18 00:00 JST\nbrief_ver: v91\n")
         with unittest.mock.patch.object(team, "git", self._fake_git):
             status, line = team.doctor_freshness_check("bai3", now, text)
         self.assertEqual(status, "PASS", line)
-        self.assertIn("brief_ver=v91", line)
+        self.assertNotIn("brief_ver", line)
         self.assertNotIn("时刻未知", line)
 
     def test_missing_stamp_warns(self):

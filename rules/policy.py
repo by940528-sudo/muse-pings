@@ -71,10 +71,9 @@ BLOCKER_IDLE_SEC = 3600
 BLOCKER_IDLE_BAI0_RELAY_SEC = 24 * 3600
 PATROL_COOLDOWN_SEC = STALE_ENTITY_SEC
 
-# 时限池行紧迫窗（板行 10635 归因 missing_derivation，
-# by940528-sudo/muse-ops#1108）：due 已到或此窗内到期的
-# pool 行派生为紧迫——池呈现排已等时长之前、名下优先
-# 硬门豁免（与高 rank/用户点名同级）。值班行 due=班次
+# 时限池行紧迫窗（出处见 rules.registry）：due 已到或此窗
+# 内到期的 pool 行派生为紧迫——池呈现排已等时长之前、名下
+# 优先硬门豁免（与高 rank/用户点名同级）。值班行 due=班次
 # 开始时刻，到班即紧迫，不等 stale 阈值检出。
 DUE_URGENT_SEC = 3600
 

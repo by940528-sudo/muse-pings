@@ -198,7 +198,7 @@ def load_stamps(clone, rev, until):
                     continue
                 rec = {k: st.get(k) for k in
                        ("epoch", "used_pct", "quota_rem", "reset_at",
-                        "team_ver", "brief_ver", "round_gap")}
+                        "team_ver", "round_gap")}
                 # teamlib.parse_stamp 的 round_gap 为原文串
                 # （数字或 none），归一为 int/None
                 rg = rec.get("round_gap")

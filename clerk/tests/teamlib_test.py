@@ -769,12 +769,12 @@ class Bai0TierTest(unittest.TestCase):
     def test_capability_stamp_roundtrip_and_degraded(self):
         lines = teamlib.capability_lines(
             {"board_read": "text-only", "shell": "blocked",
-             "brief_ver_verified": "42", "quota": "unknown",
+             "quota": "unknown",
              "bogus": "x"})
         st = teamlib.parse_stamp(
             "1796837700\n" + "\n".join(lines) + "\n")
         self.assertEqual(st["board_read"], "text-only")
-        self.assertEqual(st["brief_ver_verified"], "42")
+        self.assertNotIn("brief_ver_verified", st["raw"])
         self.assertIn("shell=blocked",
                       teamlib.capability_degraded(st))
         self.assertEqual(teamlib.capability_degraded(

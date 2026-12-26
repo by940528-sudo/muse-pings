@@ -150,8 +150,7 @@ def claim_with_freshness_note(me, fn):
 def clone_freshness_line(me, t, stamps=None, meta=None):
     """克隆/spec/stamps 过期自报一行（ops#589，next 开头与
     doctor 共用）：克隆落后 origin/main 提交数、stamps 分支
-    fetch 覆盖与本人戳龄、brief_ver 来源（本人戳，不新增
-    REST）。全走本地 git 读，读不到明示未知不冒充新鲜。"""
+    fetch 覆盖与本人戳龄。全走本地 git 读，读不到明示未知不冒充新鲜。"""
     behind = "?"
     try:
         cnt = git("rev-list", "--left-right", "--count",
@@ -171,17 +170,15 @@ def clone_freshness_line(me, t, stamps=None, meta=None):
     fr_stamp = teamlib.freshness(
         stamp_epoch, "stamps 分支本人戳", t,
         teamlib.stamp_ttl_sec(meta, t, member=me))
-    brief_ver = meta.get("brief_ver") or "none"
     stale = behind not in ("0",) or not stamps_ok or fr_stamp["stale"]
     return (f"{'⚠ ' if stale else ''}克隆落后 origin/main {behind} 提交"
             f"｜stamps fetch {'覆盖' if stamps_ok else '未覆盖'}"
-            f"｜brief_ver={brief_ver}（来源本人戳）"
             f"｜{teamlib.format_freshness('本人戳', fr_stamp)}")
 
 
 def doctor_freshness_check(me, t, stamp_text):
     """doctor 新鲜度环（by940528-sudo/muse-ops#589 返工）：真读本人戳
-    文本解析 epoch 与 meta（brief_ver）后判读，不传空 stamps——
+    文本解析 epoch 与 meta 后判读，不传空 stamps——
     空传会恒报时刻未知/过期，假信号。戳缺失/不可解析才 WARN。"""
     ts, meta = stamp_epoch_meta(stamp_text or "")
     stamps = {me: ts} if ts else {}
@@ -1243,15 +1240,8 @@ def pool_split(pool_rows, me, qn, t, members=None,
         else:
             ok.append(r)
     # 用户点名 pool 行最高优先级（设计 §2.4 第 3/5 点，ops#462）：
-    # 池呈现排其余行之前；其次 due 紧迫时限行（poolqueue.
-    # due_urgent 单点，板行 10635：到班值班行已等时长最短，
-    # 只按已等时长排必然沉底），段内按 due 升序；其余按
-    # 已等时长降序。
-    ok.sort(key=lambda r: (0 if teamlib.is_user_mention_row(r) else 1,
-                           0 if poolqueue.due_urgent(r, t) else 1,
-                           int(r.get("due") or 0)
-                           if poolqueue.due_urgent(r, t) else 0,
-                           -wait_minutes(r, t), r["id"]))
+    # 池呈现排其余行之前，段内仍按已等时长降序。
+    ok.sort(key=lambda r: poolqueue.pool_ok_key(r, t, wait_minutes(r, t), teamlib.is_user_mention_row(r)))
     no.sort(key=lambda p: (-wait_minutes(p[0], t), p[0]["id"]))
     return ok, no
 
@@ -1949,19 +1939,8 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
         if no_default and default:
             raise BusinessError(
                 "add refused: --no-default 与 --default 互斥，未落行")
-    if kind != "decide" and not due_text and "值班" in title and \
-            re.search(r"\d{1,2}:\d{2}\s*[-–—~]\s*\d{1,2}:\d{2}",
-                      title):
-        # 时限行入口守卫（板行 10635 归因 missing_derivation，
-        # by940528-sudo/muse-ops#1108）：值班时段只写标题
-        # 散文则 due=0，紧迫派生（poolqueue.due_urgent）无从
-        # 触发、到班行沉底无人认领。落行即机读化：--due 带
-        # 班次开始时刻；确非时限行改标题去掉时段形态。
-        raise BusinessError(
-            "add refused: 值班时段行必须带 --due <班次开始时刻> "
-            "机读化时限（如 --due '2026-12-26 12:00'），未落行；"
-            "时限只写标题散文工具派生不了紧迫、到班无人认领"
-            "（板行 10635）")
+    if (_duty_err := poolqueue.duty_due_guard(title, kind, due_text)):
+        raise BusinessError(_duty_err)
     if decider:
         if kind != "decide":
             raise BusinessError(

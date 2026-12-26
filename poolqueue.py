@@ -15,6 +15,7 @@ resolved_stock_closeable）。容量只作派生聚合信号呈现
 落行只写板目录（apply_row/close_stock），patrol 消费。"""
 import json
 import os
+import re
 
 import boardactivity
 import stuckloop
@@ -580,6 +581,33 @@ def due_urgent(row, now):
     return bool(now and due and int(due) <= now + DUE_URGENT_SEC)
 
 
+def pool_ok_key(row, now, wait_min, mentioned):
+    """池可接段呈现排序键（出处见 rules.registry）：用户
+    点名最前，其次 due 紧迫时限行（due 升序，到班值班行
+    已等时长最短、只按已等时长排必然沉底），其余按已等
+    时长降序。"""
+    urgent = due_urgent(row, now)
+    return (0 if mentioned else 1, 0 if urgent else 1,
+            int(row.get("due") or 0) if urgent else 0,
+            -wait_min, row["id"])
+
+
+def duty_due_guard(title, kind, due_text):
+    """值班时段行入口守卫文案（放行 None，出处见
+    rules.registry）：标题呈值班时段形态且非 decide 时
+    必须带 --due 机读化时限——时段只写标题散文则 due
+    为零，紧迫派生无从触发、到班行沉底无人认领。确非
+    时限行改标题去掉时段形态。"""
+    if kind != "decide" and not due_text and "值班" in title and \
+            re.search(r"\d{1,2}:\d{2}\s*[-–—~]\s*\d{1,2}:\d{2}",
+                      title):
+        return ("add refused: 值班时段行必须带 --due "
+                "<班次开始时刻> 机读化时限（如 --due "
+                "'2026-12-26 12:00'），未落行；时限只写标题"
+                "散文工具派生不了紧迫、到班无人认领")
+    return None
+
+
 def named_first_claim_block(rows, me, target, archived_ids=(),
                             decider="", now=None):
     """池 work 认领名下优先硬门文案（放行 None，出处见
@@ -590,7 +618,7 @@ def named_first_claim_block(rows, me, target, archived_ids=(),
     等高 rank 时效优先）、审查行形态、用户点名池行、
     decider 专属行（decider=me，等同点名行）、due 紧迫
     时限行（due_urgent 单点，值班到班行不被名下行挡住，
-    板行 10635）。target 为
+    出处见 rules.registry）。target 为
     板行 dict；claim <ref> 派生 work 义务传 {"kind": "work"}
     同门。"""
     target = target or {}
