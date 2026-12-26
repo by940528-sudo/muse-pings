@@ -83,8 +83,13 @@ def run_world(board, gh, members, out_dir, now, config=None):
     # facts 缓存还在新鲜线内就不重采：采集一轮实测 144 次
     # REST、2 分多钟，调度每 5 分钟跑一遍等于系统自己吃掉
     # 全队额度大头。成员表照常刷新（戳同步便宜），facts 沿用。
-    existing = _load_json_file(
-        os.path.join(out_dir, "facts.json"), "facts 缓存") or {}
+    # 既有缓存可缺失/损坏（首跑、坏缓存）：那就重采，
+    # 不能把「没有旧缓存」当发布失败——首跑永远发不出。
+    try:
+        existing = _load_json_file(
+            os.path.join(out_dir, "facts.json"), "facts 缓存") or {}
+    except PublishError:
+        existing = {}
     if existing.get("generated_at") \
             and now - existing["generated_at"] <= cli.CACHE_MAX_AGE_SEC \
             and isinstance(existing.get("facts"), dict) \

@@ -325,27 +325,28 @@ class ClaimQuotaScopeTest(unittest.TestCase):
         r = self.b.claim(row["id"], "bai6", quota=self.over, now=T0 + 60)
         self.assertEqual(r["state"], "doing")
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
-
 class PurposeFixTest(unittest.TestCase):
     def test_progress_renews_lease(self):
-        b = make_board(self)
+        b, _ = fresh_board()
         r = b.add("长活", now=1000)
         b.claim(r["id"], "bai6", now=1000)
         b.progress(r["id"], "bai6", now=1000 + 3000)
         self.assertGreater(b.rows[r["id"]]["lease_until"], 1000 + 3600)
 
     def test_gate_cycle_rejected(self):
-        b = make_board(self)
+        b, _ = fresh_board()
         a = b.add("A", now=1000); c = b.add("C", now=1000)
         b.gate(a["id"], c["id"], now=1000)
         with self.assertRaises(LedgerError):
             b.gate(c["id"], a["id"], now=1000)
 
     def test_correct_excluded_self_rejected(self):
-        b = make_board(self)
+        b, _ = fresh_board()
         r = b.add("排除行", excluded="bai6", now=1000)
         with self.assertRaises(LedgerError):
             b.correct(r["id"], "excluded", "", actor="bai6", now=1000)
         b.correct(r["id"], "excluded", "", actor="bai7", now=1000)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

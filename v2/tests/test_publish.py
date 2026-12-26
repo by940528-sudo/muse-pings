@@ -373,12 +373,17 @@ class StampMergeTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         stamp = read_json(os.path.join(self.stamps, "bai1.json"))
         self.assertEqual(stamp, {"used_pct": 0.25, "last_seen": T0})
-        # 不带参数再戳一次：used_pct 沿用，last_seen 刷新。
+        # 不带 --used-pct 再戳：现行契约拒绝沿用旧值冒充
+        # 现状，旧戳原样保留。
         rc = self._stamp(["--as", "bai1", "stamp"], T0 + 10)
-        self.assertEqual(rc, 0)
+        self.assertNotEqual(rc, 0)
         stamp = read_json(os.path.join(self.stamps, "bai1.json"))
         self.assertEqual(stamp["used_pct"], 0.25)
-        self.assertEqual(stamp["last_seen"], T0 + 10)
+        self.assertEqual(stamp["last_seen"], T0)
+        # 明示新实读值再戳：used_pct 与 last_seen 一并刷新。
+        rc = self._stamp(["--as", "bai1", "stamp",
+                          "--used-pct", "0.25"], T0 + 10)
+        self.assertEqual(rc, 0)
         members = cli.merge_stamps(self.stamps)
         self.assertEqual(members, {"bai1": {
             "used_pct": 0.25, "last_seen": T0 + 10}})
@@ -649,9 +654,11 @@ class SnapshotPushTest(PublishTestBase):
     def test_content_change_repushes(self):
         self._push()
         self.gh.facts["ops#10"] = issue_fact(state="closed")
+        # 新鲜线内 run_world 不重采（省额度），内容变化要等
+        # 过新鲜线重采后才进缓存并触发重推。
         publish.run_world(self.board, self.gh, self.members,
-                          self.out, T0 + 300)
-        st = self._push(now=T0 + 300)
+                          self.out, T0 + 900)
+        st = self._push(now=T0 + 900)
         self.assertTrue(st["ok"])
         self.assertNotIn("skipped", st)
         self.assertEqual(len(self.push.calls), 2)

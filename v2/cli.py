@@ -479,10 +479,6 @@ def sync_stamps_dir(gh, stamps_dir, repo, branch="stamps"):
     except CliError as e:
         raise CliError(f"戳分支同步失败: {e}") from e
     src = os.path.join(tree_dir, "stamps")
-    if "reset_at" not in stamp:
-        print("警告：戳无 reset_at，√t 额度门对你失效；"
-              "下轮 stamp 带 --reset-at <订阅窗重置 epoch>",
-              file=sys.stderr)
     os.makedirs(stamps_dir, exist_ok=True)
     present = set()
     if os.path.isdir(src):
@@ -739,8 +735,8 @@ def _gm_from_ledger(path):
 
 def cmd_stamp(pos, flags, ctx):
     """写自己的成员戳：stamps/<成员>.json（成员戳的单一来源，
-    publish 汇成 members 快照）。--used-pct / --reset-at
-    缺省沿用现有戳值（无则 0 / 不带）；last_seen
+    publish 汇成 members 快照）。--used-pct 须本轮实读明示，
+    --reset-at 缺省沿用现有戳值；last_seen
     恒为本轮时刻。reset_at 是本人订阅窗的重置时刻（epoch），
     随戳走，额度窗按人算的原料（S14）。
     本地写完后，PINGS2_STAMPS_PUSH=api 时经 _stamps_push 把戳推
@@ -806,6 +802,10 @@ def cmd_stamp(pos, flags, ctx):
             stamp[field] = gm[field]
         elif old.get(field) is not None:
             stamp[field] = old[field]
+    if "reset_at" not in stamp:
+        print("警告：戳无 reset_at，√t 额度门对你失效；"
+              "下轮 stamp 带 --reset-at <订阅窗重置 epoch>",
+              file=sys.stderr)
     os.makedirs(stamps_dir, exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:

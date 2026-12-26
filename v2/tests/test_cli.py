@@ -60,12 +60,13 @@ def pr_fact(head="abcdef1234567890", author="bai2", **kw):
 
 
 def run(board, gh, members, argv, now=T0):
-    buf = io.StringIO()
+    buf, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(buf), \
-            contextlib.redirect_stderr(io.StringIO()):
+            contextlib.redirect_stderr(err):
         rc = cli.main(argv, board=board, gh=gh, members=members,
                       config={}, now=now)
-    return rc, buf.getvalue()
+    # 错误指路走 stderr，测试要能断言它，不能吞掉。
+    return rc, buf.getvalue() + err.getvalue()
 
 
 class CliTestBase(unittest.TestCase):
