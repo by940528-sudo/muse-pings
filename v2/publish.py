@@ -225,7 +225,14 @@ def merge_readings_cache(old, new_readings, members, now):
                               "category": category, "count": delta,
                               "reset_at": reset, "id": cid})
         seen_cum[actor] = cum
-    return {"generated_at": now, "readings": readings,
+    # generated_at 只认最后一条读数的时刻：合并本身不产新读数，
+    # 拿合并时刻冒充会让陈旧判断永远新鲜、读数冻结在首批，
+    # 曲线只剩起止两点连直线。
+    last_read = max((r.get("read_at") or 0 for r in readings),
+                    default=0)
+    return {"generated_at": last_read or (old.get("generated_at")
+                                          or now),
+            "readings": readings,
             "calls": calls, "seen_cum": seen_cum,
             "seen_seg": seen_seg}
 
@@ -1056,10 +1063,11 @@ def main(argv=None):
                 cache_dir = opts.get("snapshot-dir") or os.environ.get(
                     "PINGS2_SNAPSHOT_DIR") or cli.snapshot_dir(board)
                 old = load_readings_cache(cache_dir)
-                stale = not old or now - (old.get("generated_at") or 0) \
-                    > cli.CACHE_MAX_AGE_SEC
+                # 每轮发布都直读双计数器：A 是 /rate_limit、B 一次
+                # 探测，成本一两次调用；点密曲线才有消耗形状，
+                # 只在陈旧时读会让窗内只剩起止两点。
                 fresh = read_counters(gh, now) if (
-                    stale and gh is not None
+                    gh is not None
                     and not os.environ.get("PINGS2_NO_REFRESH")) else []
                 readings_doc = merge_readings_cache(
                     old, fresh, members, now)

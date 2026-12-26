@@ -751,7 +751,7 @@ function OverlayChart({ windows: curveWindows }: { windows: CurveWindow[] }) {
 // 响应：中心＝counts.total（所选窗 Σ total）、构成＝pie（逐窗求和
 // 后的 by_actor）、未归因＝pie 里恒在的 unattributed
 // 切片，与上方叠加图共用同一组窗——服务端一次推导、两处呈现。
-// 只留饼本体（含中心总次数），没有图例列表与脚注：点扇区在饼上方
+// 饼下常显图例列表（名称＋次数＋占比），点扇区在饼上方
 // 浮出一枚详情条（名称＋次数＋占比），永远在最上层、避开中心数字；
 // 选中高亮是扇区本身外扩一圈、贴合扇形，不带任何方框描边。
 // 扇区从正上方（12 点方向）起始、按数据顺序顺时针排布：Recharts
@@ -876,6 +876,26 @@ function BreakdownSection({
             ) : null}
           </div>
         </div>
+        <ul className="mt-3 space-y-1.5">
+          {slices
+            .filter((slice) => slice.value > 0)
+            .map((slice) => (
+              <li
+                key={slice.name}
+                className="flex items-center gap-2 text-sm text-[var(--text)]"
+              >
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ background: slice.color }}
+                />
+                <span className="flex-1">{slice.name}</span>
+                <span className="font-mono text-xs text-[var(--muted)]">
+                  {slice.value.toLocaleString("zh-CN")} ·{" "}
+                  {((slice.value / displayTotal) * 100).toFixed(1)}%
+                </span>
+              </li>
+            ))}
+        </ul>
       </div>
     </section>
   );

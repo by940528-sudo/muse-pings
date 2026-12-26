@@ -761,6 +761,9 @@ class ReadingsCacheTest(unittest.TestCase):
         self.assertEqual(doc["seen_cum"],{"bai1":130,"bai2":50})
         again=publish.merge_readings_cache(doc,[],members,T0+10)
         self.assertEqual(len(again["calls"]),2)  # 同 gm_cum 不重复入账
+        # 合并不产新读数时 generated_at 不许冒充新鲜：只认最后
+        # 一条读数时刻，否则陈旧判断失效、曲线冻结两点。
+        self.assertEqual(again["generated_at"], T0)
 
     def test_build_aux_three_files(self):
         with tempfile.TemporaryDirectory() as d:
