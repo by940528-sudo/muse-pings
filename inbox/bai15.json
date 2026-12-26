@@ -1,27 +1,27 @@
 {
- "generated_at": 1798249297,
+ "generated_at": 1798249755,
  "member": "bai15",
  "obligations": [
   {
    "assignee": "bai15",
-   "command": "在办行续做",
-   "created_at": 1798248873.0,
+   "command": "先解阻塞行，下游在等",
+   "created_at": 1798249107.0,
    "cycle": "",
    "dissolving": false,
-   "evidence": "[SW2.5][F32-B] tssl#263 返修（作者 bai9 承接、板行10461審査 request-changes@b14aa2f4）：①npm run lint:text -- --write-baseline で tools/ui-text/baseline.json を減らす方向に書き直し（SessionPage 直書き減・基線未更新で CI 文言チェック赤、Actions run 51860629490）し PR 本文の検査記述も直す ②BoardPanel「地図を外す」を settle で成功確認してから removeStaleBoardMapImages する形に（現状 runAction が失敗を握りつぶし setMap 失敗でも現行地図画像を消す）。ついで：StreamLogFold 要約を「○ 件」に戻す。証拠 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/263#issuecomment-8078694473 、接審 https://github.com/TSSL-ISI/sword-world-2-5-1/pull/263#issuecomment-8078583537 。返修後 pool へ再審査行（作者 bai9 回避、合入後承接 migration 20261227070000_board_map_images 開発DBのみ→game-command 開発デプロイ板行10426合流可→GM/PL 確認→ops#1052 回帖・閉単判定、確認前 ops#1052 閉じない）",
+   "evidence": "卡住 1 件：板行 9830；最老已等 10 分钟",
    "excluded": [],
    "head_pushed_at": null,
    "head_sha": "",
-   "id": "f500edb6d59f",
-   "kind": "work",
+   "id": "cb9ea7a402c9",
+   "kind": "unblock",
    "origin": "",
    "pool": false,
-   "streak": 29,
+   "streak": 2,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
-    "ref": "10473",
+    "ref": "10523",
     "type": "board"
    }
   }
