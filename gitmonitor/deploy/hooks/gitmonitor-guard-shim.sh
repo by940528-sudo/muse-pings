@@ -5,7 +5,13 @@
 # 去中心化后旧中心逻辑恢复即复活（2026-12-26 实证）。
 set -uo pipefail
 source "$HATCH_HOOK_RUNTIME"
-CLONE="${GITMONITOR_CLONE:-$HOME/workspace/muse-pings}"
+CLONE="${GITMONITOR_CLONE:-}"
+if [ -z "$CLONE" ]; then
+  for c in "$HOME/workspace/team-next/muse-pings" "$HOME/workspace/muse-pings"; do
+    [ -d "$c/.git" ] && CLONE="$c" && break
+  done
+  CLONE="${CLONE:-$HOME/workspace/muse-pings}"
+fi
 LOGIC="$CLONE/gitmonitor/deploy/hooks/gitmonitor-guard.sh"
 if [ -s "$LOGIC" ] && bash -n "$LOGIC" 2>/dev/null; then
   exec bash "$LOGIC"

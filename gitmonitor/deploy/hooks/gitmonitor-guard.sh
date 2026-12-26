@@ -11,7 +11,13 @@
 set -uo pipefail
 source "$HATCH_HOOK_RUNTIME"
 
-CLONE="${GITMONITOR_CLONE:-$HOME/workspace/muse-pings}"
+CLONE="${GITMONITOR_CLONE:-}"
+if [ -z "$CLONE" ]; then
+  for c in "$HOME/workspace/team-next/muse-pings" "$HOME/workspace/muse-pings"; do
+    [ -d "$c/.git" ] && CLONE="$c" && break
+  done
+  CLONE="${CLONE:-$HOME/workspace/muse-pings}"
+fi
 SPACE_DIR="${GITMONITOR_SPACE_DIR:-$HOME/workspace/ts-spaces/git-jian-kong}"
 STATE_DIR="${HATCH_HOOK_STATE_DIR:-$HOME/hooks/state}"
 mkdir -p "$STATE_DIR"
