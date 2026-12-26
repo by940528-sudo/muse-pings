@@ -783,7 +783,7 @@ def template_version(text):
     return m.group(1) if m else None
 
 
-KNOWN_SHELL_VER = "team-next-shell-v1"  # 已知薄壳版本，与 thin_shell.SHELL_VER 同值、升版同改
+KNOWN_SHELL_VER = "team-next-shell-v2"  # 已知薄壳版本，与 thin_shell.SHELL_VER 同值、升版同改
 
 
 def template_verdict(body_text, template_text):
@@ -791,13 +791,18 @@ def template_verdict(body_text, template_text):
     want = template_version(template_text)
     if body_text is None:
         return "WARN", f"未提供本机定时任务正文导出件，无法核模板版本（模板现行 {want}；正解：导出正文并设 TEAM_TASK_BODY_FILE=<路径> 后重跑 doctor/accept）"
-    # 薄壳：已知壳版本＋装载命令才 PASS（未知版报红），正文版本以心跳 template_ver/template_src 落戳核对
+    # 薄壳 v2：极短一句指向仓内正文（被安全拦截则整轮失败，
+    # 故不带命令与版本标记），正文版本以心跳落戳核对
+    if re.fullmatch(r"主 agent 看正文，派子 agent 干活。"
+                    r"正文：\S+/team-next-body\.md\s*",
+                    body_text or ""):
+        return "PASS", (f"本机正文为薄壳 {KNOWN_SHELL_VER}（极短一句），"
+                        "模板正文版本以每轮心跳 template_ver/template_src 落戳核对")
     shell_m = re.search(r"薄壳版本[:：]\s*(\S+)", body_text or "")
-    if shell_m and "thin_shell.py load" in body_text:
-        if shell_m.group(1) != KNOWN_SHELL_VER:
-            return "FAIL", (f"本机正文薄壳版本 {shell_m.group(1)} 非已知版（现行 {KNOWN_SHELL_VER}；"
-                            "正解：按 thin_shell.py shell 重新生成薄壳装回本机任务正文并 cron.view 读回）")
-        return "PASS", f"本机正文为薄壳 {shell_m.group(1)}，模板正文版本以每轮心跳 template_ver/template_src 落戳核对"
+    if shell_m:
+        return "FAIL", (f"本机正文薄壳版本 {shell_m.group(1)} 非现行极短版"
+                        f"（现行 {KNOWN_SHELL_VER}；正解：按 thin_shell.py shell "
+                        "重新生成薄壳装回本机任务正文并 cron.view 读回）")
     got = template_version(body_text)
     if got != want:
         why = "无模板版本标记，属旧版正文" if got is None else f"模板版本 {got} ≠ 模板现行 {want}"

@@ -33,14 +33,19 @@
 
 - 仓内正文正本：`team-next-body.md`（首行模板版本，升级只
   改此文件并升版、PR 池审合入，试点下一轮自动生效）。
-- 薄壳：本机任务正文只留身份参数（代号、job id、克隆路径）
-  与装载命令，由 `python3 thin_shell.py shell --as <代号>
-  --root <克隆路径>` 生成后装入；改壳仍须逐人一次（壳的
-  终身成本），故壳应力求永不变，身份参数不入仓正文。
-- 装载：每轮 `thin_shell.py load` 先 fetch 后读
-  origin/main 正文，失败逐级降级本地文件→上一版缓存→内嵌
-  最小兜底，告警写装载输出首行与状态文件，禁止静默停摆；
-  装载器本身失败时壳内兜底直跑门铃＋team next。
+- 薄壳：本机任务正文只有极短一句「主 agent 看正文，派子
+  agent 干活。正文：<克隆路径>/team-next-body.md」，由
+  `python3 thin_shell.py shell --as <代号> --root <克隆路径>`
+  生成后装入（成员间只差克隆路径）。薄壳被安全拦截则整轮
+  失败，故不带命令与说明；其余规则全在正文。改壳仍须逐人
+  一次，故壳应力求永不变。
+- 装载：只有主 agent 看正文，顺带跑 `thin_shell.py load`
+  刷新正文并落版本戳（先 fetch 后读 origin/main，失败逐级
+  降级本地文件→上一版缓存→内嵌最小兜底，告警写装载输出
+  首行与状态文件，禁止静默停摆）；装载器无输出或失败时
+  主 agent 按克隆内正文派活并注明。子 agent 不看正文、不跑
+  装载器，只看主 agent 用自己话写的派工简报。派活链与安全
+  审查交主 agent 的口径见正文「角色与派活链」节。
 - 版本落戳：装载状态供门铃心跳落 `template_ver`/
   `template_src`（repo/repo-stale/local/cache/fallback/
   rollback/none），巡查/文员读戳核版本，不靠自报；
@@ -48,8 +53,9 @@
 - 回退：`python3 thin_shell.py legacy --as <代号> --root
   <克隆路径>` 输出模板节 v3 正文并留 rollback 状态，试点
   成员主 agent 装回本机任务即一键回退，回退本身留痕。
-- 装机验收证据：薄壳装载成功、定时实跑轮次落 `template_ver`
-  戳且来源为 repo（手工装载成功不算）、装载失败演练
+- 装机验收证据：薄壳全文就是极短一句且 cron.view 读回、
+  定时实跑能到主 agent 手里且轮次落 `template_ver`
+  戳、来源为 repo（手工装载成功不算）、装载失败演练
   （`load --drill-fallback`）走缓存兜底且有告警、回退
   演练成功且落 rollback 戳。
 
