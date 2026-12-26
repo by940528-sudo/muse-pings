@@ -270,8 +270,10 @@ function chineseNumeral(n: number): string {
   return String(n);
 }
 
-/** bai7 -> 白七, bai10 -> 白十; anything else shows as-is. */
+/** bai7 -> 白七, bai10 -> 白十; 系统 actor 显示其职能名。 */
 export function memberDisplayName(who: string): string {
+  if (who === "clerk") return "文员";
+  if (who === "patrol") return "巡查";
   const match = /^bai(\d+)$/.exec(who);
   if (!match) return who;
   return `白${chineseNumeral(Number(match[1]))}`;

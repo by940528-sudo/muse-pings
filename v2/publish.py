@@ -206,8 +206,13 @@ def merge_readings_cache(old, new_readings, members, now):
                 parts = key.split("|")
                 if len(parts) == 3:
                     label, who, category = parts
+                    # actor 空：文员凭据归文员，其余归戳主人；
+                    # actor 明示（world/clerk）原样保留成饼图块。
+                    who = who or ("clerk" if label == "clerk-pat"
+                                  else actor)
                 elif len(parts) == 2:
-                    label, who, category = parts[0], actor, parts[1]
+                    label, category = parts
+                    who = "clerk" if label == "clerk-pat" else actor
                 else:
                     continue
                 if not isinstance(count, int) or count <= 0:
@@ -225,7 +230,11 @@ def merge_readings_cache(old, new_readings, members, now):
                               "category": category, "count": delta,
                               "reset_at": reset, "id": cid})
         seen_cum[actor] = cum
-    return {"generated_at": now, "readings": readings,
+    # generated_at 只认最后一条读数时刻：合并时刻冒充新鲜会
+    # 让陈旧判断永不触发、读数冻结。
+    gen = max((r.get("read_at") or 0 for r in readings),
+              default=old.get("generated_at") or now)
+    return {"generated_at": gen, "readings": readings,
             "calls": calls, "seen_cum": seen_cum,
             "seen_seg": seen_seg}
 
@@ -1000,6 +1009,9 @@ def main(argv=None):
         print("缺 --out DIR", file=sys.stderr)
         return 2
     now = int(opts["now"]) if opts.get("now") else int(time.time())
+    # publish 采集是系统消耗，归因 actor=world（饼图 world
+    # 块），不记在跑 publish 的宿主成员头上。
+    os.environ.setdefault("GM_ACTOR", "world")
     try:
         os.makedirs(out_dir, exist_ok=True)
         members = _load_json_file(opts.get("members"), "成员表") or {}

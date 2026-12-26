@@ -713,7 +713,7 @@ def _gm_from_ledger(path):
     segments = {}
     for key, count in d["gm"].items():
         parts = str(key).split("|")
-        if len(parts) != 3 or not isinstance(count, int) \
+        if len(parts) not in (3, 4) or not isinstance(count, int) \
                 or count <= 0:
             continue
         try:
@@ -721,7 +721,10 @@ def _gm_from_ledger(path):
         except ValueError:
             continue
         seg = segments.setdefault(reset, {})
-        k = f"{parts[1]}|{parts[2]}"
+        # 账本键 reset|凭据|actor|类别（旧三段无 actor）；
+        # 戳段键 凭据|actor|类别，actor 空=戳主人本人。
+        k = "|".join(parts[1:]) if len(parts) == 4 \
+            else f"{parts[1]}||{parts[2]}"
         seg[k] = seg.get(k, 0) + count
     out = {}
     if isinstance(d.get("gm_cum"), int):
@@ -974,11 +977,21 @@ def refresh_cache(ctx, rows, old_cache):
         os.path.join(os.path.dirname(board.dir), "stamps"))
     repo = os.environ.get("PINGS2_BOARD_REPO",
                           "by940528-sudo/muse-pings")
-    sync_stamps_dir(ctx.gh, stamps_dir, repo)
-    members = merge_stamps(stamps_dir)
-    if not members:
-        raise CliError("戳同步后名册为空，拒绝刷新缓存")
-    facts = collect_facts(ctx.gh, rows)
+    # 缓存刷新采集是系统消耗，归因 actor=world，不记在
+    # 顺手刷新的成员头上（饼图 world 块）。
+    prev_actor = os.environ.get("GM_ACTOR")
+    os.environ["GM_ACTOR"] = "world"
+    try:
+        sync_stamps_dir(ctx.gh, stamps_dir, repo)
+        members = merge_stamps(stamps_dir)
+        if not members:
+            raise CliError("戳同步后名册为空，拒绝刷新缓存")
+        facts = collect_facts(ctx.gh, rows)
+    finally:
+        if prev_actor is None:
+            os.environ.pop("GM_ACTOR", None)
+        else:
+            os.environ["GM_ACTOR"] = prev_actor
     cache_dir = snapshot_dir(board)
     write_cache(cache_dir, facts, members, ctx.now)
     try:

@@ -362,7 +362,13 @@ def record_response(method, url, headers, auth_label=None,
             if kind == "quarantine" or reset is None:
                 d["gm_quarantine"] = int(d.get("gm_quarantine") or 0) + 1
             else:
-                key = f"{int(reset)}|{pool}|{value}"
+                # actor 段：系统进程（world 发布采集/文员）与成员
+                # 本人分开归因，饼图才看得出额度被谁吃。明示
+                # GM_ACTOR 优先；文员凭据缺省 actor=clerk；成员
+                # 本人留空，落戳时由戳主人补。
+                actor = os.environ.get("GM_ACTOR") or (
+                    "clerk" if pool == "clerk-pat" else "")
+                key = f"{int(reset)}|{pool}|{actor}|{value}"
                 d["gm"][key] = int(d["gm"].get(key) or 0) + 1
                 # 未归因定位：同账本内每（reset|凭据标签）
                 # 计数器记响应头 used 的 min/max。账本段合计与
@@ -378,8 +384,7 @@ def record_response(method, url, headers, auth_label=None,
                     else:
                         rng = [min(rng[0], used), max(rng[1], used)]
                     d.setdefault("gm_used", {})[ukey] = rng
-                if pool == "member":
-                    d["gm_cum"] = int(d.get("gm_cum") or 0) + 1
+                d["gm_cum"] = int(d.get("gm_cum") or 0) + 1
             _save_count_file(d)
     except Exception:
         pass

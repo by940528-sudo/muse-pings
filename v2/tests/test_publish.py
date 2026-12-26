@@ -404,8 +404,8 @@ class StampMergeTest(unittest.TestCase):
         self.assertEqual(stamp["gm_cum"], 12)
         self.assertEqual(stamp["gm_segments"], [{
             "reset": T0 + 3600,
-            "counts": {"member|repo_read": 5,
-                       "member|repo_write": 7}}])
+            "counts": {"member||repo_read": 5,
+                       "member||repo_write": 7}}])
         members = cli.merge_stamps(self.stamps)
         self.assertEqual(members["bai1"]["gm_cum"], 12)
 
@@ -781,6 +781,25 @@ class ReadingsCacheTest(unittest.TestCase):
             self.assertIn('"used_pct": "50"',quota)
             hist=open(os.path.join(d,"team-usage-history.jsonl")).read()
             self.assertIn('"pct": 50',hist)
+
+
+class SystemActorAttributionTest(unittest.TestCase):
+    def test_world_and_clerk_slices(self):
+        # 饼图须有 world 与文员块：world 明示 actor 原样保留，
+        # 文员凭据（actor 空或旧两段键）归 clerk，不记成员头上。
+        members = {"bai1": {"gm_cum": 30, "gm_segments": [
+            {"reset": T0 + 3600, "counts": {
+                "member|world|repo_read": 12,
+                "clerk-pat||issues_pulls_read": 7,
+                "clerk-pat|repo_read": 3,
+                "member||repo_read": 8}}]}}
+        doc = publish.merge_readings_cache(None, [], members, T0)
+        by_actor = {}
+        for c in doc["calls"]:
+            by_actor[c["actor"]] = by_actor.get(c["actor"], 0) \
+                + c["count"]
+        self.assertEqual(by_actor,
+                         {"world": 12, "clerk": 10, "bai1": 8})
 
 
 class MergeReadingsDeltaTest(unittest.TestCase):
