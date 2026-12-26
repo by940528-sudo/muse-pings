@@ -322,15 +322,42 @@ class NoWaitFeatureTest(unittest.TestCase):
             1, owner="bai7", meta=cap)])), 1)
         self.assertEqual(len(run([row(
             1, meta="capability=Bad Slug")])), 1)
+        # 行级有界抑制（板行 10630）：capability confirmed
+        # 静默段窗内（24h）不派生 stale_unblocked，超窗照报；
+        # 坏 slug/suspected/具名照报。
         stale = row(1, meta=cap)
         stale["updated"] = NOW - 7200
-        self.assertTrue(teamgraph._stale_unblocked(
+        self.assertFalse(teamgraph._stale_unblocked(
             stale, NOW, {1: stale}, ()))
+        over = row(1, meta=cap)
+        over["updated"] = NOW - 25 * 3600
+        self.assertTrue(teamgraph._stale_unblocked(
+            over, NOW, {1: over}, ()))
+        bad = row(1, meta="capability=Bad Slug")
+        bad["updated"] = NOW - 7200
+        self.assertTrue(teamgraph._stale_unblocked(
+            bad, NOW, {1: bad}, ()))
+        susp = row(1, title="実機確認（スマホ）")
+        susp["updated"] = NOW - 7200
+        self.assertTrue(teamgraph._stale_unblocked(
+            susp, NOW, {1: susp}, ()))
+        named = row(1, owner="bai7", meta=cap)
+        named["updated"] = NOW - 7200
+        self.assertTrue(teamgraph._stale_unblocked(
+            named, NOW, {1: named}, ()))
         import poolqueue
         self.assertIs(poolqueue.valid_capability_slug,
                       boardactivity.valid_capability_slug)
+        self.assertTrue(poolqueue.capability_suspected(
+            row(1, title="実機確認")))
+        self.assertTrue(poolqueue.capability_suspected(
+            row(1, title="スマホで確認")))
         self.assertTrue(boardactivity.capability_gate_pending(
             row(1, meta=cap)))
+        self.assertTrue(boardactivity.capability_gate_pending(
+            stale, NOW, stale["updated"]))
+        self.assertFalse(boardactivity.capability_gate_pending(
+            over, NOW, over["updated"]))
         self.assertFalse(boardactivity.capability_gate_pending(
             row(1, meta="capability=Bad Slug")))
 
