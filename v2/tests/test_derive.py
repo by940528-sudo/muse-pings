@@ -244,16 +244,22 @@ check("finding 不带处置字段",
       all(set(f) == {"expectation", "target", "evidence"}
           for f in out["findings"]))
 
+# 旧格式 verdict（/verdict approve@sha7＋Agent 署名）继续算数
+legacy = mkpr(comments=["結論：承認します。\n\n/verdict approve@abcdef1 ｜ 理由\n\nAgent: bai3"])
+check("旧格式 verdict 认", review_state(legacy, DEFAULT_CONFIG)["status"] == "approved")
+check("旧格式无署名不认",
+      parse_verdicts(["/verdict approve@abcdef1"]) == [])
+
 # ---------------------------------------------------------------- 池容量
 print("池容量")
-members = {"a": mkmember(used_pct=0.4), "b": mkmember(used_pct=0.6),
-           "c": mkmember(used_pct=0.0)}
+reset = NOW + 3 * 7 * 86400 // 4  # 窗已过 1/4：t=0.25，√t=0.5
+members = {n: dict(mkmember(used_pct=u), reset_at=reset)
+           for n, u in (("a", 0.4), ("b", 0.6), ("c", 0.0))}
 rows = [mkrow(50, created=NOW - 300), mkrow(51, created=NOW - 900)]
-cfg = {"window": (NOW - 250, NOW + 750)}  # t=0.25，√t=0.5
-out = derive(rows, {}, members, NOW, cfg)
+out = derive(rows, {}, members, NOW)
 check("√t 门：used 0.4/0.0 在内、0.6 在外", out["capacity"]["assignable"] == 2)
 check("最老 ready 年龄直算", out["capacity"]["oldest_ready_age"] == 900)
-out = derive([], {}, members, NOW, cfg)
+out = derive([], {}, members, NOW)
 check("无 ready 行时 oldest 为 None", out["capacity"]["oldest_ready_age"] is None)
 check("空输入不炸", derive([], {}, {}, NOW)["capacity"]["claimable"] == 0)
 

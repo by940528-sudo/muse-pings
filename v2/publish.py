@@ -1,44 +1,23 @@
-"""发布器：周期性地把「当前状态」重算并发布，让所有人读同一份事实。
+"""发布器：面板 payload 与共享 facts 缓存的周期刷新者之一。
 
-一个实现产四件（原子写：临时文件＋改名）：
-  world.json         derive 全量输出（obligations/findings/capacity）
-                     ＋ generated_at；
-  facts.json         板行所涉 ref 的事实状态 {ref: {kind, state}}，
-                     与 world.json 同轮同 generated_at：本轮采集
-                     已含的对象记其实况，采不到的记 state="missing"
-                     （与 closed 分开记，不许拿缺席冒充已关）。
-                     事实采集全队只有这一处，下游执行步（如
-                     autoclose）只读消费这份快照，不许再采；
-  inbox/<成员>.json  每人义务子集：指名义务原样，池可认领段经在岗
-                     过滤（过滤实现是 cli.on_duty，与 cli next 共用
-                     同一个，不复制）；
-  payload.json       面板唯一数据源，形状与现行线上 payload 兼容
-                     （前端零改动）；meter 模式另写 meter.json。
+去中心化后本模块不再是义务的中心生产者：义务由成员 cli next
+本地 derive，共享的只有贵的那部分——facts＋members 缓存
+（world 分支 snapshot/，见 cli.load_cache/refresh_cache）。
+world 模式就是「顺手刷新一次缓存」的中心侧备份（成员唤醒时
+也会刷，CAS 竞态单赢家）；panel 模式产面板 payload.json
+（形状与线上兼容，前端零改动）；meter 模式另写 meter.json。
 
-world 产出另有一个分发出口（--snapshot-push api）：把
-world.json＋inbox/ 整批一提交推到 world 分支的 snapshot/ 下，
-成员机同步该目录后 cli next 直接命中快照（见 push_snapshot）。
-本机文件永远是正本：分发失败只记 publish-status，不影响本机
-产出与退出码；内容（除 generated_at）与上次已推一致时不推，
-不为心跳烧写计数。
+成员戳单一来源：stamps 分支 stamps/<成员>.{json,txt}，汇算
+实现在 cli.merge_stamps（成员刷新缓存与本模块共用一个）。
 
-成员戳单一来源：stamps 分支上的 stamps/<成员>.{json,txt}；
-publish 以 --stamps-sync api 在读戳前把分支镜像到本地 --stamps
-目录，再汇成 members 快照（members.json）供 derive/cli 消费。
-名册以戳分支全集为准：.json 是 v2 自报（用量为分数、含能力），
-无 .json 的成员以 .txt 补名册（用量为百分数、重置时刻为 JST
-字符串，汇算时换算）；能力只认 .json 自报。
-
-失败语义：任一输入读不到 → 不覆盖上一份好产出，只把警告写进
-publish-status.json，退出码非零。坏数据不冻结面板＝旧产出继续服役。
+失败语义：任一输入读不到/空板/空名册 → 不覆盖上一份好产出，
+警告写 publish-status.json，退出码非零。静默发空缓存会让
+全队看到假「没活」（2026-12-26 22:13 实证），最不许犯。
 
 用法：publish.py [all|world|panel|meter] --out DIR [--board DIR]
       [--members FILE] [--stamps DIR] [--readings FILE]
       [--calls FILE] [--registry FILE] [--now EPOCH]
-      [--stamps-sync api] [--snapshot-push api]
-      推荐 --out = board 上级目录：members.json 正落在 cli 的缺省
-      查找位置（<board 上级>/members.json）。
-"""
+      [--stamps-sync api] [--snapshot-push api]"""
 
 import json
 import os
@@ -76,119 +55,6 @@ def write_json(path, obj):
     os.replace(tmp, path)
 
 
-def _stamp_caps(raw):
-    if isinstance(raw, str):
-        return [c.strip() for c in raw.split(",") if c.strip()]
-    return list(raw or [])
-
-
-def _parse_txt_stamp(path):
-    """旧格式 .txt 戳 -> 同形记录。成员名册以戳分支全集为准：
-    只有 .txt 戳的成员同样是成员（身份、用量、重置时刻都在 .txt 里），
-    能力自报只认 .json（.txt 时代该字段从未落过戳）。"""
-    with open(path, encoding="utf-8") as f:
-        lines = f.read().splitlines()
-    kv = {}
-    last_seen = None
-    for i, ln in enumerate(lines):
-        if i == 0:
-            try:
-                last_seen = int(ln.strip())
-            except ValueError:
-                pass
-            continue
-        if ": " in ln:
-            k, v = ln.split(": ", 1)
-            kv[k.strip()] = v.strip()
-    rec = {"used_pct": 0, "last_seen": last_seen, "capabilities": []}
-    if kv.get("used_pct"):
-        try:
-            rec["used_pct"] = float(kv["used_pct"]) / 100.0  # .txt 是百分数
-        except ValueError:
-            pass
-    if kv.get("capability_slugs"):
-        rec["capabilities"] = _stamp_caps(kv["capability_slugs"])
-    if kv.get("reset_at"):
-        try:
-            dt = datetime.strptime(kv["reset_at"], "%Y-%m-%d %H:%M JST")
-            rec["reset_at"] = int(
-                dt.replace(tzinfo=timezone(timedelta(hours=9))).timestamp())
-        except ValueError:
-            pass
-    return rec
-
-
-def merge_stamps(stamps_dir):
-    """stamps/<成员>.{json,txt} -> members 快照
-    {成员: {used_pct, last_seen, capabilities}}。名册覆盖戳分支全集：
-    .json 优先（v2 自报，含能力），无 .json 的成员用 .txt 补名册。
-    单个 .json 戳坏了整轮抛 PublishError：宁可不发，不拿半份成员表算义务；
-    .txt 坏行只跳过该字段，名册本身不丢人。"""
-    members = {}
-    if not stamps_dir or not os.path.isdir(stamps_dir):
-        return members
-    for name in sorted(os.listdir(stamps_dir)):
-        if not name.endswith(".txt"):
-            continue
-        try:
-            members[name[:-len(".txt")]] = _parse_txt_stamp(
-                os.path.join(stamps_dir, name))
-        except OSError:
-            continue
-    for name in sorted(os.listdir(stamps_dir)):
-        if not name.endswith(".json"):
-            continue
-        path = os.path.join(stamps_dir, name)
-        try:
-            with open(path, encoding="utf-8") as f:
-                stamp = json.load(f)
-        except (OSError, ValueError) as e:
-            raise PublishError(f"戳文件读不到: {path}: {e}") from e
-        rec = {
-            "used_pct": stamp.get("used_pct") or 0,
-            "last_seen": stamp.get("last_seen"),
-            "capabilities": _stamp_caps(stamp.get("capabilities")),
-        }
-        if stamp.get("reset_at") is not None:
-            rec["reset_at"] = stamp["reset_at"]
-        members[name[:-len(".json")]] = rec
-    return members
-
-
-def sync_stamps_dir(gh, stamps_dir, repo, branch="stamps"):
-    """读戳前先把 stamps 分支镜像到本地戳目录：戳的权威存放在
-    分支上，本地目录只是镜像。读法走整仓快照（gh.repo_snapshot，
-    ≤2 次 REST）：逐 blob 读有绊线计数、且戳量每轮全读必自噬，
-    整包读不计。两种戳都镜像：.json（v2 自报）与 .txt（旧格式，
-    名册补全靠它，merge_stamps 同口径）；分支没有的本地同类
-    文件删掉。同步失败抛 PublishError——整轮不发，旧产出继续
-    服役。"""
-    try:
-        tree_dir = gh.repo_snapshot(repo, branch)
-    except cli.CliError as e:
-        raise PublishError(f"戳分支同步失败: {e}") from e
-    src = os.path.join(tree_dir, "stamps")
-    os.makedirs(stamps_dir, exist_ok=True)
-    present = set()
-    if os.path.isdir(src):
-        for fn in sorted(os.listdir(src)):
-            if not (fn.endswith(".json") or fn.endswith(".txt")):
-                continue
-            with open(os.path.join(src, fn), "rb") as f:
-                raw = f.read()
-            tmp = os.path.join(stamps_dir, fn + ".tmp")
-            with open(tmp, "wb") as f:
-                f.write(raw)
-            os.replace(tmp, os.path.join(stamps_dir, fn))
-            present.add(fn)
-    for fn in os.listdir(stamps_dir):
-        if (fn.endswith(".json") or fn.endswith(".txt")) \
-                and fn not in present:
-            os.unlink(os.path.join(stamps_dir, fn))
-    return sorted(present)
-
-
-
 def _facts(gh, rows):
     try:
         return cli.collect_facts(gh, rows)
@@ -206,181 +72,56 @@ def _meter_summary(readings, calls, registry):
 
 # ---------------------------------------------------------------- world
 
-def build_inbox(derived, members, now, cfg):
-    """每人一份 {member, generated_at, obligations, available}：
-    obligations 是指名义务（永不过滤），available 是池可认领段
-    经在岗过滤后的子集（本人能认领的 claim＋能审的 review）。"""
-    obligations = derived["obligations"]
-    pool_obs = obligations.get("pool", [])
-    names = sorted(set(members) | (set(obligations) - {"pool"}))
-    inbox = {}
-    for name in names:
-        available = []
-        if cli.on_duty(members.get(name), now, cfg):
-            for ob in pool_obs:
-                if ob["kind"] == "claim" and name in ob["claimable_by"]:
-                    available.append(ob)
-                elif ob["kind"] == "review" and name in ob["eligible"]:
-                    available.append(ob)
-        inbox[name] = {"member": name, "generated_at": now,
-                       "obligations": obligations.get(name, []),
-                       "available": available}
-    return inbox
-
-
-def build_facts_snapshot(rows, facts, now):
-    """板行所涉 ref 的事实状态快照（facts.json 的内容）。
-
-    只记板行所涉 ref（增量边界）：本轮 facts 里有的记
-    {kind, state}，没有的（对象不存在/读不到）记
-    {"kind": None, "state": "missing"}——missing 与 closed
-    是两回事、分开记，下游按缺席处理，不许混同。"""
-    out = {}
-    for ref in sorted({r.get("ref") for r in rows if r.get("ref")}):
-        fact = facts.get(ref)
-        if fact is None:
-            out[ref] = {"kind": None, "state": "missing"}
-        else:
-            out[ref] = {"kind": fact.get("kind"),
-                        "state": fact.get("state")}
-    return {"generated_at": now, "facts": out}
-
-
 def run_world(board, gh, members, out_dir, now, config=None):
+    """刷新共享缓存（facts＋members）到 out_dir。空板/空名册
+    响亮失败保旧缓存——只可能是目录指错或戳同步坏了。"""
     rows = list(board.rows.values())
+    if not rows or not members:
+        raise PublishError(
+            f"拒绝发布空缓存：板行 {len(rows)}、成员 {len(members or {})}")
     facts = _facts(gh, rows)
-    cfg = dict(derive.DEFAULT_CONFIG)
-    if config:
-        cfg.update(config)
-    derived = derive.derive(rows, facts, members, now, config)
-    world = dict(derived)
-    world["generated_at"] = now
-    write_json(os.path.join(out_dir, "world.json"), world)
-    write_json(os.path.join(out_dir, "facts.json"),
-               build_facts_snapshot(rows, facts, now))
-    inbox = build_inbox(derived, members, now, cfg)
-    inbox_dir = os.path.join(out_dir, "inbox")
-    os.makedirs(inbox_dir, exist_ok=True)
-    for name, doc in inbox.items():
-        write_json(os.path.join(inbox_dir, f"{name}.json"), doc)
-    # 发布面只留当前事实：已不在成员集合里的旧 inbox 清掉。
-    for fn in os.listdir(inbox_dir):
-        if fn.endswith(".json") and fn[:-len(".json")] not in inbox:
-            os.unlink(os.path.join(inbox_dir, fn))
-    return derived
-
-
-# ---------------------------------------------------------- 快照分发
-#
-# world 产物的跨机出口：world.json＋inbox/ 推到目标分支的
-# snapshot/ 下（与分支上既有内容同级并存、互不覆盖）。成员机
-# 把该目录同步成本地快照目录后，cli next 命中快照（新鲜线
-# 600 秒，判据在 cli.load_snapshot，本处不重写）。
-#
-# 推送形态：全部文件＋过期 inbox 的删除一棵树一次提交（走
-# cli.branch_batch_push，与 board/stamps 同一个 shim 入口）——
-# 写绊线按「一次提交」计数，逐文件推会把发布周期烧穿拦截线。
-# 同理内容门：world/inbox 除 generated_at 外与上次已推一致
-# 时整轮跳过（哈希存 out 目录的 .snapshot-pushed.json，推送
-# 成功才推进）；忙时内容连变、推送被绊线拦下也只记状态，
-# 下一轮内容仍不同会自动重试，不静默丢轮。
-
-SNAPSHOT_PREFIX = "snapshot"
-
-
-def _snapshot_digest(out_dir):
-    """待分发内容的内容哈希：world 与各 inbox 去掉
-    generated_at 后的规范 JSON 摘要。读不到抛 PublishError
-    （调用方在本机产出已写完后才调，读不到属内部不一致）。"""
-    import hashlib
-    h = hashlib.sha256()
-
-    def feed(name, doc):
-        doc = {k: v for k, v in doc.items() if k != "generated_at"}
-        h.update(name.encode("utf-8"))
-        h.update(json.dumps(doc, ensure_ascii=False,
-                            sort_keys=True).encode("utf-8"))
-
-    feed("world.json", _load_json_file(
-        os.path.join(out_dir, "world.json"), "world 快照"))
-    inbox_dir = os.path.join(out_dir, "inbox")
-    for fn in sorted(os.listdir(inbox_dir)):
-        if fn.endswith(".json"):
-            feed(f"inbox/{fn}", _load_json_file(
-                os.path.join(inbox_dir, fn), "inbox 快照"))
-    return h.hexdigest()
-
-
-def _snapshot_branch_inbox(gh, repo, branch):
-    """分支 snapshot/inbox/ 下现存文件名集合（删除过期 inbox
-    用）。读不到返回 None——调用方宁可不删，不拿半份树删文件。"""
-    try:
-        tree = gh._api("GET",
-                       f"/repos/{repo}/git/trees/{branch}?recursive=1")
-    except Exception:
-        return None
-    if not isinstance(tree, dict) or tree.get("truncated"):
-        return None
-    pre = f"{SNAPSHOT_PREFIX}/inbox/"
-    names = set()
-    for node in tree.get("tree") or []:
-        path = node.get("path") or ""
-        if node.get("type") == "blob" and path.startswith(pre):
-            name = path[len(pre):]
-            if "/" not in name and name.endswith(".json"):
-                names.add(name)
-    return names
+    cli.write_cache(out_dir, facts, members, now)
+    return facts
 
 
 def push_snapshot(out_dir, repo, branch, now, gh=None, push=None):
-    """把 out_dir 的 world.json＋inbox/ 推到 repo@branch 的
-    snapshot/ 下。返回状态 dict（永不抛错）：
-      {"ok": True, "generated_at": N}            已推；
-      {"ok": True, "skipped": "unchanged", ...}  内容未变、未推；
-      {"ok": False, "detail": ...}               失败（本机产出
-                                                 不受影响，状态由
-                                                 调用方记入
-                                                 publish-status）。
-    gh/push 可注入（测试用）；缺省 gh = cli.GhChannel（只用其
-    _api 读分支树），push = cli.branch_batch_push（整批一提交）。
-    """
+    """把 out_dir 的 facts.json＋members.json 推到 repo@branch
+    的 snapshot/ 下（整批一提交）。内容未变且已推缓存未超
+    新鲜线才跳过；超线必须重推推进 generated_at，不许内容门
+    把停摆冻成「成功」。返回状态 dict（永不抛错）。"""
+    import hashlib
     state_path = os.path.join(out_dir, ".snapshot-pushed.json")
     try:
-        digest = _snapshot_digest(out_dir)
-        # 分发状态是可选文件：还没有（首次分发）视为空状态，
-        # 不走 _load_json_file 的「读不到即拒绝」口径。
+        docs = {}
+        h = hashlib.sha256()
+        for name in ("facts.json", "members.json"):
+            doc = _load_json_file(os.path.join(out_dir, name),
+                                  "共享缓存")
+            docs[name] = doc
+            h.update(json.dumps(
+                {k: v for k, v in doc.items()
+                 if k != "generated_at"},
+                ensure_ascii=False, sort_keys=True).encode())
+        digest = h.hexdigest()
+        generated_at = docs["facts.json"].get("generated_at")
         state = {}
         if os.path.isfile(state_path):
-            state = _load_json_file(state_path, "快照分发状态") or {}
-        world = _load_json_file(os.path.join(out_dir, "world.json"),
-                                "world 快照") or {}
-        generated_at = world.get("generated_at")
-        if state.get("digest") == digest:
+            state = _load_json_file(state_path, "缓存分发状态") or {}
+        if state.get("digest") == digest \
+                and state.get("generated_at") \
+                and now - state["generated_at"] <= cli.CACHE_MAX_AGE_SEC:
             return {"ok": True, "skipped": "unchanged",
                     "generated_at": generated_at}
-        pairs = [(f"{SNAPSHOT_PREFIX}/world.json",
-                  os.path.join(out_dir, "world.json"))]
-        inbox_dir = os.path.join(out_dir, "inbox")
-        local_inbox = set()
-        for fn in sorted(os.listdir(inbox_dir)):
-            if fn.endswith(".json"):
-                local_inbox.add(fn)
-                pairs.append((f"{SNAPSHOT_PREFIX}/inbox/{fn}",
-                              os.path.join(inbox_dir, fn)))
-        gh = gh if gh is not None else cli.GhChannel()
-        deletes = []
-        branch_inbox = _snapshot_branch_inbox(gh, repo, branch)
-        if branch_inbox is not None:
-            deletes = [f"{SNAPSHOT_PREFIX}/inbox/{fn}"
-                       for fn in sorted(branch_inbox - local_inbox)]
+        pairs = [(f"snapshot/{name}", os.path.join(out_dir, name))
+                 for name in ("facts.json", "members.json")]
         push = push if push is not None else cli.branch_batch_push(
             repo, branch)
-        push(pairs, f"v2 发布快照 {generated_at}", deletes)
+        push(pairs, f"v2 facts 缓存刷新 {generated_at}", [])
         write_json(state_path, {"digest": digest,
                                 "generated_at": generated_at,
                                 "pushed_at": now})
         return {"ok": True, "generated_at": generated_at,
-                "files": len(pairs), "deleted": len(deletes)}
+                "files": len(pairs)}
     except Exception as e:
         return {"ok": False, "detail": str(e)[:300]}
 
@@ -1032,7 +773,7 @@ def main(argv=None):
             if not opts.get("stamps"):
                 raise PublishError(
                     "--stamps-sync api 须同时给 --stamps 目录")
-            sync_stamps_dir(
+            cli.sync_stamps_dir(
                 cli.GhChannel(), opts["stamps"],
                 opts.get("stamps-repo")
                 or os.environ.get("PINGS2_STAMPS_REPO")
@@ -1040,7 +781,7 @@ def main(argv=None):
                 opts.get("stamps-branch")
                 or os.environ.get("PINGS2_STAMPS_BRANCH")
                 or "stamps")
-        stamps = merge_stamps(opts.get("stamps"))
+        stamps = cli.merge_stamps(opts.get("stamps"))
         if stamps:
             members = stamps
             write_json(os.path.join(out_dir, "members.json"), members)
@@ -1094,7 +835,7 @@ def main(argv=None):
             run_panel(board, gh, summary, out_dir, now,
                       readings=readings,
                       collector_clone=opts.get("collector-clone"))
-    except (PublishError, ledger.LedgerError) as e:
+    except (PublishError, ledger.LedgerError, cli.CliError) as e:
         try:
             write_json(os.path.join(out_dir, "publish-status.json"),
                        {"generated_at": now, "ok": False, "mode": mode,

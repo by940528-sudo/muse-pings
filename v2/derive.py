@@ -48,7 +48,6 @@ DEFAULT_CONFIG = {
     "big_label": "large",         # 大件 PR 的标签判读
     "big_changed_files": 10,      # 大件 PR 的体积判读（改动文件数）
     "big_additions": 500,         # 大件 PR 的体积判读（新增行数）
-    "window": None,               # 额度窗口 (start, end) epoch；None → t=1
 }
 
 
@@ -88,17 +87,34 @@ def _unresolved_blockers(row, by_id):
 _VERDICT_RE = re.compile(
     r"^verdict:\s*(approve|changes)\s*@([0-9a-fA-F]{8})\s+by\s+(\S+)\s*$",
     re.MULTILINE)
+# 旧格式（v2 前全队在用）：/verdict approve@<sha7>，署名在评论尾
+# Agent: baiN。存量 PR 的旧判定必须继续算数，否则审查链整体失明。
+_LEGACY_VERDICT_RE = re.compile(
+    r"^/verdict\s+(approve|changes)@([0-9a-fA-F]{7,40})\b", re.MULTILINE)
+_AGENT_RE = re.compile(r"^Agent:\s*(\S+)\s*$", re.MULTILINE)
 
 
 def parse_verdicts(comments):
     """从评论正文里抽机读 verdict 行，保持评论顺序。
-    格式：``verdict: <approve|changes> @<head8> by <member>``，只认这一种。"""
+    现行格式 ``verdict: <approve|changes> @<head8> by <member>``；
+    旧格式 ``/verdict <approve|changes>@<sha>``＋尾行 ``Agent: <member>``
+    同样认（head 取前 8 位与现行同口径比对）。"""
     out = []
     for body in comments or []:
-        for m in _VERDICT_RE.finditer(body or ""):
-            out.append({"verdict": m.group(1),
-                        "head8": m.group(2).lower(),
-                        "by": m.group(3)})
+        body = body or ""
+        found = [(m.start(), {"verdict": m.group(1),
+                              "head8": m.group(2).lower(),
+                              "by": m.group(3)})
+                 for m in _VERDICT_RE.finditer(body)]
+        agent = _AGENT_RE.search(body)
+        if agent:
+            found += [(m.start(), {"verdict": m.group(1),
+                                   "head8": m.group(2).lower()[:8]
+                                   if len(m.group(2)) >= 8
+                                   else m.group(2).lower(),
+                                   "by": agent.group(1)})
+                      for m in _LEGACY_VERDICT_RE.finditer(body)]
+        out += [v for _pos, v in sorted(found)]
     return out
 
 
@@ -123,7 +139,9 @@ def review_state(pr, cfg):
     approvers = []
     status = "awaiting"
     for v in parse_verdicts(pr.get("comments")):
-        if v["head8"] != head8 or v["by"] == pr.get("author"):
+        # 旧格式只绑 sha7：前缀对上即绑当前头（现行格式 8 位同理）。
+        if not head8.startswith(v["head8"]) \
+                or v["by"] == pr.get("author"):
             continue
         if v["verdict"] == "changes":
             approvers = []
@@ -260,15 +278,18 @@ def run_expectations(ctx):
 
 # ---------------------------------------------------------------- 主函数
 
-def window_t(now, cfg):
-    """额度窗口进度 t（0..1）；无窗口配置时 t=1（门最宽）。"""
-    window = cfg.get("window")
-    if not window:
+QUOTA_PERIOD_SEC = 7 * 86400  # 订阅窗 7 天（旧 teamlib 同口径）
+
+
+def window_t(now, rec):
+    """成员额度窗进度 t（0..1）：窗 = [reset_at-7d, reset_at)，
+    reset_at 来自本人戳。戳里没有 reset_at 时 t=1（未知不冒充
+    超线、不拦人）；有 reset_at 就真算，√t 门才不是摆设。"""
+    reset = (rec or {}).get("reset_at")
+    if not reset:
         return 1.0
-    start, end = window
-    if end <= start:
-        return 1.0
-    return min(1.0, max(0.0, (now - start) / (end - start)))
+    t = (now - (reset - QUOTA_PERIOD_SEC)) / QUOTA_PERIOD_SEC
+    return min(1.0, max(0.0, t))
 
 
 def derive(rows, github, members, now, config=None):
@@ -357,9 +378,9 @@ def derive(rows, github, members, now, config=None):
         })
 
     # 池容量：三数直算。
-    gate = math.sqrt(window_t(now, cfg))
-    assignable = sum(1 for rec in members.values()
-                     if (rec.get("used_pct") or 0) <= gate)
+    assignable = sum(
+        1 for rec in members.values()
+        if (rec.get("used_pct") or 0) <= math.sqrt(window_t(now, rec)))
     ready_ages = [now - (r.get("created") or r.get("updated") or now)
                   for r in rows
                   if r.get("owner") == "pool" and r.get("state") == "ready"]

@@ -14,13 +14,14 @@
   meter/publish/sched）随克隆更新，不按人改脚本、不手工改
   正文或间隔。
 - board 检出：另备一个切到 board 分支的克隆目录，v2 CLI 以
-  环境 PINGS2_BOARD_DIR=<该检出>/board、PINGS2_BOARD_PUSH=git
-  运行，板面写入经它 commit/push。成员表与戳目录缺省在该
-  检出上级（members.json / stamps/），发布侧汇戳成 members。
+  环境 PINGS2_BOARD_DIR=<该检出>/board、PINGS2_BOARD_PUSH=api
+  运行，板面写入经 gh shim 整树提交（本机 git 直推无凭据）。
+  成员表与戳目录缺省在该
+  检出上级（members.json / stamps/），刷新缓存时汇戳成 members。
 - world 检出：另备一个切到 world 分支的克隆目录（与 board
-  检出同法），发布快照住在它的 snapshot/ 下（见「发布快照」
+  检出同法），共享缓存住在它的 snapshot/ 下（见「共享缓存」
   节）；v2 CLI 以环境 PINGS2_SNAPSHOT_DIR=<该检出>/snapshot
-  读快照。
+  读缓存。
 - gh 通道走本机连接器 shim（PINGS2_GH_BIN 覆盖路径，组织仓
   另以 PINGS2_GH_BIN_TSSL 指组织仓 shim）。
 - SOUL 按身份选件：bai0 不装通用 SOUL（通用版为非 bai0 成员
@@ -30,7 +31,8 @@
   正文升级只改仓内正本并升模板版本，合入后各机下一轮装载
   自动生效，不逐人更新正文；改壳本身才逐人一次。
 - 装入后验收：薄壳全文读回无误；以本人身份真跑一轮
-  `v2/cli.py next` 拿到简报且首行标注「数据：发布快照」；
+  `v2/cli.py next` 拿到简报且首行标注数据来源（共享缓存/
+  本轮刷新/板面本地派生）；
   轮末 `v2/cli.py stamp` 落戳并在 stamps/<代号>.json 读回
   （used_pct、template_ver 在内）。
 
@@ -54,25 +56,26 @@
   里取）并合入，下一轮自动生效；板面格式回退见切换计划
   （v2/CUTOVER.md）的回滚条。
 
-## 发布快照（成员侧）
+## 共享缓存（去中心化）
 
-发布侧（bai0 主机）每轮把 world.json 与 inbox/<成员>.json
-推到 world 分支的 snapshot/ 下。`cli next` 优先读快照出简报
-（单轮零 GitHub 扇出），判据：world.json 与本人 inbox 的
-generated_at 一致且距今 10 分钟内，简报首行标注
-「数据：发布快照（N 分钟前）」。
+板面是真相、派生本地算，共享的只有贵的 facts＋members
+缓存（world 分支 snapshot/facts.json＋members.json）。
+`cli next` 读缓存本地 derive 出简报，首行标注来源。
 
-- 目录约定：快照目录 = world 检出的 snapshot/ 子目录，CLI
+- 目录约定：缓存目录 = world 检出的 snapshot/ 子目录，CLI
   以环境 PINGS2_SNAPSHOT_DIR 指它（未设时缺省
-  <board 上级>/snapshot，一般不合此形态，装机时显式设）。
-- 每轮同步（装载时、跑 next 之前，在 world 检出目录里）：
-  `git fetch origin world` 后 `git reset --hard origin/world`，
-  与 board 检出的同步同法。同步的是检出工作区，不逐文件拉
-  API。
-- 回退：同步失败、快照缺失或已过期时，next 自动回退实时
-  采集（简报首行标注「数据：实时采集」，慢但永远新鲜），
-  不因快照不可用停轮；连续多轮吃不到快照先查 world 检出
-  同步，再查发布侧 publish-status 的 snapshot_push 记录。
+  <board 上级>/snapshot，装机时显式设）。
+- 每轮同步（跑 next 之前，board 与 world 两个检出各自）：
+  `git fetch` 后 `git reset --hard` 到远端分支。同步的是
+  检出工作区，不逐文件拉 API。
+- 刷新不重复：缓存 10 分钟内新鲜直接用；过期后按成员名
+  哈希错峰，轮到的成员顺手刷新（同步戳＋采集 facts＋
+  CAS 推 world 分支），竞态只有一个赢家生效，输家用自己
+  刚采的 facts 本地派生。bai0 机调度里的 world-publish
+  只是备份刷新者之一，不是单点。
+- 回退：缓存缺失/过期且刷新失败时，next 按板面本地派生
+  （池活/名下活照常呈现，审查义务标注 facts 陈旧），
+  永不呈现假「没活」，不因缓存不可用停轮。
 
 ## 间隔规则
 

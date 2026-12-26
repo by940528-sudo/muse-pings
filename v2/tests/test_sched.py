@@ -27,7 +27,7 @@ class FakeExecutor:
         self.calls = []
         self.rc_map = rc_map or {}
 
-    def __call__(self, argv, cwd):
+    def __call__(self, argv, cwd, timeout=None):
         self.calls.append((list(argv), cwd))
         return self.rc_map.get(argv[0], 0)
 
@@ -76,6 +76,15 @@ class RunDueTest(unittest.TestCase):
         self.assertEqual(ledger["a"]["last_ok"], T0)  # 成功时刻不被冲掉
 
 
+    def test_failure_retries_next_tick_not_full_period(self):
+        ex = FakeExecutor(rc_map={"run-a": 5})
+        ledger = {}
+        sched.run_due(JOBS, ledger, T0, executor=ex)
+        # 60 秒后（下一拍）失败的 a 立即重试，不等满 300 秒
+        ran = sched.run_due(JOBS, ledger, T0 + 60, executor=ex)
+        self.assertIn(("a", 5), ran)
+
+
 class MainTest(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="sched-")
@@ -117,22 +126,21 @@ class SampleRegistryTest(unittest.TestCase):
         path = os.path.join(os.path.dirname(__file__), "..",
                             "jobs.json")
         jobs = sched.load_registry(path)
-        # 顺序即依赖：meter-collect 先产计量输入，publish 三件
-        # 随后。board-autoclose 已于 2026-12-26 停用（误关活，
-        # 见 seam-diff/autoclose-done.md），不在注册表内。
+        # meter-collect 先产计量输入；world-publish 只是共享
+        # 缓存的备份刷新者（成员 next 也会刷），panel 产面板。
+        # autoclose 已整类删除，不在注册表内。
         self.assertEqual([j["name"] for j in jobs],
                          ["meter-collect", "world-publish",
-                          "meter-publish", "panel-publish"])
+                          "panel-publish"])
         by_name = {j["name"]: j for j in jobs}
         self.assertEqual(by_name["meter-collect"]["argv"][1],
                          "collect.py")
-        for name in ("world-publish", "meter-publish",
-                     "panel-publish"):
+        for name in ("world-publish", "panel-publish"):
             self.assertEqual(by_name[name]["argv"][1], "publish.py")
-        # panel/meter 消费 collect 的产出文件，路径对得上。
+        # panel 消费 collect 的产出文件，路径对得上。
         collect_out = by_name["meter-collect"]["argv"][
             by_name["meter-collect"]["argv"].index("--out") + 1]
-        for name in ("meter-publish", "panel-publish"):
+        for name in ("panel-publish",):
             argv = by_name[name]["argv"]
             self.assertEqual(
                 argv[argv.index("--readings") + 1],

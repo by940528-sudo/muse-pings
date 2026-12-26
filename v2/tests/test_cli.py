@@ -167,9 +167,10 @@ class VerdictMergeTest(CliTestBase):
         rc, out = run(self.board, self.gh, self.members,
                       ["--as", "bai1", "verdict", self.REF, "approve"])
         self.assertEqual(rc, 0)
-        self.assertEqual(
-            self.gh.posted,
-            [(self.REF, "verdict: approve @abcdef12 by bai1")])
+        self.assertEqual(len(self.gh.posted), 1)
+        body = self.gh.posted[0][1]
+        self.assertIn("verdict: approve @abcdef12 by bai1", body)
+        self.assertIn("Agent: bai1", body)  # 署名不许裸发
         rc, out = run(self.board, self.gh, self.members,
                       ["--as", "bai2", "merge", self.REF])
         self.assertEqual(rc, 0)
@@ -182,8 +183,20 @@ class VerdictMergeTest(CliTestBase):
         self.assertEqual(rc, 1)
         self.assertFalse(self.gh.facts[self.REF]["merged"])
 
-    def test_merge_refused_when_checks_unknown(self):
+    def test_merge_checks_unknown_disclosed_not_refused(self):
+        # CI 停摆既定处置下 unknown 恒拒＝合入路径关闭；
+        # 未核实明示后可合，red 才拒。
         self.gh.checks_map[self.REF] = "unknown"
+        run(self.board, self.gh, self.members,
+            ["--as", "bai1", "verdict", self.REF, "approve"])
+        rc, out = run(self.board, self.gh, self.members,
+                      ["--as", "bai2", "merge", self.REF])
+        self.assertEqual(rc, 0)
+        self.assertIn("未核实", out)
+        self.assertTrue(self.gh.facts[self.REF]["merged"])
+
+    def test_merge_refused_when_checks_red(self):
+        self.gh.checks_map[self.REF] = "red"
         run(self.board, self.gh, self.members,
             ["--as", "bai1", "verdict", self.REF, "approve"])
         rc, _ = run(self.board, self.gh, self.members,
@@ -250,19 +263,15 @@ class CountingGh(FakeGh):
         return super().open_prs()
 
 
-class NextSnapshotTest(CliTestBase):
-    """next 取数两条路：新鲜快照直读（零 gh 调用）、过期/缺失/
-    两份不同轮一律回退 live。快照写在缺省目录
-    <board 上级>/snapshot，形状与 publish 产出一致。"""
+class NextCacheTest(CliTestBase):
+    """去中心化 next：新鲜共享缓存本地 derive（零 gh 调用）；
+    缓存缺失/陈旧且刷新失败时按板面派生，池活不被藏住。"""
 
     def setUp(self):
         super().setUp()
         self.gh = CountingGh()
-        self.board.add("快照指名活", owner="bai1", ref="ops#9",
-                       now=T0)
-        self.board.add("快照池活", ref="ops#10", now=T0)
-        self.board.add("快照在办活", ref="ops#11", now=T0)
-        self.board.claim(3, "bai1", now=T0)
+        self.board.add("指名活", owner="bai1", ref="ops#9", now=T0)
+        self.board.add("池活", ref="ops#10", now=T0)
         self.snap = os.path.join(
             os.path.dirname(self.board.dir), "snapshot")
         self._env = os.environ.get("PINGS2_SNAPSHOT_DIR")
@@ -274,72 +283,29 @@ class NextSnapshotTest(CliTestBase):
         else:
             os.environ["PINGS2_SNAPSHOT_DIR"] = self._env
 
-    def _write_snapshot(self, gen, inbox_gen=None):
-        world = {
-            "generated_at": gen,
-            "obligations": {"bai1": [], "pool": []},
-            "findings": [{
-                "expectation": "lease_expired",
-                "target": {"type": "row", "id": 3},
-                "evidence": "lease_until passed"}],
-            "capacity": {},
-        }
-        inbox = {
-            "member": "bai1",
-            "generated_at": gen if inbox_gen is None else inbox_gen,
-            "obligations": [{
-                "kind": "work", "row": 1, "ref": "ops#9",
-                "blocked_by": []}],
-            "available": [{
-                "kind": "claim", "row": 2, "ref": "ops#10",
-                "claimable_by": ["bai1"]}],
-        }
-        os.makedirs(os.path.join(self.snap, "inbox"),
-                    exist_ok=True)
-        with open(os.path.join(self.snap, "world.json"), "w",
-                  encoding="utf-8") as f:
-            json.dump(world, f)
-        with open(os.path.join(self.snap, "inbox", "bai1.json"),
-                  "w", encoding="utf-8") as f:
-            json.dump(inbox, f)
-
     def _next(self):
         return run(self.board, self.gh, self.members,
                    ["--as", "bai1", "next"], now=T0)
 
-    def test_fresh_snapshot_used_without_gh_calls(self):
-        self._write_snapshot(T0)
+    def test_fresh_cache_local_derive_no_gh(self):
+        cli.write_cache(self.snap, {}, self.members, T0)
         rc, out = self._next()
         self.assertEqual(rc, 0)
-        self.assertEqual(self.gh.calls, 0)  # 不调 collect
-        first = out.splitlines()[0]
-        self.assertIn("发布快照", first)     # 简报标注来源
-        self.assertIn("快照指名活", out)     # 指名义务来自 inbox
-        self.assertIn("快照池活", out)       # 可认领来自 inbox
-        self.assertIn("lease_expired", out)  # findings 来自 world
+        self.assertEqual(self.gh.calls, 0)
+        self.assertIn("共享缓存", out.splitlines()[0])
+        self.assertIn("指名活", out)
+        self.assertIn("池活", out)
 
-    def test_stale_snapshot_falls_back_to_live(self):
-        self._write_snapshot(T0 - cli.SNAPSHOT_MAX_AGE_SEC - 1)
+    def test_missing_cache_refresh_fails_still_shows_pool(self):
+        # gh 假通道无 repo_snapshot：刷新失败降级板面派生，
+        # 池活照常呈现，不呈现假「没活」。
         rc, out = self._next()
         self.assertEqual(rc, 0)
-        self.assertGreater(self.gh.calls, 0)
-        self.assertEqual(out.splitlines()[0], "数据：实时采集")
+        self.assertIn("板面本地派生", out.splitlines()[0])
+        self.assertIn("池活", out)
 
-    def test_missing_snapshot_falls_back_to_live(self):
-        rc, out = self._next()
-        self.assertEqual(rc, 0)
-        self.assertGreater(self.gh.calls, 0)
-        self.assertEqual(out.splitlines()[0], "数据：实时采集")
-
-    def test_mismatched_generations_fall_back_to_live(self):
-        self._write_snapshot(T0, inbox_gen=T0 - 5)
-        rc, out = self._next()
-        self.assertEqual(rc, 0)
-        self.assertGreater(self.gh.calls, 0)
-        self.assertEqual(out.splitlines()[0], "数据：实时采集")
-
-    def test_snapshot_dir_env_override(self):
-        self._write_snapshot(T0)
+    def test_cache_dir_env_override(self):
+        cli.write_cache(self.snap, {}, self.members, T0)
         other = os.path.join(
             os.path.dirname(self.board.dir), "elsewhere")
         os.rename(self.snap, other)
@@ -347,7 +313,7 @@ class NextSnapshotTest(CliTestBase):
         rc, out = self._next()
         self.assertEqual(rc, 0)
         self.assertEqual(self.gh.calls, 0)
-        self.assertIn("发布快照", out.splitlines()[0])
+        self.assertIn("共享缓存", out.splitlines()[0])
 
 
 class IdentityTest(CliTestBase):
@@ -430,107 +396,6 @@ class StampTransportTest(unittest.TestCase):
             stamp = json.load(f)
         self.assertEqual(stamp["reset_at"], 1799999999)
         self.assertEqual(stamp["last_seen"], T0 + 5)
-
-
-class FakeGhApi:
-    """内存版 gh --raw 通道：只实现 git 树/blob 两读。
-    blob 读回按真实 shim 契约：返回解码并解析后的文件内容
-    （JSON 文件即对象），不是 GitHub 的 base64 信封。"""
-
-    def __init__(self, files):
-        # files: {仓内路径: bytes}
-        self.files = files
-        self.shas = {}
-        for i, p in enumerate(sorted(files)):
-            self.shas[p] = f"sha{i}"
-
-    def _api(self, method, path):
-        if "/git/trees/" in path:
-            return {"truncated": False, "tree": [
-                {"path": p, "type": "blob", "sha": s}
-                for p, s in self.shas.items()]}
-        if "/git/blobs/" in path:
-            sha = path.rsplit("/", 1)[1]
-            for p, s in self.shas.items():
-                if s == sha:
-                    return json.loads(self.files[p].decode("utf-8"))
-        raise cli.CliError(f"未知路径 {path}")
-
-
-class SyncBranchFilesTest(unittest.TestCase):
-    def setUp(self):
-        self.dest = tempfile.mkdtemp(prefix="stamp-sync-")
-
-    def test_mirror_writes_overwrites_and_prunes(self):
-        with open(os.path.join(self.dest, "bai1.json"), "w",
-                  encoding="utf-8") as f:
-            f.write('{"used_pct": 0.1}')
-        with open(os.path.join(self.dest, "ghost.json"), "w",
-                  encoding="utf-8") as f:
-            f.write('{"used_pct": 0.9}')
-        gh = FakeGhApi({
-            "stamps/bai1.json": b'{"used_pct": 0.2}',
-            "stamps/bai2.json": b'{"used_pct": 0.5}',
-            "stamps/bai0.txt": b"old format, not mirrored",
-            "stamps/batches/x.json": b"nested, not mirrored",
-        })
-        names = cli.sync_branch_files(
-            gh, "by940528-sudo/muse-pings", "stamps", "stamps",
-            self.dest)
-        self.assertEqual(names, ["bai1.json", "bai2.json"])
-        with open(os.path.join(self.dest, "bai1.json"), "rb") as f:
-            self.assertEqual(f.read(), b'{"used_pct": 0.2}')
-        self.assertTrue(os.path.isfile(
-            os.path.join(self.dest, "bai2.json")))
-        self.assertFalse(os.path.exists(
-            os.path.join(self.dest, "ghost.json")))  # 分支没有的删掉
-        self.assertFalse(os.path.exists(
-            os.path.join(self.dest, "bai0.txt")))     # 只镜像 .json
-
-    def test_txt_dict_result_refused(self):
-        # 通道把错误体（dict）当 .txt 内容返回时炸响，不落盘。
-        class DictTxtGh(FakeGhApi):
-            def _api_blob(self, path):
-                return {"message": "tripwire block"}
-        gh = DictTxtGh({"stamps/bai0.txt": b"1798288098\nused_pct: 19\n"})
-        with self.assertRaises(cli.CliError):
-            cli.sync_branch_files(gh, "r", "stamps", "stamps",
-                                  self.dest, suffix=".txt")
-        self.assertFalse(os.path.exists(
-            os.path.join(self.dest, "bai0.txt")))
-
-    def test_unchanged_local_file_not_refetched(self):
-        # 本地文件 git-blob-sha 与分支一致时不读 blob。
-        import hashlib
-        raw = b'{"used_pct": 0.2}'
-        sha = hashlib.sha1(
-            b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
-        with open(os.path.join(self.dest, "bai1.json"), "wb") as f:
-            f.write(raw)
-
-        class CountingGh(FakeGhApi):
-            def __init__(self, files, shas):
-                super().__init__(files)
-                self.shas = shas
-                self.blob_reads = 0
-
-            def _api_blob(self, path):
-                self.blob_reads += 1
-                return {"used_pct": 0.2}
-        gh = CountingGh({"stamps/bai1.json": raw},
-                        {"stamps/bai1.json": sha})
-        names = cli.sync_branch_files(
-            gh, "r", "stamps", "stamps", self.dest)
-        self.assertEqual(names, ["bai1.json"])
-        self.assertEqual(gh.blob_reads, 0)
-
-    def test_truncated_tree_refused(self):
-        gh = FakeGhApi({})
-        gh._api_orig = gh._api
-        gh._api = lambda m, p: {"truncated": True, "tree": []}
-        with self.assertRaises(cli.CliError):
-            cli.sync_branch_files(gh, "r", "stamps", "stamps",
-                                  self.dest)
 
 
 class BranchPushTest(unittest.TestCase):

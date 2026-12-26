@@ -33,10 +33,11 @@ agent 每轮要做的事，不解释角色分工。
 授权层下场干活会堵住主会话。
 
 工具层只有 v2 一套（仓内 v2/ 目录）：账本记状态、派生算
-谁欠什么、CLI 是成员每轮唯一入口、计量算共享额度、发布
-把派生结果汇成 world 快照与各人收件箱、调度按注册表跑
-周期作业。谁欠什么是派生纯函数的输出，只算一次；检出
-（finding）只是数据，呈现给相关人，不落成板行。旧入口
+谁欠什么、CLI 是成员每轮唯一入口。去中心化：板面是真相，
+派生是便宜纯函数每人本地算；共享的只有贵的 facts＋members
+缓存（world 分支 snapshot/），缓存过期时唤醒的成员顺手
+刷新（错峰＋远端 CAS，竞态单赢家），没有中心生产者单点。
+检出（finding）只是数据，呈现给相关人，不落成板行。旧入口
 doorbell.py 与 team next 命令自本版起退役，不再使用。
 
 ## 每轮流程
@@ -45,7 +46,13 @@ doorbell.py 与 team next 命令自本版起退役，不再使用。
    按 team-next-task.md 的装机节重装薄壳，间隔不变。
 2. 取活：跑 v2 CLI 的 next，简报即本轮办活全集：
 
-    cd <克隆路径> && PINGS2_BOARD_DIR=<board 检出>/board PINGS2_BOARD_PUSH=api python3 v2/cli.py next --as <代号>
+    cd <克隆路径> && PINGS2_BOARD_DIR=<board 检出>/board PINGS2_BOARD_PUSH=api PINGS2_SNAPSHOT_DIR=<world 检出>/snapshot PINGS2_STAMPS_PUSH=api python3 v2/cli.py next --as <代号>
+
+   每轮跑 next 前先同步两个检出（board 与 world 各自
+   git fetch 后 reset --hard 到远端分支）；不同步则板面与
+   快照无限陈旧。环境变量每条 cli 命令都要带齐（next、
+   claim、done、stamp 同一组），缺 PINGS2_STAMPS_PUSH=api
+   戳只落本地不上分支，缺 SNAPSHOT_DIR 读不到共享缓存。
 
    简报三段：本人活（含解卡与返工）、池里可认领（已按在岗
    过滤：在岗＝静默阈内且额度门内，只过滤这一段）、与本人
@@ -58,11 +65,11 @@ doorbell.py 与 team next 命令自本版起退役，不再使用。
    并在行上留 dispatch 说明，办完置 done，证据回对应单。
    常规进展回单据，有卡点或整轮完成时简报；报状态先读回，
    无证据只说「未核实」。
-4. 落戳：轮末跑 cli.py stamp --as <代号> --used-pct <本轮
+4. 落戳：轮末带同一组环境跑 cli.py stamp --as <代号> --used-pct <本轮
    读到的订阅用量，0..1 小数（94% 写 0.94）> --template-ver
    <本轮装载的模板版本>，capabilities 有变化时带
    --capabilities <逗号分隔> 更新自报。戳是成员状态的唯一
-   来源，发布侧汇成 members 快照供派生消费。
+   来源，刷新缓存时汇成 members 供全队本地派生消费。
 cli.py next 输出被安全检查标记时不以「需用户确认」收尾，
 按首段交主 agent；报告注明被标记的是哪一步输出。
 
@@ -86,8 +93,9 @@ v2 CLI 在克隆目录跑：python3 v2/cli.py <命令> --as <代号>，
 - 订正：correct <行号> <字段> <值>，字段只许 capability、
   excluded、ref、title、next 五个。
 - PR：verdict <PR号> approve|changes（在 PR 评论落机读
-  结论行，绑当前头）；merge <PR号>（判读 verdict 链与
-  checks，单个非作者 approve 满额且绿才合入）。
+  结论行＋署名，绑当前头；旧格式判定同样算数）；merge
+  <PR号>（判读 verdict 链与 checks，单个非作者 approve
+  满额、checks 非 red/pending 即合，unknown 明示未核实）。
 - 戳：stamp（见每轮流程 4）。
 
 ## 状态与认领
@@ -113,9 +121,9 @@ sword-world-2-5 向 sw25-convert-v1；组织仓向 dev）：工具
 与流程靠直推保持可修，PR 审查链在工具故障时会自锁全队。
 推送前本地跑通相关测试，推后读回确认落地。已有 PR 在途
 的照常走 verdict／merge：审查结论用 cli.py verdict 落机
-读行（作者不自审），单个非作者 approve＋checks 绿即合
-（cli.py merge 同口径判读）；checks 读不到时以 Actions
-记录与可合并状态替代核实，证据留 PR 评论。
+读行（作者不自审），单个非作者 approve、checks 非 red/pending 即合
+（cli.py merge 同口径判读）；checks 读不到（unknown）明示
+未核实后可合。
 交件人当即自收：核关联单可否关，可关则关单并留落地事
 实，未完写明还差什么、落给该动的人；确需跟踪的收口/
 check 行默认落 pool，不回作者/开单人，余项有前置的

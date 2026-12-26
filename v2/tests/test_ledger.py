@@ -16,8 +16,8 @@ class FakePush:
     def __init__(self):
         self.calls = []
 
-    def __call__(self, paths, message):
-        self.calls.append((list(paths), message))
+    def __call__(self, paths, message, expects=None):
+        self.calls.append((list(paths), message, expects))
 
 
 def fresh_board(push=None):
@@ -99,6 +99,18 @@ class AddTest(unittest.TestCase):
         row = b.add("推送", now=T0)
         self.assertEqual(len(push.calls), 1)
         self.assertEqual(push.calls[0][0], [b.path_of(row["id"])])
+        # 新行远端 CAS：同号已存在即拒（add 撞号防护）
+        self.assertEqual(push.calls[0][2],
+                         {b.path_of(row["id"]): "none"})
+
+    def test_push_failure_rolls_back_local(self):
+        def boom(paths, message, expects=None):
+            raise RuntimeError("远端 CAS 拒绝（假）")
+        b, _ = fresh_board(push=boom)
+        with self.assertRaises(RuntimeError):
+            b.add("落不了的行", now=T0)
+        self.assertEqual(b.rows, {})
+        self.assertFalse(os.path.exists(b.path_of(1)))
 
 
 class ClaimTest(unittest.TestCase):

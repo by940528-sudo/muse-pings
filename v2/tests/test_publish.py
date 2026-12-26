@@ -91,59 +91,25 @@ class PublishTestBase(unittest.TestCase):
 
 
 class WorldTest(PublishTestBase):
-    def test_world_and_inbox_shapes(self):
-        publish.run_world(self.board, self.gh, self.members,
-                          self.out, T0)
-        world = read_json(os.path.join(self.out, "world.json"))
-        self.assertEqual(world["generated_at"], T0)
-        for key in ("obligations", "findings", "capacity"):
-            self.assertIn(key, world)
-        self.assertEqual(world["capacity"]["claimable"], 1)
-
-        bai1 = read_json(os.path.join(self.out, "inbox", "bai1.json"))
-        self.assertEqual(bai1["member"], "bai1")
-        self.assertEqual(bai1["generated_at"], T0)
-        own_rows = [o["row"] for o in bai1["obligations"]
-                    if o["kind"] == "work"]
-        self.assertEqual(own_rows, [2])
-        avail = {(o["kind"], o.get("row"), o.get("ref"))
-                 for o in bai1["available"]}
-        self.assertIn(("claim", 1, "ops#10"), avail)
-        self.assertIn(("review", None, "pings#510"), avail)
-
-    def test_facts_snapshot_covers_board_refs(self):
-        # facts.json 与 world.json 同轮同 generated_at：板行所涉
-        # ref 全覆盖——采到的记其实况、采不到的记 missing（与
-        # closed 分开）；不在板行上的对象不进这份快照（增量
-        # 边界只限板行所涉 ref）。
-        self.board.add("无此单", ref="ops#404", now=T0)               # 4
+    def test_cache_shapes(self):
+        # 共享缓存只有 facts＋members，义务成员本地 derive。
         publish.run_world(self.board, self.gh, self.members,
                           self.out, T0)
         doc = read_json(os.path.join(self.out, "facts.json"))
         self.assertEqual(doc["generated_at"], T0)
-        facts = doc["facts"]
-        self.assertEqual(facts["ops#12"],
-                         {"kind": "issue", "state": "closed"})
-        self.assertEqual(facts["ops#10"],
-                         {"kind": "issue", "state": "open"})
-        self.assertEqual(facts["ops#404"],
-                         {"kind": None, "state": "missing"})
-        self.assertNotIn("pings#510", facts)
+        self.assertIn("ops#10", doc["facts"])
+        self.assertIn("pings#510", doc["facts"])  # open PR 也进缓存
+        members = read_json(os.path.join(self.out, "members.json"))
+        self.assertEqual(set(members), {"bai1", "bai2"})
 
-    def test_inbox_filter_matches_cli_on_duty(self):
-        # 在岗过滤与 cli next 是同一个实现（cli.on_duty），不是副本。
-        self.assertIs(publish.cli.on_duty, cli.on_duty)
-        cfg = dict(derive.DEFAULT_CONFIG)
-        self.assertTrue(cli.on_duty(self.members["bai1"], T0, cfg))
-        self.assertFalse(cli.on_duty(self.members["bai2"], T0, cfg))
-        publish.run_world(self.board, self.gh, self.members,
-                          self.out, T0)
-        bai2 = read_json(os.path.join(self.out, "inbox", "bai2.json"))
-        # 静默者：池段被过滤干净，但指名义务永不过滤、照常呈现。
-        self.assertEqual(bai2["available"], [])
-        own_rows = [o["row"] for o in bai2["obligations"]
-                    if o["kind"] == "work"]
-        self.assertEqual(own_rows, [3])
+    def test_empty_board_or_roster_refused(self):
+        empty = Board(os.path.join(self.root, "empty-board"))
+        with self.assertRaises(publish.PublishError):
+            publish.run_world(empty, self.gh, self.members,
+                              self.out, T0)
+        with self.assertRaises(publish.PublishError):
+            publish.run_world(self.board, self.gh, {},
+                              self.out, T0)
 
 
 class PanelTest(PublishTestBase):
@@ -411,7 +377,7 @@ class StampMergeTest(unittest.TestCase):
         self.assertEqual(stamp["used_pct"], 0.25)
         self.assertEqual(stamp["capabilities"], ["deploy", "review"])
         self.assertEqual(stamp["last_seen"], T0 + 10)
-        members = publish.merge_stamps(self.stamps)
+        members = cli.merge_stamps(self.stamps)
         self.assertEqual(members, {"bai1": {
             "used_pct": 0.25, "last_seen": T0 + 10,
             "capabilities": ["deploy", "review"]}})
@@ -426,7 +392,7 @@ class StampMergeTest(unittest.TestCase):
             f.write("1798288826\nused_pct: 100\nquota_rem: 4820\n"
                     "reset_at: 2026-12-28 21:40 JST\n"
                     "template_ver: team-next-template-v18\n")
-        members = publish.merge_stamps(self.stamps)
+        members = cli.merge_stamps(self.stamps)
         self.assertIn("bai5", members)
         self.assertEqual(members["bai5"]["used_pct"], 1.0)
         self.assertEqual(members["bai5"]["last_seen"], 1798288826)
@@ -442,7 +408,7 @@ class StampMergeTest(unittest.TestCase):
                   encoding="utf-8") as f:
             json.dump({"used_pct": 0.3, "last_seen": T0,
                        "capabilities": ["live-browser"]}, f)
-        members = publish.merge_stamps(self.stamps)
+        members = cli.merge_stamps(self.stamps)
         self.assertEqual(members["bai5"]["used_pct"], 0.3)
         self.assertEqual(members["bai5"]["capabilities"], ["live-browser"])
 
@@ -458,7 +424,7 @@ class StampMergeTest(unittest.TestCase):
                   encoding="utf-8") as f:
             json.dump({"used_pct": 0.1, "last_seen": T0,
                        "capabilities": []}, f)
-        members = publish.merge_stamps(self.stamps)
+        members = cli.merge_stamps(self.stamps)
         self.assertEqual(members["bai1"]["reset_at"], 1799999999)
         self.assertNotIn("reset_at", members["bai2"])
 
@@ -613,7 +579,7 @@ class FakePush:
 
 
 class SnapshotPushTest(PublishTestBase):
-    """快照分发：world＋inbox 整批一提交推 snapshot/；内容
+    """缓存分发：facts＋members 整批一提交推 snapshot/；内容
     （除 generated_at）未变不推；失败只回状态、不抛错、
     不推进哈希（下轮重试）。"""
 
@@ -628,43 +594,36 @@ class SnapshotPushTest(PublishTestBase):
             self.out, "o/r", "world", now,
             gh=gh if gh is not None else FakeTreeGh(), push=self.push)
 
-    def test_assembles_pairs_and_deletes_stale_inbox(self):
-        gh = FakeTreeGh([
-            "snapshot/world.json",
-            "snapshot/inbox/bai1.json",
-            "snapshot/inbox/ghost.json",       # 已离队：应删
-            "metrics/gitmonitor.json",        # snapshot/ 外：不许动
-        ])
-        st = self._push(gh)
+    def test_assembles_pairs(self):
+        st = self._push()
         self.assertTrue(st["ok"])
         self.assertEqual(st["generated_at"], T0)
         self.assertEqual(len(self.push.calls), 1)
         pairs, _msg, deletes = self.push.calls[0]
         self.assertEqual({rel for rel, _ in pairs}, {
-            "snapshot/world.json",
-            "snapshot/inbox/bai1.json",
-            "snapshot/inbox/bai2.json",
-        })
-        self.assertEqual(deletes, ["snapshot/inbox/ghost.json"])
-        state = read_json(os.path.join(self.out,
-                                       ".snapshot-pushed.json"))
-        self.assertEqual(state["generated_at"], T0)
-        self.assertIn("digest", state)
+            "snapshot/facts.json", "snapshot/members.json"})
+        self.assertEqual(deletes, [])
 
     def test_unchanged_content_skips_including_generated_at_only(self):
         st = self._push()
         self.assertTrue(st["ok"])
-        self.assertEqual(len(self.push.calls), 1)
-        # 只改 generated_at（world 与 inbox 同步改）：内容未变。
-        for path in [os.path.join(self.out, "world.json")] + [
-                os.path.join(self.out, "inbox", fn)
-                for fn in os.listdir(os.path.join(self.out, "inbox"))]:
-            doc = read_json(path)
-            doc["generated_at"] = T0 + 300
-            publish.write_json(path, doc)
+        doc = read_json(os.path.join(self.out, "facts.json"))
+        doc["generated_at"] = T0 + 300
+        publish.write_json(os.path.join(self.out, "facts.json"), doc)
         st = self._push(now=T0 + 300)
         self.assertEqual(st.get("skipped"), "unchanged")
-        self.assertEqual(len(self.push.calls), 1)  # 没有第二次推送
+        self.assertEqual(len(self.push.calls), 1)
+
+    def test_unchanged_but_stale_snapshot_repushes(self):
+        # 内容不变但分支上快照已超新鲜线：必须重推推进
+        # generated_at，不许内容门把停摆冻成「成功」。
+        self._push()
+        publish.run_world(self.board, self.gh, self.members,
+                          self.out, T0 + 900)
+        st = self._push(now=T0 + 900)
+        self.assertTrue(st["ok"])
+        self.assertNotIn("skipped", st)
+        self.assertEqual(len(self.push.calls), 2)
 
     def test_content_change_repushes(self):
         self._push()
@@ -700,6 +659,8 @@ class SnapshotPushTest(PublishTestBase):
 
         channel = FakeChannelGh()
         channel.facts = self.gh.facts
+        members_path = os.path.join(self.root, "members.json")
+        publish.write_json(members_path, self.members)
         fake_push = FakePush()
         orig_gh, orig_batch = cli.GhChannel, cli.branch_batch_push
         cli.GhChannel = lambda *a, **k: channel
@@ -709,6 +670,7 @@ class SnapshotPushTest(PublishTestBase):
                 rc = publish.main([
                     "world", "--out", self.out,
                     "--board", os.path.join(self.root, "board"),
+                    "--members", members_path,
                     "--snapshot-push", "api", "--now", str(T0)])
         finally:
             cli.GhChannel, cli.branch_batch_push = orig_gh, orig_batch

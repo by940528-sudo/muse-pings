@@ -11,6 +11,7 @@
 写冲突靠 gen 校验，租约到期由读取方按 lease_until 判（无回收动作）。
 """
 
+import hashlib
 import math
 import os
 import re
@@ -128,9 +129,10 @@ def _now(now):
 class Board:
     """一个 board 克隆目录的全部行 + 唯一写入口。
 
-    push: 可注入的推送通道，签名 push(paths, message)，在本模块写完
-    文件后调用；None 表示只写本地（测试/离线）。生产环境注入经 gh
-    通道提交的实现，本模块不关心其细节。
+    push: 可注入的推送通道，签名 push(paths, message, expects)，
+    expects={路径: 远端应有 blob sha 或 "none"} 是远端 CAS：本地
+    检出陈旧时远端已被他人写过，推送被拒而不是覆盖（claim 撞车/
+    add 撞号都靠这一条）。None 表示只写本地（测试/离线）。
     """
 
     def __init__(self, board_dir, push=None):
@@ -187,29 +189,55 @@ class Board:
 
     def _commit(self, row, message, now, is_new=False):
         path = self.path_of(row["id"])
+        old_raw = None
         if is_new:
             if os.path.exists(path):
                 raise GenConflict(f"行文件已存在: {path}")
+            expect = "none"  # 远端同号已存在即撞号，拒推不覆盖
         else:
             disk_gen = None
             if os.path.exists(path):
-                with open(path, encoding="utf-8") as f:
-                    disk_gen = parse_row(f.readline())["gen"]
+                with open(path, "rb") as f:
+                    old_raw = f.read()
+                disk_gen = parse_row(
+                    old_raw.decode("utf-8").splitlines()[0])["gen"]
             if disk_gen != self._gen.get(row["id"]):
                 raise GenConflict(
                     f"#{row['id']} gen 冲突：载入 {self._gen.get(row['id'])}"
                     f"，磁盘 {disk_gen}")
             row["gen"] = disk_gen + 1
+            # git blob sha：远端文件不是这一版即有人先写，拒推。
+            expect = hashlib.sha1(
+                b"blob " + str(len(old_raw)).encode() + b"\0"
+                + old_raw).hexdigest()
         row["updated"] = _now(now)
         os.makedirs(self.dir, exist_ok=True)
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(serialize_row(row))
         os.replace(tmp, path)
+        prev_row = self.rows.get(row["id"])
+        prev_gen = self._gen.get(row["id"])
         self.rows[row["id"]] = row
         self._gen[row["id"]] = row["gen"]
         if self.push is not None:
-            self.push([path], message)
+            try:
+                self.push([path], message, {path: expect})
+            except Exception:
+                # 推失败（含远端 CAS 拒绝）回滚本地：本地不许
+                # 领先远端冒充已认领/已落行。
+                if old_raw is None:
+                    os.unlink(path)
+                else:
+                    with open(path, "wb") as f:
+                        f.write(old_raw)
+                if prev_row is None:
+                    self.rows.pop(row["id"], None)
+                    self._gen.pop(row["id"], None)
+                else:
+                    self.rows[row["id"]] = prev_row
+                    self._gen[row["id"]] = prev_gen
+                raise
         return row
 
     # -- 状态机操作 --
@@ -301,34 +329,6 @@ class Board:
         row["state"] = "done"
         row["lease_until"] = None
         return self._commit(row, f"done #{row_id} by {member}", now)
-
-    def autoclose(self, row_id, next_text, actor="autoclose", now=None):
-        """自动收口：未结状态 -> done（调度侧执行步专用）。
-
-        与 done() 的区别：done 是持有者本人的办结；autoclose 是执行步
-        对「外部事实已终结本行对象」的收口，不要求 doing／本人。
-        外部事实（ref 单据已关闭）的核验在执行步，本方法只守板面侧
-        护栏（任一不过抛 LedgerError）：
-        - 已 done 不可再收口；
-        - blocked_by 有未解阻塞者不可收口；
-        - 租约未到期（有人在做）不可收口。
-        收口依据由调用方组织成机读一行写进 next；清租约，owner 保留
-        （谁的名下关的，一眼可查）。
-        """
-        row = self.get(row_id)
-        now = _now(now)
-        if row["state"] == "done":
-            raise LedgerError(f"#{row_id} 已 done，不可 autoclose")
-        if not self.blocker_resolved(row):
-            raise LedgerError(
-                f"#{row_id} 被 {self.unresolved_blockers(row)} 卡住，未解")
-        if row["lease_until"] is not None and row["lease_until"] > now:
-            raise LedgerError(
-                f"#{row_id} 租约未到期（{row['lease_until']}），有人在做")
-        row["state"] = "done"
-        row["lease_until"] = None
-        row["next"] = _clean_text(next_text)
-        return self._commit(row, f"autoclose #{row_id} by {actor}", now)
 
     def release(self, row_id, member, now=None):
         """放回：doing -> ready（须本人），清租约，owner 回 pool。"""
