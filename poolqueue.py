@@ -479,10 +479,9 @@ def carried_claim_block(rows, tid, load_archive):
             "patrol 下轮自动收尾（出处见 rules.registry）")
 
 
-# 名下优先硬门（板行 10470 归因 missing_transition，证据
-# by940528-sudo/muse-ops#1076 评论 8083150235）：模板与呈现
-# 都把名下 ready 排在池段之前，但 claim 转换不设顺序门，
-# 成员认领池 work 行绕过名下 ready 行不留痕；一轮只派一件、
+# 名下优先硬门（出处见 rules.registry）：模板与呈现都把
+# 名下 ready 排在池段之前，但 claim 转换不设顺序门，成员
+# 认领池 work 行绕过名下 ready 行不留痕；一轮只派一件、
 # 轮次间隔可达 1.5 小时以上时被绕过行必然静默满阈值，
 # 回收改派又要等 owner 戳过期/SLA 退池（均慢于 stale 检出）。
 # 判据单点：呈现（team pool_split）与 claim 硬门（板行号
@@ -548,8 +547,33 @@ def named_first_claim_block(rows, me, target, archived_ids=(),
     return (f"名下优先：你名下有未卡 ready 行 {ids}{more}，"
             "池 work 行认领拒绝——先认领名下行（转 doing 后"
             "可再认领池行并行派工），或 gate 写明等谁、交棒/"
-            "escape 后再认领池行（板行 10470 归因 "
-            "missing_transition，出处见 rules.registry）")
+            "escape 后再认领池行（出处见 rules.registry）")
+
+
+def named_first_claim_gate(rows, me, target, archived_ids, decider, error):
+    """claim 入口硬门（出处见 rules.registry）：判据命中即以
+    调用方业务异常拒绝，team 两 claim 入口共用不分叉。"""
+    block = named_first_claim_block(rows, me, target, archived_ids,
+                                    decider=decider)
+    if block:
+        raise error(block)
+
+
+def filter_derived_work_obs(obs, rows, me, archived_ids):
+    """派生 work 义务呈现同门（出处见 rules.registry）：名下
+    未卡 ready 实质行未办时派生 work 义务不呈现可认领（板行
+    work 已由 pool_split 分段不在此过滤，用户点名豁免只在
+    板行面判读）；返回 (保留列表, 提示行或 None)。"""
+    block = named_first_claim_block(rows, me, {"kind": "work"},
+                                    archived_ids)
+    if not block:
+        return obs, None
+    kept = [o for o in obs if o.get("board_id") is not None
+            or o.get("kind") != "work"
+            or (o.get("decider") or "") == me]
+    if len(kept) == len(obs):
+        return obs, None
+    return kept, "  [名下优先] " + block + "（派生 work 义务暂不呈现）"
 
 
 def resolved_stock_closeable(payload, row, key, rows_by_id,

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""名下优先 claim 硬门夹具（板行 10470 归因 missing_transition，
-证据 by940528-sudo/muse-ops#1076 评论 8083150235）：
+"""名下优先 claim 硬门夹具（出处见 rules.registry）：
 名下未卡 ready 实质行未办时池 work 认领拒绝（10433 被池行
 10415 绕过形态），审查/decide/check/用户点名/decider 专属
 豁免，名下行被卡/hold/广播/机制行不触发，pool_split 呈现
