@@ -1100,6 +1100,8 @@ def fmt_row(r, by_id=None):
     _hold = teamlib.hold_reason(r)
     if _hold and r["state"] != "done":
         s += f"（hold 暂停：{_hold}；/ready 恢复）"
+    if r.get("due") and r.get("kind") != "decide":
+        s += f"（到期 {fmt_jst(int(r['due']), '%m-%d %H:%M')} JST）"
     if r.get("kind") == "decide":
         _m = teamlib.parse_meta(r.get("meta") or "")
         _bits = ["decide 决断行"]
@@ -1229,7 +1231,7 @@ def pool_split(pool_rows, me, qn, t, members=None,
                       + (f"；缺席 {'、'.join(_miss)}" if _miss
                          else "；份额已齐可 --close-broadcast 关行")
                       + "）")
-        elif all_rows is not None and (_named_block := poolqueue.named_first_claim_block(all_rows, me, r, archived_ids, decider=_dec)):
+        elif all_rows is not None and (_named_block := poolqueue.named_first_claim_block(all_rows, me, r, archived_ids, decider=_dec, now=t)):
             reason = _named_block
         elif over and _dec != me:
             reason = "你已超软档（停接池行新活）"
@@ -1239,8 +1241,7 @@ def pool_split(pool_rows, me, qn, t, members=None,
             ok.append(r)
     # 用户点名 pool 行最高优先级（设计 §2.4 第 3/5 点，ops#462）：
     # 池呈现排其余行之前，段内仍按已等时长降序。
-    ok.sort(key=lambda r: (0 if teamlib.is_user_mention_row(r) else 1,
-                           -wait_minutes(r, t), r["id"]))
+    ok.sort(key=lambda r: poolqueue.pool_ok_key(r, t, wait_minutes(r, t), teamlib.is_user_mention_row(r)))
     no.sort(key=lambda p: (-wait_minutes(p[0], t), p[0]["id"]))
     return ok, no
 
@@ -1938,6 +1939,8 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
         if no_default and default:
             raise BusinessError(
                 "add refused: --no-default 与 --default 互斥，未落行")
+    if (_duty_err := poolqueue.duty_due_guard(title, kind, due_text)):
+        raise BusinessError(_duty_err)
     if decider:
         if kind != "decide":
             raise BusinessError(
@@ -2437,7 +2440,7 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
                 "文员回收会把行回绑定人")
         gate_msg = None
         if r["owner"] == "pool" or takeover_from:
-            poolqueue.named_first_claim_gate(rows, me, r, ARCHIVED_IDS, teamlib.effective_decider(r, _contract_decider), BusinessError)
+            poolqueue.named_first_claim_gate(rows, me, r, ARCHIVED_IDS, teamlib.effective_decider(r, _contract_decider), BusinessError, now=t)
             gate_msg = _claim_pool_gate(
                 me, tid, r, t, _confirm_ob, _contract_decider,
                 as_pool=bool(takeover_from))
@@ -5140,7 +5143,7 @@ COMMANDS = cli.Registry([
         example="team handoff 4245 --action '推新头'",
         value_flags=('--action', '--tried', '--file', '--out'), bool_flags=('--json',),
         mutator=_run_handoff, positional='row'),
-    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--capability slug[,slug...]] [--personal|--personal-owner baiN] [--hold <原因，须含恢复责任人代号 baiN>] [--bai0-reason <类别，owner bai0 必填，见拒落提示>] [--parties <当事人，decide 用>] [--decider <代号，专属裁定>] [--no-default] [--due <时刻> --default <默认裁定>] [--design <出处URL>] [--supersedes <行号>] [--supersedes-cross-ref-reason <跨 ref 取代理由>] [--idem <键>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
+    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--capability slug[,slug...]] [--personal|--personal-owner baiN] [--hold <原因，须含恢复责任人代号 baiN>] [--bai0-reason <类别，owner bai0 必填，见拒落提示>] [--parties <当事人，decide 用>] [--decider <代号，专属裁定>] [--no-default] [--due <时刻>（时限行必填） --default <默认裁定>] [--design <出处URL>] [--supersedes <行号>] [--supersedes-cross-ref-reason <跨 ref 取代理由>] [--idem <键>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
         example="team add '[工具] 标题' --owner pool --ref ops#591",
         value_flags=('--owner', '--ref', '--supersedes', '--supersedes-cross-ref-reason', '--design', '--kind', '--due', '--default', '--excluded', '--decider', '--parties', '--idem', '--blocked-by', '--roster', '--batch', '--hold', '--personal-owner', '--capability', '--wait-until', '--wait-evidence', '--covers-ref', '--bai0-reason', '--not-before', '--not-before-approved'), bool_flags=('--no-default', '--broadcast', '--evidence-anchor', '--personal'),
         mutator=_run_add, positional='title'),
