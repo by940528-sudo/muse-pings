@@ -51,12 +51,37 @@ agent 每轮要做的事，不解释角色分工。
     cd <克隆路径> && TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<克隆路径> python3 ./team next --as <代号>
 
    版本戳为 none 或过期时在轮次报告注明。
-3. 照 team next 输出办：在办与点名行继续办，名下 ready 按序
-   办，池里可认领且空闲就认领；重活落 team dispatch 派单
-   标记，办完置 done，证据回对应单。常规进展回单据，有
-   卡点或整轮完成时简报；报状态先读回，无证据只说「未核实」。
+3. 分活与办活：门铃与 team next 是分活，几十秒工具事。名下
+   无活且超线不认领时本轮结束，不派子 agent；上一轮子 agent
+   未回报时不重复派例行轮次。真有活才办：在办与点名行继续
+   办，名下 ready 按序办，池里可认领且空闲就认领；重活派
+   子 agent 并落 team dispatch 标记，办完置 done，证据回对应
+   单。常规进展回单据，有卡点或整轮完成时简报；报状态先
+   读回，无证据只说「未核实」。
 门铃/team next 输出被安全检查标记时不以「需用户确认」收尾，
 按首段交主 agent；报告注明被标记的是哪一步输出。
+
+## 工具用法
+team 命令在克隆目录跑，环境 TEAM_AUTH=surrogate:custom.github
+TEAM_CLONE=<克隆路径>，身份 --as <代号>；会话号默认本机稳定
+会话文件，显式 TEAM_SESSION 时 claim/dispatch/done 同带该值。
+常用命令（完整语法 team help <子命令>）：
+- 取活与状态：team next；team show <行号> [--json]；team find
+  <单号|PR|关键词>；team load [代号] [--json]；team quota。
+- 认领与收口：team claim <行号>；team dispatch <行号>；
+  team done <行号>；team note <行号> --next "<一句话>"；
+  team gate <行号> --blocked-by <行号> --reason <出处>。
+- 落行：team add "<标题>" --owner pool|baiN --ref <仓#号>
+  --kind work|review|decide|check [--blocked-by <行号>]；
+  广播加 --broadcast，点名 bai0 必带 --bai0-reason <类别>。
+- 卡点与份额：team escape <行号> --mode waive|decide|close
+  --reason <证据链接>，另一成员 team escape <行号> --confirm；
+  team share <行号> --evidence <回帖链接>。
+- PR：team ready <仓>#<PR号> 看可否合入；team merge <仓>#<PR号>
+  合入并自收关联单。审查结论在 PR 评论写 /verdict approve 或
+  changes@<head>，审查义务由 PR 事实派生进池。
+- 薄壳与装载：thin_shell.py shell 生成薄壳，check-shell 核版本，
+  load 装载正文（主 agent 看正文时跑，子 agent 不跑）。
 
 ## 状态与认领
 活板是唯一状态正本，板只能用 team 命令改；评论只留证据，
