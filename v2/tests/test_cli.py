@@ -293,6 +293,24 @@ class NextTest(CliTestBase):
         seg = out.split("-- 可认领 --")[1]
         self.assertLess(seg.index("旧单"), seg.index("新单"))
 
+    def test_next_blocked_rows_not_shown(self):
+        # 阻塞单不呈现：本人名下阻塞、池里阻塞都不列，
+        # 只一行计数；能接的照常按序呈现。
+        blocker = self.board.add("阻塞者", ref="ops#30", now=T0)
+        self.board.add("池阻塞单", ref="ops#31", now=T0,
+                       blocked_by=blocker["id"])
+        self.board.add("名下阻塞单", owner="bai1", ref="ops#32",
+                       now=T0, blocked_by=blocker["id"])
+        rc, out = run(self.board, self.gh, self.members,
+                      ["--as", "bai1", "next"], now=T0)
+        self.assertEqual(rc, 0)
+        self.assertNotIn("池阻塞单", out)
+        self.assertNotIn("名下阻塞单", out)
+        self.assertNotIn("卡于", out)
+        self.assertIn("阻塞 2 件不呈现", out)
+        self.assertIn("池活", out)
+        self.assertIn("可认领共", out)
+
     def test_next_claimable_shown_when_on_duty(self):
         rc, out = run(self.board, self.gh, self.members,
                       ["--as", "bai1", "next"], now=T0)

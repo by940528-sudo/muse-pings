@@ -1089,18 +1089,27 @@ def _refresh_offset(member):
     return int(hashlib.sha1(member.encode()).hexdigest()[:4], 16) % 241
 
 
+def _unresolved_blockers(row, by_id):
+    """行未解阻塞者：指向未 done 或不存在的行（与 derive 同口径）。"""
+    out = []
+    for bid in row.get("blocked_by") or []:
+        target = by_id.get(bid)
+        if target is None or target.get("state") != "done":
+            out.append(bid)
+    return out
+
+
 def _named_ob_lines(obs, by_id):
-    """指名义务 -> 简报行（四种义务的格式一处实现，live 派生
-    与快照派生共用，两条路径只差义务来源）。"""
+    """指名义务 -> 简报行。阻塞中的 work 行不呈现（办不了，
+    列出来只占版面；阻塞者完成自动出现），计数由 cmd_next
+    一行带过。解卡/返工是能办的，照常呈现。"""
     lines = []
     for ob in obs:
         if ob["kind"] == "work":
-            row = by_id.get(ob["row"]) or {}
-            line = _row_line(row) if row else f"#{ob['row']}"
             if ob.get("blocked_by"):
-                line += " 卡于 " + ",".join(
-                    f"#{b}" for b in ob["blocked_by"])
-            lines.append(line)
+                continue
+            row = by_id.get(ob["row"]) or {}
+            lines.append(_row_line(row) if row else f"#{ob['row']}")
         elif ob["kind"] == "unblock":
             lines.append(
                 f"#{ob['row']} 解卡：卡着 {','.join(str(x) for x in ob['for_rows'])}"
@@ -1175,16 +1184,26 @@ def cmd_next(pos, flags, ctx):
     lines.append(f"-- 本人活（{member}）--")
     lines.extend(_named_ob_lines(mine, by_id) or ["（无）"])
 
+    # 阻塞行不呈现：只给能接的。阻塞数一行计数带过，不列单；
+    # 阻塞者完成后行自动进可认领/本人活，无需人工处置。
+    blocked_n = sum(
+        1 for r in rows
+        if r.get("state") in ("ready", "doing")
+        and _unresolved_blockers(r, by_id))
     lines.append("-- 可认领 --")
     rec = members.get(member) or ctx.member_rec()
     if not quota_ok(rec, ctx.now):
         # 本人呈现只按额度门过滤：跑 next 即已醒，静默不藏活。
         lines.append("（额度门外：本轮不认领池新活，在办/点名照常）")
+        if blocked_n:
+            lines.append(f"（阻塞 {blocked_n} 件不呈现）")
     else:
         pool_ready = [
             ob for ob in out["obligations"].get("pool", [])
             if (ob["kind"] == "claim"
-                and member in ob["claimable_by"])
+                and member in ob["claimable_by"]
+                and not _unresolved_blockers(
+                    by_id.get(ob["row"]) or {}, by_id))
             or (ob["kind"] == "review"
                 and member in ob["eligible"])]
         # 排序口径：优先 PR 审查，然后单子；两组内部都按时间
@@ -1196,9 +1215,11 @@ def cmd_next(pos, flags, ctx):
                  (_pool_ob_line(ob, by_id) for ob in pool_ready)
                  if ln]
         lines.extend(shown or ["（无）"])
-        if total > len(shown):
-            lines.append(f"（可认领共 {total} 件，本轮呈现 "
-                         f"{len(shown)} 件，按序认领第一件办完再取）")
+        lines.append(
+            f"（可认领共 {total} 件，本轮呈现 {len(shown)} 件，"
+            f"按序认领第一件办完再取"
+            + (f"；阻塞 {blocked_n} 件不呈现" if blocked_n else "")
+            + "）")
 
     rec = out.get("reconcile") or {}
     if rec:
@@ -1223,8 +1244,15 @@ def cmd_next(pos, flags, ctx):
             rel.append(f)
         elif t["type"] == "row":
             row = by_id.get(t["id"]) or {}
-            if row.get("owner") == member:
-                rel.append(f)
+            if row.get("owner") != member:
+                continue
+            # 阻塞行明细不呈现；悬空阻塞/租约过期是能处置的，
+            # 照常出声（ungate/接手），其余等阻塞解了再说。
+            if _unresolved_blockers(row, by_id) and \
+                    f["expectation"] not in ("dangling_blocker",
+                                             "lease_expired"):
+                continue
+            rel.append(f)
     if not rel:
         lines.append("（无）")
     for f in rel:
