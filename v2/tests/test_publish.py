@@ -547,7 +547,8 @@ class StampSyncWiringTest(unittest.TestCase):
                      "capabilities": []}})
         self.assertFalse(os.path.exists(
             os.path.join(self.stamps, "ghost.json")))
-        self.assertFalse(os.path.exists(
+        # .txt 戳同样镜像到本地（名册补全靠它）。
+        self.assertTrue(os.path.exists(
             os.path.join(self.stamps, "bai0.txt")))
 
     def test_sync_failure_keeps_old_output(self):
