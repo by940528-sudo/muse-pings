@@ -331,6 +331,28 @@ class NextTest(CliTestBase):
         self.assertIn("池活", out)
         self.assertIn("可认领共", out)
 
+    def test_next_unknown_member_pool_not_hidden(self):
+        # 无 json 戳不在名册/额度未知：next 照常呈现池活
+        # 并明示先 stamp，不藏活自锁（bai13/15/8/0 实证）。
+        for name in ("bai13", "bai15", "bai8", "bai0"):
+            rc, out = run(self.board, self.gh, self.members,
+                          ["--as", name, "next"], now=T0)
+            self.assertEqual(rc, 0, name)
+            seg = out.split("-- 可认领 --")[1]
+            self.assertIn("池活", seg, name)
+            self.assertIn("额度未知", seg, name)
+            self.assertIn("先 stamp", seg, name)
+        # 已知低额度照常呈现且无未知提示
+        self.members["bai14"] = {"used_pct": 0.09,
+                                 "last_seen": T0 - 20000,
+                                 "reset_at": T0 + 3 * 86400}
+        rc, out = run(self.board, self.gh, self.members,
+                      ["--as", "bai14", "next"], now=T0)
+        self.assertEqual(rc, 0)
+        seg = out.split("-- 可认领 --")[1]
+        self.assertIn("池活", seg)
+        self.assertNotIn("额度未知", seg)
+
     def test_next_claimable_shown_when_on_duty(self):
         rc, out = run(self.board, self.gh, self.members,
                       ["--as", "bai1", "next"], now=T0)
