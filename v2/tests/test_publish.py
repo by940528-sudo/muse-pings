@@ -111,6 +111,25 @@ class WorldTest(PublishTestBase):
         self.assertIn(("claim", 1, "ops#10"), avail)
         self.assertIn(("review", None, "pings#510"), avail)
 
+    def test_facts_snapshot_covers_board_refs(self):
+        # facts.json 与 world.json 同轮同 generated_at：板行所涉
+        # ref 全覆盖——采到的记其实况、采不到的记 missing（与
+        # closed 分开）；不在板行上的对象不进这份快照（增量
+        # 边界只限板行所涉 ref）。
+        self.board.add("无此单", ref="ops#404", now=T0)               # 4
+        publish.run_world(self.board, self.gh, self.members,
+                          self.out, T0)
+        doc = read_json(os.path.join(self.out, "facts.json"))
+        self.assertEqual(doc["generated_at"], T0)
+        facts = doc["facts"]
+        self.assertEqual(facts["ops#12"],
+                         {"kind": "issue", "state": "closed"})
+        self.assertEqual(facts["ops#10"],
+                         {"kind": "issue", "state": "open"})
+        self.assertEqual(facts["ops#404"],
+                         {"kind": None, "state": "missing"})
+        self.assertNotIn("pings#510", facts)
+
     def test_inbox_filter_matches_cli_on_duty(self):
         # 在岗过滤与 cli next 是同一个实现（cli.on_duty），不是副本。
         self.assertIs(publish.cli.on_duty, cli.on_duty)
@@ -513,6 +532,141 @@ class StampSyncWiringTest(unittest.TestCase):
             self.assertEqual(f.read(), sentinel)
         status = read_json(os.path.join(out, "publish-status.json"))
         self.assertFalse(status["ok"])
+
+
+class FakeTreeGh:
+    """内存版树读通道：只服务 push_snapshot 的分支树查询。
+    blob 内容不需要——删除判定只看路径。"""
+
+    def __init__(self, paths=()):
+        self.paths = list(paths)
+
+    def _api(self, method, path):
+        assert "/git/trees/" in path, path
+        return {"truncated": False, "tree": [
+            {"path": p, "type": "blob", "sha": "x"}
+            for p in self.paths]}
+
+
+class FakePush:
+    """整批推送假替身：记录每次调用，可预置失败。"""
+
+    def __init__(self, fail=False):
+        self.calls = []
+        self.fail = fail
+
+    def __call__(self, pairs, message, deletes=()):
+        self.calls.append((list(pairs), message, list(deletes)))
+        if self.fail:
+            raise cli.CliError("HTTP 429 绊线拦截（假）")
+
+
+class SnapshotPushTest(PublishTestBase):
+    """快照分发：world＋inbox 整批一提交推 snapshot/；内容
+    （除 generated_at）未变不推；失败只回状态、不抛错、
+    不推进哈希（下轮重试）。"""
+
+    def setUp(self):
+        super().setUp()
+        publish.run_world(self.board, self.gh, self.members,
+                          self.out, T0)
+        self.push = FakePush()
+
+    def _push(self, gh=None, now=T0):
+        return publish.push_snapshot(
+            self.out, "o/r", "world", now,
+            gh=gh if gh is not None else FakeTreeGh(), push=self.push)
+
+    def test_assembles_pairs_and_deletes_stale_inbox(self):
+        gh = FakeTreeGh([
+            "snapshot/world.json",
+            "snapshot/inbox/bai1.json",
+            "snapshot/inbox/ghost.json",       # 已离队：应删
+            "metrics/gitmonitor.json",        # snapshot/ 外：不许动
+        ])
+        st = self._push(gh)
+        self.assertTrue(st["ok"])
+        self.assertEqual(st["generated_at"], T0)
+        self.assertEqual(len(self.push.calls), 1)
+        pairs, _msg, deletes = self.push.calls[0]
+        self.assertEqual({rel for rel, _ in pairs}, {
+            "snapshot/world.json",
+            "snapshot/inbox/bai1.json",
+            "snapshot/inbox/bai2.json",
+        })
+        self.assertEqual(deletes, ["snapshot/inbox/ghost.json"])
+        state = read_json(os.path.join(self.out,
+                                       ".snapshot-pushed.json"))
+        self.assertEqual(state["generated_at"], T0)
+        self.assertIn("digest", state)
+
+    def test_unchanged_content_skips_including_generated_at_only(self):
+        st = self._push()
+        self.assertTrue(st["ok"])
+        self.assertEqual(len(self.push.calls), 1)
+        # 只改 generated_at（world 与 inbox 同步改）：内容未变。
+        for path in [os.path.join(self.out, "world.json")] + [
+                os.path.join(self.out, "inbox", fn)
+                for fn in os.listdir(os.path.join(self.out, "inbox"))]:
+            doc = read_json(path)
+            doc["generated_at"] = T0 + 300
+            publish.write_json(path, doc)
+        st = self._push(now=T0 + 300)
+        self.assertEqual(st.get("skipped"), "unchanged")
+        self.assertEqual(len(self.push.calls), 1)  # 没有第二次推送
+
+    def test_content_change_repushes(self):
+        self._push()
+        self.gh.facts["ops#10"] = issue_fact(state="closed")
+        publish.run_world(self.board, self.gh, self.members,
+                          self.out, T0 + 300)
+        st = self._push(now=T0 + 300)
+        self.assertTrue(st["ok"])
+        self.assertNotIn("skipped", st)
+        self.assertEqual(len(self.push.calls), 2)
+
+    def test_failure_returns_status_and_keeps_hash(self):
+        self.push.fail = True
+        st = self._push()
+        self.assertFalse(st["ok"])
+        self.assertIn("429", st["detail"])
+        # 哈希未推进：恢复后下一轮仍会推（不静默丢轮）。
+        self.assertFalse(os.path.exists(
+            os.path.join(self.out, ".snapshot-pushed.json")))
+        self.push.fail = False
+        st = self._push()
+        self.assertTrue(st["ok"])
+        self.assertEqual(len(self.push.calls), 2)
+
+    def test_main_records_snapshot_status(self):
+        # main 接线：--snapshot-push api 后状态文件带
+        # snapshot_push 子记录，本机产出 ok 不受分发影响。
+        # 通道假替身须同时服务事实采集（FakeGh）与分支树读。
+        class FakeChannelGh(FakeGh):
+            def _api(self, method, path):
+                assert "/git/trees/" in path, path
+                return {"truncated": False, "tree": []}
+
+        channel = FakeChannelGh()
+        channel.facts = self.gh.facts
+        fake_push = FakePush()
+        orig_gh, orig_batch = cli.GhChannel, cli.branch_batch_push
+        cli.GhChannel = lambda *a, **k: channel
+        cli.branch_batch_push = lambda repo, branch, gh_bin=None: fake_push
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                rc = publish.main([
+                    "world", "--out", self.out,
+                    "--board", os.path.join(self.root, "board"),
+                    "--snapshot-push", "api", "--now", str(T0)])
+        finally:
+            cli.GhChannel, cli.branch_batch_push = orig_gh, orig_batch
+        self.assertEqual(rc, 0)
+        status = read_json(os.path.join(self.out,
+                                        "publish-status.json"))
+        self.assertTrue(status["ok"])
+        self.assertTrue(status["snapshot_push"]["ok"])
+        self.assertEqual(len(fake_push.calls), 1)
 
 
 if __name__ == "__main__":

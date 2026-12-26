@@ -1,1 +1,85 @@
-[{"argv":["python3","collect.py","--out","state/meter-inputs"],"cwd":".","every_seconds":300,"name":"meter-collect"},{"argv":["python3","publish.py","world","--out","state/out","--stamps","state/stamps","--stamps-sync","api"],"cwd":".","every_seconds":300,"name":"world-publish"},{"argv":["python3","publish.py","meter","--out","state/out","--stamps","state/stamps","--stamps-sync","api","--readings","state/meter-inputs/readings.json","--calls","state/meter-inputs/calls.json","--registry","state/meter-inputs/registry.json"],"cwd":".","every_seconds":300,"name":"meter-publish"},{"argv":["python3","publish.py","panel","--out","state/out","--stamps","state/stamps","--stamps-sync","api","--readings","state/meter-inputs/readings.json","--calls","state/meter-inputs/calls.json","--registry","state/meter-inputs/registry.json"],"cwd":".","every_seconds":300,"name":"panel-publish"}]
+[
+ {
+  "argv": [
+   "python3",
+   "collect.py",
+   "--out",
+   "state/meter-inputs"
+  ],
+  "cwd": ".",
+  "every_seconds": 300,
+  "name": "meter-collect"
+ },
+ {
+  "argv": [
+   "python3",
+   "publish.py",
+   "world",
+   "--out",
+   "state/out",
+   "--stamps",
+   "state/stamps",
+   "--stamps-sync",
+   "api",
+   "--snapshot-push",
+   "api"
+  ],
+  "cwd": ".",
+  "every_seconds": 300,
+  "name": "world-publish"
+ },
+ {
+  "argv": [
+   "python3",
+   "publish.py",
+   "meter",
+   "--out",
+   "state/out",
+   "--stamps",
+   "state/stamps",
+   "--stamps-sync",
+   "api",
+   "--readings",
+   "state/meter-inputs/readings.json",
+   "--calls",
+   "state/meter-inputs/calls.json",
+   "--registry",
+   "state/meter-inputs/registry.json"
+  ],
+  "cwd": ".",
+  "every_seconds": 300,
+  "name": "meter-publish"
+ },
+ {
+  "argv": [
+   "python3",
+   "publish.py",
+   "panel",
+   "--out",
+   "state/out",
+   "--stamps",
+   "state/stamps",
+   "--stamps-sync",
+   "api",
+   "--readings",
+   "state/meter-inputs/readings.json",
+   "--calls",
+   "state/meter-inputs/calls.json",
+   "--registry",
+   "state/meter-inputs/registry.json"
+  ],
+  "cwd": ".",
+  "every_seconds": 300,
+  "name": "panel-publish"
+ },
+ {
+  "argv": [
+   "python3",
+   "autoclose.py",
+   "run"
+  ],
+  "cwd": ".",
+  "every_seconds": 300,
+  "name": "board-autoclose"
+ }
+]

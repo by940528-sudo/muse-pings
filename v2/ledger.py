@@ -307,6 +307,34 @@ class Board:
         row["lease_until"] = None
         return self._commit(row, f"done #{row_id} by {member}", now)
 
+    def autoclose(self, row_id, next_text, actor="autoclose", now=None):
+        """自动收口：未结状态 -> done（调度侧执行步专用）。
+
+        与 done() 的区别：done 是持有者本人的办结；autoclose 是执行步
+        对「外部事实已终结本行对象」的收口，不要求 doing／本人。
+        外部事实（ref 单据已关闭）的核验在执行步，本方法只守板面侧
+        护栏（任一不过抛 LedgerError）：
+        - 已 done 不可再收口；
+        - blocked_by 有未解阻塞者不可收口；
+        - 租约未到期（有人在做）不可收口。
+        收口依据由调用方组织成机读一行写进 next；清租约，owner 保留
+        （谁的名下关的，一眼可查）。
+        """
+        row = self.get(row_id)
+        now = _now(now)
+        if row["state"] == "done":
+            raise LedgerError(f"#{row_id} 已 done，不可 autoclose")
+        if not self.blocker_resolved(row):
+            raise LedgerError(
+                f"#{row_id} 被 {self.unresolved_blockers(row)} 卡住，未解")
+        if row["lease_until"] is not None and row["lease_until"] > now:
+            raise LedgerError(
+                f"#{row_id} 租约未到期（{row['lease_until']}），有人在做")
+        row["state"] = "done"
+        row["lease_until"] = None
+        row["next"] = _clean_text(next_text)
+        return self._commit(row, f"autoclose #{row_id} by {actor}", now)
+
     def release(self, row_id, member, now=None):
         """放回：doing -> ready（须本人），清租约，owner 回 pool。"""
         row = self.get(row_id)

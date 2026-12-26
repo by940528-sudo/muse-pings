@@ -492,5 +492,66 @@ class SyncBranchFilesTest(unittest.TestCase):
                                   self.dest)
 
 
+class BranchPushTest(unittest.TestCase):
+    """分支推送通道的形态：_branch_push 逐文件一提交（board/
+    stamps 既有口径），branch_batch_push 整批一提交（快照分发
+    用）。_gh_push 是两者共用的单次调用点——以假 subprocess
+    记录 argv 核对，不碰真实 shim。"""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="push-")
+        self.board_dir = os.path.join(self.root, "board")
+        os.makedirs(self.board_dir)
+        self.calls = []
+        self._orig_run = cli.subprocess.run
+
+        def fake_run(args, **kw):
+            self.calls.append(list(args))
+            import types
+            return types.SimpleNamespace(
+                returncode=0, stdout='{"changed": true}', stderr="")
+        cli.subprocess.run = fake_run
+
+    def tearDown(self):
+        cli.subprocess.run = self._orig_run
+
+    def _file(self, name):
+        p = os.path.join(self.board_dir, name)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("x\n")
+        return p
+
+    def test_branch_push_per_file(self):
+        push = cli._branch_push(self.root, "o/r", "board",
+                                gh_bin="/bin/gh")
+        push([self._file("1.tsv"), self._file("2.tsv")], "msg")
+        self.assertEqual(len(self.calls), 2)  # 逐文件各一提交
+        for call, name in zip(self.calls, ("1.tsv", "2.tsv")):
+            self.assertIn(f"board/{name}={os.path.join(self.board_dir, name)}",
+                          call)
+
+    def test_batch_push_single_commit(self):
+        push = cli.branch_batch_push("o/r", "world", gh_bin="/bin/gh")
+        p1, p2 = self._file("a.json"), self._file("b.json")
+        push([("snapshot/world.json", p1), ("snapshot/inbox/x.json", p2)],
+             "snap", deletes=["snapshot/inbox/gone.json"])
+        self.assertEqual(len(self.calls), 1)  # 整批一棵树一次提交
+        call = self.calls[0]
+        self.assertIn(f"snapshot/world.json={p1}", call)
+        self.assertIn(f"snapshot/inbox/x.json={p2}", call)
+        i = call.index("--delete")
+        self.assertEqual(call[i + 1], "snapshot/inbox/gone.json")
+
+    def test_push_failure_raises(self):
+        def fail_run(args, **kw):
+            import types
+            return types.SimpleNamespace(
+                returncode=1, stdout="", stderr="HTTP 429 绊线")
+        cli.subprocess.run = fail_run
+        push = cli.branch_batch_push("o/r", "world", gh_bin="/bin/gh")
+        with self.assertRaises(cli.CliError):
+            push([("snapshot/world.json", self._file("a.json"))], "s")
+
+
 if __name__ == "__main__":
     unittest.main()

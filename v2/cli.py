@@ -198,6 +198,23 @@ class GhChannel:
         return bool(fact and fact.get("merged"))
 
 
+def _gh_push(gh, repo, branch, message, pairs, deletes=()):
+    """gh shim 整树提交入口的单次调用：一棵树一次提交（带读回
+    核对，shim 内部完成）。pairs = [(仓内路径, 本地路径)]，
+    deletes = [仓内路径]。失败（含绊线拦截）抛 CliError，
+    不静默吞。分支推送的全部形态共用这一个调用点。"""
+    args = [sys.executable, gh, "push", repo, branch,
+            "--base", branch, "--message", message]
+    for rel, local in pairs:
+        args += ["--file", f"{rel}={local}"]
+    for rel in deletes:
+        args += ["--delete", rel]
+    out = subprocess.run(args, capture_output=True, text=True)
+    text = (out.stdout or "") + (out.stderr or "")
+    if out.returncode != 0 or '"changed"' not in text:
+        raise CliError(f"分支推送失败 {repo}@{branch}: {text[:200]}")
+
+
 def _branch_push(root, repo, branch, gh_bin=None):
     """分支存储的生产推送通道：经 gh shim 的整树提交入口。
 
@@ -212,14 +229,19 @@ def _branch_push(root, repo, branch, gh_bin=None):
     def push(paths, message):
         for path in paths:
             rel = os.path.relpath(path, root).replace(os.sep, "/")
-            out = subprocess.run(
-                [sys.executable, gh, "push", repo, branch,
-                 "--base", branch, "--message", message,
-                 "--file", f"{rel}={path}"],
-                capture_output=True, text=True)
-            text = (out.stdout or "") + (out.stderr or "")
-            if out.returncode != 0 or '"changed"' not in text:
-                raise CliError(f"分支推送失败 {rel}: {text[:200]}")
+            _gh_push(gh, repo, branch, message, [(rel, path)])
+    return push
+
+
+def branch_batch_push(repo, branch, gh_bin=None):
+    """整批一提交的分支推送通道（_branch_push 的批量形态）：
+    返回 push(pairs, message, deletes=())，全部文件＋删除一棵
+    树一次提交。供「一份产物多文件、必须同轮到达」的发布面
+    （publish 的快照分发）使用；逐文件形态见 _branch_push。"""
+    gh = gh_bin or os.environ.get("PINGS2_GH_BIN", GH_BIN)
+
+    def push(pairs, message, deletes=()):
+        _gh_push(gh, repo, branch, message, pairs, deletes)
     return push
 
 

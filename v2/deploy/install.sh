@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# 幂等安装：board 专用 worktree + pings2-sched systemd 单元。
+# 重跑安全：worktree 已存在则跳过创建；单元覆写后 daemon-reload；
+# 最后 enable --now 并以 is-active 验证收尾。
+set -euo pipefail
+PINGS2=/home/hatch/workspace/pings2
+CLONE=/home/hatch/workspace/muse-pings
+WT=$PINGS2/board-checkout
+
+chmod +x "$PINGS2/deploy/run-sched.sh"
+
+if [ ! -d "$WT" ]; then
+  git -C "$CLONE" worktree add --detach "$WT" origin/board
+fi
+git -C "$WT" fetch --quiet origin board
+git -C "$WT" reset --hard --quiet origin/board
+
+install -m 644 "$PINGS2/deploy/pings2-sched.service" /etc/systemd/system/pings2-sched.service
+install -m 644 "$PINGS2/deploy/pings2-sched.timer" /etc/systemd/system/pings2-sched.timer
+systemctl daemon-reload
+systemctl enable --now pings2-sched.timer
+systemctl is-active pings2-sched.timer
