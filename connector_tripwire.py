@@ -16,9 +16,9 @@ world）推送不计写侧：板行认领/办结、戳、快照缓存是新链
 正常单文件状态推送，频率天然高，与逐文件批量写代码仓
 不是一类；豁免只认分支类别，代码分支照旧计数拦截。阈值 env TEAM_FILE_READ_WARN/
 BLOCK、TEAM_FILE_WRITE_WARN/BLOCK 可调（<=0 关该线），状态
-文件 env TEAM_FILE_READ_STATE 覆盖，键分 read:/write: 前缀
-（旧裸仓名键按读侧兼容）。入口仍是 connector_gh.request，
-本模块只做识别与计数，connector_gh re-export 兼容旧引用。
+文件 env TEAM_FILE_READ_STATE 覆盖，键分 read:/write: 前缀。
+入口是 connector_gh.request，
+本模块只做识别与计数。
 """
 import contextlib
 import contextvars
@@ -113,7 +113,7 @@ def _tripwire_check(repo, kind="read", now=None):
     提交写（提醒 3/拦截 10，写侧少数判据为单文件一次故更严，
     ops#674）；窗口滚动 60 秒，窗口内已达拦截线时本次拦
     （写侧即 1 分钟内第 11 次拦）。now 仅供测试注入。状态键
-    read:/write: 分开，旧裸仓名键按读侧兼容。
+    read:/write: 分开。
     计数在发送时记（含 HTTP 错误响应，已达 GitHub 占池；网络层
     失败抛 URLError 前已记，保守侧可接受）。拦截时不记、不发送。
     状态文件读写失败不拦正常调用（绊线是防呆不是门禁）。
@@ -146,12 +146,9 @@ def _tripwire_check(repo, kind="read", now=None):
                          and t > cutoff]
                      for k, v in state.items() if isinstance(v, list)}
             state = {k: v for k, v in state.items() if v}
-            legacy = state.pop(repo, []) if kind == "read" else []
-            count = len(state.get(key, [])) + len(legacy)
+            count = len(state.get(key, []))
             if block > 0 and count >= block:
-                if legacy:
-                    state[key] = legacy
-                stamps = state.get(key, []) + legacy
+                stamps = state.get(key, [])
                 wait = max(1, int(min(stamps)) + _WINDOW - now) \
                     if stamps else _WINDOW
                 # 拦截输出必须带原因与正确方法指路（2026-12-26
@@ -196,7 +193,7 @@ def _tripwire_check(repo, kind="read", now=None):
                      "retry_after_seconds": wait},
                     ensure_ascii=False).encode()
                 return body, None
-            state[key] = state.get(key, []) + legacy + [now]
+            state[key] = state.get(key, []) + [now]
             tmp = state_path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(state, f)

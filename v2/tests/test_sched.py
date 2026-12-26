@@ -124,11 +124,9 @@ class MainTest(unittest.TestCase):
 class SampleRegistryTest(unittest.TestCase):
     def test_repo_jobs_json_loads(self):
         path = os.path.join(os.path.dirname(__file__), "..",
-                            "jobs.json")
+                            "deploy", "jobs-prod.json")
         jobs = sched.load_registry(path)
-        # 中心作业只剩 world-publish 备份刷新者（成员 next 也会
-        # 刷）；panel/meter-collect 已去中心化删除，面板由任何
-        # 成员 publish.py panel 本地聚合。
+        # 作业只有 world-publish 备份刷新者（成员 next 也会刷）。
         self.assertEqual([j["name"] for j in jobs], ["world-publish"])
         self.assertEqual(jobs[0]["argv"][1], "publish.py")
 

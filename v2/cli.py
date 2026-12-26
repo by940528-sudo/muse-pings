@@ -1,6 +1,5 @@
 """CLI＋报信：成员每轮的唯一入口。
 
-旧系统的 team / teamlib / doorbell / thin_shell 四个入口收敛成这一个：
 命令只转调 ledger 状态机与 derive 纯函数，规则不在 CLI 里重写。
 gh 与 board 存储都是可注入通道（构造参数），测试用假通道。
 

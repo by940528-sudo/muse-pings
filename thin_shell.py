@@ -26,9 +26,6 @@ sha256、时刻、alert）；版本核对读戳（stamp --template-ver），
 不靠成员自报。校验通过的仓内/本地正文刷新缓存（原子写，
 非新鲜远端正文只进不退、不把新版缓存降级）；写缓存/状态
 失败降级为 alert 记因、仍输出已装载正文。
-
-旧工具已于 2026-12-26 整类退役（归档分支
-old-tools-archive-20261226），本装载器与 v2/ 同为现行新链。
 演练：`load --drill-fallback` 强制仓内读取失败，走缓存兜底
 并落 alert（验收用，不动缓存内容）。
 
@@ -69,7 +66,6 @@ agent，主 agent 过审办完后交回你继续。本轮报告与首个证据
 
 
 def default_state_dir():
-    # 装载状态目录（路径沿用历史名，各机已有状态在此）。
     return os.path.expanduser("~/.local/state/team-doorbell")
 
 

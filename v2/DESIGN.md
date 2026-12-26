@@ -28,7 +28,7 @@
    readings 缓存（world 分支 snapshot/），新鲜度＋成员哈希
    错峰＋CAS 单赢家刷新，成员本地派生；面板由任一成员本地
    聚合。推送失败非零退出，不静默停更。
-6. **调度** `sched.py`：声明式作业注册表（`jobs.json`）＋
+6. **调度** `sched.py`：声明式作业注册表（`deploy/jobs-prod.json`）＋
    运行账本，失败下轮重试、单作业超时；现行作业只有
    world-publish 备份刷新一项。
 7. **面板** `gitmonitor/space/`：只呈现已发布数据，不做派生；

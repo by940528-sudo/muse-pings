@@ -10,7 +10,7 @@
 //    It is the ONLY data source for the 单子/PR tab, the git 余量
 //    tab and the widget:
 //      {"generated_at": epoch seconds,
-//       "pools": {"account" | "members" | "clerk": {
+//       "pools": {"account": {
 //         "last_reading_at": epoch seconds,
 //         "windows": [{"reset_at", "start", "counter"? ("a"|"b",
 //                      absent on legacy windows), "total", "unattributed",
@@ -88,53 +88,8 @@ export const QuotaContracts = definePrivilegedContracts({
       found: z.boolean(),
       generatedAt: z.number().nullable(),
       pools: z.object({
-        // account 是发布方新出的账号级合并池：键可以整个缺席
-        // （旧发布物只有 members/clerk 两池），在场时也可能为
-        // null。三池一律可选＋可空，缺哪个读到哪个，合并与
-        // 优先级的口径在动作层（getMonitorView）。
+        // account 是发布方的账号级合并池，可选＋可空。
         account: z
-          .object({
-            lastReadingAt: z.number().nullable(),
-            windows: z.array(
-              z.object({
-                resetAt: z.number(),
-                start: z.number(),
-                total: z.number(),
-                unattributed: z.number(),
-                byActor: z.record(z.string(), z.number()),
-                segments: z.array(z.array(z.tuple([z.number(), z.number()]))),
-                // 计数器身份（a=/rate_limit、b=issues 探针），
-                // 发布方记录于读数时；旧窗缺席为 null，分套走
-                // 相位聚类（counter.ts）。相位会漂移，身份才是
-                // 分套依据，起始分钟不是。
-                counter: z.enum(["a", "b"]).nullable(),
-              }),
-            ),
-          })
-          .nullable()
-          .optional(),
-        members: z
-          .object({
-            lastReadingAt: z.number().nullable(),
-            windows: z.array(
-              z.object({
-                resetAt: z.number(),
-                start: z.number(),
-                total: z.number(),
-                unattributed: z.number(),
-                byActor: z.record(z.string(), z.number()),
-                segments: z.array(z.array(z.tuple([z.number(), z.number()]))),
-                // 计数器身份（a=/rate_limit、b=issues 探针），
-                // 发布方记录于读数时；旧窗缺席为 null，分套走
-                // 相位聚类（counter.ts）。相位会漂移，身份才是
-                // 分套依据，起始分钟不是。
-                counter: z.enum(["a", "b"]).nullable(),
-              }),
-            ),
-          })
-          .nullable()
-          .optional(),
-        clerk: z
           .object({
             lastReadingAt: z.number().nullable(),
             windows: z.array(
@@ -507,8 +462,6 @@ interface MonitorPayload {
   generatedAt: number | null;
   pools: {
     account: MonitorPool | null;
-    members: MonitorPool | null;
-    clerk: MonitorPool | null;
   };
   snapshot: MonitorSnapshot | null;
 }
@@ -534,8 +487,6 @@ function parseMonitorPayload(text: string | null): MonitorPayload | null {
     generatedAt: numOrNull(root.generated_at),
     pools: {
       account: pools ? parseMonitorPool(pools.account) : null,
-      members: pools ? parseMonitorPool(pools.members) : null,
-      clerk: pools ? parseMonitorPool(pools.clerk) : null,
     },
     snapshot: parseMonitorSnapshot(root.snapshot),
   };
@@ -743,7 +694,7 @@ export const QuotaHandlers = definePrivilegedHandlers(QuotaContracts, {
       return {
         found: false,
         generatedAt: null,
-        pools: { account: null, members: null, clerk: null },
+        pools: { account: null },
         snapshot: null,
       };
     }

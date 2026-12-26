@@ -9,9 +9,9 @@ status 只读账本——不另设看守程序（DESIGN：调度一个、看守�
 （也接受 {"jobs": [...]} 形状。）
 账本 JSON：{name: {"last_start", "last_ok", "last_rc"}}，原子写。
 
-用法：sched.py run    --registry jobs.json --ledger ledger.json
+用法：sched.py run    --registry deploy/jobs-prod.json --ledger ledger.json
                       [--now EPOCH]
-      sched.py status --registry jobs.json --ledger ledger.json
+      sched.py status --registry deploy/jobs-prod.json --ledger ledger.json
                       [--now EPOCH]
 run 的退出码：本轮跑过的作业有任一 rc != 0 则 1，否则 0。
 """

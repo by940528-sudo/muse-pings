@@ -11,15 +11,8 @@
 // - `getMonitorView` (quota tab + widget): one switch combination
 //   (cycles) derived once — the curve windows, the
 //   pie and the totals all come from this one response. The pool
-//   read is account-first: when the payload carries pools.account
-//   (the publisher's account-level merged pool) ONLY that pool is
-//   read — the legacy members/clerk pools are never read in that
-//   case, so a poisoned legacy value cannot leak into the view.
-//   Only when pools.account is absent does the action fall back
-//   to the legacy pools, merging members + clerk into one pool
-//   (windows aligned by start/resetAt, counts summed, segments
-//   step-merged). The request's `pool` field is kept for call
-//   compatibility and no longer selects a source. Windows are the
+//   read is pools.account, the publisher's account-level merged
+//   pool — the only pool read. Windows are the
 //   effective pool's last `cycles` published windows (a slice,
 //   never a recompute); the curve carries each window's
 //   {resetAt, start, total, segments} verbatim; the pie sums the
@@ -141,123 +134,6 @@ type PoolData = {
   windows: PoolWindowData[];
 };
 
-function mergeCountRecords(
-  a: Record<string, number>,
-  b: Record<string, number>,
-): Record<string, number> {
-  const out: Record<string, number> = { ...a };
-  for (const [key, count] of Object.entries(b)) {
-    out[key] = (out[key] ?? 0) + count;
-  }
-  return out;
-}
-
-/**
- * Step-merge of two pools' segment runs for the same window: at
- * every timestamp either pool reports, the merged cumulative is
- * the sum of each pool's last reported cumulative at or before
- * that moment (0 before its first point). The merged run's final
- * point therefore equals the two windows' totals summed.
- */
-function mergeSegments(
-  a: Array<Array<[number, number]>>,
-  b: Array<Array<[number, number]>>,
-): Array<Array<[number, number]>> {
-  const flat = (runs: Array<Array<[number, number]>>): Array<[number, number]> =>
-    runs.flatMap((run) => run).sort((x, y) => x[0] - y[0]);
-  const pa = flat(a);
-  const pb = flat(b);
-  const cumAt = (pts: Array<[number, number]>, t: number): number => {
-    let v = 0;
-    for (const [pt, used] of pts) {
-      if (pt > t) break;
-      v = used;
-    }
-    return v;
-  };
-  const times = [...new Set([...pa, ...pb].map(([t]) => t))].sort((x, y) => x - y);
-  if (times.length === 0) return [];
-  return [times.map((t): [number, number] => [t, cumAt(pa, t) + cumAt(pb, t)])];
-}
-
-/**
- * Legacy fallback: merge the members and clerk pools into one.
- * The two pools publish the same window grid (verified against
- * the live payload: identical start/resetAt sets), so windows
- * align by (start, resetAt); a window present in only one pool
- * carries over with that pool's numbers alone. Counts sum,
- * attribution maps sum per key, segments step-merge (a window
- * only one pool has keeps its segments verbatim). lastReadingAt
- * is the later of the two. Called ONLY when pools.account is
- * absent — account and legacy are never read together.
- */
-function mergeLegacyPools(
-  members: PoolData | null,
-  clerk: PoolData | null,
-): PoolData | null {
-  if (!members) return clerk;
-  if (!clerk) return members;
-  const byKey = new Map<
-    string,
-    {
-      start: number;
-      resetAt: number;
-      total: number;
-      unattributed: number;
-      byActor: Record<string, number>;
-      segA: Array<Array<[number, number]>>;
-      segB: Array<Array<[number, number]>>;
-      counter: Counter | null;
-    }
-  >();
-  const add = (w: PoolWindowData, side: "segA" | "segB") => {
-    const key = `${w.start}:${w.resetAt}`;
-    const existing = byKey.get(key);
-    if (!existing) {
-      byKey.set(key, {
-        start: w.start,
-        resetAt: w.resetAt,
-        total: w.total,
-        unattributed: w.unattributed,
-        byActor: { ...w.byActor },
-        segA: side === "segA" ? w.segments : [],
-        segB: side === "segB" ? w.segments : [],
-        counter: w.counter ?? null,
-      });
-      return;
-    }
-    existing.total += w.total;
-    existing.unattributed += w.unattributed;
-    existing.byActor = mergeCountRecords(existing.byActor, w.byActor);
-    existing[side] = w.segments;
-  };
-  for (const w of members.windows) add(w, "segA");
-  for (const w of clerk.windows) add(w, "segB");
-  const windows = [...byKey.values()]
-    .sort((x, y) => x.start - y.start)
-    .map((w) => ({
-      resetAt: w.resetAt,
-      start: w.start,
-      total: w.total,
-      unattributed: w.unattributed,
-      byActor: w.byActor,
-      segments:
-        w.segA.length === 0
-          ? w.segB
-          : w.segB.length === 0
-            ? w.segA
-            : mergeSegments(w.segA, w.segB),
-      counter: w.counter,
-    }));
-  const lastReadingAt =
-    members.lastReadingAt == null
-      ? clerk.lastReadingAt
-      : clerk.lastReadingAt == null
-        ? members.lastReadingAt
-        : Math.max(members.lastReadingAt, clerk.lastReadingAt);
-  return { lastReadingAt, windows };
-}
-
 const emptyCounts = {
   windows: 0,
   total: 0,
@@ -277,7 +153,7 @@ const zeroSnapshotCounts = {
 export const Actions = {
   getMonitorView: defineAction({
     description:
-      "Returns one derived view of the gitmonitor payload (cycles: 8 | 1), member dimension only. Pool source is account-first: pools.account when present, else legacy members + clerk merged. Windows are the last cycles published windows; pie sums by_actor over selected windows plus unattributed slice.",
+      "Returns one derived view of the gitmonitor payload (cycles: 8 | 1), member dimension only. Pool source is pools.account. Windows are the last cycles published windows; pie sums by_actor over selected windows plus unattributed slice.",
     privileged: [QuotaContracts.readMonitorPayload],
     request: z.object({
       cycles: z.union([z.literal(8), z.literal(1)]),
@@ -313,13 +189,7 @@ export const Actions = {
         counts: { ...emptyCounts },
       };
       if (!payload.found) return empty;
-      // account 优先且不并读：payload 带 pools.account 时只读
-      // account，legacy 两池连碰都不碰（哪怕里面有毒值也不入
-      // 账）；account 缺席时才回退把 members 与 clerk 合并读。
-      const account = payload.pools.account ?? null;
-      const pool: PoolData | null =
-        account ??
-        mergeLegacyPools(payload.pools.members ?? null, payload.pools.clerk ?? null);
+      const pool: PoolData | null = payload.pools.account ?? null;
       if (!pool) return { ...empty, generatedAt: payload.generatedAt };
       // 先按计数器分套，再取该套最后 cycles 个窗：两套交错
       // 混排时 8 档实际只覆盖约 4 小时，分开后每套 8 窗即

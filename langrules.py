@@ -15,15 +15,14 @@ name/owner_aliases 只作显示与回退匹配。不在列表内＝不设规矩�
 组织仓暂不进快照/巡查面（团队令牌读不到，属已知缺口）。快照
 构建遇不可读仓走既有单仓降级留痕，不拖垮全量。
 
-读取只走 repo_lang 单点，不直查本列表分叉；schema 转出
-REPO_LANG/repo_lang，消费点签名不变。本表即语言设置唯一
-正本：呈现附块与写出拦截都读 repo_lang 的值（ja 才生效），
-改一处两层随动，不在消费点另判仓名单定语言。
+读取只走 repo_lang 单点，不直查本列表分叉。本表即语言设置
+唯一正本：写出拦截读 repo_lang 的值（ja 才生效），改一处
+随动，不在消费点另判仓名单定语言。
 """
 
 # 落位：所有者条目整圈组织仓所在组织（组织仓另在项目条目登记，
 # 使无所有者信息的裸仓 ID/裸仓名入参仍命中）；项目条目含组织仓
-# 与个人仓两仓。原旧名仓的语言条目已删除。
+# 与个人仓两仓。
 REPO_LANG = (
     {"kind": "owner", "lang": "ja",
      "owner": {"id": 371498927, "login": "TSSL-ISI",
@@ -171,212 +170,16 @@ def repo_lang(repo):
 # 个人仓同为 ja，但不在组织仓作业面内，不经本节扩大附块
 # 与拦截（个人仓呈现/写出维持原口径）。
 
-ORG_RULE_BLOCK = (
-    "-- 组织仓作业规矩（ops#863，工具自动附带） --",
-    "组织仓（TSSL-ISI/sword-world-2-5-1）内文字一律日语：标题、"
-    "评论正文、PR 正文、审查散文段落全含在内，不只是机读行。",
-    "常用定型句（直接套用）：",
-    "  結論：〜です。／根拠：〜（証拠：<リンク>）",
-    "  未確認です。／確認できていません。",
-    "  不足分を補います。／補足しました。",
-    "  差し戻し理由：〜のため、修正をお願いします。",
-    "  対応しました。再確認をお願いします。",
-    "内部单里提及组织成员只写名字、不 @；组织仓 issue 与 "
-    "@ 真人须用户逐次许可，未经许可不发；PR（开 PR、PR 内"
-    "评论／verdict、合入）不须逐次许可。",
-    "写出拦截：经组织仓连接器发中文散文会被本地拦下（零请求）；"
-    "引用原文/代码等正当情形用显式豁免开关，豁免会在输出留痕。",
-)
-
-
-def org_rule_block_lines():
-    """规矩块行列表（呈现层原样附在任务呈现文本末尾）。"""
-    return list(ORG_RULE_BLOCK)
-
-
 import reporeg as _reporeg  # 组织仓作业面名单（注册表单点）
 
 
 def org_repo_lang(repo):
     """组织仓语言设置读回：唯一正本 REPO_LANG，经 repo_lang
-    读取；非组织仓或未设置返回 None。呈现附块与写出拦截
-    都以本函数值 == "ja" 为生效条件，改设置一处两层随动。"""
+    读取；非组织仓或未设置返回 None。写出拦截以本函数值
+    == "ja" 为生效条件。"""
     if not _reporeg.is_org_repo(repo):
         return None
     return repo_lang(_reporeg.repo_full_target(repo) or repo)
-
-
-def _org_patterns():
-    """[(组织仓全称, ref 形态正则)]，名单走注册表派生。"""
-    out = []
-    for owner, name, short, _base, _auth in \
-            _reporeg.ORG_REPO_REGISTRY:
-        pats = [rf"{_re.escape(short)}#\d+",
-                rf"{_re.escape(name)}#\d+",
-                rf"{_re.escape(owner)}/{_re.escape(name)}#\d+",
-                rf"(?:https?://)?github\.com/{_re.escape(owner)}/"
-                rf"{_re.escape(name)}/(?:issues|pull)/\d+"]
-        out.append((f"{owner}/{name}",
-                    _re.compile("|".join(pats), _re.IGNORECASE)))
-    return out
-
-
-def _ja_org_match(text, full=False):
-    """文本是否指向语言设置为 ja 的组织仓（full=整串匹配）。"""
-    text = str(text or "")
-    for full_name, pat in _org_patterns():
-        if repo_lang(full_name) != "ja":
-            continue
-        if (pat.fullmatch(text.strip()) if full
-                else pat.search(text)):
-            return True
-    return False
-
-
-def ref_targets_org_repo(ref):
-    """ref 是否指向 ja 设置的组织仓 issue/PR。"""
-    return _ja_org_match(ref, full=True)
-
-
-def text_targets_org_repo(text):
-    """文本是否显式含 ja 设置组织仓的 ref 形态。只提组织仓
-    字样不算指向（工具单讨论组织仓不误喂）。"""
-    return _ja_org_match(text)
-
-
-def row_targets_org_repo(row):
-    """板行是否指向 ja 设置的组织仓：ref 优先，标题/meta
-    显式 ref 形态兜底。设置改非 ja 后不再附块。"""
-    if not row:
-        return False
-    return (ref_targets_org_repo(row.get("ref") or "")
-            or text_targets_org_repo(row.get("title"))
-            or text_targets_org_repo(row.get("meta")))
-
-
-def obligation_targets_org_repo(ob):
-    """派生义务是否指向 ja 设置的组织仓。"""
-    if not ob:
-        return False
-    target = ob.get("target") or {}
-    refs = (target.get("ref"), ob.get("ref"), ob.get("origin"))
-    return (any(ref_targets_org_repo(r or "") for r in refs)
-            or text_targets_org_repo(ob.get("evidence"))
-            or text_targets_org_repo(target.get("ref")))
-
-
-# ---------- 设计文档指针（认领/派单简报注入） ----------
-# 组织仓仓内两份设计文档只给指针与相关节名，不整篇塞入简报：
-# 事故经验册开工前读其检查清单节，并按改动面挑相关类别；
-# 画面文字集中规矩在另一份。改动面判读按行/义务文本关键词
-# 粗分（标题、meta、证据），命中类别去重后一行列全，
-# 增量恒为三行；无命中时明示按目录自选，不假装已分类。
-_PITFALL_CATEGORIES = (
-    ("A 数据读取",
-     ("数据读取", "読み取り", "読取", "クエリ", "截断",
-      "切り捨て", "分页", "ページング", "1000行", "1000 行")),
-    ("B 写入并发",
-     ("并发", "並行", "競合", "同時書き", "同时写", "写入冲突",
-      "書き込み競合", "upsert", "排他", "ロック")),
-    ("C 存量兼容",
-     ("事件", "イベント", "存量", "既存データ", "旧数据",
-      "互換", "兼容", "後方互換")),
-    ("D 权限秘密",
-     ("权限", "権限", "秘密", "secret", "rls", "grant",
-      "認証", "認可", "auth", "token", "トークン")),
-    ("E 画面",
-     ("画面", "界面", "ui", "表示", "レイアウト", "css",
-      "コンポーネント", "フロント", "frontend", "文案",
-      "ui-text")),
-    ("F 环境部署＋G2 迁移编号",
-     ("supabase", "迁移", "migration", "マイグレーション",
-      "部署", "デプロイ", "deploy", "vercel", "環境変数",
-      "环境变量")),
-    ("G Git 分担",
-     ("冲突", "コンフリクト", "conflict", "rebase",
-      "解冲突", "マージ競合")),
-    ("H 测试确认",
-     ("测试", "テスト", "test", "lint", "format", "常红",
-      "check:release")),
-)
-
-
-def pitfall_categories(text):
-    """改动面文本 -> 相关类别名列表（登记序、去重）。
-
-    关键词小写化后子串匹配，中日英三语标题形态都认；
-    短词 ui 只认词界形态，避免误命中无关英文词。"""
-    import re as _re_local
-    low = str(text or "").lower()
-    out = []
-    for name, words in _PITFALL_CATEGORIES:
-        for word in words:
-            if word == "ui":
-                hit = _re_local.search(r"(?<![a-z])ui(?![a-z])", low)
-            else:
-                hit = word in low
-            if hit:
-                out.append(name)
-                break
-    return out
-
-
-def pitfalls_pointer_lines(categories=()):
-    """设计文档指针三行：检查清单节、相关类别、画面文字。"""
-    cats = "、".join(categories or ()) or \
-        "未粗分命中，按 §3 目录按改动面自选"
-    return [
-        "-- SW2.5 设计文档指针（工具自动附带，只给指针） --",
-        "开工前读组织仓 docs/design/11-pitfalls.md §1"
-        "（开工前/中/后检查清单）；相关类别（§3）："
-        + cats + "。",
-        "画面文字改动另读 docs/design/12-ui-text.md"
-        "（文字集中到 ui-text 按画面分文件、代码只引用名字，"
-        "lint:text 基线只减不增）。",
-    ]
-
-
-def _row_surface_text(row):
-    return " ".join(str(row.get(k) or "") for k in
-                    ("title", "meta", "next", "branch"))
-
-
-def _obligation_surface_text(ob):
-    target = ob.get("target") or {}
-    return " ".join(str(x or "") for x in (
-        ob.get("evidence"), ob.get("origin"),
-        target.get("ref"), target.get("title")))
-
-
-def org_block_for_row(row):
-    """行呈现末尾要附的规矩块行（不指向 ja 组织仓为空）。
-
-    规矩块后附设计文档指针，类别按本行改动面粗分。"""
-    if not row_targets_org_repo(row):
-        return []
-    return (org_rule_block_lines()
-            + pitfalls_pointer_lines(
-                pitfall_categories(_row_surface_text(row))))
-
-
-def org_block_for_brief(rows=(), obligations=()):
-    """简报呈现末尾要附的规矩块行：任一任务指向 ja 组织仓
-    附一块（多件只附一次），否则为空。设计文档指针类别取
-    全部指向组织仓任务的改动面并集，非组织仓任务不参与。"""
-    hit_rows = [r for r in rows or () if row_targets_org_repo(r)]
-    hit_obs = [o for o in obligations or ()
-               if obligation_targets_org_repo(o)]
-    if not (hit_rows or hit_obs):
-        return []
-    cats = []
-    for text in ([_row_surface_text(r) for r in hit_rows]
-                 + [_obligation_surface_text(o) for o in hit_obs]):
-        for cat in pitfall_categories(text):
-            if cat not in cats:
-                cats.append(cat)
-    order = [name for name, _w in _PITFALL_CATEGORIES]
-    cats.sort(key=order.index)
-    return org_rule_block_lines() + pitfalls_pointer_lines(cats)
 
 
 import re as _re
@@ -449,7 +252,7 @@ def lang_block_message(check):
         f"（汉字 {check['han']}、假名 {check['kana']}、"
         f"假名占比 {check['kana_ratio']}），未发送、零请求。"
         "组织仓内文字一律日语（含评论正文，不只是标题与机读行），"
-        "请改日语后重发（定型句见认领时呈现的组织仓作业规矩块）。"
+        "请改日语后重发。"
         "引用原文/代码片段等正当情形用显式豁免："
         "comment 加 --allow-non-ja，或环境 TEAM_LANG_EXEMPT=1，"
         "豁免使用会在输出留痕。")

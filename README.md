@@ -8,12 +8,12 @@ by940528-sudo/muse-ops `spec/`，本仓不承载规范文本。
 - `v2/`：成员工具本体。`ledger.py` 账本（板行状态机）、
   `derive.py` 派生（义务/对账 finding/池容量，纯函数）、
   `cli.py` 成员命令入口、`meter.py` 用量计量、`publish.py`
-  发布（共享缓存刷新与面板本地聚合）、`sched.py` 调度器、
-  `migrate.py` 板行格式转换；测试在 `v2/tests/`，装机件在
+  发布（共享缓存刷新与面板本地聚合）、`sched.py` 调度器；
+  测试在 `v2/tests/`，装机件在
   `v2/deploy/`，设计说明 `v2/DESIGN.md`，现行裁定 `v2/BUILD.md`。
 - 根目录连接器链：`connector_gh.py`＋`gh/`（GitHub API 通道、
   整树提交、整仓读）、`connector_tripwire.py`（短时高频绊线）、
-  `langrules.py`/`flags.py`/`reporeg.py`/`schema.py`/`reststamp.py`
+  `langrules.py`/`flags.py`/`reporeg.py`/`reststamp.py`
   为其支撑模块；`thin_shell.py` 生成与核对成员定时任务薄壳。
 - `gitmonitor/`：Git 监控空间源码（`space/`）与部署件
   （`deploy/`，含前端漂移检查与 guard hook）。
@@ -32,7 +32,7 @@ by940528-sudo/muse-ops `spec/`，本仓不承载规范文本。
   及根目录 `test_connector_tripwire.py`、
   `gitmonitor/test_space_frontend.py`。
 - 发布：`python3 v2/publish.py world|panel|all`；调度作业清单
-  `v2/jobs.json`（现行只有 world-publish 备份刷新一项）。
+  `v2/deploy/jobs-prod.json`（现行只有 world-publish 备份刷新一项）。
 
 ## 数据在哪
 

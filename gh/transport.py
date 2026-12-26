@@ -7,17 +7,14 @@ surrogate:<连接名>（缺省 surrogate:custom.github）/ file:<路径> /
 env:<变量名>，后两形态以 Bearer 发送。
 
 接口：request_raw(method, path, ...) -> (status, headers, bytes)；
-download(url) -> bytes（签名地址、无凭据不入账）；call/call_api/
-call_root/call_graphql -> (status, data)；get_sha/put_contents/
-delete_contents；ledger_file/ensure_ledger_file/gm_snapshot/
-probe_core_reading/single_doc_readings/
-peek_gm_delta/commit_gm_delta/last_rate_signal/
-last_response_remaining/record_response/set_thread_auth。
+download(url) -> bytes（签名地址、无凭据不入账）；
+call_api -> (status, data)；ledger_file/ensure_ledger_file；
+probe_counter_b_reading 第二计数器读数；record_response 入账。
 HTTP 错误照常返回并入账，网络层失败抛异常（_request 形态回
 (0, 说明)）且不入账；无副作用读瞬时失败重试至多 2 次，写不重试。
 GET 带 ETag 缓存：同进程重复读发 If-None-Match，304 回缓存体
 不重拉全量；写请求清 ETag 缓存防读到写前状态。
-归因打点按（凭据标签、类别枚举、core reset 段）聚合（Git 监控切换裁定一），账本带版本、cutover 升版旧账不读。
+归因打点按（凭据标签、类别枚举、core reset 段）聚合，账本带版本。
 """
 import base64
 import hashlib
@@ -72,36 +69,13 @@ def _read_body(resp):
         return resp.read()
 
 
-_AUTH_LOCAL = threading.local()
 
 
-def auth_scope(raw):
-    """线程级凭据覆盖上下文：raw 为 None 时不切换；退出恢复
-    旧值。组织仓按注册表凭据路由的共用收口。"""
-    import contextlib
 
-    @contextlib.contextmanager
-    def _scope():
-        old = set_thread_auth(raw) if raw else None
-        try:
-            yield
-        finally:
-            if raw:
-                set_thread_auth(old)
-    return _scope()
-
-
-def set_thread_auth(raw):
-    """线程级 TEAM_AUTH 覆盖（ops#563 文员按仓并行快照）：env 是
-    进程全局、并行切换会串凭据；覆盖只作用当前线程，传 None 清除。
-    返回旧值供恢复。"""
-    old = getattr(_AUTH_LOCAL, "raw", None)
-    _AUTH_LOCAL.raw = raw
-    return old
 
 
 def _auth_mode(raw=None):
-    raw = raw or getattr(_AUTH_LOCAL, "raw", None) or os.environ.get(
+    raw = raw or os.environ.get(
         "TEAM_AUTH", "surrogate:custom.github")
     kind, _, val = raw.partition(":")
     return kind.strip(), val.strip()
@@ -180,21 +154,10 @@ def _auth_label(raw=None):
 
 
 
-def _gm_actor():
-    """本进程 gm 归因 actor：reconcile.yml 三进程共用
-    同一 CLERK_GH_TOKEN 与同一账本文件，靠 TEAM_GM_ACTOR 区分
-    clerk/patrol/world，segment 键扩为 reset|label|actor|类别。
-    未置/非法值返回空串，键保持旧三段 reset|label|类别（成员
-    本机账本与存量累计段不迁移、采集侧按旧键 actor=clerk 读）。"""
-    val = (flags.get("TEAM_GM_ACTOR") or "").strip()
-    return val if re.fullmatch(r"[a-z][a-z0-9_-]*", val) else ""
 
 
 def _count_file():
-    # 账本落点唯一解析 ledger_file()（首审必改 3）：原此处自有一套
-    # TEAM_REST_COUNT_FILE→文件旁，与 ledger_file 的 TEAM_CLONE/
-    # 固定克隆解析分叉，patrol 等不钉环境路径入账会落异账；现转调
-    # 单点，record_response/peek/commit 全部同落点。
+    # 账本落点唯一解析 ledger_file()。
     return ledger_file()
 
 
@@ -227,8 +190,8 @@ def _gm_fresh():
     # ledger_id 标识一份账本的生命期：fresh checkout 新账本必
     # 换 id，文员发射靠它区分「同一账本重发」与「新账本累加」
     # （first_at 秒级粒度同秒两轮会撞，不作判据）。
-    return {"version": GM_LEDGER_VERSION, "gm": {}, "gm_reported": {},
-            "gm_cum": 0, "gm_quarantine": 0, "gm_legs_present": {},
+    return {"version": GM_LEDGER_VERSION, "gm": {},
+            "gm_cum": 0, "gm_quarantine": 0,
             "gm_used": {},
             "first_at": None, "last_at": None,
             "ledger_id": uuid.uuid4().hex}
@@ -339,13 +302,6 @@ def response_message(data):
     return ""
 
 
-def last_rate_signal():
-    """本进程最近一次限流相关响应事实（403/429 或 remaining=0）
-    {status, retry_after_sec, remaining, reset_at, message, at}
-    或 None。只捕获事实不判读：core/二级分类唯一判据在
-    teamlib.rate_limit_verdict（by940528-sudo/muse-ops#596）。"""
-    sig = _PROC.get("last_signal")
-    return dict(sig) if isinstance(sig, dict) else None
 
 
 def record_response(method, url, headers, auth_label=None,
@@ -406,10 +362,7 @@ def record_response(method, url, headers, auth_label=None,
             if kind == "quarantine" or reset is None:
                 d["gm_quarantine"] = int(d.get("gm_quarantine") or 0) + 1
             else:
-                actor = _gm_actor()
-                key = (f"{int(reset)}|{pool}|{actor}|{value}"
-                       if actor else
-                       f"{int(reset)}|{pool}|{value}")
+                key = f"{int(reset)}|{pool}|{value}"
                 d["gm"][key] = int(d["gm"].get(key) or 0) + 1
                 # 未归因定位：同账本内每（reset|凭据标签）
                 # 计数器记响应头 used 的 min/max。账本段合计与
@@ -431,94 +384,12 @@ def record_response(method, url, headers, auth_label=None,
     except Exception:
         pass
 
-def last_response_remaining(max_age_sec=120):
-    """本进程最近一次 REST 响应头 x-ratelimit-remaining（无/过期
-    则 None）。不读计数文件——文件里的
-    last_remaining 可能是数小时前别的进程留下的，拿它冒充新鲜
-    quota_rem 会冻结数字（板行 3270 审计时单测抓到）；本进程值
-    也只认 max_age_sec 内（next 路径 BRIEF 响应在数秒前）。"""
-    rem = _PROC.get("last_remaining")
-    at = _PROC.get("last_remaining_at")
-    if rem is None or at is None or time.time() - at > max_age_sec:
-        return None
-    return rem
 
 
-def register_gm_leg(actor=None, now=None):
-    """登记本进程 gm 腿 present（显式零花费标记）：三腿入口（reconciler/patrol/
-    worldrun）真跑时各调一次，把 actor->首次登记时刻写进共用
-    账本 gm_legs_present。零可计数花费的腿（如 patrol 唯一
-    REST 是被排除的 rate_limit）也因此在发射 doc 可观测，
-    与接线断裂（从不登记）可区分。只登记 present，不产生
-    任何计数段、不动 gm_cum/quarantine，总量与未归因口径
-    不变。actor 缺省取 TEAM_GM_ACTOR，未置/非法为 no-op
-    （成员本机不登记）；同账本重复登记保留首次时刻、幂等。
-    失败只吞不抛，绝不拖垮腿本身。返回登记后的 present 表
-    （no-op/失败回 {}）。"""
-    try:
-        val = (actor if actor is not None else _gm_actor()) or ""
-        val = val.strip()
-        if not re.fullmatch(r"[a-z][a-z0-9_-]*", val):
-            return {}
-        with _COUNT_LOCK, _CountFileLock():
-            d = _load_count_file()
-            legs = d.get("gm_legs_present")
-            if not isinstance(legs, dict):
-                legs = {}
-                d["gm_legs_present"] = legs
-            if val not in legs:
-                legs[val] = int(now if now is not None
-                                else time.time())
-                _save_count_file(d)
-            return dict(sorted(legs.items()))
-    except Exception:
-        return {}
 
 
-def gm_snapshot():
-    """本机 gm 聚合账本快照（文员发射用）：累计分段计数＋累计数＋
-    隔离计数＋区间。累计口径，采集侧按累计差分幂等去重。"""
-    with _COUNT_LOCK, _CountFileLock():
-        d = _load_count_file()
-        return {"version": GM_LEDGER_VERSION,
-                "segments": dict(sorted((d.get("gm") or {}).items())),
-                "cum": int(d.get("gm_cum") or 0),
-                "quarantine": int(d.get("gm_quarantine") or 0),
-                "legs_present": dict(sorted(
-                    (d.get("gm_legs_present") or {}).items()))
-                if isinstance(d.get("gm_legs_present"), dict)
-                else {},
-                "used_range": {k: list(v) for k, v in sorted(
-                    (d.get("gm_used") or {}).items())
-                    if isinstance(v, list) and len(v) == 2},
-                "interval_start": d.get("first_at"),
-                "interval_end": d.get("last_at"),
-                "ledger_id": d.get("ledger_id")}
 
 
-def probe_core_reading(pool, source, auth=None, auth_label=None):
-    """以指定凭据直读 GET /rate_limit 一次取 core 段单条读数；
-    失败回 None。文员过渡读数运输与供给到位对账用（Git 监控切换裁定三）。"""
-    try:
-        status, _headers, payload = request_raw(
-            "GET", "/rate_limit", auth=auth,
-            auth_label=auth_label or pool, timeout=30)
-        if status != 200:
-            return None
-        data = json.loads(payload.decode())
-        core = (data.get("resources") or {}).get("core") or {}
-        vals = (core.get("used"), core.get("remaining"),
-                core.get("reset"), core.get("limit"))
-        if not all(isinstance(v, int) and not isinstance(v, bool)
-                   for v in vals):
-            return None
-        used, rem, reset, limit = vals
-        return {"pool": pool, "resource": "core", "used": used,
-                "remaining": rem, "reset": reset, "limit": limit,
-                "at": int(time.time()), "source": source,
-                "channel": "rate_limit"}
-    except Exception:
-        return None
 
 
 # 第二计数器探针端点：GitHub core 至少两个偏移重置窗
@@ -555,78 +426,17 @@ def probe_counter_b_reading(pool, source, auth=None,
         return None
 
 
-def single_doc_readings(probe, pool, source):
-    """文档 readings 契约门：只许 probe 单读数入档且声明一致。"""
-    if not isinstance(probe, dict):
-        return [], "missing"
-    if (probe.get("pool") != pool
-            or probe.get("resource") != "core"
-            or probe.get("source") != source
-            or probe.get("channel") != "rate_limit"
-            or probe.get("used") is None
-            or probe.get("reset") is None
-            or probe.get("at") is None):
-        return [], "rejected"
-    return [dict(probe)], "ok"
 
 
-def peek_gm_delta():
-    """自上次成功写戳以来的 gm 分段增量（不销账）：
-    (segments, gm_cum, 销账快照)。"""
-    with _COUNT_LOCK, _CountFileLock():
-        d = _load_count_file()
-        grouped = {}
-        for k, v in (d.get("gm") or {}).items():
-            left = int(v) - int((d.get("gm_reported") or {}).get(k) or 0)
-            if left <= 0:
-                continue
-            reset, _, rest = k.partition("|")
-            grouped.setdefault(int(reset), {})[rest] = left
-        segments = [{"reset": r, "counts": dict(sorted(c.items()))}
-                    for r, c in sorted(grouped.items())]
-        snap = {"gm": dict(d.get("gm") or {}),
-                "gm_cum": int(d.get("gm_cum") or 0)}
-        return segments, snap["gm_cum"], snap
 
 
-def commit_gm_delta(snap):
-    """写戳成功后销账：gm_reported 推进到 peek 时累计。"""
-    try:
-        with _COUNT_LOCK, _CountFileLock():
-            d = _load_count_file()
-            for k, v in ((snap or {}).get("gm") or {}).items():
-                if int(v) <= int((d.get("gm") or {}).get(k) or 0):
-                    d["gm_reported"][k] = max(
-                        int(d["gm_reported"].get(k) or 0), int(v))
-            cutoff = int(time.time()) - 7200
-            for k in list((d.get("gm") or {}).keys()):
-                try:
-                    reset = int(k.split("|", 1)[0])
-                except ValueError:
-                    continue
-                if reset < cutoff and int(
-                        d["gm_reported"].get(k) or 0) >= int(d["gm"][k]):
-                    d["gm"].pop(k, None)
-                    d["gm_reported"].pop(k, None)
-            _save_count_file(d)
-    except Exception:
-        pass
 
 
 _ETAG_CACHE = {}  # (auth_label, 凭据摘要, Accept, url) -> 体
-_WRITE_LISTENERS = []
 
 
-def register_write_listener(fn):
-    """登记写失效回调：任一非读请求经本层发出即通知
-    （gh.Client 缓存失效单点）。"""
-    if fn not in _WRITE_LISTENERS:
-        _WRITE_LISTENERS.append(fn)
 
 
-def _notify_write():
-    for fn in list(_WRITE_LISTENERS):
-        fn()
 _ETAG_LOCK = threading.Lock()
 
 
@@ -645,12 +455,6 @@ def _etag_clear():
         _ETAG_CACHE.clear()
 
 
-def _reset_counts_for_test():
-    _etag_clear()
-    with _COUNT_LOCK:
-        _PROC.update({"last_remaining": None,
-                      "last_remaining_at": None, "first_at": None,
-                      "last_at": None, "last_signal": None})
 
 
 def _is_retryable_read(method, url, body):
@@ -707,7 +511,6 @@ def request_raw(method, path, body=None, headers=None, auth=None,
     if method.upper() not in ("GET", "HEAD") \
             and not _is_retryable_read(method, url, body):
         _etag_clear()  # 写后读不许吃写前缓存（GraphQL query 除外）
-        _notify_write()
     if data is not None:
         req_headers["Content-Type"] = "application/json"
     request = urllib.request.Request(url, data=data, method=method,
@@ -791,13 +594,6 @@ def _request(method, url, body=None, timeout=60, auth=None,
     return 0, last or "network error: unknown"
 
 
-def call(method, repo, path, body=None, ref=None, timeout=60):
-    """调用 Contents API。返回 (status, data)；网络层失败返回 (0, 说明)。
-    ref 非空时 GET 带 ?ref=<分支>（读非默认分支文件，如 stamps 分支）。"""
-    url = f"{API}/repos/{repo}/contents/{urllib.parse.quote(path, safe='/')}"
-    if ref:
-        url += "?ref=" + urllib.parse.quote(ref, safe="")
-    return _request(method, url, body, timeout=timeout)
 
 
 def call_api(method, repo, path, body=None, timeout=60, auth=None,
@@ -809,48 +605,12 @@ def call_api(method, repo, path, body=None, timeout=60, auth=None,
                     timeout=timeout, auth=auth, auth_label=auth_label)
 
 
-def call_root(method, path, body=None, timeout=60, auth=None,
-              auth_label=None):
-    """调用 API 根路径（{API}/<path>，如 rate_limit），供 team 写戳时查
-    GitHub 限额用。"""
-    return _request(method, f"{API}/{path}", body, timeout=timeout,
-                    auth=auth, auth_label=auth_label)
 
 
-def call_graphql(query, variables=None, timeout=60):
-    """调用 GraphQL（POST {API}/graphql）。返回 (status, data)，
-    data 为解析后 JSON（含 data/errors）；网络层失败返回
-    (0, 说明)。GraphQL 池与 REST 分开计额（by940528-sudo/muse-ops#452 挪池），
-    计数见 record_response 的 graphql_total 单列。"""
-    body = {"query": query}
-    if variables:
-        body["variables"] = variables
-    return _request("POST", f"{API}/graphql", body, timeout=timeout)
 
 
-def get_sha(repo, path, ref=None):
-    status, data = call("GET", repo, path, ref=ref)
-    if status == 200 and isinstance(data, dict):
-        return status, data.get("sha")
-    return status, None
 
 
-def put_contents(repo, path, content, message, sha=None, branch=None):
-    body = {"message": message,
-            "content": base64.b64encode(content.encode()).decode()}
-    if sha:
-        body["sha"] = sha
-    if branch:
-        body["branch"] = branch
-    return call("PUT", repo, path, body)
 
 
-def delete_contents(repo, path, message, sha=None, branch=None):
-    """删仓内文件（归档移行用）：Contents API DELETE 须带现行 blob sha。"""
-    body = {"message": message}
-    if sha:
-        body["sha"] = sha
-    if branch:
-        body["branch"] = branch
-    return call("DELETE", repo, path, body)
 

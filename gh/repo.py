@@ -21,7 +21,7 @@ import time
 import zipfile
 
 import flags  # noqa: E402 开关统一登记入口（ops#645）
-import schema  # noqa: E402 仓注册表 owner 维度单点
+import reporeg  # noqa: E402 仓注册表 owner 维度单点
 
 from . import transport
 from .batch import GhError
@@ -47,7 +47,7 @@ def _must(step, result, ok=(200, 201)):
 
 def _repo_full(repo):
     repo = repo.strip().strip("/")
-    target = schema.repo_full_target(repo)
+    target = reporeg.repo_full_target(repo)
     if target:
         return target
     if "/" not in repo:
