@@ -1,75 +1,15 @@
 {
  "schema": 1,
- "generated_at": 1798279677,
- "generated_jst": "2026-12-26 19:07",
+ "generated_at": 1798282190,
+ "generated_jst": "2026-12-26 19:49",
  "wake": true,
  "reasons": [
-  "卡住 10 项（blocker_idle×2、owner_silent×4、progress_stalled×3、stale_unblocked×1）",
-  "其中 pool 队列同根因 3 项合并一条聚合义务（pool ready 深度 44（深度构成：归因存量 2／能力门 35（confirmed 10＋suspected 25）／真可认领 7）／可派 5 人／额度 over 5 人／最老排队 42429 秒）"
+  "卡住 31 项（blocker_idle×4、board_gh_conflict×2、owner_silent×2、stale_unblocked×23）",
+  "其中 pool 队列同根因 27 项合并一条聚合义务（pool ready 深度 46（深度构成：归因存量 1／能力门 37（confirmed 12＋suspected 25）／真可认领 8）／可派 8 人／额度 over 6 人／最老排队 44946 秒）"
  ],
- "hash": "d738dba3d8213dcf",
- "count": 19,
+ "hash": "6840f1cd9dfe729b",
+ "count": 42,
  "findings": [
-  {
-   "category": "progress_stalled",
-   "row_id": 9968,
-   "owner": "bai17",
-   "ref": "ops#1069",
-   "waiting_on": "#9968（owner bai17）进度停滞：最后进度 1798276817（epoch）、阶段「waiting-bai0-deploy」、已完成 1/2，指针 /home/hatch/workspace/team-next/progress/9968.json",
-   "since": 1798276817,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/9968.json",
-   "progress_at": 1798276817,
-   "progress_stage": "waiting-bai0-deploy",
-   "progress_done": 1,
-   "progress_total": 2
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 10034,
-   "owner": "bai17",
-   "ref": "tssl#199",
-   "waiting_on": "#10034（owner bai17）进度停滞：最后进度 1798276817（epoch）、阶段「migration已适用+载荷已部署证明-待GM/PL画像确认」、已完成 2/3，指针 /home/hatch/workspace/team-next/progress/10034.json",
-   "since": 1798276817,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/10034.json",
-   "progress_at": 1798276817,
-   "progress_stage": "migration已适用+载荷已部署证明-待GM/PL画像确认",
-   "progress_done": 2,
-   "progress_total": 3
-  },
-  {
-   "category": "progress_stalled",
-   "row_id": 10490,
-   "owner": "bai16",
-   "ref": "ops#1102",
-   "waiting_on": "#10490（owner bai16）进度停滞：最后进度 1798277899（epoch）、尚无进度上报，指针 /home/hatch/workspace/team-next/progress/10490.json",
-   "since": 1798277899,
-   "action": "owner 核子 agent/长跑存活：活着就 team progress 上报进度续心跳；已死或超时就凭进度文件接续；租约判读 stale 后 claim --takeover 接管收口，派单保护期内只催 progress/落指名行（ops#969），不许只刷 updated 销账（by940528-sudo/muse-ops#594）",
-   "progress_pointer": "/home/hatch/workspace/team-next/progress/10490.json",
-   "progress_at": 1798277899,
-   "progress_stage": "",
-   "progress_done": null,
-   "progress_total": null
-  },
-  {
-   "category": "owner_silent",
-   "row_id": 9968,
-   "owner": "bai17",
-   "ref": "ops#1069",
-   "waiting_on": "bai17",
-   "since": 1798274578,
-   "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
-  },
-  {
-   "category": "owner_silent",
-   "row_id": 10034,
-   "owner": "bai17",
-   "ref": "tssl#199",
-   "waiting_on": "bai17",
-   "since": 1798274578,
-   "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
-  },
   {
    "category": "owner_silent",
    "row_id": 10142,
@@ -87,6 +27,17 @@
    "waiting_on": "bai17",
    "since": 1798274578,
    "action": "owner 戳已过期：先敲 owner 确认存活；确认掉线按改派流程接手（活的恢复与人解耦）"
+  },
+  {
+   "category": "capability_pending",
+   "row_id": 10260,
+   "owner": "pool",
+   "ref": "ops#1102",
+   "waiting_on": "#10260（owner pool）等能力持有者（live-browser）认领，静默起算=1798276817 起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "capability-pending 单列：等持有者认领，聚合巡查不唤醒；静默超 24h 或持有者可派超 4h 仍未认领按 slug 合并复报",
+   "capability_pending": true,
+   "capability_slug": "live-browser"
   },
   {
    "category": "capability_pending",
@@ -109,6 +60,28 @@
    "action": "capability-pending 单列：等持有者认领，聚合巡查不唤醒；静默超 24h 或持有者可派超 4h 仍未认领按 slug 合并复报",
    "capability_pending": true,
    "capability_slug": "live-browser"
+  },
+  {
+   "category": "capability_pending",
+   "row_id": 10389,
+   "owner": "pool",
+   "ref": "ops#1075",
+   "waiting_on": "#10389（owner pool）等能力持有者（sw25-pl-dev-login）认领，静默起算=1798274520 起超 1.5 小时未动",
+   "since": 1798274520,
+   "action": "capability-pending 单列：等持有者认领，聚合巡查不唤醒；静默超 24h 或持有者可派超 4h 仍未认领按 slug 合并复报",
+   "capability_pending": true,
+   "capability_slug": "sw25-pl-dev-login"
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10399,
+   "owner": "pool",
+   "ref": "ops#1095",
+   "waiting_on": "#10399（owner pool）无未满足前置，静默起算=1798274520（max(updated=1798274520, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798274520,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
   },
   {
    "category": "capability_pending",
@@ -145,6 +118,17 @@
   },
   {
    "category": "capability_pending",
+   "row_id": 10513,
+   "owner": "pool",
+   "ref": "ops#1076",
+   "waiting_on": "#10513（owner pool）等能力持有者（live-browser）认领，静默起算=1798276817 起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "capability-pending 单列：等持有者认领，聚合巡查不唤醒；静默超 24h 或持有者可派超 4h 仍未认领按 slug 合并复报",
+   "capability_pending": true,
+   "capability_slug": "live-browser"
+  },
+  {
+   "category": "capability_pending",
    "row_id": 10587,
    "owner": "pool",
    "ref": "ops#1094",
@@ -155,23 +139,243 @@
    "capability_slug": "sw25-dev-gm-pl-login"
   },
   {
-   "category": "capability_pending",
-   "row_id": 10624,
+   "category": "stale_unblocked",
+   "row_id": 10599,
    "owner": "pool",
-   "ref": "ops#1068",
-   "waiting_on": "#10624（owner pool）等能力持有者（sw25-dev-gm-pl-login）认领，静默起算=1798273637 起超 1.5 小时未动",
-   "since": 1798273637,
-   "action": "capability-pending 单列：等持有者认领，聚合巡查不唤醒；静默超 24h 或持有者可派超 4h 仍未认领按 slug 合并复报",
-   "capability_pending": true,
-   "capability_slug": "sw25-dev-gm-pl-login"
+   "ref": "ops#1037",
+   "waiting_on": "#10599（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
   },
   {
    "category": "stale_unblocked",
-   "row_id": 10692,
+   "row_id": 10601,
    "owner": "pool",
-   "ref": "ops#1067",
-   "waiting_on": "#10692（owner pool）无未满足前置，静默起算=1798271470（max(updated=1798271470, 解锁时刻)，ops#668）起超 1.5 小时未动",
-   "since": 1798271470,
+   "ref": "tssl#267",
+   "waiting_on": "#10601（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10602,
+   "owner": "pool",
+   "ref": "ops#1052",
+   "waiting_on": "#10602（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10603,
+   "owner": "pool",
+   "ref": "ops#1035",
+   "waiting_on": "#10603（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10604,
+   "owner": "pool",
+   "ref": "ops#1097",
+   "waiting_on": "#10604（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10605,
+   "owner": "pool",
+   "ref": "ops#1093",
+   "waiting_on": "#10605（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10606,
+   "owner": "pool",
+   "ref": "ops#1052",
+   "waiting_on": "#10606（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10607,
+   "owner": "pool",
+   "ref": "tssl#230",
+   "waiting_on": "#10607（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10608,
+   "owner": "pool",
+   "ref": "tssl#252",
+   "waiting_on": "#10608（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10609,
+   "owner": "pool",
+   "ref": "ops#1091",
+   "waiting_on": "#10609（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10610,
+   "owner": "pool",
+   "ref": "ops#1057",
+   "waiting_on": "#10610（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10611,
+   "owner": "pool",
+   "ref": "ops#1105",
+   "waiting_on": "#10611（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10612,
+   "owner": "pool",
+   "ref": "ops#1058",
+   "waiting_on": "#10612（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10613,
+   "owner": "pool",
+   "ref": "ops#1092",
+   "waiting_on": "#10613（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10614,
+   "owner": "pool",
+   "ref": "tssl#233",
+   "waiting_on": "#10614（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10615,
+   "owner": "pool",
+   "ref": "ops#1102",
+   "waiting_on": "#10615（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10616,
+   "owner": "pool",
+   "ref": "tssl#203",
+   "waiting_on": "#10616（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10617,
+   "owner": "pool",
+   "ref": "ops#1076",
+   "waiting_on": "#10617（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10618,
+   "owner": "pool",
+   "ref": "ops#1046",
+   "waiting_on": "#10618（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10626,
+   "owner": "pool",
+   "ref": "ops#1048",
+   "waiting_on": "#10626（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10628,
+   "owner": "pool",
+   "ref": "ops#1048",
+   "waiting_on": "#10628（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
+   "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
+   "attribution_row": 0,
+   "queue_aggregated": 1
+  },
+  {
+   "category": "stale_unblocked",
+   "row_id": 10726,
+   "owner": "pool",
+   "ref": "ops#1054",
+   "waiting_on": "#10726（owner pool）无未满足前置，静默起算=1798276817（max(updated=1798276817, 解锁时刻)，ops#668）起超 1.5 小时未动",
+   "since": 1798276817,
    "action": "认领归因＋修工具（出处见 rules.registry，不是催办）：归因到工具缺口层并登记 gap_category，修工具走池审落地；原单恢复更新不构成关行证据。禁止自动评论/刷 updated 销账",
    "attribution_row": 0,
    "queue_aggregated": 1
@@ -186,7 +390,7 @@
    "blocker_updated": 1798266869,
    "relay_pending": false,
    "since": 1798221834,
-   "waiting_on": "#10142（owner bai17）等 #10310（owner pool，ready）已 964 分钟，#10310 自 updated 起静默 214 分钟",
+   "waiting_on": "#10142（owner bai17）等 #10310（owner pool，ready）已 1006 分钟，#10310 自 updated 起静默 255 分钟",
    "action": "capability-pending 单列：等能力持有者（live-browser）推进 #10310 解锁下游，聚合巡查不唤醒",
    "affected_row_ids": [
     10142
@@ -204,7 +408,7 @@
    "blocker_updated": 1798274520,
    "relay_pending": false,
    "since": 1798227556,
-   "waiting_on": "#10221（owner pool）等 #10399（owner pool，ready）已 869 分钟，#10399 自 updated 起静默 86 分钟；下游共 16 行受影响（#9779、#9792、#9813、#9815、#9824、#9826、#9827、#9828、#9830、#10100、#10101、#10103、#10221、#10372、#10401、#10434）",
+   "waiting_on": "#10221（owner pool）等 #10399（owner pool，ready）已 911 分钟，#10399 自 updated 起静默 128 分钟；下游共 16 行受影响（#9779、#9792、#9813、#9815、#9824、#9826、#9827、#9828、#9830、#10100、#10101、#10103、#10221、#10372、#10401、#10434）",
    "action": "催 pool 推进或收口 #10399（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
     9779,
@@ -228,6 +432,23 @@
   },
   {
    "category": "blocker_idle",
+   "row_id": 10325,
+   "owner": "pool",
+   "blocker_id": 10611,
+   "blocker_owner": "pool",
+   "blocker_state": "ready",
+   "blocker_updated": 1798276817,
+   "relay_pending": false,
+   "since": 1798263827,
+   "waiting_on": "#10325（owner pool）等 #10611（owner pool，ready）已 306 分钟，#10611 自 updated 起静默 90 分钟",
+   "action": "催 pool 推进或收口 #10611（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    10325
+   ],
+   "queue_aggregated": 1
+  },
+  {
+   "category": "blocker_idle",
    "row_id": 10373,
    "owner": "pool",
    "blocker_id": 10495,
@@ -236,7 +457,7 @@
    "blocker_updated": 1798251135,
    "relay_pending": false,
    "since": 1798243614,
-   "waiting_on": "#10373（owner bai17）等 #10495（owner pool，ready）已 601 分钟，#10495 自 updated 起静默 476 分钟",
+   "waiting_on": "#10373（owner bai17）等 #10495（owner pool，ready）已 643 分钟，#10495 自 updated 起静默 518 分钟",
    "action": "capability-pending 单列：等能力持有者（live-browser）推进 #10495 解锁下游，聚合巡查不唤醒",
    "affected_row_ids": [
     10373
@@ -254,7 +475,7 @@
    "blocker_updated": 1798274520,
    "relay_pending": false,
    "since": 1798227528,
-   "waiting_on": "#10401（owner pool）等 #10399（owner pool，ready）已 869 分钟，#10399 自 updated 起静默 86 分钟；下游共 16 行受影响（#9779、#9792、#9813、#9815、#9824、#9826、#9827、#9828、#9830、#10100、#10101、#10103、#10221、#10372、#10401、#10434）",
+   "waiting_on": "#10401（owner pool）等 #10399（owner pool，ready）已 911 分钟，#10399 自 updated 起静默 128 分钟；下游共 16 行受影响（#9779、#9792、#9813、#9815、#9824、#9826、#9827、#9828、#9830、#10100、#10101、#10103、#10221、#10372、#10401、#10434）",
    "action": "催 pool 推进或收口 #10399（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
    "affected_row_ids": [
     9779,
@@ -275,6 +496,43 @@
     10434
    ],
    "queue_aggregated": 1
+  },
+  {
+   "category": "blocker_idle",
+   "row_id": 10727,
+   "owner": "pool",
+   "blocker_id": 10726,
+   "blocker_owner": "pool",
+   "blocker_state": "ready",
+   "blocker_updated": 1798276817,
+   "relay_pending": false,
+   "since": 1798275019,
+   "waiting_on": "#10727（owner pool）等 #10726（owner pool，ready）已 120 分钟，#10726 自 updated 起静默 90 分钟",
+   "action": "催 pool 推进或收口 #10726（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说",
+   "affected_row_ids": [
+    10727
+   ],
+   "queue_aggregated": 1
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 10780,
+   "owner": "pool",
+   "ref": "pings#499",
+   "closed_at_unknown": false,
+   "waiting_on": "pings#499 已合入但行 #10780 未 done",
+   "since": 1798281367,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示、存量行 team correct-meta <行号> ref_anchor evidence --reason <证据链接> 补登"
+  },
+  {
+   "category": "board_gh_conflict",
+   "row_id": 10782,
+   "owner": "pool",
+   "ref": "pings#508",
+   "closed_at_unknown": false,
+   "waiting_on": "pings#508 已合入但行 #10782 未 done",
+   "since": 1798281544,
+   "action": "核行去向：活已完则 done 收口；改目标续做则更新行标题与 ref；确为借已终结 ref 作证据锚的 follow-up 行，落行带 team add --evidence-anchor 明示、存量行 team correct-meta <行号> ref_anchor evidence --reason <证据链接> 补登"
   }
  ],
  "disclosures": {
@@ -284,16 +542,29 @@
    "local:ages"
   ],
   "budget_sec": 55.0,
-  "elapsed_sec": 33.2,
+  "elapsed_sec": 37.0,
+  "merged_review_escape_candidates": [
+   {
+    "row_id": 10780,
+    "ref": "pings#499",
+    "pr_url": "https://github.com/by940528-sudo/muse-pings/pull/499"
+   },
+   {
+    "row_id": 10782,
+    "ref": "pings#508",
+    "pr_url": "https://github.com/by940528-sudo/muse-pings/pull/508"
+   }
+  ],
   "pool_queue": {
    "known": true,
    "constrained": true,
-   "pool_ready_depth": 44,
+   "pool_ready_depth": 46,
    "attribution_row_ids": [
-    10630,
     10749
    ],
    "capability_confirmed_row_ids": [
+    9968,
+    10034,
     10260,
     10261,
     10310,
@@ -325,47 +596,52 @@
     10616,
     10617,
     10618,
-    10621,
     10626,
     10628,
-    10692,
+    10686,
     10726,
-    10729
+    10767,
+    10768
    ],
    "claimable_row_ids": [
     10399,
-    10712,
-    10733,
-    10746,
-    10747,
-    10748,
-    10760
+    10769,
+    10780,
+    10782,
+    10785,
+    10786,
+    10787,
+    10788
    ],
-   "attribution_count": 2,
-   "capability_confirmed_count": 10,
+   "attribution_count": 1,
+   "capability_confirmed_count": 12,
    "capability_suspected_count": 25,
-   "capability_count": 35,
-   "claimable_count": 7,
-   "assignable_count": 5,
+   "capability_count": 37,
+   "claimable_count": 8,
+   "assignable_count": 8,
    "assignable": [
     "bai1",
+    "bai12",
+    "bai13",
+    "bai14",
     "bai15",
     "bai2",
     "bai8",
     "bai9"
    ],
-   "over_count": 5,
+   "over_count": 6,
    "over": [
     "bai10",
     "bai11",
+    "bai3",
     "bai4",
     "bai5",
     "bai6"
    ],
    "member_count": 18,
    "oldest_row_id": 10261,
-   "oldest_queue_age_sec": 42429,
-   "aggregated_count": 3,
+   "oldest_queue_age_sec": 44946,
+   "aggregated_count": 27,
    "items": [
     [
      "blocker_idle",
@@ -377,6 +653,14 @@
     ],
     [
      "blocker_idle",
+     10325,
+     "pool",
+     "",
+     10611,
+     []
+    ],
+    [
+     "blocker_idle",
      10401,
      "pool",
      "",
@@ -384,10 +668,194 @@
      []
     ],
     [
-     "stale_unblocked",
-     10692,
+     "blocker_idle",
+     10727,
      "pool",
-     "ops#1067",
+     "",
+     10726,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10399,
+     "pool",
+     "ops#1095",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10599,
+     "pool",
+     "ops#1037",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10601,
+     "pool",
+     "tssl#267",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10602,
+     "pool",
+     "ops#1052",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10603,
+     "pool",
+     "ops#1035",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10604,
+     "pool",
+     "ops#1097",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10605,
+     "pool",
+     "ops#1093",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10606,
+     "pool",
+     "ops#1052",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10607,
+     "pool",
+     "tssl#230",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10608,
+     "pool",
+     "tssl#252",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10609,
+     "pool",
+     "ops#1091",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10610,
+     "pool",
+     "ops#1057",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10611,
+     "pool",
+     "ops#1105",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10612,
+     "pool",
+     "ops#1058",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10613,
+     "pool",
+     "ops#1092",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10614,
+     "pool",
+     "tssl#233",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10615,
+     "pool",
+     "ops#1102",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10616,
+     "pool",
+     "tssl#203",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10617,
+     "pool",
+     "ops#1076",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10618,
+     "pool",
+     "ops#1046",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10626,
+     "pool",
+     "ops#1048",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10628,
+     "pool",
+     "ops#1048",
+     null,
+     []
+    ],
+    [
+     "stale_unblocked",
+     10726,
+     "pool",
+     "ops#1054",
      null,
      []
     ]
@@ -396,11 +864,11 @@
  },
  "error": null,
  "rest": {
-  "delta": 2,
-  "used_before": 711,
-  "used_after": 713,
-  "remaining_after": 4287,
-  "reset": 1798281207
+  "delta": 9,
+  "used_before": 308,
+  "used_after": 317,
+  "remaining_after": 4683,
+  "reset": 1798284809
  },
  "whole_skip": {
   "members": {
@@ -428,8 +896,8 @@
    },
    "bai11": {
     "count_24h": 1,
-    "detected_24h": 12,
-    "verified_24h": 11,
+    "detected_24h": 11,
+    "verified_24h": 10,
     "last_epoch": 1798245374,
     "last_gap_min": 31.9,
     "last_multiple": 2,
@@ -450,8 +918,8 @@
    },
    "bai13": {
     "count_24h": 2,
-    "detected_24h": 14,
-    "verified_24h": 12,
+    "detected_24h": 13,
+    "verified_24h": 11,
     "last_epoch": 1798234929,
     "last_gap_min": 60.2,
     "last_multiple": 4,
@@ -461,8 +929,8 @@
    },
    "bai14": {
     "count_24h": 1,
-    "detected_24h": 4,
-    "verified_24h": 3,
+    "detected_24h": 3,
+    "verified_24h": 2,
     "last_epoch": 1798215240,
     "last_gap_min": 76.0,
     "last_multiple": 5,
@@ -493,20 +961,20 @@
     "open_row_id": null
    },
    "bai3": {
-    "count_24h": 1,
+    "count_24h": 2,
     "detected_24h": 13,
-    "verified_24h": 12,
-    "last_epoch": 1798226657,
-    "last_gap_min": 45.1,
-    "last_multiple": 3,
+    "verified_24h": 11,
+    "last_epoch": 1798280649,
+    "last_gap_min": 29.9,
+    "last_multiple": 2,
     "last_interval_min": 15,
     "last_verified_row_id": 10359,
     "open_row_id": null
    },
    "bai5": {
     "count_24h": 0,
-    "detected_24h": 7,
-    "verified_24h": 7,
+    "detected_24h": 6,
+    "verified_24h": 6,
     "last_epoch": 1798223203,
     "last_gap_min": 45.3,
     "last_multiple": 3,
@@ -515,11 +983,11 @@
     "open_row_id": null
    },
    "bai7": {
-    "count_24h": 2,
-    "detected_24h": 5,
+    "count_24h": 3,
+    "detected_24h": 6,
     "verified_24h": 3,
-    "last_epoch": 1798275636,
-    "last_gap_min": 29.5,
+    "last_epoch": 1798280141,
+    "last_gap_min": 30.9,
     "last_multiple": 2,
     "last_interval_min": 15,
     "last_verified_row_id": 10362,
@@ -527,8 +995,8 @@
    },
    "bai8": {
     "count_24h": 1,
-    "detected_24h": 13,
-    "verified_24h": 12,
+    "detected_24h": 12,
+    "verified_24h": 11,
     "last_epoch": 1798227171,
     "last_gap_min": 45.0,
     "last_multiple": 3,
