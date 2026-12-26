@@ -1259,13 +1259,6 @@ def cmd_next(pos, flags, ctx):
                      "审查义务可能不全）")
     if not members:
         members = ctx.members
-    if member not in members:
-        # 无 json 戳不在名册：占位空记录让 derive 的
-        # claimable_by/eligible 含本人，next 不藏池活；
-        # 额度未知在呈现处明示先 stamp，claim 门仍按
-        # 真实额度判（未知拒绝池认领并指路 stamp）。
-        members = dict(members)
-        members[member] = {}
     out = derive.derive(rows, facts, members, ctx.now, ctx.config)
     mine = out["obligations"].get(member, [])
     findings = out["findings"]
@@ -1284,19 +1277,12 @@ def cmd_next(pos, flags, ctx):
         and _unresolved_blockers(r, by_id))
     lines.append("-- 可认领 --")
     rec = members.get(member) or ctx.member_rec()
-    quota = _quota_of(rec, ctx.now)
-    if quota is not None and not quota_ok(rec, ctx.now):
-        # 已知额度且门外才不呈现池活；跑 next 即已醒，
-        # 静默不藏活。额度未知（无 json 戳）照常呈现，
-        # 明示先 stamp 更新，claim 按真实额度判。
+    if not quota_ok(rec, ctx.now):
+        # 本人呈现只按额度门过滤：跑 next 即已醒，静默不藏活。
         lines.append("（额度门外：本轮不认领池新活，在办/点名照常）")
         if blocked_n:
             lines.append(f"（阻塞 {blocked_n} 件不呈现）")
     else:
-        if quota is None:
-            lines.append("（额度未知：无 json 戳，先 stamp "
-                         "自动直读更新；池活照常呈现，"
-                         "claim 按真实额度判）")
         pool_ready = [
             ob for ob in out["obligations"].get("pool", [])
             if (ob["kind"] == "claim"
