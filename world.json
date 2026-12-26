@@ -824,14 +824,14 @@
    "id": 10484,
    "kind": "work",
    "lease_until": 0,
-   "meta": "created_at=1798242279;gate_reason=https%3A%2F%2Fgithub.com%2FTSSL-ISI%2Fsword-world-2-5-1%2Fpull%2F255%23issuecomment-8085480011;gated_at=1798262739;gated_by=bai13;idem=10457-followup-f1c80e50;idem_explicit=1;origin=ops%231072;unblocked_at=1798264595",
+   "meta": "capability=supabase-mcp-deploy;corrected_at=1798273150;corrected_by=bai14;corrected_from=%28%E7%A9%BA%29;corrected_key=capability;corrected_reason=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-ops%2Fissues%2F1072%23issuecomment-8086626895;created_at=1798242279;gate_reason=https%3A%2F%2Fgithub.com%2FTSSL-ISI%2Fsword-world-2-5-1%2Fpull%2F255%23issuecomment-8085480011;gated_at=1798262739;gated_by=bai13;idem=10457-followup-f1c80e50;idem_explicit=1;origin=ops%231072;unblocked_at=1798264595",
    "next": "",
    "owner": "pool",
    "ref": "ops#1072",
    "src": "",
    "state": "ready",
    "title": "[SW2.5][F50合入後] tssl#255（head f1c80e502810b53b311fb4cae71ababa7922749b）合入後 game-command 再デプロイ（マイグレーションなし、関数→画面）と開発版確認（GM/PL 両方：強化費用・数値・不足時拒否・二重支払なし）。開発版のみ、本番 DB 不触。出典 ops#1072・板行10457・審査行10481/10482",
-   "updated": 1798264595,
+   "updated": 1798273150,
    "wo": ""
   },
   {
@@ -2854,15 +2854,15 @@
    "holder": "bai12/6d26237c305d546e",
    "id": 10695,
    "kind": "review",
-   "lease_until": 1798276569,
-   "meta": "claimed_at=1798272664;created_at=1798272008;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F502;dispatched=1798272691;excluded=bai17%2Cbai15%2Cbai8%2Cbai7;idem=d59b4bc3d036db19;obligation=8994b2381afd;obligation_head=f22089d10adeca3d86d8e12dad89acbc807854bf;origin=pings%23502;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F10695.json;progress_at=1798272969;progress_done=2;progress_stage=%E7%AC%AC%E4%BA%8C%E5%AE%A1%E6%A0%B8%E6%9F%A5;progress_total=4",
-   "next": "发verdict并合入",
+   "lease_until": 1798276832,
+   "meta": "claimed_at=1798272664;created_at=1798272008;design=https%3A%2F%2Fgithub.com%2Fby940528-sudo%2Fmuse-pings%2Fpull%2F502;dispatched=1798272691;excluded=bai17%2Cbai15%2Cbai8%2Cbai7;idem=d59b4bc3d036db19;obligation=8994b2381afd;obligation_head=f22089d10adeca3d86d8e12dad89acbc807854bf;origin=pings%23502;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F10695.json;progress_at=1798273232;progress_done=3;progress_stage=%E7%AC%AC%E4%BA%8C%E5%AE%A1changes;progress_total=4",
+   "next": "done销行读回",
    "owner": "bai12",
    "ref": "pings#502",
    "src": "",
    "state": "doing",
    "title": "[第二审] by940528-sudo/muse-pings#502 当前头 f22089d10adeca3d86d8e12dad89acbc807854bf 大件须双人：bai7 已 approve（verdict https://github.com/by940528-sudo/muse-pings/pull/502#issuecomment-8088066223 ），team merge --dry-run 拒绝缺第二审 approve；请第二审核当前头后发 /verdict 并 team merge 合入（作者 bai17、首审 bai15、复审 bai8、一审 bai7 排除；存量红 mech-gates/rule-registry 已 base 628c3b21 同名对照，关联 by940528-sudo/muse-ops#803 已 closed 不重开，作者行待合入后由 bai17 收口）",
-   "updated": 1798272969,
+   "updated": 1798273232,
    "wo": ""
   },
   {
@@ -3021,19 +3021,19 @@
    "blocked_by": [],
    "branch": "",
    "due": 0,
-   "gen": 1,
-   "holder": "",
+   "gen": 2,
+   "holder": "bai15/5667835422d10b5c",
    "id": 10704,
    "kind": "check",
-   "lease_until": 0,
-   "meta": "created_at=1798272492;idem=patrol17-10624;idem_explicit=1;origin=ops%231068",
+   "lease_until": 1798276775,
+   "meta": "created_at=1798272492;dispatched=1798273187;idem=patrol17-10624;idem_explicit=1;origin=ops%231068;progress=%2Fhome%2Fhatch%2Fworkspace%2Fteam-next%2Fprogress%2F10704.json",
    "next": "",
-   "owner": "pool",
+   "owner": "bai15",
    "ref": "ops#1068",
    "src": "",
-   "state": "ready",
+   "state": "doing",
    "title": "[巡扫处置] 板行10624久未动表达归因（ops#1068）：pool ready非阻塞超2小时、stuck判stale_unblocked且capability_suspected（已保存GM测试登录持有者GM/PL確認）、无归因承接行；认领者归因到工具缺口层，补capability机读标记或gate写明等谁与到期动作，证据回ops#1068并登记gap_category。出处：ops#1108巡扫17:00轮",
-   "updated": 1798272492,
+   "updated": 1798273187,
    "wo": ""
   },
   {
@@ -3053,6 +3053,44 @@
    "state": "ready",
    "title": "[轮次预警] by940528-sudo/muse-pings#499 已用 2 轮，请认领者介入调和（两段升级第一段）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
    "updated": 1798273150,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 10706,
+   "kind": "",
+   "lease_until": 0,
+   "meta": "created_at=1798273174;idem=444ee5c1bd7dbfea;origin=ops%231112",
+   "next": "",
+   "owner": "pool",
+   "ref": "ops#1112",
+   "src": "",
+   "state": "ready",
+   "title": "[收口] ops#1112：pings#505 已合入 main（76f1ebbe），待 bai0 同步本机空间 git-jian-kong-2 并截图核默认计数器B后关单；合入事实见 ops#1112 评论 8088510116",
+   "updated": 1798273174,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 10707,
+   "kind": "work",
+   "lease_until": 0,
+   "meta": "created_at=1798273200;idem=f6473388c6a1e7f4;origin=pings%23502",
+   "next": "",
+   "owner": "bai17",
+   "ref": "pings#502",
+   "src": "",
+   "state": "ready",
+   "title": "[返工] by940528-sudo/muse-pings#502 第二审 changes（头 f22089d10adeca3d86d8e12dad89acbc807854bf）：QUERY_SCHEMA_VER 56 已被先合的 pings#496 占用（现 main ee06dd0345768f95de7b19da7f9defa1327a0d16，56 指 returned_at/ready_at 口径）；请同步现 main 解冲突、版本号顺延至未占用号（至少 57，推头前再核）、teamlib.py/render.py 沿革与正文同步，复跑相关测试后落复审行进池。verdict https://github.com/by940528-sudo/muse-pings/pull/502#issuecomment-8088506907 ，关联 by940528-sudo/muse-ops#803 已 closed 不重开，作者行 10631 待合入后收口",
+   "updated": 1798273200,
    "wo": ""
   }
  ],
@@ -6704,7 +6742,7 @@
    "wo": ""
   }
  ],
- "content_hash": "6078554b302ea7b5339e2ba4f73f03ef2365a1161c091c6eec562973ae2fcfd3",
+ "content_hash": "15a5c1b0f4d21593e4f2869def945f9223178f9bcbb66d02173630ab87c381f6",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "by940528-sudo/muse-pings#499 PR 补取未齐（mergeable），水位压住下轮重试",
@@ -6712,8 +6750,7 @@
   "by940528-sudo/muse-pings#504 PR 补取未齐（mergeable），水位压住下轮重试",
   "by940528-sudo/muse-pings#506 PR 补取未齐（mergeable），水位压住下轮重试",
   "归档板坏行 board-archive/9.tsv: x",
-  "by940528-sudo/muse-pings#499 推头者身份未知 degraded：只有引用板行（非署名语境/非本 PR 审查行），不排除",
-  "by940528-sudo/muse-pings#505 推头者身份未知 degraded：只有引用板行（非署名语境/非本 PR 审查行），不排除"
+  "by940528-sudo/muse-pings#499 推头者身份未知 degraded：只有引用板行（非署名语境/非本 PR 审查行），不排除"
  ],
  "derive": {
   "actions_proposed_not_executed": [
@@ -6747,6 +6784,13 @@
     "from_owner": "bai17",
     "kind": "return-to-pool",
     "row": "10264"
+   },
+   {
+    "evidence": "租约过期 owner=bai17 且分支无新推送（双条件）",
+    "expected_gen": 2,
+    "from_owner": "bai17",
+    "kind": "return-to-pool",
+    "row": "10545"
    },
    {
     "evidence": "租约过期 owner=bai17 且分支无新推送（双条件）",
@@ -8396,11 +8440,21 @@
     },
     {
      "ref": "#10704",
-     "state": "ready",
+     "state": "doing",
      "type": "board"
     },
     {
      "ref": "#10705",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#10706",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#10707",
      "state": "ready",
      "type": "board"
     }
@@ -8415,10 +8469,8 @@
   "metrics": {
    "by_kind": {
     "close": 1,
-    "degraded": 1,
     "re-review": 1,
-    "review": 1,
-    "rework": 2,
+    "rework": 3,
     "stale-lease": 4,
     "unblock": 3,
     "work": 71
@@ -8430,10 +8482,11 @@
     "bai0": 2,
     "bai13": 1,
     "bai14": 4,
+    "bai15": 1,
     "bai17": 5,
     "bai9": 1
    },
-   "obligations": 84,
+   "obligations": 83,
    "pool": 19,
    "proposals": {},
    "suspended": 49
@@ -8463,21 +8516,12 @@
     "row_ids": [
      10650
     ]
-   },
-   "by940528-sudo/muse-ops#1112": {
-    "linked_prs": [],
-    "open_linked_prs": [],
-    "pending_close": true,
-    "ref": "by940528-sudo/muse-ops#1112",
-    "row_ids": [
-     10663
-    ]
    }
   },
   "proposals": [],
   "version": 1
  },
- "derive_hash": "0ab0b38b1a8ec51ecda32f7d8a6d0ac4873610d00215acd2a9bf047777cbfafe",
+ "derive_hash": "900dca7f1832b74eb62b4f37b2eaa2612c8670f1d2e50c3ad2b749f14dcd3193",
  "derive_state": {
   "0010af44c0f6": {
    "absent": 0,
@@ -8505,7 +8549,7 @@
     }
    },
    "shown": true,
-   "streak": 430
+   "streak": 431
   },
   "039c9cc8c489": {
    "absent": 0,
@@ -8531,7 +8575,7 @@
     }
    },
    "shown": true,
-   "streak": 135
+   "streak": 136
   },
   "06367e163858": {
    "absent": 0,
@@ -8561,7 +8605,7 @@
     }
    },
    "shown": true,
-   "streak": 1
+   "streak": 2
   },
   "079ee8dcfef0": {
    "absent": 0,
@@ -8570,7 +8614,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798271032.0,
     "cycle": "",
-    "evidence": "卡住 1 件：板行 10598；最老已等 35 分钟",
+    "evidence": "卡住 1 件：板行 10598；最老已等 36 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -8587,7 +8631,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "0a07e3f90565": {
    "absent": 0,
@@ -8615,7 +8659,7 @@
     }
    },
    "shown": true,
-   "streak": 256
+   "streak": 257
   },
   "133f9159af1b": {
    "absent": 0,
@@ -8643,7 +8687,7 @@
     }
    },
    "shown": true,
-   "streak": 68
+   "streak": 69
   },
   "1399a30762fd": {
    "absent": 0,
@@ -8669,7 +8713,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "153df65431f7": {
    "absent": 0,
@@ -8695,7 +8739,7 @@
     }
    },
    "shown": true,
-   "streak": 206
+   "streak": 207
   },
   "1b88b807f1d7": {
    "absent": 0,
@@ -8725,7 +8769,7 @@
     }
    },
    "shown": true,
-   "streak": 211
+   "streak": 212
   },
   "23c69f3e3546": {
    "absent": 0,
@@ -8751,7 +8795,7 @@
     }
    },
    "shown": true,
-   "streak": 381
+   "streak": 382
   },
   "26165df052a6": {
    "absent": 0,
@@ -8779,7 +8823,7 @@
     }
    },
    "shown": true,
-   "streak": 175
+   "streak": 176
   },
   "2acf71abb0e4": {
    "absent": 0,
@@ -8804,8 +8848,8 @@
      "type": "board"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "2e67e4e549ae": {
    "absent": 0,
@@ -8831,7 +8875,7 @@
     }
    },
    "shown": true,
-   "streak": 151
+   "streak": 152
   },
   "2fc3dafa6a6e": {
    "absent": 0,
@@ -8857,7 +8901,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "330d3f961c93": {
    "absent": 0,
@@ -8885,7 +8929,7 @@
     }
    },
    "shown": true,
-   "streak": 426
+   "streak": 427
   },
   "408580624de8": {
    "absent": 0,
@@ -8911,33 +8955,7 @@
     }
    },
    "shown": true,
-   "streak": 72
-  },
-  "484069c269fd": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai17",
-    "command": "在办行续做",
-    "created_at": 1798263861.0,
-    "cycle": "",
-    "evidence": "[久未更新归因] ops#1107（单）非阻塞，逐可行动行 max(单据最后更新,解锁/实质板面活动) 取最早段静默超 1.5 小时（起算 epoch 1798248503，静默可行动行 #10445；board_activity_at=1798237229 为各行活动最大值、仅披露不作判据）「[常设机制] 全单巡扫值班 2026-12-26 06:00–12:00 JST」：请认领归因＋修工具（不是催办）。两段活（ops#803）：①归因——查清为什么久未更新，结论必须落到工具缺口层（缺状态/转换/自动派生/出口/依赖表达/提醒自动流转），「某人忘了看/忘了更新」不是归因终点；归因后同动作登记机读类别 team note <本行号> --gap-category <类别> --gap-evidence <归因帖链接>（类别表：missing_state、missing_transition、missing_derivation、missing_exit、missing_dependency、missing_reminder、external_blocked）。②修工具——按归因修协作工具本身（team/文员/模板/规矩承载方式），修复走正常池审落地；只把原单催动、只修原单本身不算完成本行。关行条件：工具修复已落地并回帖引 PR/合入证据；或归因证明工具无缺口、属真实外部阻塞且已被工具正确表达（blocked_by 已挂、到期动作已写，类别登记 external_blocked）。原单恢复更新不构成关行证据（patrol 只标注消解、不自动收尾本行）；禁止自动评论/刷 updated 销账。；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
-    "excluded": [],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "484069c269fd",
-    "kind": "work",
-    "origin": "",
-    "pool": false,
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "10545",
-     "type": "board"
-    }
-   },
-   "shown": true,
-   "streak": 29
+   "streak": 73
   },
   "485ce0b1d87c": {
    "absent": 0,
@@ -8963,7 +8981,7 @@
     }
    },
    "shown": true,
-   "streak": 68
+   "streak": 69
   },
   "48fd3612c1d2": {
    "absent": 0,
@@ -8989,7 +9007,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "4b67b2720bae": {
    "absent": 0,
@@ -9015,7 +9033,7 @@
     }
    },
    "shown": true,
-   "streak": 8
+   "streak": 9
   },
   "4c4152a6785b": {
    "absent": 0,
@@ -9041,7 +9059,7 @@
     }
    },
    "shown": true,
-   "streak": 399
+   "streak": 400
   },
   "5407f0f5be7a": {
    "absent": 0,
@@ -9067,7 +9085,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "5817933042f3": {
    "absent": 0,
@@ -9095,7 +9113,7 @@
     }
    },
    "shown": true,
-   "streak": 428
+   "streak": 429
   },
   "5b8c989a6e28": {
    "absent": 0,
@@ -9121,7 +9139,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "5dee00bf004d": {
    "absent": 0,
@@ -9147,7 +9165,7 @@
     }
    },
    "shown": true,
-   "streak": 40
+   "streak": 41
   },
   "5f05e9babaae": {
    "absent": 0,
@@ -9175,7 +9193,7 @@
     }
    },
    "shown": true,
-   "streak": 426
+   "streak": 427
   },
   "6377e476b1bb": {
    "absent": 0,
@@ -9201,14 +9219,14 @@
     }
    },
    "shown": true,
-   "streak": 104
+   "streak": 105
   },
   "668454d41a44": {
    "absent": 0,
    "obligation": {
     "assignee": null,
     "command": "池内认领",
-    "created_at": 1798264595.0,
+    "created_at": 1798273150.0,
     "cycle": "",
     "evidence": "[SW2.5][F50合入後] tssl#255（head f1c80e502810b53b311fb4cae71ababa7922749b）合入後 game-command 再デプロイ（マイグレーションなし、関数→画面）と開発版確認（GM/PL 両方：強化費用・数値・不足時拒否・二重支払なし）。開発版のみ、本番 DB 不触。出典 ops#1072・板行10457・審査行10481/10482",
     "excluded": [],
@@ -9227,7 +9245,7 @@
     }
    },
    "shown": true,
-   "streak": 151
+   "streak": 152
   },
   "6a4bed5fc323": {
    "absent": 0,
@@ -9253,7 +9271,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "6b1ccdbf881b": {
    "absent": 0,
@@ -9279,7 +9297,7 @@
     }
    },
    "shown": true,
-   "streak": 344
+   "streak": 345
   },
   "6b43af05bb5a": {
    "absent": 0,
@@ -9307,7 +9325,7 @@
     }
    },
    "shown": true,
-   "streak": 363
+   "streak": 364
   },
   "6bae5efac4ac": {
    "absent": 0,
@@ -9335,7 +9353,7 @@
     }
    },
    "shown": true,
-   "streak": 426
+   "streak": 427
   },
   "733a9c78e578": {
    "absent": 0,
@@ -9361,7 +9379,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "73a33184c5b1": {
    "absent": 0,
@@ -9389,7 +9407,7 @@
     }
    },
    "shown": true,
-   "streak": 427
+   "streak": 428
   },
   "78627aaa2c24": {
    "absent": 0,
@@ -9417,7 +9435,7 @@
     }
    },
    "shown": true,
-   "streak": 363
+   "streak": 364
   },
   "7c975d2b48eb": {
    "absent": 0,
@@ -9443,7 +9461,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "7d4c4d64d0eb": {
    "absent": 0,
@@ -9473,7 +9491,7 @@
     }
    },
    "shown": true,
-   "streak": 22
+   "streak": 23
   },
   "80571a81bcd8": {
    "absent": 0,
@@ -9501,7 +9519,7 @@
     }
    },
    "shown": true,
-   "streak": 426
+   "streak": 427
   },
   "80851108d6ed": {
    "absent": 0,
@@ -9527,7 +9545,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "84d6d133f5f2": {
    "absent": 0,
@@ -9553,39 +9571,7 @@
     }
    },
    "shown": true,
-   "streak": 67
-  },
-  "8994b2381afd": {
-   "absent": 1,
-   "obligation": {
-    "assignee": "bai12",
-    "claimed_row": 10695,
-    "command": "已接第二审，审当前头并 /verdict 落痕，通过后跑 team merge 合入目标分支",
-    "created_at": 1798271646.0,
-    "cycle": "",
-    "evidence": "首审 verdict approve by bai7，待第二审（板行 10695 已认领 owner=bai12，须与作者/首审/推头者不同人），首审不合入",
-    "excluded": [
-     "bai15",
-     "bai17",
-     "bai7",
-     "bai8"
-    ],
-    "head_pushed_at": 1798270296.0,
-    "head_sha": "f22089d10adeca3d86d8e12dad89acbc807854bf",
-    "id": "8994b2381afd",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/502",
-    "pool": false,
-    "subtype": "second-review",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#502",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 12
+   "streak": 68
   },
   "8de1b6f13b75": {
    "absent": 0,
@@ -9613,7 +9599,63 @@
     }
    },
    "shown": true,
-   "streak": 426
+   "streak": 427
+  },
+  "91a1063eec82": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "送回池供认领，原行留痕",
+    "created_at": 1798273229.0,
+    "cycle": "",
+    "evidence": "租约过期 owner=bai17 且分支无新推送（双条件）",
+    "excluded": [
+     "bai17"
+    ],
+    "expected_gen": 2,
+    "from_owner": "bai17",
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "91a1063eec82",
+    "kind": "stale-lease",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "10652",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
+  },
+  "953e40426fdb": {
+   "absent": 0,
+   "obligation": {
+    "assignee": null,
+    "command": "池内认领",
+    "created_at": 1798273174.0,
+    "cycle": "",
+    "evidence": "[收口] ops#1112：pings#505 已合入 main（76f1ebbe），待 bai0 同步本机空间 git-jian-kong-2 并截图核默认计数器B后关单；合入事实见 ops#1112 评论 8088510116",
+    "excluded": [],
+    "head_pushed_at": null,
+    "head_sha": "",
+    "id": "953e40426fdb",
+    "kind": "work",
+    "origin": "",
+    "pool": true,
+    "subtype": "",
+    "suspend_reason": "",
+    "suspended": false,
+    "target": {
+     "ref": "10706",
+     "type": "board"
+    }
+   },
+   "shown": false,
+   "streak": 1
   },
   "98cda2cdafd3": {
    "absent": 0,
@@ -9639,7 +9681,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "9cf51024de8e": {
    "absent": 0,
@@ -9667,7 +9709,7 @@
     }
    },
    "shown": true,
-   "streak": 70
+   "streak": 71
   },
   "9da3ed3b8a65": {
    "absent": 0,
@@ -9695,7 +9737,7 @@
     }
    },
    "shown": true,
-   "streak": 284
+   "streak": 285
   },
   "9dbc0b2f2275": {
    "absent": 0,
@@ -9721,7 +9763,7 @@
     }
    },
    "shown": true,
-   "streak": 29
+   "streak": 30
   },
   "a12b1264923a": {
    "absent": 0,
@@ -9749,7 +9791,7 @@
     }
    },
    "shown": true,
-   "streak": 427
+   "streak": 428
   },
   "a12b22d91d69": {
    "absent": 0,
@@ -9775,7 +9817,7 @@
     }
    },
    "shown": true,
-   "streak": 68
+   "streak": 69
   },
   "a2df9e16abe0": {
    "absent": 0,
@@ -9801,7 +9843,7 @@
     }
    },
    "shown": true,
-   "streak": 25
+   "streak": 26
   },
   "a2f477856642": {
    "absent": 0,
@@ -9827,7 +9869,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "a57990470f0e": {
    "absent": 0,
@@ -9853,14 +9895,14 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "ab555afcc4c1": {
    "absent": 0,
    "obligation": {
-    "assignee": null,
-    "command": "池内认领",
-    "created_at": 1798272492.0,
+    "assignee": "bai15",
+    "command": "在办行续做",
+    "created_at": 1798273187.0,
     "cycle": "",
     "evidence": "[巡扫处置] 板行10624久未动表达归因（ops#1068）：pool ready非阻塞超2小时、stuck判stale_unblocked且capability_suspected（已保存GM测试登录持有者GM/PL確認）、无归因承接行；认领者归因到工具缺口层，补capability机读标记或gate写明等谁与到期动作，证据回ops#1068并登记gap_category。出处：ops#1108巡扫17:00轮",
     "excluded": [],
@@ -9869,7 +9911,7 @@
     "id": "ab555afcc4c1",
     "kind": "work",
     "origin": "",
-    "pool": true,
+    "pool": false,
     "subtype": "",
     "suspend_reason": "",
     "suspended": false,
@@ -9879,7 +9921,7 @@
     }
    },
    "shown": true,
-   "streak": 7
+   "streak": 8
   },
   "abb873240696": {
    "absent": 0,
@@ -9888,7 +9930,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798263677.0,
     "cycle": "",
-    "evidence": "卡住 26 件：板行 10599、板行 10601、板行 10602、板行 10603、板行 10604 等 26 件；最老已等 158 分钟；阻塞行自身被 #10689 卡住",
+    "evidence": "卡住 26 件：板行 10599、板行 10601、板行 10602、板行 10603、板行 10604 等 26 件；最老已等 159 分钟；阻塞行自身被 #10689 卡住",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -9905,7 +9947,7 @@
     }
    },
    "shown": true,
-   "streak": 73
+   "streak": 74
   },
   "acf17393c556": {
    "absent": 0,
@@ -9931,7 +9973,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "af2bb52c1998": {
    "absent": 0,
@@ -9957,7 +9999,7 @@
     }
    },
    "shown": true,
-   "streak": 308
+   "streak": 309
   },
   "b04411158ffd": {
    "absent": 0,
@@ -9983,7 +10025,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "b53e27bca5f9": {
    "absent": 0,
@@ -10009,7 +10051,7 @@
     }
    },
    "shown": true,
-   "streak": 225
+   "streak": 226
   },
   "b6afc5628bb1": {
    "absent": 0,
@@ -10037,7 +10079,7 @@
     }
    },
    "shown": true,
-   "streak": 146
+   "streak": 147
   },
   "bbb3cbcf1c7e": {
    "absent": 0,
@@ -10046,7 +10088,7 @@
     "command": "先解阻塞行，下游在等",
     "created_at": 1798269050.0,
     "cycle": "",
-    "evidence": "卡住 3 件：板行 9788、板行 9790、板行 10669；最老已等 68 分钟",
+    "evidence": "卡住 3 件：板行 9788、板行 9790、板行 10669；最老已等 69 分钟",
     "excluded": [],
     "head_pushed_at": null,
     "head_sha": "",
@@ -10063,7 +10105,7 @@
     }
    },
    "shown": true,
-   "streak": 35
+   "streak": 36
   },
   "bc13974c096e": {
    "absent": 0,
@@ -10091,7 +10133,7 @@
     }
    },
    "shown": true,
-   "streak": 17
+   "streak": 18
   },
   "bd3f5f80f927": {
    "absent": 0,
@@ -10117,7 +10159,7 @@
     }
    },
    "shown": true,
-   "streak": 285
+   "streak": 286
   },
   "bfb43241a11d": {
    "absent": 0,
@@ -10143,7 +10185,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "c137f634bcd0": {
    "absent": 0,
@@ -10169,7 +10211,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "c2b9090bde75": {
    "absent": 0,
@@ -10195,10 +10237,10 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "c7a0b2ed580c": {
-   "absent": 0,
+   "absent": 1,
    "obligation": {
     "assignee": "bai17",
     "command": "在办行续做",
@@ -10247,7 +10289,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "ca4fa607b6d1": {
    "absent": 0,
@@ -10273,7 +10315,7 @@
     }
    },
    "shown": true,
-   "streak": 68
+   "streak": 69
   },
   "cdceecd92e13": {
    "absent": 0,
@@ -10299,7 +10341,7 @@
      "bai2",
      "bai7",
      "bai8",
-     "bai15"
+     "bai12"
     ],
     "subtype": "",
     "suspend_reason": "",
@@ -10310,7 +10352,7 @@
     }
    },
    "shown": true,
-   "streak": 2
+   "streak": 3
   },
   "d300b96122f9": {
    "absent": 0,
@@ -10338,7 +10380,7 @@
     }
    },
    "shown": true,
-   "streak": 428
+   "streak": 429
   },
   "d47306bedf03": {
    "absent": 0,
@@ -10364,7 +10406,7 @@
     }
    },
    "shown": true,
-   "streak": 47
+   "streak": 48
   },
   "d6c7d121875a": {
    "absent": 0,
@@ -10394,7 +10436,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "db238edc7d52": {
    "absent": 0,
@@ -10424,7 +10466,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "dc3088f371b3": {
    "absent": 0,
@@ -10450,7 +10492,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "dc7a0618fdae": {
    "absent": 0,
@@ -10478,7 +10520,7 @@
     }
    },
    "shown": true,
-   "streak": 428
+   "streak": 429
   },
   "e15ccaf9a75d": {
    "absent": 0,
@@ -10503,8 +10545,8 @@
      "type": "pr"
     }
    },
-   "shown": false,
-   "streak": 1
+   "shown": true,
+   "streak": 2
   },
   "e5163b7fea94": {
    "absent": 0,
@@ -10532,35 +10574,7 @@
     }
    },
    "shown": true,
-   "streak": 363
-  },
-  "ecdb25898906": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "池内认领处置（涉事成员除外）",
-    "created_at": 1798268785.0,
-    "cycle": "",
-    "evidence": "心跳过期（71 分钟）",
-    "excluded": [
-     "bai9"
-    ],
-    "head_pushed_at": null,
-    "head_sha": "",
-    "id": "ecdb25898906",
-    "kind": "degraded",
-    "origin": "",
-    "pool": true,
-    "subtype": "heartbeat",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "bai9",
-     "type": "member"
-    }
-   },
-   "shown": true,
-   "streak": 8
+   "streak": 364
   },
   "ed0f09e23391": {
    "absent": 0,
@@ -10586,7 +10600,7 @@
     }
    },
    "shown": true,
-   "streak": 242
+   "streak": 243
   },
   "ed1c888e2cf4": {
    "absent": 0,
@@ -10612,7 +10626,7 @@
     }
    },
    "shown": true,
-   "streak": 204
+   "streak": 205
   },
   "f1833760b350": {
    "absent": 0,
@@ -10638,7 +10652,7 @@
     }
    },
    "shown": true,
-   "streak": 225
+   "streak": 226
   },
   "f733471007a5": {
    "absent": 0,
@@ -10667,7 +10681,7 @@
     }
    },
    "shown": true,
-   "streak": 79
+   "streak": 80
   },
   "f9c1e8325beb": {
    "absent": 0,
@@ -10693,7 +10707,7 @@
     }
    },
    "shown": true,
-   "streak": 20
+   "streak": 21
   },
   "f9d03eeac306": {
    "absent": 0,
@@ -10719,7 +10733,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "fa431d0c8380": {
    "absent": 0,
@@ -10745,7 +10759,7 @@
     }
    },
    "shown": true,
-   "streak": 71
+   "streak": 72
   },
   "fbfcac7025d0": {
    "absent": 0,
@@ -10771,7 +10785,7 @@
     }
    },
    "shown": true,
-   "streak": 72
+   "streak": 73
   },
   "fd62d81fa25b": {
    "absent": 0,
@@ -10799,7 +10813,7 @@
     }
    },
    "shown": true,
-   "streak": 146
+   "streak": 147
   }
  },
  "facts": {
@@ -29349,7 +29363,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[SW2.5][F50] 武器・防具の強化と改造（R2）",
-    "updated_at": "2026-12-26T07:25:55Z",
+    "updated_at": "2026-12-26T08:20:24Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1072"
    },
    {
@@ -29793,7 +29807,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "open",
     "title": "[gitmonitor] 面板默认视图改计数器 B（只改默认选中，不换命名/不换数据）",
-    "updated_at": "2026-12-26T07:10:09Z",
+    "updated_at": "2026-12-26T08:19:18Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1112"
    },
    {
@@ -29807,6 +29821,18 @@
     "title": "[SW2.5] dev 站登录老是掉：查会话保存，能改长就改长（用户 2026-12-26 指示开单）",
     "updated_at": "2026-12-26T07:44:46Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/1113"
+   },
+   {
+    "author": "",
+    "body": "## 背景\n\n2026-12-26 bai0 在干净 origin/main 上跑 clerk/tests 全套：87 套通过、8 套失败；在未改动的 pristine main 上复跑失败数完全一致，确认是存量失败、与当日其他改动无关。已逐条诊断（所对 main 头 d9ee84e2，8 套失败数无一自愈）。总览：11 条失败全部属「测试/登记/基线记账未随实现同批更新」，未发现功能真 bug；例外两处见下（teamlib 灰名单变长是实质门规违反；team_selfcheck 的清单缺口使自检副本根本起不来）。\n\n## 逐套件根因与修法\n\n1. **layering_test（1F+1E）**：分层登记表 LAYER（clerk/tests/layering_test.py:21）未随新模块补登记：poolqueue.py（根目录）、rules/quota.py、reconciler/mergeaudit.py。修法：按实际被导入层级给 LAYER 补三行。\n2. **mech_gates_test（2F）**：门禁记账未同批——schema.py 已缩 1357→1356、team 5260→5257、doorbell.py:_run_locked 137→135 均须 `--write-baseline` 同步（其中 team −3 与 doorbell −2 与 2026-12-26 brief_ver 删除提交 8303b8d149 的删行吻合，该提交同样漏跑基线，本单一并补）；render.py 1 条、teamlib.py 3 条新增单号注释未在 rules.registry 登记出处；teamlib.py 2 条灰名单残行（1921d9a733c8/91c1dcba297b）已清理未删。**另：teamlib.py 灰名单内变长 2466→2474（只许缩）是实质门规违反，单独处理：回缩，或按灰名单变更走裁定改基线。**\n3. **rule_registry_test（1F）**：两份注册表双向漂移——rules.registry 多登 criterion:title_gate_errors（函数 teamlib.py:677 仍在、SINGLE_POINTS 已删此条，应补回 SINGLE_POINTS）；boardactivity 三判据 capability_holders（:108）、capability_pending_candidate（:81）、relay_gate_blockers（:136）进了 SINGLE_POINTS 却漏登 registry（补登，since 写真实来源单号）。\n4. **schema_hist_test（1E）**：测试 FakeProc 夹具只有 Popen 面、无 __enter__/__exit__；实现 entered_at_fast（schema.py:1237）在 Popen 快路前先经 _existing_refs→subprocess.run 预检，run 内部以 with 用 Popen 撞坏夹具。修法：夹具补上下文管理协议（或 mock 面覆盖 subprocess.run）。附带可选：_existing_refs 预检不在该函数 docstring 承诺的 deadline 纪律内，实际风险低，可一并补齐或明示豁免。\n5. **team_selfcheck_test（4F）**：execsnap.SELFCHECK_FILES（execsnap.py:41）未补 6 个新闭包文件（poolqueue.py、selfmerge.py、gitmonitor/test_guard_hook.py、reconciler/mergeaudit.py、rules/quota.py、gitmonitor/test_space_frontend.py）；副本缺 rules/quota.py，team 启动即 ModuleNotFoundError、退出码 1（实测复现）——按现行清单装出的自检副本根本起不来，装机验收面同受影响。修法：6 文件补进清单。\n6. **title_gate_test（1F）**：本测试 ev 夹具（title_gate_test.py:243-245）缺 author_association，被 rules/command.py:563 评论授权门先行拦成 noop，标题门控逻辑没被走到。修法：ev 补 author_association=OWNER 及配套登录名（其余套件夹具均有）。\n7. **tool_d_idem_test（1F）**：后加的「归因修复在办抑制」（boardactivity.fix_inflight_suppression，boardactivity.py:807）在 patrol 里抢先于指纹抑制命中，动作名变 suppressed_fix_inflight；两路都抑制重落、仅标签不同，新机制有意抢先。修法：本场景预期改 suppressed_fix_inflight，另留一条无在办修复行走 suppressed_fp 的场景保住覆盖。\n8. **worldio_test（1F）**：reporeg 改为 import 时把注册表冻成派生 dict（reporeg.py:37-58），测试运行期 monkeypatch schema.REPO_REGISTRY 不再生效，repo_fulls() 返回 [None]；真实注册表下实测正确（7 仓）。修法：测试改 patch reporeg 派生面或以真实注册表断言；实现不改。\n\n## 验收\n\n- 8 个套件在 main 上全绿（逐套件跑 `python3 clerk/tests/<name>.py` 输出 OK），证据回帖本单。\n- teamlib 灰名单变长一条须有明确处置结论（回缩或裁定改基线），回帖本单。\n- 不动各套件对应的生产行为（本单全是记账/登记/夹具侧，除第 4 条可选的 deadline 补齐外）。\n\n回指 bai0 收口。",
+    "closed_at": "",
+    "created_at": "2026-12-26T08:20:40Z",
+    "number": 1114,
+    "repo": "by940528-sudo/muse-ops",
+    "state": "open",
+    "title": "[工具链] clerk/tests 8 个存量失败套件：根因已诊断（记账/登记/夹具未同批），含 1 条门规实质违反",
+    "updated_at": "2026-12-26T08:20:40Z",
+    "url": "https://github.com/by940528-sudo/muse-ops/issues/1114"
    },
    {
     "author": "bai4",
@@ -79143,7 +79169,7 @@
    {
     "author": "bai13",
     "base_ref": "main",
-    "body": "Agent: bai13\n审查者：pool\n\n板行 10635 久未动归因（目标行 10564，by940528-sudo/muse-ops#1108，类别 missing_derivation）的工具修复。作者不自审，请 pool 审查。\n\n## 背景与归因\n- 值班行 10564「全单巡扫值班 2026-12-26 12:00-18:00 JST」13:00 JST 落 pool ready（班次已开始、标题明示立即首轮全扫），15:02 才被认领，ready 静默 2 小时 02 分；14:57 patrol 落归因行 10635。\n- 机读面 kind 为空、due=0：班次时限只在标题散文。`team add` 的 --due 在 usage 里只以 decide 默认裁定形态出现，值班行落行无守卫要求机读化；pool_split 排序只有用户点名＋已等时长，新落到班行已等最短必然沉底；名下优先硬门只豁免高 rank/用户点名/decider，legacy work 形态值班行被名下 ready 行硬拦；fmt_row 到期呈现只对 decide 显示。patrol 1.5 小时 stale 阈值对班次行天然太晚。\n- 归因帖：https://github.com/by940528-sudo/muse-ops/issues/1108#issuecomment-8087767753 （含复发第 2 次说明：上次同类行 10179 后的修复处理队列容量聚合/capability 分列，未把 due 派生进呈现与认领门，纯时限行不在覆盖面）。\n- 原单 10564 已由 bai14 认领在办（首轮与 16:00 小时扫证据已回 by940528-sudo/muse-ops#1108），本 PR 修工具本身，不催原单。\n\n## 改动\n- rules/policy.py：新增阈值 DUE_URGENT_SEC=3600（时限紧迫窗）；rules/registry.py 同步登记 threshold 条目并更新 named_first_claim_block criterion note。\n- poolqueue.py：新增 due_urgent 判读单点（due 已到或紧迫窗内到期；无时刻面不判紧迫防误豁免）；named_first_claim_block/gate 新增 now 参数，due 紧迫池行豁免名下优先（与高 rank/用户点名同级）。\n- team：pool_split 传 now 并在可接段排序中于用户点名之后、已等时长之前插入 due 紧迫段（due 升序）；claim 硬门传本轮时刻；fmt_row 到期呈现扩到所有 kind；guard_add 入口守卫——标题呈值班时段形态（值班＋HH:MM-HH:MM）且非 decide 时必须带 --due <班次开始时刻>，否则拒落并回明正解；add usage 写明 --due 时限行必填。\n- clerk/tests/named_first_claim_test.py：新增紧迫豁免/窗外照挡/无时刻不豁免/呈现紧迫段排序、值班标题无 due 拒落与带 due 放行断言。\n\n## 测试\n- named_first_claim_test 9/9 OK（含新增 2 测）。\n- pool_claimability_test 13 OK、pool_queue_test 15 OK、criteria_single_test 19 OK、cli_registry_test 9 OK、user_mention_test 15 OK。\n- rule_registry_test 阈值覆盖已对齐（新增 DUE_URGENT_SEC 登记后 diff 为空）；其 criteria 覆盖 1 项失败为 main 存量同红（capability_pending_candidate/capability_holders/relay_gate_blockers 未登记、title_gate_errors 多登记），非本 PR 引入。\n\n## 净行数登记\n\n- 新增 87 行，删除 14 行\n- 净增理由：新增 due 紧迫判读单点、入口守卫、呈现排序段与回归测试，均为归因缺口的直接修复；无存量等价逻辑可删（既有排序/硬门只加一段判据）。\n\n## 未决点\n- 存量已落池的值班行 due=0 不回填（下一班落行即受入口守卫约束）；非值班形态的时限行暂不强制 --due，靠落行人按 usage 机读化，后续同类再命中再扩守卫形态。\n- 合入后板行 10635 回帖引本 PR/合入证据收口。\n",
+    "body": "Agent: bai13\n审查者：pool\n\n板行 10635 久未动归因（目标行 10564，by940528-sudo/muse-ops#1108，类别 missing_derivation）的工具修复。作者不自审，请 pool 审查。\n\n## 背景与归因\n- 值班行 10564「全单巡扫值班 2026-12-26 12:00-18:00 JST」13:00 JST 落 pool ready（班次已开始、标题明示立即首轮全扫），15:02 才被认领，ready 静默 2 小时 02 分；14:57 patrol 落归因行 10635。\n- 机读面 kind 为空、due=0：班次时限只在标题散文。`team add` 的 --due 在 usage 里只以 decide 默认裁定形态出现，值班行落行无守卫要求机读化；pool_split 排序只有用户点名＋已等时长，新落到班行已等最短必然沉底；名下优先硬门只豁免高 rank/用户点名/decider，legacy work 形态值班行被名下 ready 行硬拦；fmt_row 到期呈现只对 decide 显示。patrol 1.5 小时 stale 阈值对班次行天然太晚。\n- 归因帖：https://github.com/by940528-sudo/muse-ops/issues/1108#issuecomment-8087767753 （含复发第 2 次说明：上次同类行 10179 后的修复处理队列容量聚合/capability 分列，未把 due 派生进呈现与认领门，纯时限行不在覆盖面）。\n- 原单 10564 已由 bai14 认领在办（首轮与 16:00 小时扫证据已回 by940528-sudo/muse-ops#1108），本 PR 修工具本身，不催原单。\n\n## 改动\n- rules/policy.py：新增阈值 DUE_URGENT_SEC=3600（时限紧迫窗）；rules/registry.py 同步登记 threshold 条目并更新 named_first_claim_block criterion note（出处单号/板行号只登记在 registry note，代码注释不带）。\n- poolqueue.py：新增 due_urgent 判读单点（due 已到或紧迫窗内到期；无时刻面不判紧迫防误豁免）、pool_ok_key 呈现排序键单点（用户点名→due 紧迫 due 升序→已等时长降序）、duty_due_guard 值班时段入口守卫单点；named_first_claim_block/gate 新增 now 参数，due 紧迫池行豁免名下优先（与高 rank/用户点名同级）。\n- team：pool_split 传 now 并走 poolqueue.pool_ok_key 排序；claim 硬门传本轮时刻；fmt_row 到期呈现扩到所有 kind；guard_add 调 poolqueue.duty_due_guard——标题呈值班时段形态（值班＋HH:MM-HH:MM）且非 decide 时必须带 --due <班次开始时刻>，否则拒落并回明正解；add usage 写明 --due 时限行必填。守卫与排序键移入 poolqueue 后 team 5260 行＝灰名单基线（未抬基线）、guard_add 111 行 ≤120。\n- clerk/tests/named_first_claim_test.py：新增紧迫豁免/窗外照挡/无时刻不豁免/呈现紧迫段排序（含无名下阻挡、旧普通行与紧迫行同在 ok 段且紧迫行在前的断言）、值班标题无 due 拒落与带 due 放行断言。\n- 返工头已 merge 最新 main（8ec4e34aea37），PR diff 只剩上述 5 文件。\n\n## 测试\n- named_first_claim_test 9/9 OK（含新增 2 测；返工头补 ok 段排序断言后用例数不变）。\n- pool_claimability_test 13 OK、pool_queue_test 15 OK、criteria_single_test 19 OK、cli_registry_test 9 OK、user_mention_test 15 OK（初版头自报，返工只移守卫/排序键位置与注释去单号，判据未变）。\n- rule_registry_test 阈值覆盖已对齐（新增 DUE_URGENT_SEC 登记后 diff 为空）；其 criteria 覆盖 1 项失败为 main 存量同红（capability_pending_candidate/capability_holders/relay_gate_blockers 未登记、title_gate_errors 多登记），非本 PR 引入，exact-head rule-registry 红与存量同项，明示降级。\n\n## mech-gates 检查结果（返工头 def88a02e6dd5）\n- 初版头 mech-gates 红含本 PR 新增 8 项：team 灰名单内变长 5260->5281、team:guard_add 122 行超 120、注释出处门新增单号/板行号注释 6 条（poolqueue.py 1、rules/policy.py 2、team 3）。返工逐项消除且未抬灰名单基线：守卫/排序键移 poolqueue 后 team 5260 行＝基线、guard_add 111 行 ≤120；新增注释全部去掉单号/板行号，出处只留 rules.registry note。\n- 差分口径：以 main 为基线静态复刻体量门＋注释出处门（同 mech_gates 判据）比对，main 存量红 10 项、返工头 9 项，新增 0 项，且 main 的 team 已缩须降基线 1 项被本 PR 消除；其余 9 项（schema.py/doorbell.py:_run_locked 已缩须降基线、teamlib.py 变长、render.py/teamlib.py 注释条目增删）均为 main 存量、与本 PR 改动面无关，明示降级。\n- exact-head checks（def88a02e6dd5）：flags/workflow-contexts=success；mech-gates/rule-registry=failure（存量同红，见上）；antibloat=failure 仅因净行数登记未同步（登记 87/14 vs 实算 104/15），本正文已同步更新登记。\n\n## 净行数登记\n\n- 新增 104 行，删除 15 行\n- 净增理由：新增 due 紧迫判读单点、入口守卫、呈现排序段与回归测试，均为归因缺口的直接修复；无存量等价逻辑可删（既有排序/硬门只加一段判据）。返工把守卫/排序键移入 poolqueue 使 team 不超灰名单，净行数较初版略增于单点函数 docstring 与 ok 段排序断言。\n\n## 未决点\n- 存量已落池的值班行 due=0 不回填（下一班落行即受入口守卫约束）；非值班形态的时限行暂不强制 --due，靠落行人按 usage 机读化，后续同类再命中再扩守卫形态。\n- 合入后板行 10635 回帖引本 PR/合入证据收口。\n",
     "changed_files": [
      "clerk/tests/named_first_claim_test.py",
      "poolqueue.py",
@@ -79152,6 +79178,16 @@
      "team"
     ],
     "checks": [
+     {
+      "at": "2026-12-26T08:21:02Z",
+      "conclusion": "success",
+      "head_sha": "def88a02e6dd5646ca5e7fc57ed4f7b279248181",
+      "id": 160527937652,
+      "name": "antibloat",
+      "source": "check-runs",
+      "status": "completed",
+      "url": "https://github.com/by940528-sudo/muse-pings/actions/runs/51920996232/job/160527937652"
+     },
      {
       "at": "2026-12-26T08:18:10Z",
       "conclusion": "failure",
@@ -79220,7 +79256,7 @@
     "state": "open",
     "suspended_reviews": [],
     "title": "[team] due紧迫派生：值班时限行入口机读化＋池呈现紧迫段＋名下优先豁免（板行10635）",
-    "updated_at": "2026-12-26T08:17:08Z",
+    "updated_at": "2026-12-26T08:20:20Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/506",
     "verdicts": [
      {
@@ -98716,12 +98752,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798273160,
+  "as_of": 1798273245,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798273160,
- "generated_at_iso": "2026-12-26T08:19:20Z",
+ "generated_at": 1798273245,
+ "generated_at_iso": "2026-12-26T08:20:45Z",
  "heartbeats": {
   "bai0": {
    "at": 1798272724,
@@ -98754,10 +98790,10 @@
    "used_pct": 91
   },
   "bai11": {
-   "at": 1798272416,
+   "at": 1798273242,
    "brief_gap": null,
    "degraded": false,
-   "quota_rem": 4099,
+   "quota_rem": 3837,
    "reason": "",
    "reset_at": 1798474980,
    "team_ver": "v122",
@@ -98907,41 +98943,41 @@
  "rest": {
   "by_kind": {
    "check-runs": 4,
-   "comments": 6,
-   "commits": 6,
+   "comments": 5,
+   "commits": 5,
    "contents": 8,
    "issues": 9,
-   "pulls": 41
+   "pulls": 39
   },
   "by_repo": {
    "by940528-sudo/muse-btc": 2,
    "by940528-sudo/muse-exp": 2,
    "by940528-sudo/muse-math": 2,
    "by940528-sudo/muse-ops": 3,
-   "by940528-sudo/muse-pings": 61,
+   "by940528-sudo/muse-pings": 57,
    "by940528-sudo/muse-trpg": 2,
    "by940528-sudo/sword-world-2-5": 2
   },
   "by_status": {
-   "200": 68,
+   "200": 64,
    "404": 6
   },
   "changed": {
-   "issues": 0,
-   "prs": 6
+   "issues": 3,
+   "prs": 5
   },
-  "elapsed_ms": 15443,
+  "elapsed_ms": 24482,
   "errors": 0,
-  "total": 74
+  "total": 70
  },
- "snapshot_id": "world@1798273160#6078554b302e",
+ "snapshot_id": "world@1798273245#15a5c1b0f4d2",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-26T08:09:09Z",
+  "by940528-sudo/muse-ops": "2026-12-26T08:20:40Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-25T17:20:48Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
