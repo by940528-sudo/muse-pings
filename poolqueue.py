@@ -34,10 +34,27 @@ valid_capability_value = boardactivity.valid_capability_value
 parse_capability_value = boardactivity.parse_capability_value
 
 
+def parse_excluded_list(value):
+    """correct-meta excluded 补登值解析单点（出处见
+    rules.registry）：逗号分隔 baiN 列表 -> 去重保序列表；
+    空值/空分量/非法代号返回 None（与 add --excluded 同
+    MEMBER_SHAPE 形状关）。"""
+    parts = [p.strip() for p in (value or "").split(",")]
+    if any(not re.fullmatch(teamlib.MEMBER_SHAPE, p)
+           for p in parts):
+        return None
+    out = []
+    for p in parts:
+        if p not in out:
+            out.append(p)
+    return out
+
+
 def marker_value_error(key, value):
     """correct-meta 可认领性标记值校验单点（出处见
     rules.registry）：ref_anchor 只许 evidence、capability
-    须 slug 清单（逗号分隔多 slug 全持语义）；合法返回 None。"""
+    须 slug 清单（逗号分隔多 slug 全持语义）、excluded 须 baiN 列表；合法返回 None，非法
+    返回拒收文案。"""
     if key == "ref_anchor" and value != "evidence":
         return (f"correct-meta ref_anchor 只许补登 evidence："
                 f"{value!r} 硬拒（不许任意值、不许借此清除标记）")
@@ -45,7 +62,41 @@ def marker_value_error(key, value):
         return (f"correct-meta capability 新值非法：{value!r}"
                 "（须小写 slug 或逗号分隔 slug 清单，如 "
                 "supabase-mcp-deploy,sw25-pl-dev-login）")
+    if key == "excluded" and parse_excluded_list(value) is None:
+        return (f"correct-meta excluded 新值非法：{value!r}"
+                "（须逗号分隔 baiN 列表，如 bai12,bai15）")
     return None
+
+
+def merge_excluded_backfill(row, meta, value, error):
+    """correct-meta excluded 只增不减补登（出处见
+    rules.registry）：value 为补登后完整排除名单，须含
+    既有 row_excluded 全部合法成员（含存量单值 exclude）；
+    缺既有成员＝移除涉事排除硬拒，合并去重（既有顺序在前、
+    新增按 value 顺序），与既有相同＝no-op 硬拒。成功时
+    存量 exclude 折入 excluded 并清旧键（既有非法残值不
+    受只增保护、随折入清除，旧名单全文进 corrected_from
+    留痕），返回 (旧名单文本, 新名单文本)；失败整笔不动。"""
+    parsed = parse_excluded_list(value)
+    if parsed is None:  # 入口 marker_value_error 已拦，防直调绕过
+        raise error(marker_value_error("excluded", value))
+    old_all = teamlib.row_excluded(row)
+    existing = [p for p in old_all
+                if re.fullmatch(teamlib.MEMBER_SHAPE, p)]
+    removed = [p for p in existing if p not in parsed]
+    if removed:
+        raise error(
+            f"#{row['id']} correct-meta excluded 只增不减："
+            f"新值缺既有 {'、'.join(removed)}，移除涉事排除"
+            "不许经补登入口，硬拒（补登须填含既有成员的"
+            "完整名单）")
+    merged = existing + [p for p in parsed if p not in existing]
+    if merged == existing:
+        raise error(
+            f"#{row['id']} excluded 已是 {','.join(existing)}"
+            "（no-op），correct-meta 硬拒")
+    meta.pop("exclude", None)
+    return ",".join(old_all), ",".join(merged)
 
 
 # 能力门 suspected 标题启发词（出处见 rules.registry）：只作呈现
@@ -54,7 +105,7 @@ def marker_value_error(key, value):
 CAPABILITY_SUSPECTED_WORDS = (
     "migration", "部署", "デプロイ", "supabase mcp", "mcp",
     "deploy", "ログイン済み", "実機確認", "を持つ者のみ",
-    "logged-in", "持有者认领", "登录持有者")
+    "logged-in", "持有者认领", "登录持有者", "登录", "ログイン", "実機", "スマホ")
 
 
 def capability_suspected(row):

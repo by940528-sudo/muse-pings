@@ -115,6 +115,7 @@ SINGLE_POINTS = {
     "parse_capability_value": "boardactivity.py",  # capability 多 slug 严格解析
     "valid_capability_value": "boardactivity.py",  # capability 整值合法性
     "title_gate_errors": "teamlib.py",  # 标题门控声明一致性判据
+    "merge_excluded_backfill": "poolqueue.py",  # excluded 只增不减补登判读
     "capability_pending_candidate": "boardactivity.py",  # capability_pending 单列候选判据
     "capability_holders": "boardactivity.py",  # 机读能力持有者可派判据
     "relay_gate_blockers": "boardactivity.py",  # doing 全 gate relay 行判据

@@ -22,6 +22,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__),
                                     "..", ".."))
 sys.path.insert(0, ROOT)
 
+import boardactivity  # noqa: E402
 import patrol  # noqa: E402
 import poolqueue  # noqa: E402
 import stuckloop  # noqa: E402
@@ -204,6 +205,97 @@ class CapabilityMarkerTest(unittest.TestCase):
             team.begin, team.transact_rows = orig
 
 
+class ExcludedBackfillTest(unittest.TestCase):
+    """⑤ correct-meta excluded 只增不减补登（板行 10714）：
+    存量行作者排除只在标题散文时补进 meta 机读面。"""
+
+    REASON = ("https://github.com/by940528-sudo/muse-ops"
+              "/issues/1068#issuecomment-8088805601")
+
+    def test_10624_backfill_merges_dedups_and_holders(self):
+        rows = [mkrow(10624, kind="check", meta=teamlib.fmt_meta(
+            {"excluded": "bai15",
+             "capability": "sw25-dev-gm-pl-login"}))]
+        r, old, new, _w = team.apply_correct_meta(
+            rows, "bai15", 10624, "excluded", "bai12,bai15,bai12",
+            reason=self.REASON, t=NOW)
+        self.assertEqual((old, new), ("bai15", "bai15,bai12"))
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertEqual(meta["excluded"], "bai15,bai12")
+        self.assertEqual(meta["corrected_key"], "excluded")
+        self.assertEqual(meta["corrected_from"], "bai15")
+        self.assertEqual(meta["corrected_reason"], self.REASON)
+        self.assertEqual(teamlib.row_excluded(r), ["bai15", "bai12"])
+        epochs = {"bai9": NOW, "bai12": NOW}
+        smeta = {n: {"capability_slugs": "sw25-dev-gm-pl-login",
+                     "used_pct": "10",
+                     "reset_at": str(NOW + 6 * 86400)}
+                 for n in epochs}
+        self.assertEqual(boardactivity.capability_holders(
+            "sw25-dev-gm-pl-login", epochs, smeta, NOW,
+            excluded=teamlib.row_excluded(r)), ["bai9"])
+
+    def test_removal_rejected_row_unchanged(self):
+        row = mkrow(7, meta=teamlib.fmt_meta(
+            {"excluded": "bai15,bai9"}))
+        before = row["meta"]
+        with self.assertRaises(team.BusinessError):
+            team.apply_correct_meta(
+                [row], "bai8", 7, "excluded", "bai12,bai15",
+                reason=self.REASON, t=NOW)
+        self.assertEqual(row["meta"], before)
+
+    def test_illegal_values_rejected(self):
+        for bad in ("", "bai", "bai12,", ",bai12", "bai12,,bai15",
+                    "pool", "Bai12", "bai-1", "bai12 bai15",
+                    "bai12;bai15"):
+            with self.assertRaises(team.BusinessError, msg=bad):
+                team.apply_correct_meta(
+                    [mkrow(1)], "bai8", 1, "excluded", bad,
+                    reason=self.REASON, t=NOW)
+
+    def test_noop_done_and_reason_guards(self):
+        rows = [mkrow(7, meta=teamlib.fmt_meta(
+            {"excluded": "bai15"}))]
+        for value in ("bai15", "bai15,bai15"):
+            with self.assertRaises(team.BusinessError):  # no-op
+                team.apply_correct_meta(
+                    rows, "bai8", 7, "excluded", value,
+                    reason=self.REASON, t=NOW)
+        with self.assertRaises(team.BusinessError):  # reason 必填
+            team.apply_correct_meta(
+                rows, "bai8", 7, "excluded", "bai12,bai15",
+                reason="", t=NOW)
+        with self.assertRaises(team.BusinessError):  # done 硬拒
+            team.apply_correct_meta(
+                [mkrow(8, state="done")], "bai8", 8, "excluded",
+                "bai12", reason=self.REASON, t=NOW)
+
+    def test_legacy_exclude_folded_and_protected(self):
+        rows = [mkrow(9, meta=teamlib.fmt_meta(
+            {"excluded": "bai15", "exclude": "bai9"}))]
+        with self.assertRaises(team.BusinessError):  # 缺存量 bai9
+            team.apply_correct_meta(
+                rows, "bai8", 9, "excluded", "bai12,bai15",
+                reason=self.REASON, t=NOW)
+        r, old, new, _w = team.apply_correct_meta(
+            rows, "bai8", 9, "excluded", "bai9,bai12,bai15",
+            reason=self.REASON, t=NOW)
+        self.assertEqual((old, new),
+                         ("bai15,bai9", "bai15,bai9,bai12"))
+        meta = teamlib.parse_meta(r["meta"])
+        self.assertEqual(meta["excluded"], "bai15,bai9,bai12")
+        self.assertNotIn("exclude", meta)
+
+    def test_empty_existing_backfill(self):
+        rows = [mkrow(10)]
+        r, old, new, _w = team.apply_correct_meta(
+            rows, "bai8", 10, "excluded", "bai12",
+            reason=self.REASON, t=NOW)
+        self.assertEqual((old, new), ("", "bai12"))
+        self.assertEqual(teamlib.row_excluded(r), ["bai12"])
+
+
 def stamps(names_ok=(), names_over=()):
     epochs, meta = {}, {}
     for name in names_ok:
@@ -283,6 +375,16 @@ class CapacityBreakdownTest(unittest.TestCase):
     def test_suspected_not_suppressed_from_claim(self):
         row = mkrow(320, title="migration 適用とデプロイ")
         self.assertTrue(poolqueue.capability_suspected(row))
+        # 実機/スマホ标题进 suspected 分列（出处见 registry）
+        self.assertTrue(poolqueue.capability_suspected(
+            mkrow(321, title="実機確認")))
+        self.assertTrue(poolqueue.capability_suspected(
+            mkrow(322, title="スマホで確認")))
+        # 登录/ログイン标题进 suspected 分列（出处见 registry）
+        self.assertTrue(poolqueue.capability_suspected(
+            mkrow(323, title="需已存登录持有者确认")))
+        self.assertTrue(poolqueue.capability_suspected(
+            mkrow(324, title="ログイン済みブラウザで確認")))
         ok, no = team.pool_split([row], "bai8", None, NOW)
         self.assertEqual([r["id"] for r in ok], [320])
         self.assertEqual(no, [])
