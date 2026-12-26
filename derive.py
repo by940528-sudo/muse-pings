@@ -992,7 +992,7 @@ APPEAR_STREAK = 2        # 义务出现须持续 ≥2 次 derive（§2.4 防抖�
 APPEAR_AGE = 300         # 或已持续 ≥5 分钟
 CONFLICT_POOL_AFTER = 3600   # 作者缺席/久等转 pool 阈值（§2.4 第 4 点）
 REVIEW_EXPAND_AFTER = 1800  # 评审池义务 30 分钟无人认领超时扩呈现（§4.3）
-POOL_EXCLUDED = frozenset({"bai0"})  # bai0 不认领池任务（ops#361，与 teamlib.AUTO_ASSIGN_EXCLUDED 同口径；derive 零 IO 不 import teamlib，此处镜像常量、改口径两处同改）
+POOL_EXCLUDED = frozenset({"bai0"})  # 评审定向呈现不含 bai0（推侧关闭）；认领资格不用本表，见 claimable_by
 
 
 def heartbeat_stale_sec(member, hb=None, now=None):
@@ -1052,11 +1052,9 @@ def second_review_obligation(obligations, ref):
 
 def claimable_by(ob, member, now=None):
     """池义务认领资格：涉事排除（decide/degraded/审查作者不可认领）；
-    bai0 不认领池任务（ops#361），池义务对 bai0 恒不可认领，
     点名义务走 assignee 进本人收件箱、不经本函数。评审义务超时扩
     呈现前（presentation=targeted 且 presented_to 非空）只向定向
-    呈现名单开放认领，扩呈现后向全体适格成员开放（bai0/作者恒
-    排除，扩呈现不扩到 bai0，by940528-sudo/muse-ops#297 口径补充）。
+    呈现名单开放认领，扩呈现后向全体适格成员开放（作者恒排除）。
     呈现判读带 now 核 expand_at（板行 3156：快照 targeted 但
     expand_at 已过即按 expanded 放行，与 next 呈现共用
     teamlib.presentation_allows 唯一判据）。确认复核阶段
@@ -1084,8 +1082,6 @@ def claimable_by(ob, member, now=None):
         # 名单不另拦 decider 本人（pings#171 复审 bai1 必改：
         # pool 恒拒曾使 decider 本人 claim ref 走不通）。
         return member == _dec and member not in ob.get("excluded", [])
-    if member in POOL_EXCLUDED:
-        return False  # bai0 不认领池任务（ops#361）
     if not ob.get("pool") or member in ob.get("excluded", []):
         return False
     if teamlib.confirm_review_block(ob, member, now):

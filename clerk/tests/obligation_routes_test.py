@@ -137,11 +137,13 @@ class PresentationTest(unittest.TestCase):
         self.assertEqual([o["kind"] for o in r["suspended"]], ["work"])
         self.assertEqual(r["pool"], [])
 
-    def test_bai0_and_excluded_invisible_work_not_in_mine(self):
+    def test_bai0_sees_pool_excluded_invisible_work_not_in_mine(self):
         pool = [ob("work", "issue", "by940528-sudo/muse-ops#486"),
                 ob("degraded", "issue", "by940528-sudo/muse-ops#493",
                    excluded=["bai8"])]
-        self.assertEqual(self.inbox("bai0", pool)["pool"], [])
+        self.assertEqual(
+            [o["kind"] for o in self.inbox("bai0", pool)["pool"]],
+            ["work", "degraded"])
         got = self.inbox("bai8", pool)["pool"]
         self.assertEqual([o["kind"] for o in got], ["work"])
         mine = [ob("work", "issue", "by940528-sudo/muse-ops#486"),
@@ -209,7 +211,8 @@ class DoorbellCountTest(unittest.TestCase):
                 ob("work", "board", "3627")]
         self.assertEqual(
             len(teamlib.claimable_pool(pool, "bai8", T)), 3)
-        self.assertEqual(teamlib.claimable_pool(pool, "bai0", T), [])
+        self.assertEqual(
+            len(teamlib.claimable_pool(pool, "bai0", T)), 3)
 
 
 class ClaimRefWorkDegradedTest(unittest.TestCase):
@@ -356,8 +359,9 @@ class ClaimRefWorkDegradedTest(unittest.TestCase):
         self.assertTrue(rows[0]["src"].startswith("derive-degraded-"))
         with self.assertRaises(team.BusinessError):
             self.run_claim("bai3", o, rows=[])
-        with self.assertRaises(team.BusinessError):
-            self.run_claim("bai0", o, rows=[])
+        rc, rows = self.run_claim("bai0", o, rows=[])
+        self.assertEqual(rc, 0)
+        self.assertEqual(rows[0]["kind"], "check")
 
     def test_claim_suspended_and_over_quota_refused(self):
         o = ob("work", "issue", "by940528-sudo/muse-ops#486",

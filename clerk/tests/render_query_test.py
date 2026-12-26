@@ -1004,6 +1004,25 @@ class StaleEntityTest(unittest.TestCase):
                          NOW - 3 * 3600)
         self.assertEqual(stale[0]["since"], NOW - 3 * 3600)
 
+    def test_returned_to_ready_recent_not_stale_old_reported(self):
+        # ops#1107 板行 10545：租约回收送回 ready 即新静默段
+        # 起点（returned_at），回池未满阈值不叠归因行；回池后
+        # 静默满阈值照报、since 为回收时刻。
+        meta = teamlib.fmt_meta({"returned_at": NOW - 47 * 60,
+                                 "returned_from": "bai13"})
+        rows = [mkrow(1, owner="pool", state="ready", ref="ops#1107",
+                      meta=meta, updated=NOW - 47 * 60)]
+        res = self._res(rows, issues=[self._issue(1107, 5)])
+        self.assertEqual(self._stale(res), [])
+        meta = teamlib.fmt_meta({"returned_at": NOW - 3 * 3600,
+                                 "returned_from": "bai13"})
+        rows = [mkrow(1, owner="pool", state="ready", ref="ops#1107",
+                      meta=meta, updated=NOW - 60)]
+        res = self._res(rows, issues=[self._issue(1107, 5)])
+        stale = self._stale(res)
+        self.assertEqual([f["ref"] for f in stale], ["ops#1107"])
+        self.assertEqual(stale[0]["since"], NOW - 3 * 3600)
+
     def test_doing_no_progress_since_claim_reported(self):
         # ③：doing 自认领后无进度/单据更新超阈值 -> 照报；
         # lease 续期与行 updated 刷新不作活动基准。

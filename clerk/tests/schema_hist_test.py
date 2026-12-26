@@ -138,6 +138,12 @@ class HistRepo(unittest.TestCase):
                 self.terminated = False
             def poll(self):
                 return None
+            def __enter__(self):
+                return self
+            def __exit__(self, *exc):
+                return False
+            def communicate(self, input=None, timeout=None):
+                return "", ""
             def terminate(self):
                 self.terminated = True
             def wait(self, timeout=None):
@@ -147,11 +153,18 @@ class HistRepo(unittest.TestCase):
             def close(self):
                 os.close(self._w)
                 self.stdout.close()
-        # git log 阻塞：deadline 0.2s 内抛 TimeoutError 并终止 proc
+        # git log 阻塞：deadline 0.2s 内抛 TimeoutError 并终止 proc。
+        # entered_at_fast 先经 _existing_refs 以 subprocess.run
+        # 预检 ref（内部 with Popen），故只拦 git log、其余
+        # （rev-parse 预检）走真 Popen，不让预检撞坏夹具。
         fake = FakeProc()
         orig_popen, orig_cap = (schema.subprocess.Popen,
                                 schema.FAST_TIMEOUT_SEC)
-        schema.subprocess.Popen = lambda *a, **k: fake
+        def popen_for(fake_proc):
+            return lambda *a, **k: (
+                fake_proc if "log" in a[0]
+                else orig_popen(*a, **k))
+        schema.subprocess.Popen = popen_for(fake)
         try:
             t0 = time.monotonic()
             with self.assertRaises(TimeoutError):
@@ -161,7 +174,7 @@ class HistRepo(unittest.TestCase):
             self.assertTrue(fake.terminated)
             # 无 deadline：封顶值改小后同样强制到期
             fake2 = FakeProc()
-            schema.subprocess.Popen = lambda *a, **k: fake2
+            schema.subprocess.Popen = popen_for(fake2)
             schema.FAST_TIMEOUT_SEC = 0.2
             t0 = time.monotonic()
             with self.assertRaises(TimeoutError):

@@ -233,7 +233,7 @@ def read_archived_board_git(repo_root, open_refs, ref="origin/archive",
 def read_stamps_git(repo_root, ref="origin/stamps", fetch=True, runner=None):
     """git 读心跳戳：stamps 孤儿分支 stamps/*.txt，facts 解析。
     返回 (heartbeats, degraded)，heartbeats 形状
-    {代号: {at, used_pct, quota_rem, reset_at, brief_ver, ...}}。"""
+    {代号: {at, used_pct, quota_rem, reset_at, ...}}。"""
     run = runner or _git_runner(repo_root)
     degraded = []
     if fetch:
@@ -255,7 +255,7 @@ def read_stamps_git(repo_root, ref="origin/stamps", fetch=True, runner=None):
         heartbeats[member] = {
             "at": st["epoch"], "used_pct": st["used_pct"],
             "quota_rem": st["quota_rem"], "reset_at": st["reset_at"],
-            "team_ver": st["team_ver"], "brief_ver": st["brief_ver"],
+            "team_ver": st["team_ver"],
             "brief_gap": st.get("brief_gap"),
             "degraded": False, "reason": ""}
     return heartbeats, degraded

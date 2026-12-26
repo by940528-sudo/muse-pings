@@ -101,13 +101,6 @@ class DecideBlockTest(unittest.TestCase):
         self.assertIn("当事人回避", teamlib.decide_block(row, "bai10"))
         self.assertIsNone(teamlib.decide_block(row, "bai8"))
 
-    def test_claim_pool_block_exempts_decider_self(self):
-        self.assertIsNone(
-            teamlib.claim_pool_block("bai0", "pool", mkrow()))
-        self.assertIsNotNone(teamlib.claim_pool_block("bai0", "pool"))
-        self.assertIsNotNone(teamlib.claim_pool_block(
-            "bai0", "pool",
-            mkrow(meta=teamlib.fmt_meta({"decider": "bai5"}))))
 
 
 class ClaimGateTest(unittest.TestCase):
@@ -320,17 +313,17 @@ class PresentationFilterTest(unittest.TestCase):
         self.assertEqual(
             len(teamlib.claimable_pool([self.OB], "bai0", T)), 1)
         plain = {**self.OB, "decider": "pool"}
-        self.assertEqual(teamlib.claimable_pool([plain], "bai0", T),
-                         [])
+        self.assertEqual(
+            len(teamlib.claimable_pool([plain], "bai0", T)), 1)
         self.assertEqual(
             len(teamlib.claimable_pool([plain], "bai8", T)), 1)
 
-    def test_render_brief_bai0_decider_segment(self):
+    def test_render_brief_bai0_pool_segment(self):
         ob = {**self.OB, "evidence": "裁 X", "origin": ""}
         lines = render.render_wake_brief(
             "bai0", rows=[], inbox=[], pool=[ob], now=T)
         text = "\n".join(lines)
-        self.assertIn("decider=bai0 专属行", text)
+        self.assertIn("池里可认领", text)
         self.assertIn("裁 X", text)
 
 
