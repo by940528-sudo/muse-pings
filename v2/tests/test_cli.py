@@ -132,18 +132,23 @@ class ClaimDoneTest(CliTestBase):
         self.assertEqual(rc, 0)
         self.assertEqual(self.board.get(1)["state"], "done")
 
-    def test_claim_newer_requires_skip_reason(self):
+    def test_claim_newer_not_restricted(self):
+        # 老的优先是推荐序不限制人：认领新行无须理由。
         self.board.add("老活", ref="ops#1", now=T0)
         self.board.add("新活", ref="ops#2", now=T0 + 3600)
-        rc, _ = run(self.board, self.gh, self.members,
-                    ["--as", "bai1", "claim", "2"])
-        self.assertEqual(rc, 1)
         rc, out = run(self.board, self.gh, self.members,
-                      ["--as", "bai1", "claim", "2",
-                       "--skip-reason", "缺登录"])
+                      ["--as", "bai1", "claim", "2"])
         self.assertEqual(rc, 0)
-        self.assertIn("跳过（bai1）：缺登录",
-                      self.board.get(1)["next"])
+        self.assertIn("claimed #2", out)
+
+    def test_next_pool_line_informative(self):
+        self.board.add("[F] dev GM/PL確認：画面を見る",
+                       kind="check", ref="ops#9", now=T0)
+        rc, out = run(self.board, self.gh, self.members,
+                      ["--as", "bai1", "next"], now=T0 + 90000)
+        self.assertEqual(rc, 0)
+        self.assertIn("[check] 等了1天 需登录/实机", out)
+        self.assertIn("入口：ops#9 单据", out)
 
     def test_release_returns_to_pool(self):
         self.board.add("活", ref="ops#3", now=T0)

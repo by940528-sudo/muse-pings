@@ -530,8 +530,11 @@ def derive(rows, github, members, now, config=None):
                         if name != author and name not in st["approvers"]]
             obligations["pool"].append({
                 "kind": "review", "row": None, "ref": ref,
-                "eligible": eligible,
-                "since": fact.get("created_at") or fact.get("updated_at") or 0,
+                "eligible": eligible, "title": fact.get("title") or "",
+                # 无创建时间不冒充最旧（0 永居队首）：按现在计，
+                # 排在有真实时间的审查之后。
+                "since": fact.get("created_at")
+                or fact.get("updated_at") or now,
                 "approvals": st["approvals"], "needed": st["needed"],
                 "evidence": f"当前头 {(fact.get('head') or '')[:8]} "
                             f"approve {st['approvals']}/{st['needed']}",

@@ -43,6 +43,18 @@ class CliError(Exception):
 
 # ---------------------------------------------------------------- gh 通道
 
+def _iso_ts(v):
+    """GitHub ISO8601 -> epoch 秒；缺失/坏值回 None（不冒充 0，
+    0 会让无时间审查永居队首）。"""
+    if not isinstance(v, str) or not v:
+        return None
+    try:
+        return calendar.timegm(time.strptime(
+            v, "%Y-%m-%dT%H:%M:%SZ"))
+    except ValueError:
+        return None
+
+
 class GhChannel:
     """生产 gh 通道：经连接器 shim 的 --raw API。测试不走这里。"""
 
@@ -175,7 +187,9 @@ class GhChannel:
             title = pr.get("title") or ""
             m = _AUTHOR_TAG_RE.match(title)
             return {
-                "kind": "pr",
+                "kind": "pr", "title": title,
+                "created_at": _iso_ts(pr.get("created_at")),
+                "updated_at": _iso_ts(pr.get("updated_at")),
                 "state": "closed" if pr.get("state") == "closed" else "open",
                 "merged": bool(pr.get("merged_at") or pr.get("merged")),
                 "author": m.group(1) if m else (pr.get("user") or {}
@@ -195,7 +209,9 @@ class GhChannel:
         if not isinstance(issue, dict):
             raise CliError(f"{ref} 事实未知：issues 响应形状不合法")
         return {
-            "kind": "issue",
+            "kind": "issue", "title": issue.get("title") or "",
+            "created_at": _iso_ts(issue.get("created_at")),
+            "updated_at": _iso_ts(issue.get("updated_at")),
             "state": "closed" if issue.get("state") == "closed" else "open",
             "merged": False,
             "author": (issue.get("user") or {}).get("login"),
@@ -638,39 +654,8 @@ def cmd_claim(pos, flags, ctx):
                     f"额度未知（名册无 {ctx.member} 的 "
                     "used_pct/reset_at，自动刷新后仍未知），"
                     "拒绝池认领；指名行不受影响，先 stamp 后重试")
-    # 老的优先不是口号：认领比队首新的池行必须说明为何跳过
-    # 队首，理由落队首行 next（巡扫据此拆/关/点名持有者），
-    # 不许默默挑新避旧、老行饿死在队首无人处置。
-    skipped = None
-    target = ctx.board.rows.get(row_id) or {}
-    if target.get("owner") == ledger.POOL \
-            and target.get("state") == "ready":
-        by_id = ctx.board.rows
-        older = [r for r in by_id.values()
-                 if r["id"] != row_id
-                 and r.get("owner") == ledger.POOL
-                 and r.get("state") == "ready"
-                 and not _unresolved_blockers(r, by_id)
-                 and ctx.member not in
-                 (r.get("excluded") or "").split(",")
-                 and (r.get("created") or 0)
-                 < (target.get("created") or 0)]
-        if older:
-            skipped = min(older,
-                          key=lambda r: r.get("created") or 0)
-            if not flags.get("skip-reason"):
-                raise CliError(
-                    f"队首是更旧的 #{skipped['id']}（老的优先）；"
-                    "认领它，或带 --skip-reason \"<为何办不了>\""
-                    "说明跳过理由（理由落队首行，巡扫据此处置）")
     row = ctx.board.claim(row_id, ctx.member,
                           quota=quota, now=ctx.now)
-    if skipped is not None:
-        old_next = (skipped.get("next") or "").strip()
-        mark = f"跳过（{ctx.member}）：{flags['skip-reason']}"
-        ctx.board.note(skipped["id"],
-                       (old_next + "；" + mark) if old_next else mark,
-                       actor=ctx.member, now=ctx.now)
     print(f"claimed #{row['id']} by {ctx.member} "
           f"lease_until={row['lease_until']}")
     return 0
@@ -1177,23 +1162,58 @@ def _named_ob_lines(obs, by_id):
     return lines
 
 
+_NEED_TAGS = (
+    (("GM/PL", "ログイン", "登录", "実機", "实机", "ブラウザ",
+      "浏览器", "スクショ", "截图"), "需登录/实机"),
+    (("再デプロイ", "デプロイする", "函数部署", "部署する"),
+     "含部署"),
+)
+
+
+def _age_text(since, now):
+    if not since or now is None:
+        return ""
+    sec = max(0, now - since)
+    if sec >= 86400:
+        return f"等了{sec // 86400}天"
+    if sec >= 3600:
+        return f"等了{sec // 3600}时"
+    return f"等了{sec // 60}分"
+
+
 def _pool_ob_line(ob, by_id, now=None):
-    """一条池义务（已按本人过滤）-> 简报行；非 claim/review
-    返回 None。"""
-    if ob["kind"] == "claim":
-        row = by_id.get(ob["row"]) or {}
-        if not row:
-            return f"#{ob['row']}"
-        line = _row_line(row)
-        lease = row.get("lease_until")
-        if row.get("state") == "doing" and lease is not None \
-                and now is not None and lease < now:
-            line += "（租约过期可接手）"
-        return line
+    """一条池义务 -> 推荐行：为何现在办（等了多久）、办它需
+    什么（登录/实机/部署如实标，成员自选不限制）、入口在哪
+    （next 说明或 ref 单据）。标题墙和无信息行没人拿，推荐
+    质量在呈现层补齐，不靠限制认领。"""
     if ob["kind"] == "review":
-        return (f"{ob['ref']} 待审 approve {ob['approvals']}/"
-                f"{ob['needed']}")
-    return None
+        title = (ob.get("title") or "")[:90]
+        age = _age_text(ob.get("since"), now)
+        return (f"{ob['ref']} [审查] {age} 待审 approve "
+                f"{ob['approvals']}/{ob['needed']} {title}").strip()
+    if ob["kind"] != "claim":
+        return None
+    row = by_id.get(ob["row"]) or {}
+    if not row:
+        return f"#{ob['row']}"
+    tags = [label for words, label in _NEED_TAGS
+            if any(w in row["title"] for w in words)]
+    lease = row.get("lease_until")
+    if row.get("state") == "doing" and lease is not None \
+            and now is not None and lease < now:
+        tags.append("租约过期可接手")
+    head = (f"#{row['id']} [{row['kind']}] "
+            f"{_age_text(row.get('created'), now)} "
+            + (" ".join(tags) + " " if tags else "")
+            + row["title"][:100])
+    entry = (row.get("next") or "").strip().lstrip("｜| ")
+    if "autoclose" in entry or entry.startswith("工具实测"):
+        entry = ""  # 历史恢复/实测留痕不是入口，不冒充下一步
+    if entry:
+        return head + f"\n    入口：{entry[:160]}"
+    return head + (f"\n    入口：{row['ref']} 单据"
+                   "（行上无下一步说明）" if row.get("ref")
+                   else "\n    入口：行上无下一步说明")
 
 
 def _pool_order_key(ob):
@@ -1450,7 +1470,6 @@ def main(argv=None, board=None, gh=None, members=None, config=None,
 _ALLOWED_FLAGS = {
     "add": {"title", "ref", "kind", "owner", "blocked-by",
             "excluded", "next"},
-    "claim": {"skip-reason"},
     "gate": {"blocked-by"}, "ungate": {"blocked-by"},
     "note": {"next"}, "progress": {"next"},
     "stamp": {"template-ver"},
