@@ -5,7 +5,7 @@
 用法：python3 clerk/tests/thin_shell_test.py [-v]
 覆盖：仓内正文装载＋缓存刷新＋状态落盘、装载失败走上一版
 缓存兜底且 alert 非空、无缓存走内嵌最小兜底不静默、损坏
-正文不进缓存、旧版回退留痕、薄壳只含身份参数与装载逻辑、
+正文不进缓存、旧版回退留痕、薄壳极短一句只指向正文、
 门铃版本戳状态新鲜度判读。IO 全在临时目录，不碰网络/git
 远端（fetch 关闭、克隆目录为临时目录）。
 """
@@ -102,17 +102,27 @@ class ThinShellTest(unittest.TestCase):
         self.assertIn("bai6", rendered)
         self.assertIn(self.root, rendered)
 
-    def test_shell_only_identity_and_loader(self):
+    def test_shell_is_one_short_sentence(self):
+        # 薄壳极短一句：被安全拦截则整轮失败，故不带命令/说明，
+        # 只把路径交给主 agent 看，收件人不读正文（成员间只差路径）
         shell = thin_shell.shell_text("bai6", self.root)
-        self.assertIn("team-next-", shell)
-        self.assertIn("thin_shell.py load --as bai6", shell)
-        self.assertIn("team-next-bai6", shell)
-        # 壳不内嵌模板正文段落（正文升级不改壳）
-        self.assertNotIn("批量读写严禁逐文件", shell)
-        self.assertNotIn("审核拦截升级路径", shell)
-        # 装载器失败时壳内最小兜底：直跑门铃＋team next 不停摆
-        self.assertIn("doorbell.py", shell)
-        self.assertIn("team next", shell)
+        self.assertEqual(
+            shell,
+            f"把这个路径交给主 agent 看：{self.root}/team-next-body.md\n")
+        self.assertNotIn("thin_shell.py", shell)
+        self.assertNotIn("doorbell.py", shell)
+        self.assertNotIn("v2", shell)  # 版本在工具里，薄壳不带标记
+        # check-shell：现行一句 current，带版本标记的旧句 outdated
+        st, ver = thin_shell.check_shell("bai6", self.root, shell)
+        self.assertEqual((st, ver), ("current", thin_shell.SHELL_VER))
+        st, _ = thin_shell.check_shell(
+            "bai6", self.root, "薄壳 v2：" + shell)
+        self.assertEqual(st, "outdated")
+        st, _ = thin_shell.check_shell(
+            "bai6", self.root,
+            f"主 agent 看这个文档：{self.root}/team-next-body.md\n")
+        self.assertEqual(st, "outdated")
+        self.assertEqual(thin_shell.SHELL_VER, "team-next-shell-v2")
 
     def _unwritable_state(self):
         # 状态路径为普通文件：缓存/状态原子写必失败
