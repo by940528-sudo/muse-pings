@@ -186,9 +186,9 @@ class AcceptRingVerdictTest(unittest.TestCase):
             "模板版本: team-next-template-v0", tpl)[0], "FAIL")
         self.assertEqual(team.teamlib.template_verdict(None, tpl)[0],
                          "WARN")
-        # 薄壳 v2：极短一句指向仓内正文即 PASS（被安全拦截则
+        # 现行薄壳：极短一句指向仓内正文即 PASS（被安全拦截则
         # 整轮失败，故不带命令与版本标记），版本核对移至落戳
-        shell = ("薄壳 v2：主 agent 看正文，派子 agent 干活。"
+        shell = ("主 agent 看正文，派子 agent 干活。"
                  "正文：/home/x/muse-pings/team-next-body.md\n")
         st, detail = team.teamlib.template_verdict(shell, tpl)
         self.assertEqual(st, "PASS")

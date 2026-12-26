@@ -33,19 +33,20 @@
 
 - 仓内正文正本：`team-next-body.md`（首行模板版本，升级只
   改此文件并升版、PR 池审合入，试点下一轮自动生效）。
-- 薄壳：本机任务正文只有极短一句「薄壳 v2：主 agent 看正文，派子
-  agent 干活。正文：<克隆路径>/team-next-body.md」，由
-  `python3 thin_shell.py shell --as <代号> --root <克隆路径>`
+- 薄壳：给主 agent 看，本机任务正文只有极短一句「主 agent
+  看正文，派子 agent 干活。正文：<克隆路径>/team-next-body.md」，
+  由 `python3 thin_shell.py shell --as <代号> --root <克隆路径>`
   生成后装入（成员间只差克隆路径）。薄壳被安全拦截则整轮
-  失败，故不带命令与说明；其余规则全在正文。改壳仍须逐人
-  一次，故壳应力求永不变。
-- 装载：只有主 agent 看正文，顺带跑 `thin_shell.py load`
-  刷新正文并落版本戳（先 fetch 后读 origin/main，失败逐级
-  降级本地文件→上一版缓存→内嵌最小兜底，告警写装载输出
-  首行与状态文件，禁止静默停摆）；装载器无输出或失败时
-  主 agent 按克隆内正文派活并注明。子 agent 不看正文、不跑
-  装载器，只看主 agent 用自己话写的派工简报。派活链与安全
-  审查交主 agent 的口径见正文「角色与派活链」节。
+  失败，故不带命令、说明与版本标记；版本在工具里
+  （thin_shell.SHELL_VER），`thin_shell.py check-shell
+  --body-file <导出件>` 核本机薄壳是否现行版，版本不一致时
+  正文里有给子 agent 的更新指令。
+- 装载：主 agent 看正文时顺带跑 `thin_shell.py load` 刷新
+  正文并落版本戳（先 fetch 后读 origin/main，失败逐级降级
+  本地文件→上一版缓存→内嵌最小兜底，告警写装载输出首行
+  与状态文件，禁止静默停摆），再把正文作为派工指令交给
+  子 agent 照正文干活；子 agent 不跑装载器，版本戳由门铃
+  读装载状态落。
 - 版本落戳：装载状态供门铃心跳落 `template_ver`/
   `template_src`（repo/repo-stale/local/cache/fallback/
   rollback/none），巡查/文员读戳核版本，不靠自报；

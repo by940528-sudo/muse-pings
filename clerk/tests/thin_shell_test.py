@@ -108,10 +108,17 @@ class ThinShellTest(unittest.TestCase):
         shell = thin_shell.shell_text("bai6", self.root)
         self.assertEqual(
             shell,
-            "薄壳 v2：主 agent 看正文，派子 agent 干活。"
+            "主 agent 看正文，派子 agent 干活。"
             f"正文：{self.root}/team-next-body.md\n")
         self.assertNotIn("thin_shell.py", shell)
         self.assertNotIn("doorbell.py", shell)
+        self.assertNotIn("v2", shell)  # 版本在工具里，薄壳不带标记
+        # check-shell：现行一句 current，带版本标记的旧句 outdated
+        st, ver = thin_shell.check_shell("bai6", self.root, shell)
+        self.assertEqual((st, ver), ("current", thin_shell.SHELL_VER))
+        st, _ = thin_shell.check_shell(
+            "bai6", self.root, "薄壳 v2：" + shell)
+        self.assertEqual(st, "outdated")
         self.assertEqual(thin_shell.SHELL_VER, "team-next-shell-v2")
 
     def _unwritable_state(self):
