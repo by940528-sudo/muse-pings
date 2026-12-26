@@ -52,15 +52,17 @@ def run(facts=None, board=None, heartbeats=None, now=NOW, prev=None):
 
 
 class PoolClaimTest(unittest.TestCase):
-    def test_review_in_pool_claimable_not_author_not_bai0(self):
+    def test_review_in_pool_claimable_not_author(self):
         r = run({"prs": [pr()]},
                 heartbeats=hb("bai0", "bai1", "bai2", "bai3"))
         pool = [o for o in r["pool"] if o["kind"] == "review"]
         self.assertEqual(len(pool), 1)
         self.assertTrue(D.claimable_by(pool[0], "bai2"))
         self.assertFalse(D.claimable_by(pool[0], "bai1"))  # 作者
-        self.assertFalse(D.claimable_by(pool[0], "bai0"))  # bai0 恒排除
-        self.assertEqual(teamlib.claimable_pool(r["pool"], "bai0"), [])
+        self.assertTrue(D.claimable_by(pool[0], "bai0"))
+        self.assertEqual(
+            [o["id"] for o in teamlib.claimable_pool(r["pool"], "bai0")],
+            [pool[0]["id"]])
 
     def test_claimed_row_withdraws_from_pool_to_inbox(self):
         r = run({"prs": [pr()]}, board=[row(9, "bai2")],
@@ -108,14 +110,14 @@ class ExpandPresentationTest(unittest.TestCase):
         self.assertEqual(
             [o["id"] for o in teamlib.claimable_pool(r["pool"], "bai5")],
             [])
-        # 30 分钟后扩呈现：全体适格可认领，bai0 仍不可
+        # 30 分钟后扩呈现：全体适格可认领（含 bai0）
         r2 = run({"prs": [pr(created_at=NOW - 1860,
                              head_pushed_at=NOW - 1860)]},
                  board=board, heartbeats=members)
         ob2 = [o for o in r2["pool"] if o["kind"] == "review"][0]
         self.assertEqual(ob2["presentation"], "expanded")
         self.assertTrue(D.claimable_by(ob2, "bai5"))
-        self.assertFalse(D.claimable_by(ob2, "bai0"))
+        self.assertTrue(D.claimable_by(ob2, "bai0"))
         self.assertIn("超时扩呈现", ob2["evidence"])
 
     def test_stale_targeted_snapshot_expands_by_expand_at(self):
@@ -142,14 +144,16 @@ class ExpandPresentationTest(unittest.TestCase):
              teamlib.claimable_pool([ob], "bai8", NOW + 60)],
             ["rev1"])
         self.assertTrue(teamlib.presentation_allows(ob, "bai8", NOW))
-        # excluded（作者/首审）与 bai0 过期仍拒
+        # excluded（作者/首审）过期仍拒；bai0 不在 excluded、扩呈现后可认领
         self.assertFalse(D.claimable_by(ob, "bai1", NOW + 60))
         self.assertFalse(D.claimable_by(ob, "bai2", NOW + 60))
-        self.assertFalse(D.claimable_by(ob, "bai0", NOW + 60))
+        self.assertTrue(D.claimable_by(ob, "bai0", NOW + 60))
         self.assertEqual(
             teamlib.claimable_pool([ob], "bai1", NOW + 60), [])
         self.assertEqual(
-            teamlib.claimable_pool([ob], "bai0", NOW + 60), [])
+            [o["id"] for o in
+             teamlib.claimable_pool([ob], "bai0", NOW + 60)],
+            ["rev1"])
         # render 标签同判据现算：expand_at 已过标超时扩呈现，
         # 未过标定向呈现，不信快照旧标记
         self.assertIn("超时扩呈现", render._ob_line(ob, NOW + 60))
