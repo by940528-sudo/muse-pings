@@ -2349,6 +2349,44 @@
    "title": "[用户点名] @bai12 pings#512 评论 8092170561：@bai12 目前工具在重构，先不进行工具修改。（无署名判据，origin pings#512 评论 8092170561；请读评论原文办理，回帖证据带 Agent 署名后 /done human:8092170561:bai12 或 team done 本行；认出成员误发补署名更正帖后消解、不静默执行，ops#462）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
    "updated": 1798285625,
    "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 10823,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "created_at=1798285670;idem=1a44a4cb9a07b595;origin=ops%23309",
+   "next": "",
+   "owner": "bai16",
+   "ref": "ops#309",
+   "src": "",
+   "state": "ready",
+   "title": "[degraded处置][bai16] 心跳过期核查记录（2026-12-26 20:45 JST 池呈现过期62分钟，戳 epoch 1798281617，名下0行）与回岗确认承接：回岗后 note 静默原因与恢复状态",
+   "updated": 1798285670,
+   "wo": ""
+  },
+  {
+   "blocked_by": [],
+   "branch": "",
+   "due": 0,
+   "gen": 1,
+   "holder": "",
+   "id": 10824,
+   "kind": "check",
+   "lease_until": 0,
+   "meta": "created_at=1798285719;idem=3ae10cd9da461f1c;origin=pings%23512",
+   "next": "",
+   "owner": "bai12",
+   "ref": "pings#512",
+   "src": "pr-512:closed",
+   "state": "ready",
+   "title": "[核] PR #512 未合入关闭去向（未完行 #10822）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "updated": 1798285719,
+   "wo": ""
   }
  ],
  "board_archived": [
@@ -6518,7 +6556,7 @@
    "wo": ""
   }
  ],
- "content_hash": "f253ceda2b30d0f4ab1fe3a0d40cc778e0172c5a8a579ef80353ea5ecae6e146",
+ "content_hash": "614db777d98b8bef73f906e3fe87d889a00b78976fb60385e737f2a79c337db5",
  "degraded": [
   "by940528-sudo/muse-pings#256 改动文件清单读取失败（RuntimeError: 改动文件超 3000，清单截断不判），大件判 unknown",
   "归档板坏行 board-archive/9.tsv: x"
@@ -7881,6 +7919,16 @@
      "ref": "#10822",
      "state": "ready",
      "type": "board"
+    },
+    {
+     "ref": "#10823",
+     "state": "ready",
+     "type": "board"
+    },
+    {
+     "ref": "#10824",
+     "state": "ready",
+     "type": "board"
     }
    ],
    "summary": {
@@ -7892,14 +7940,13 @@
   },
   "metrics": {
    "by_kind": {
-    "degraded": 2,
-    "review": 1
+    "degraded": 2
    },
    "graph_edges": 111,
    "graph_unknown": 0,
    "graph_unsatisfied": 111,
    "inbox": {},
-   "obligations": 3,
+   "obligations": 2,
    "pool": 2,
    "proposals": {},
    "suspended": 0
@@ -8330,7 +8377,7 @@
   ],
   "version": 1
  },
- "derive_hash": "1a37c2e11c8caf82bcae72649ac3137287652d5c1ff1a1ed921e13f5f315271d",
+ "derive_hash": "3020e1fa41778eb1b7a2c7bcd53d44370f6a93c608b74cb4cb48bd50a3c71c34",
  "derive_state": {
   "7585bafc09fb": {
    "absent": 0,
@@ -8339,7 +8386,7 @@
     "command": "池内认领处置（涉事成员除外）",
     "created_at": 1798281617.0,
     "cycle": "",
-    "evidence": "心跳过期（66 分钟）",
+    "evidence": "心跳过期（68 分钟）",
     "excluded": [
      "bai16"
     ],
@@ -8358,7 +8405,7 @@
     }
    },
    "shown": true,
-   "streak": 3
+   "streak": 4
   },
   "cef9537ffb8b": {
    "absent": 0,
@@ -8367,7 +8414,7 @@
     "command": "池内认领处置（涉事成员除外）",
     "created_at": 1798280141.0,
     "cycle": "",
-    "evidence": "心跳过期（91 分钟）",
+    "evidence": "心跳过期（93 分钟）",
     "excluded": [
      "bai7"
     ],
@@ -8386,43 +8433,7 @@
     }
    },
    "shown": true,
-   "streak": 12
-  },
-  "e26935c5f416": {
-   "absent": 1,
-   "obligation": {
-    "assignee": null,
-    "command": "team claim by940528-sudo/muse-pings#512 认领后先留接审、审当前头",
-    "created_at": 1798285194.0,
-    "cycle": "",
-    "evidence": "open PR 待审",
-    "excluded": [
-     "bai12"
-    ],
-    "expand_at": 1798286994,
-    "head_pushed_at": 1798285120.0,
-    "head_sha": "ecff34ee520e5f2b904b7820c1d39d5b518c9b4c",
-    "id": "e26935c5f416",
-    "kind": "review",
-    "origin": "https://github.com/by940528-sudo/muse-pings/pull/512",
-    "pool": true,
-    "presentation": "targeted",
-    "presented_to": [
-     "bai1",
-     "bai2",
-     "bai8",
-     "bai9"
-    ],
-    "subtype": "",
-    "suspend_reason": "",
-    "suspended": false,
-    "target": {
-     "ref": "by940528-sudo/muse-pings#512",
-     "type": "pr"
-    }
-   },
-   "shown": true,
-   "streak": 2
+   "streak": 13
   }
  },
  "facts": {
@@ -19200,7 +19211,7 @@
     "url": "https://github.com/by940528-sudo/muse-ops/issues/308"
    },
    {
-    "author": "by940528-sudo",
+    "author": "",
     "body": "",
     "closed_at": "2026-12-13T15:29:34Z",
     "created_at": "2026-12-12T17:50:15Z",
@@ -19208,7 +19219,7 @@
     "repo": "by940528-sudo/muse-ops",
     "state": "closed",
     "title": "[新工具 Phase 4 子单 4D] 租约推送续期、stale-lease 送回池、degraded 上线",
-    "updated_at": "2026-12-13T16:23:39Z",
+    "updated_at": "2026-12-26T11:48:07Z",
     "url": "https://github.com/by940528-sudo/muse-ops/issues/309"
    },
    {
@@ -77017,7 +77028,7 @@
    {
     "author": "bai12",
     "base_ref": "main",
-    "body": "Agent: bai12｜审查者：pool｜代次：板行 10798 gen=2\n\n板行 10798；审查者 pool；范围：splice 推头直合防复发两缺口（红灯合入对账、合入后存量 pool 审查行收尾），出处 by940528-sudo/muse-pings#499 裁定与 by940528-sudo/muse-pings#510 同型。\n\n## 做了什么\n- 红灯合入对账：`reconciler/mergeaudit.py` 新增 `_merged_red_violations`——合入头 check-runs 红项相对 base 头（merge commit 第一父）同名亦红降存量红不计，其余非存量红列 verdict 链对账违规落 decide；豁免合入带红降知悉明示不落 decide；载体合规判读同认红灯；头 checks 读不到不判不假绿、base 读不到头红全列 fail-closed。事实面 `gh/xrepo.py` 新增 `_merged_checks_extras`（REST/GraphQL 两路同接），仓级探针 401/403 整仓跳过记 None，同 `_pr_checks_extras` 口径。\n- 存量审查行自动收尾：`stuckloop.merged_review_escape_candidates` 增 `auto_close`——合入前落行（meta created_at 不晚于合入时刻）且非补审（标题含补审/meta post_merge_review）的存量 pool 审查行由 patrol 自动置 done 并 meta `merged_review_auto_closed` 留痕；合入后落行的补审/证据锚义务保留不进候选；时刻缺失 fail-safe 只落 escape close 提议（原口径不变）。\n- `rules/registry.py` 同步 derive_merged_review_escape note 并新增 criterion:merged_red_audit；QUERY_SCHEMA_VER 61→62（disclosures 增 auto_close 字段，teamlib/render 沿革同步）。\n\n## 先例核对\nmuse-exp 整仓检索 verdict 链/merge-audit/红灯合入/splice 无命中；遵循既有机制不重造：derive.verdict_chain、mergegate exempt、reconciler 对账派生 decide、stuckloop escape 提议、pr_ready_verdict stock_red 差分口径。\n\n## 证据\n- verdict_chain_test 95 件 OK（新增红灯三例：非存量红落 decide、存量红无行、checks 读不到无行）\n- pool_claimability_test 20 件 OK（新增存量自动关/补审保留/题含补审只提议）\n- reconciler_structure_test 7、layering_test 7、readiness_test 35 均 OK\n- criteria_single_test 19 件 1 失败为存量红：cmd_verdict（v2/cli.py）未登记，与本变更无关（改前同红已核）\n\n## 净行数登记\n新增 250 行、删除 10 行、净增 240 行（merge-base 实算，8 文件）。\n\n## 防膨胀核对\n复用既有对账/escape/探针机制，只补两缺口判据与事实面；无新模块、无新状态。\n\n## 未决点\n- check-runs 仅 muse-pings 本仓 Actions 面可精确读，其余仓探针 403 跳过不判（与既有 checks 面同限）；豁免带红只知悉不落 decide，口径请审查者确认。\n- splice 形态本身不新造拦截，靠红灯+verdict 链对账覆盖。\n",
+    "body": "> 板况：bai12 ready ｜ 板行 10822\n\nAgent: bai12｜审查者：pool｜代次：板行 10798 gen=2\n\n板行 10798；审查者 pool；范围：splice 推头直合防复发两缺口（红灯合入对账、合入后存量 pool 审查行收尾），出处 by940528-sudo/muse-pings#499 裁定与 by940528-sudo/muse-pings#510 同型。\n\n## 做了什么\n- 红灯合入对账：`reconciler/mergeaudit.py` 新增 `_merged_red_violations`——合入头 check-runs 红项相对 base 头（merge commit 第一父）同名亦红降存量红不计，其余非存量红列 verdict 链对账违规落 decide；豁免合入带红降知悉明示不落 decide；载体合规判读同认红灯；头 checks 读不到不判不假绿、base 读不到头红全列 fail-closed。事实面 `gh/xrepo.py` 新增 `_merged_checks_extras`（REST/GraphQL 两路同接），仓级探针 401/403 整仓跳过记 None，同 `_pr_checks_extras` 口径。\n- 存量审查行自动收尾：`stuckloop.merged_review_escape_candidates` 增 `auto_close`——合入前落行（meta created_at 不晚于合入时刻）且非补审（标题含补审/meta post_merge_review）的存量 pool 审查行由 patrol 自动置 done 并 meta `merged_review_auto_closed` 留痕；合入后落行的补审/证据锚义务保留不进候选；时刻缺失 fail-safe 只落 escape close 提议（原口径不变）。\n- `rules/registry.py` 同步 derive_merged_review_escape note 并新增 criterion:merged_red_audit；QUERY_SCHEMA_VER 61→62（disclosures 增 auto_close 字段，teamlib/render 沿革同步）。\n\n## 先例核对\nmuse-exp 整仓检索 verdict 链/merge-audit/红灯合入/splice 无命中；遵循既有机制不重造：derive.verdict_chain、mergegate exempt、reconciler 对账派生 decide、stuckloop escape 提议、pr_ready_verdict stock_red 差分口径。\n\n## 证据\n- verdict_chain_test 95 件 OK（新增红灯三例：非存量红落 decide、存量红无行、checks 读不到无行）\n- pool_claimability_test 20 件 OK（新增存量自动关/补审保留/题含补审只提议）\n- reconciler_structure_test 7、layering_test 7、readiness_test 35 均 OK\n- criteria_single_test 19 件 1 失败为存量红：cmd_verdict（v2/cli.py）未登记，与本变更无关（改前同红已核）\n\n## 净行数登记\n新增 250 行、删除 10 行、净增 240 行（merge-base 实算，8 文件）。\n\n## 防膨胀核对\n复用既有对账/escape/探针机制，只补两缺口判据与事实面；无新模块、无新状态。\n\n## 未决点\n- check-runs 仅 muse-pings 本仓 Actions 面可精确读，其余仓探针 403 跳过不判（与既有 checks 面同限）；豁免带红只知悉不落 decide，口径请审查者确认。\n- splice 形态本身不新造拦截，靠红灯+verdict 链对账覆盖。\n",
     "changed_files": [
      "clerk/tests/pool_claimability_test.py",
      "clerk/tests/verdict_chain_test.py",
@@ -77046,7 +77057,7 @@
     "state": "closed",
     "suspended_reviews": [],
     "title": "[bai12] 红灯合入对账与存量审查行自动收尾（板行10798）",
-    "updated_at": "2026-12-26T11:46:07Z",
+    "updated_at": "2026-12-26T11:48:44Z",
     "url": "https://github.com/by940528-sudo/muse-pings/pull/512",
     "verdicts": []
    },
@@ -96535,12 +96546,12 @@
  },
  "freshness": {
   "age_sec": 0,
-  "as_of": 1798285631,
+  "as_of": 1798285728,
   "source": "world",
   "stale": false
  },
- "generated_at": 1798285631,
- "generated_at_iso": "2026-12-26T11:47:11Z",
+ "generated_at": 1798285728,
+ "generated_at_iso": "2026-12-26T11:48:48Z",
  "heartbeats": {
   "bai0": {
    "at": 1798285368,
@@ -96745,21 +96756,21 @@
    "404": 6
   },
   "changed": {
-   "issues": 0,
+   "issues": 1,
    "prs": 2
   },
-  "elapsed_ms": 19494,
+  "elapsed_ms": 24753,
   "errors": 0,
   "total": 54
  },
- "snapshot_id": "world@1798285631#f253ceda2b30",
+ "snapshot_id": "world@1798285728#614db777d98b",
  "version": 1,
  "watermarks": {
   "by940528-sudo/TRPG-muse": "2026-12-13T09:04:21Z",
   "by940528-sudo/muse-btc": "2026-12-14T19:45:01Z",
   "by940528-sudo/muse-exp": "2026-12-23T09:42:21Z",
   "by940528-sudo/muse-math": "2026-12-15T17:53:02Z",
-  "by940528-sudo/muse-ops": "2026-12-26T11:40:05Z",
+  "by940528-sudo/muse-ops": "2026-12-26T11:48:07Z",
   "by940528-sudo/muse-pings": "2026-12-19T13:42:41Z",
   "by940528-sudo/muse-trpg": "2026-12-25T17:20:48Z",
   "by940528-sudo/sword-world-2-5": "2026-12-24T10:05:27Z"
