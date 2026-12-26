@@ -108,7 +108,7 @@ class ThinShellTest(unittest.TestCase):
         shell = thin_shell.shell_text("bai6", self.root)
         self.assertEqual(
             shell,
-            "主 agent 看正文，派子 agent 干活。"
+            "薄壳 v2：主 agent 看正文，派子 agent 干活。"
             f"正文：{self.root}/team-next-body.md\n")
         self.assertNotIn("thin_shell.py", shell)
         self.assertNotIn("doorbell.py", shell)

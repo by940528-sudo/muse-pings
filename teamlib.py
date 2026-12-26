@@ -793,7 +793,7 @@ def template_verdict(body_text, template_text):
         return "WARN", f"未提供本机定时任务正文导出件，无法核模板版本（模板现行 {want}；正解：导出正文并设 TEAM_TASK_BODY_FILE=<路径> 后重跑 doctor/accept）"
     # 薄壳 v2：极短一句指向仓内正文（被安全拦截则整轮失败，
     # 故不带命令与版本标记），正文版本以心跳落戳核对
-    if re.fullmatch(r"主 agent 看正文，派子 agent 干活。"
+    if re.fullmatch(r"薄壳 v2：主 agent 看正文，派子 agent 干活。"
                     r"正文：\S+/team-next-body\.md\s*",
                     body_text or ""):
         return "PASS", (f"本机正文为薄壳 {KNOWN_SHELL_VER}（极短一句），"

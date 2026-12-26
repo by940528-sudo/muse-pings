@@ -270,7 +270,7 @@ def shell_text(member, root):
     """薄壳正文（装入本机定时任务的全部内容）：极短一句，
     只让主 agent 看正文、派子 agent 干活。薄壳被安全拦截则
     整轮失败，故不带命令与说明；成员间只差克隆路径。"""
-    return (f"主 agent 看正文，派子 agent 干活。"
+    return (f"薄壳 v2：主 agent 看正文，派子 agent 干活。"
             f"正文：{root}/team-next-body.md\n")
 
 

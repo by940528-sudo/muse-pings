@@ -25,22 +25,28 @@
 不进聊天、评论、提交、文件。
 
 ## 每轮流程
-1. 主 agent 读克隆内本正文，顺带跑装载器刷新正文并落版本
+1. 主 agent 读克隆内本正文，先比对本机薄壳版本号与 git 版
+   薄壳版本（现行 v2，全文：「薄壳 v2：主 agent 看正文，派
+   子 agent 干活。正文：<克隆路径>/team-next-body.md」）：
+   版本不一致就当轮把本机薄壳更新成 git 版全文并读回确认，
+   不等广播、不逐次请示；版本一致不动作。git 上改薄壳模板
+   必须升薄壳版本号，否则各成员比对不出差异。
+2. 主 agent 顺带跑装载器刷新正文并落版本
    戳（装载器归主 agent，输出被标记不影响主 agent 判断）；
    装载输出首行 template_ver/template_src/alert 由主 agent
    带进派工简报与轮次报告，alert 非 none 不得静默，首个
    证据帖注明装载来源与告警，按缓存/兜底正文继续。装载器
    无输出或失败时主 agent 按克隆内正文派活并注明装载器失败。
-2. 主 agent 用自己的话写派工简报派子 agent；子 agent 只看
+3. 主 agent 用自己的话写派工简报派子 agent；子 agent 只看
    简报干活。
-3. 子 agent 跑门铃（写心跳与版本戳、fetch world、空轮判定，
+4. 子 agent 跑门铃（写心跳与版本戳、fetch world、空轮判定，
    快照过期响亮报红不现算），再跑 team next 取活：
 
     cd <克隆路径> && TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<克隆路径> python3 ./thin_shell.py load --as <代号> --root <克隆路径>
     cd <克隆路径> && TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<克隆路径> python3 ./doorbell.py --as <代号> --root <克隆路径>
     cd <克隆路径> && TEAM_AUTH=surrogate:custom.github TEAM_CLONE=<克隆路径> python3 ./team next --as <代号>
 
-4. 照 team next 输出办：在办与点名行继续办，名下 ready 按序
+5. 照 team next 输出办：在办与点名行继续办，名下 ready 按序
    办，池里可认领且空闲就认领；重活落 team dispatch 派单
    标记，办完置 done。常规进展回单据，有卡点或整轮完成时
    简报；报状态先读回，无证据只说「未核实」。
