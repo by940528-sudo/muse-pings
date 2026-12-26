@@ -1625,7 +1625,8 @@ def unblocked_since(blocked_by, by_id, archived_ids=()):
 
 # ---------- 戳（唯一实现：parse_stamp 返回统一 dict） ----------
 
-CAPABILITY_KEYS = ("board_read", "shell", "brief_ver_verified", "quota")
+CAPABILITY_KEYS = ("board_read", "shell", "brief_ver_verified", "quota",
+                   "capability_slugs")
 _CAPABILITY_VALUES = {
     "board_read": ("full", "text-only"),
     "shell": ("ok", "blocked"),
