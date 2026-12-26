@@ -245,7 +245,9 @@ class ClerkBlockedPromptTest(unittest.TestCase):
                     title="板行 1503、1504 全 done 后收口",
                     blocked_by=[])]
         ev = {"body": "[bai10] /blocked #1503 ｜ 到期推进",
-              "number": 379, "repo": "muse-ops"}
+              "number": 379, "repo": "muse-ops",
+              "author_association": "OWNER",
+              "author_login": "by940528-sudo"}
         plans = reconciler.reconcile_blocked(ev, rows, T)
         self.assertEqual(plans[0]["kind"], "blocked-row")
         # 登记照常落（不回滚），确认帖附一致性提示明示仍缺 1504
