@@ -195,20 +195,16 @@ class GhChannel:
         return bool(fact and fact.get("merged"))
 
 
-def _api_push(board_dir, gh_bin=None):
-    """board 存储的生产推送通道：经 gh shim 的整树提交入口。
+def _branch_push(root, repo, branch, gh_bin=None):
+    """分支存储的生产推送通道：经 gh shim 的整树提交入口。
 
-    本机 git 直推无凭据（团队生态一贯走 API），板面写入走
-    shim 的 push 入口（整树一次提交、带读回核对）：每写一个
-    文件一次提交。仓与分支由 PINGS2_BOARD_REPO /
-    PINGS2_BOARD_BRANCH 定，缺省 muse-pings 的 board 分支。
+    本机 git 直推无凭据（团队生态一贯走 API），写入走 shim 的
+    push 入口（整树一次提交、带读回核对）：每写一个文件一次
+    提交。文件在仓内的路径 = 相对 root 的路径。board 与 stamps
+    两个分支共用这一个实现，只是 (root, repo, branch) 不同。
     失败（含绊线拦截）抛错，不静默吞，本地文件保留待重试。
     """
-    repo = os.environ.get("PINGS2_BOARD_REPO",
-                          "by940528-sudo/muse-pings")
-    branch = os.environ.get("PINGS2_BOARD_BRANCH", "board")
     gh = gh_bin or os.environ.get("PINGS2_GH_BIN", GH_BIN)
-    root = os.path.dirname(os.path.abspath(board_dir))
 
     def push(paths, message):
         for path in paths:
@@ -220,8 +216,89 @@ def _api_push(board_dir, gh_bin=None):
                 capture_output=True, text=True)
             text = (out.stdout or "") + (out.stderr or "")
             if out.returncode != 0 or '"changed"' not in text:
-                raise CliError(f"板面推送失败 {rel}: {text[:200]}")
+                raise CliError(f"分支推送失败 {rel}: {text[:200]}")
     return push
+
+
+def _api_push(board_dir, gh_bin=None):
+    """board 分支的推送通道（_branch_push 的 board 定式）：
+    仓与分支由 PINGS2_BOARD_REPO / PINGS2_BOARD_BRANCH 定，
+    缺省 muse-pings 的 board 分支；root = board 目录的上级。"""
+    repo = os.environ.get("PINGS2_BOARD_REPO",
+                          "by940528-sudo/muse-pings")
+    branch = os.environ.get("PINGS2_BOARD_BRANCH", "board")
+    root = os.path.dirname(os.path.abspath(board_dir))
+    return _branch_push(root, repo, branch, gh_bin)
+
+
+def _stamps_push(stamps_dir):
+    """stamps 分支的推送通道：PINGS2_STAMPS_PUSH=api 时返回，
+    否则 None（只写本地）。仓缺省与 board 同仓（PINGS2_STAMPS_REPO
+    > PINGS2_BOARD_REPO > muse-pings），分支缺省 stamps
+    （PINGS2_STAMPS_BRANCH 可覆盖）；root = 戳目录的上级，
+    仓内路径即 stamps/<成员>.json。"""
+    if os.environ.get("PINGS2_STAMPS_PUSH") != "api":
+        return None
+    repo = (os.environ.get("PINGS2_STAMPS_REPO")
+            or os.environ.get("PINGS2_BOARD_REPO")
+            or "by940528-sudo/muse-pings")
+    branch = os.environ.get("PINGS2_STAMPS_BRANCH", "stamps")
+    root = os.path.dirname(os.path.abspath(stamps_dir))
+    return _branch_push(root, repo, branch)
+
+
+def sync_branch_files(gh, repo, branch, prefix, dest_dir,
+                      suffix=".json"):
+    """把分支 prefix/ 下的直属文件镜像到本地目录（戳的读回面）。
+
+    戳的权威存放是 stamps 分支，本地戳目录只是发布侧的镜像：
+    本函数按分支现状精确对齐——分支有的写/覆写、分支没有的
+    本地同后缀文件删掉。只经 gh 通道的 --raw API 读（树＋blob），
+    不依赖本地克隆。返回镜像的文件名列表（排序后）。
+    读不到/树被截断抛 CliError，不动本地半份。
+
+    通道契约（实测）：shim 的 blob 读回的是解码后的文件内容
+    本身——JSON 文件经 _api 解析成对象返回。故这里收到的
+    dict/list 按 JSON 重新序列化落盘（戳文件本就是 JSON，
+    语义等价）；字符串原样落盘；其余形状拒。
+    """
+    tree = gh._api("GET",
+                   f"/repos/{repo}/git/trees/{branch}?recursive=1")
+    if not isinstance(tree, dict) or tree.get("truncated"):
+        raise CliError(f"分支 {branch} 树读不到或被截断")
+    pre = prefix.rstrip("/") + "/"
+    want = {}
+    for node in tree.get("tree") or []:
+        path = node.get("path") or ""
+        if node.get("type") != "blob" or not path.startswith(pre):
+            continue
+        name = path[len(pre):]
+        if "/" in name or not name.endswith(suffix):
+            continue
+        want[name] = node.get("sha")
+    blobs = {}
+    for name, sha in sorted(want.items()):
+        try:
+            data = gh._api("GET", f"/repos/{repo}/git/blobs/{sha}")
+        except ValueError as e:
+            raise CliError(f"blob 读不到: {pre}{name}: {e}") from e
+        if isinstance(data, (dict, list)):
+            blobs[name] = json.dumps(
+                data, ensure_ascii=False).encode("utf-8")
+        elif isinstance(data, str):
+            blobs[name] = data.encode("utf-8")
+        else:
+            raise CliError(f"blob 形状不对: {pre}{name}")
+    os.makedirs(dest_dir, exist_ok=True)
+    for name, raw in blobs.items():
+        tmp = os.path.join(dest_dir, name + ".tmp")
+        with open(tmp, "wb") as f:
+            f.write(raw)
+        os.replace(tmp, os.path.join(dest_dir, name))
+    for fn in os.listdir(dest_dir):
+        if fn.endswith(suffix) and fn not in blobs:
+            os.unlink(os.path.join(dest_dir, fn))
+    return sorted(blobs)
 
 
 # ---------------------------------------------------------------- 上下文
@@ -392,8 +469,13 @@ def cmd_correct(pos, flags, ctx):
 
 def cmd_stamp(pos, flags, ctx):
     """写自己的成员戳：stamps/<成员>.json（成员戳的单一来源，
-    publish 汇成 members 快照）。--used-pct / --capabilities 缺省
-    沿用现有戳值（无则 0 / 空）；last_seen 恒为本轮时刻。
+    publish 汇成 members 快照）。--used-pct / --capabilities /
+    --reset-at 缺省沿用现有戳值（无则 0 / 空 / 不带）；last_seen
+    恒为本轮时刻。reset_at 是本人订阅窗的重置时刻（epoch），
+    随戳走，额度窗按人算的原料（S14）。
+    本地写完后，PINGS2_STAMPS_PUSH=api 时经 _stamps_push 把戳推
+    到 stamps 分支——戳的权威存放在分支上，本地只是先行落盘；
+    推送失败抛错（本地戳保留，下一轮重戳即重试）。
     戳目录：环境 PINGS2_STAMPS_DIR，缺省 <board 上级>/stamps。"""
     stamps_dir = os.environ.get(
         "PINGS2_STAMPS_DIR",
@@ -417,6 +499,13 @@ def cmd_stamp(pos, flags, ctx):
         caps = old.get("capabilities") or []
     stamp = {"used_pct": used_pct, "last_seen": ctx.now,
              "capabilities": caps}
+    if "reset-at" in flags:
+        try:
+            stamp["reset_at"] = int(flags["reset-at"])
+        except ValueError:
+            raise CliError("--reset-at 须为 epoch 整数")
+    elif old.get("reset_at") is not None:
+        stamp["reset_at"] = old["reset_at"]
     if "template-ver" in flags:
         stamp["template_ver"] = flags["template-ver"]
     elif old.get("template_ver"):
@@ -428,6 +517,14 @@ def cmd_stamp(pos, flags, ctx):
     os.replace(tmp, path)
     print(f"stamped {ctx.member} used_pct={used_pct} "
           f"capabilities={','.join(caps)}")
+    push = _stamps_push(stamps_dir)
+    if push is not None:
+        push([path], f"stamp {ctx.member}")
+        rel = os.path.relpath(
+            path, os.path.dirname(os.path.abspath(stamps_dir))
+        ).replace(os.sep, "/")
+        branch = os.environ.get("PINGS2_STAMPS_BRANCH", "stamps")
+        print(f"pushed {rel} -> {branch}")
     return 0
 
 

@@ -117,11 +117,24 @@ class SampleRegistryTest(unittest.TestCase):
         path = os.path.join(os.path.dirname(__file__), "..",
                             "jobs.json")
         jobs = sched.load_registry(path)
+        # 顺序即依赖：meter-collect 先产计量输入，publish 三件随后。
         self.assertEqual([j["name"] for j in jobs],
-                         ["world-publish", "meter-collect",
-                          "panel-publish"])
-        for job in jobs:
-            self.assertEqual(job["argv"][1], "publish.py")
+                         ["meter-collect", "world-publish",
+                          "meter-publish", "panel-publish"])
+        by_name = {j["name"]: j for j in jobs}
+        self.assertEqual(by_name["meter-collect"]["argv"][1],
+                         "collect.py")
+        for name in ("world-publish", "meter-publish",
+                     "panel-publish"):
+            self.assertEqual(by_name[name]["argv"][1], "publish.py")
+        # panel/meter 消费 collect 的产出文件，路径对得上。
+        collect_out = by_name["meter-collect"]["argv"][
+            by_name["meter-collect"]["argv"].index("--out") + 1]
+        for name in ("meter-publish", "panel-publish"):
+            argv = by_name[name]["argv"]
+            self.assertEqual(
+                argv[argv.index("--readings") + 1],
+                f"{collect_out}/readings.json")
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@
 
 import contextlib
 import io
+import json
 import os
 import sys
 import tempfile
@@ -234,6 +235,145 @@ class IdentityTest(CliTestBase):
         rc, _ = run(self.board, self.gh, self.members,
                     ["add", "--title", "x"])
         self.assertEqual(rc, 2)
+
+
+class StampTransportTest(unittest.TestCase):
+    """戳传输（S6/S14）：stamp 写本地＋推 stamps 分支；reset_at
+    随戳走并在重戳时沿用。推送通道以假 _branch_push 截获。"""
+
+    def setUp(self):
+        d = tempfile.mkdtemp(prefix="stamp-push-")
+        self.board = Board(os.path.join(d, "board"))
+        self.stamps = os.path.join(d, "stamps")
+        self.env_keys = ("PINGS2_STAMPS_DIR", "PINGS2_STAMPS_PUSH",
+                         "PINGS2_STAMPS_REPO", "PINGS2_STAMPS_BRANCH")
+        self._env = {k: os.environ.get(k) for k in self.env_keys}
+        os.environ["PINGS2_STAMPS_DIR"] = self.stamps
+        self.pushes = []          # (root, repo, branch)
+        self.sent = []            # (paths, message)
+        self._orig_branch_push = cli._branch_push
+
+        def fake_branch_push(root, repo, branch, gh_bin=None):
+            self.pushes.append((root, repo, branch))
+
+            def push(paths, message):
+                self.sent.append((list(paths), message))
+            return push
+        cli._branch_push = fake_branch_push
+
+    def tearDown(self):
+        cli._branch_push = self._orig_branch_push
+        for k, v in self._env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def _stamp(self, argv, now=T0):
+        return run(self.board, FakeGh(), {}, argv, now=now)
+
+    def test_no_push_by_default(self):
+        rc, _ = self._stamp(["--as", "bai1", "stamp",
+                             "--used-pct", "0.3"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.pushes, [])
+        self.assertTrue(os.path.isfile(
+            os.path.join(self.stamps, "bai1.json")))
+
+    def test_push_to_stamps_branch_when_enabled(self):
+        os.environ["PINGS2_STAMPS_PUSH"] = "api"
+        rc, out = self._stamp(["--as", "bai1", "stamp",
+                               "--used-pct", "0.3",
+                               "--reset-at", "1799999999"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(self.pushes), 1)
+        _root, repo, branch = self.pushes[0]
+        self.assertEqual(repo, "by940528-sudo/muse-pings")
+        self.assertEqual(branch, "stamps")
+        paths, message = self.sent[0]
+        self.assertEqual(paths, [os.path.join(self.stamps,
+                                              "bai1.json")])
+        self.assertEqual(message, "stamp bai1")
+        self.assertIn("pushed stamps/bai1.json -> stamps", out)
+        with open(paths[0], encoding="utf-8") as f:
+            stamp = json.load(f)
+        self.assertEqual(stamp["reset_at"], 1799999999)
+
+    def test_reset_at_carried_forward(self):
+        rc, _ = self._stamp(["--as", "bai1", "stamp",
+                             "--reset-at", "1799999999"])
+        self.assertEqual(rc, 0)
+        rc, _ = self._stamp(["--as", "bai1", "stamp"], now=T0 + 5)
+        self.assertEqual(rc, 0)
+        with open(os.path.join(self.stamps, "bai1.json"),
+                  encoding="utf-8") as f:
+            stamp = json.load(f)
+        self.assertEqual(stamp["reset_at"], 1799999999)
+        self.assertEqual(stamp["last_seen"], T0 + 5)
+
+
+class FakeGhApi:
+    """内存版 gh --raw 通道：只实现 git 树/blob 两读。
+    blob 读回按真实 shim 契约：返回解码并解析后的文件内容
+    （JSON 文件即对象），不是 GitHub 的 base64 信封。"""
+
+    def __init__(self, files):
+        # files: {仓内路径: bytes}
+        self.files = files
+        self.shas = {}
+        for i, p in enumerate(sorted(files)):
+            self.shas[p] = f"sha{i}"
+
+    def _api(self, method, path):
+        if "/git/trees/" in path:
+            return {"truncated": False, "tree": [
+                {"path": p, "type": "blob", "sha": s}
+                for p, s in self.shas.items()]}
+        if "/git/blobs/" in path:
+            sha = path.rsplit("/", 1)[1]
+            for p, s in self.shas.items():
+                if s == sha:
+                    return json.loads(self.files[p].decode("utf-8"))
+        raise cli.CliError(f"未知路径 {path}")
+
+
+class SyncBranchFilesTest(unittest.TestCase):
+    def setUp(self):
+        self.dest = tempfile.mkdtemp(prefix="stamp-sync-")
+
+    def test_mirror_writes_overwrites_and_prunes(self):
+        with open(os.path.join(self.dest, "bai1.json"), "w",
+                  encoding="utf-8") as f:
+            f.write('{"used_pct": 0.1}')
+        with open(os.path.join(self.dest, "ghost.json"), "w",
+                  encoding="utf-8") as f:
+            f.write('{"used_pct": 0.9}')
+        gh = FakeGhApi({
+            "stamps/bai1.json": b'{"used_pct": 0.2}',
+            "stamps/bai2.json": b'{"used_pct": 0.5}',
+            "stamps/bai0.txt": b"old format, not mirrored",
+            "stamps/batches/x.json": b"nested, not mirrored",
+        })
+        names = cli.sync_branch_files(
+            gh, "by940528-sudo/muse-pings", "stamps", "stamps",
+            self.dest)
+        self.assertEqual(names, ["bai1.json", "bai2.json"])
+        with open(os.path.join(self.dest, "bai1.json"), "rb") as f:
+            self.assertEqual(f.read(), b'{"used_pct": 0.2}')
+        self.assertTrue(os.path.isfile(
+            os.path.join(self.dest, "bai2.json")))
+        self.assertFalse(os.path.exists(
+            os.path.join(self.dest, "ghost.json")))  # 分支没有的删掉
+        self.assertFalse(os.path.exists(
+            os.path.join(self.dest, "bai0.txt")))     # 只镜像 .json
+
+    def test_truncated_tree_refused(self):
+        gh = FakeGhApi({})
+        gh._api_orig = gh._api
+        gh._api = lambda m, p: {"truncated": True, "tree": []}
+        with self.assertRaises(cli.CliError):
+            cli.sync_branch_files(gh, "r", "stamps", "stamps",
+                                  self.dest)
 
 
 if __name__ == "__main__":
