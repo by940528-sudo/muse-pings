@@ -50,6 +50,7 @@ REGISTRY = [
     {'id': 'criterion:presentation_allows', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '定向呈现范围', 'impl': 'teamlib.py:presentation_allows'},
     {'id': 'criterion:confirm_review_block', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '确认复核身份约束', 'impl': 'teamlib.py:confirm_review_block'},
     {'id': 'criterion:claimable_pool', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '池可认领判据（R6 归位）', 'impl': 'teamlib.py:claimable_pool'},
+    {'id': 'criterion:named_first_claim_block', 'kind': 'criterion', 'params': {}, 'since': 'ops#1076', 'note': '名下优先 claim 硬门（板行 10470 归因 missing_transition，证据 ops#1076 评论 8083150235）：认领者名下有未卡（blocked_by 已解）未 hold 非广播 ready 实质行（work/review/decide/legacy，ask/veto/silence/check 机制行不触发）时池 work 行认领拒绝并回明名下行号与出口（先认领名下转 doing 后可并行认领池行，或 gate/交棒/escape）；审查/decide/check 等高 rank 池行、用户点名池行、decider 专属行豁免；team next 池呈现（pool_split）与板行号 claim、claim <ref> 派生 work 同判据单点 poolqueue.named_first_claim_block，呈现移入接不了段不与硬门分叉', 'impl': 'poolqueue.py:named_first_claim_block'},
     {'id': 'criterion:world_inbox_full', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '收件箱判读面（R6 下沉）', 'impl': 'inbox.py:world_inbox_full'},
     {'id': 'criterion:build_world', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': 'world 纯判读核心（R6 下沉）', 'impl': 'inbox.py:build_world'},
     {'id': 'criterion:parse_contract', 'kind': 'criterion', 'params': {}, 'since': '未考', 'note': '合同机读头解析（R6 下沉）', 'impl': 'inbox.py:parse_contract'},
