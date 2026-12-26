@@ -1048,12 +1048,12 @@ class DecentralizedRouteTest(unittest.TestCase):
         self.assertEqual(sorted(o["target"]["ref"] for o in degraded),
                          ["bai5", "bai6"])
 
-    def test_bai0_never_claimable_pool(self):
+    def test_bai0_claimable_pool_like_members(self):
         r = run(board=[{"id": 7, "owner": "pool", "state": "ready",
                         "updated": OLD, "title": "池行"}])
         pool = [o for o in r["pool"] if o["kind"] == "work"]
         self.assertEqual(len(pool), 1)
-        self.assertFalse(D.claimable_by(pool[0], "bai0"))
+        self.assertTrue(D.claimable_by(pool[0], "bai0"))
         self.assertTrue(D.claimable_by(pool[0], "bai6"))
 
     def test_heartbeat_degraded_pool_subject_excluded(self):

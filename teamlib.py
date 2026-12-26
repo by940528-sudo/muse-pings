@@ -58,7 +58,7 @@ def disclosure_error(text, limit=300):
     s = " ".join(_DISCLOSURE_TOKEN_RE.sub("<redacted:token-shape>", str(text or "")).split())
     return s[:limit] + "…（截断）" if len(s) > limit else s
 
-AUTO_ASSIGN_EXCLUDED = frozenset({"bai0"})  # bai0 不自动接活，只走点名行
+SPECIAL_TIER = frozenset({"bai0"})  # 间隔/租约/静默阈值走用量档位的成员
 
 # 自动行点名推进处置义务（by940528-sudo/muse-ops#509 板行 3524）：工具生成的一切自动板行
 # （评论捕手行、巡查 stale/异常行、文员 needs-human 与其余自动落行）在行文模板里自带本段，
@@ -1985,9 +1985,6 @@ def claimable_pool(obligations, member, now=None):
         _dec = o.get("decider") or ""
         if _dec and _dec != "pool" and member != _dec:
             continue  # decider 专属义务不进他人池呈现（A5）
-        if member in AUTO_ASSIGN_EXCLUDED \
-                and _dec != member:
-            continue  # bai0 不接池，decider=bai0 专属除外
         # dissolving 已消解留痕不呈现（muse-ops#500 裁定一、二，
         # 与 derive.claimable_by 同判据）。
         if member in (o.get("excluded") or []) or o.get("suspended") \
@@ -2029,7 +2026,7 @@ def wake_interval_min(member, meta=None, now=None):
     """本人 team-next 预定任务间隔（分钟）：其余成员恒定 15；
     bai0 u>t 切 120、否则 45。meta 带 used_pct/reset_at 才判 bai0 档位，
     缺失按快档。唯一实现，模板/安装/指标/戳过期共用。"""
-    if member not in AUTO_ASSIGN_EXCLUDED:
+    if member not in SPECIAL_TIER:
         return WAKE_INTERVAL_MIN
     qn = quota_numbers(meta, now) if meta and now is not None else None
     if qn is None:
@@ -2045,27 +2042,9 @@ def lease_sec(member, meta=None, now=None, base_sec=3600):
     return max(base_sec, (wake_interval_min(member, meta, now) + 15) * 60)
 
 
-def claim_pool_block(member, row_owner, row=None):
-    """认领硬拦（by940528-sudo/muse-ops#361）：bai0 不认领池任务。
-    池行（owner=pool）对 bai0 返回拒绝理由；点名行（owner 已是
-    bai0 本人，专属裁决／dev→main 触发实装／用户当面点名）与
-    其余成员一律放行返回 None。呈现层排除（AUTO_ASSIGN_EXCLUDED
-    ＋pool_split）之外，claim 动作本身同口径硬拦，不靠呈现自觉。"""
-    if row is not None and row_decider(row) == member:
-        return None  # decider 专属行对本人等同点名行（A5 送达面）
-    if member in AUTO_ASSIGN_EXCLUDED and row_owner == "pool":
-        return (f"{member} 不认领池任务（bai0 自动档位，"
-                "by940528-sudo/muse-ops#361）：池行留池等池内成员认领；"
-                "点名行（owner 已是本人）照常办理")
-    return None
-
-
 def quota_route_text(member, meta, t):
-    """额度路由文案（唯一实现）：bai0 不认领池任务，额度不对 bai0
-    出停接文案（by940528-sudo/muse-ops#361）；其余成员超 √t 线
-    明示停接池行新活，unknown 明示中间路径不冒充没事。"""
-    if member in AUTO_ASSIGN_EXCLUDED:
-        return "bai0 不认领池任务，额度不作停接路由（只走点名行）"
+    """额度路由文案（唯一实现）：超 √t 线明示停接池行新活，
+    unknown 明示中间路径不冒充没事。"""
     qn = quota_numbers(meta, t)
     if qn is None:
         return "额度 unknown（中间路径：放行一次，先查直读接口）"

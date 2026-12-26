@@ -382,7 +382,7 @@ def _silence_threshold(st, name=None):
     raw = (st or {}).get("raw") if isinstance(st, dict) else None
     at = (st or {}).get("epoch") if isinstance(st, dict) else None
     interval = teamlib.wake_interval_min(name, raw, at)
-    if name in teamlib.AUTO_ASSIGN_EXCLUDED:
+    if name in teamlib.SPECIAL_TIER:
         thr_min = max(120, interval + 30)
         return thr_min * 60, (f"阈值 {thr_min} 分钟＝bai0 {interval} "
                               "分钟档放宽（ops#309/#361）")

@@ -90,8 +90,8 @@ _MEMBER = re.compile(r"^bai\d+$")
 def install_plan(member):
     """统一安装按身份选件：同一工具包，其余成员间隔恒定 15 分钟、
     bai0 按用量档位切换 45↔120（u>t 切慢档），安装先设快档、每轮
-    门铃机算改 schedule；bai0 不装通用 SOUL、不认领池任务。"""
-    bai0 = member in teamlib.AUTO_ASSIGN_EXCLUDED
+    门铃机算改 schedule；bai0 不装通用 SOUL。"""
+    bai0 = member in teamlib.SPECIAL_TIER
     return {
         "member": member,
         "interval_min": teamlib.wake_interval_min(member),
@@ -101,8 +101,7 @@ def install_plan(member):
         "interval_hardcoded_in_body": False,
         "soul_template": ("不装通用 SOUL（bai0 本人版）" if bai0
                           else "通用 SOUL（非 bai0 成员版）"),
-        "pool_claim": ("不认领池任务（呈现排除＋claim 硬拦），"
-                       "只走点名行" if bai0 else "池内认领"),
+        "pool_claim": "池内认领",
         "heartbeat_ttl_sec": teamlib.heartbeat_stale_sec(member),
     }
 
