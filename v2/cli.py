@@ -13,6 +13,7 @@ board 目录：环境 PINGS2_BOARD_DIR，缺省 ~/workspace/pings2/board。
 配置：JSON 文件，环境 PINGS2_CONFIG，覆盖 derive.DEFAULT_CONFIG 的阈值。
 """
 
+import calendar
 import json
 import math
 import os
@@ -462,7 +463,7 @@ def merge_stamps(stamps_dir):
             raise CliError(
                 f"{name} used_pct={used!r} 不在 0..1：该成员落戳"
                 "工具是旧版，pull 最新 main 后重新 stamp"
-                "（94% 写 --used-pct 0.94）")
+                "（用量自动读取，不手填）")
         rec["used_pct"] = used
         rec["last_seen"] = stamp.get("last_seen")
         if stamp.get("reset_at") is not None:
@@ -745,10 +746,57 @@ def _gm_from_ledger(path):
     return out
 
 
+
+def _auto_usage(now):
+    """用量与重置时刻自动直读 subscription-status（旧门铃同法）。
+
+    手动填数必出假数/陈旧数/单位错（白十二 7000%）：成员不该
+    也不能手报用量。取不到或解析不了响亮失败，不落假戳——
+    fail fast 是暴露真错误，不是给成员加手动工作量。
+    返回 (used_pct 0..1 小数, reset_at epoch)。
+    """
+    bin_path = os.environ.get(
+        "PINGS2_SUBSCRIPTION_STATUS_BIN",
+        "/opt/hatch/bin/subscription-status")
+    try:
+        r = subprocess.run(
+            [bin_path, "status"], capture_output=True, text=True,
+            timeout=10, env={**os.environ, "TZ": "Asia/Tokyo"})
+    except OSError as e:
+        raise CliError(f"用量自动读取失败（{bin_path}）：{e}")
+    if r.returncode != 0:
+        raise CliError(
+            f"用量自动读取失败 rc={r.returncode}："
+            f"{r.stderr.strip()[:200]}")
+    m_pct = re.search(r"Usage: (\d+)%", r.stdout or "")
+    m_reset = re.search(
+        r"resets ([A-Z][a-z]{2} \d+ at \d+:\d+ [AP]M) JST",
+        r.stdout or "")
+    if not m_pct or not m_reset:
+        raise CliError(
+            "用量自动读取解析失败，输出形状变了，拒绝落假戳："
+            + (r.stdout or "")[:200])
+    pct = int(m_pct.group(1))
+    if not 0 <= pct <= 100:
+        raise CliError(f"用量读数 {pct}% 不在 0..100，拒绝落戳")
+    raw = m_reset.group(1).replace(" at ", " ")
+    year = time.gmtime(now + 9 * 3600).tm_year
+    try:
+        st = time.strptime(f"{year} {raw}", "%Y %b %d %I:%M %p")
+        epoch = calendar.timegm(st) - 9 * 3600
+        if epoch < now - 86400:
+            st = time.strptime(f"{year + 1} {raw}",
+                               "%Y %b %d %I:%M %p")
+            epoch = calendar.timegm(st) - 9 * 3600
+    except ValueError as e:
+        raise CliError(f"重置时刻解析失败：{e}")
+    return pct / 100.0, epoch
+
+
 def cmd_stamp(pos, flags, ctx):
     """写自己的成员戳：stamps/<成员>.json（成员戳的单一来源，
-    publish 汇成 members 快照）。--used-pct 须本轮实读明示，
-    --reset-at 缺省沿用现有戳值；last_seen
+    publish 汇成 members 快照）。用量与重置时刻自动直读
+    subscription-status，成员不手填；last_seen
     恒为本轮时刻。reset_at 是本人订阅窗的重置时刻（epoch），
     随戳走，额度窗按人算的原料（S14）。
     本地写完后，PINGS2_STAMPS_PUSH=api 时经 _stamps_push 把戳推
@@ -766,42 +814,9 @@ def cmd_stamp(pos, flags, ctx):
                 old = json.load(f)
         except (OSError, ValueError):
             old = {}  # 旧戳损坏不挡落新戳，新戳覆盖之
-    # used-pct 必须本轮实读后明示：缺省沿用旧值会让戳把
-    # 陈旧用量冒充现状，全队据此判谁有量、额度门据此拦人，
-    # 假数比没数更坏。没读到用量就响亮失败，不落假戳。
-    if "used-pct" not in flags:
-        raise CliError(
-            "stamp 须带 --used-pct <本轮实读订阅用量 0..1>，"
-            "不沿用旧戳值")
-    try:
-        used_pct = float(flags["used-pct"])
-    except ValueError:
-        raise CliError("--used-pct 须为 0..1 小数，如 94% 写 0.94")
-    if not 0.0 <= used_pct <= 1.0:
-        raise CliError(
-            f"--used-pct {used_pct} 不在 0..1：百分数须除以 100，"
-            "如 94% 写 0.94")
-    stamp = {"used_pct": used_pct, "last_seen": ctx.now}
-    if "reset-at" in flags:
-        try:
-            stamp["reset_at"] = int(flags["reset-at"])
-        except ValueError:
-            raise CliError("--reset-at 须为 epoch 整数")
-        if stamp["reset_at"] <= 0:
-            raise CliError("--reset-at 须为正 epoch（订阅窗重置时刻）")
-    elif old.get("reset_at") is not None:
-        stamp["reset_at"] = old["reset_at"]
-    else:
-        # 旧 json 戳没带 reset_at 时从同目录 txt 戳继承：
-        # reset_at 一丢 √t 门失效，全队看不出谁真超线。
-        txt = os.path.join(stamps_dir, f"{ctx.member}.txt")
-        if os.path.isfile(txt):
-            try:
-                rec = _parse_txt_stamp(txt)
-            except OSError:
-                rec = {}
-            if rec.get("reset_at") is not None:
-                stamp["reset_at"] = rec["reset_at"]
+    used_pct, reset_at = _auto_usage(ctx.now)
+    stamp = {"used_pct": used_pct, "last_seen": ctx.now,
+             "reset_at": reset_at}
     if "template-ver" in flags:
         stamp["template_ver"] = flags["template-ver"]
     elif old.get("template_ver"):
@@ -814,10 +829,6 @@ def cmd_stamp(pos, flags, ctx):
             stamp[field] = gm[field]
         elif old.get(field) is not None:
             stamp[field] = old[field]
-    if "reset_at" not in stamp:
-        print("警告：戳无 reset_at，√t 额度门对你失效；"
-              "下轮 stamp 带 --reset-at <订阅窗重置 epoch>",
-              file=sys.stderr)
     os.makedirs(stamps_dir, exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -1270,7 +1281,7 @@ _ALLOWED_FLAGS = {
             "excluded", "next"},
     "gate": {"blocked-by"}, "ungate": {"blocked-by"},
     "note": {"next"}, "progress": {"next"},
-    "stamp": {"used-pct", "reset-at", "template-ver"},
+    "stamp": {"template-ver"},
     "verdict": {"reason"},
 }
 

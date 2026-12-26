@@ -352,8 +352,11 @@ class StampMergeTest(unittest.TestCase):
         self._old_ledger = os.environ.get("TEAM_REST_COUNT_FILE")
         os.environ["TEAM_REST_COUNT_FILE"] = os.path.join(
             self.root, "no-ledger.json")
+        self._orig_auto = cli._auto_usage
+        cli._auto_usage = lambda now: (0.25, 1799999999)
 
     def tearDown(self):
+        cli._auto_usage = self._orig_auto
         if self._old_env is None:
             del os.environ["PINGS2_STAMPS_DIR"]
         else:
@@ -369,24 +372,27 @@ class StampMergeTest(unittest.TestCase):
                             members={}, config={}, now=now)
 
     def test_stamp_then_merge(self):
-        rc = self._stamp(["--as", "bai1", "stamp", "--used-pct", "0.25"], T0)
+        rc = self._stamp(["--as", "bai1", "stamp"], T0)
         self.assertEqual(rc, 0)
         stamp = read_json(os.path.join(self.stamps, "bai1.json"))
-        self.assertEqual(stamp, {"used_pct": 0.25, "last_seen": T0})
-        # 不带 --used-pct 再戳：现行契约拒绝沿用旧值冒充
-        # 现状，旧戳原样保留。
+        self.assertEqual(stamp, {"used_pct": 0.25, "last_seen": T0,
+                                 "reset_at": 1799999999})
+        # 自动读取失败再戳：响亮拒绝，旧戳原样保留不冒充现状。
+        def boom(now):
+            raise cli.CliError("用量自动读取失败")
+        cli._auto_usage = boom
         rc = self._stamp(["--as", "bai1", "stamp"], T0 + 10)
         self.assertNotEqual(rc, 0)
         stamp = read_json(os.path.join(self.stamps, "bai1.json"))
         self.assertEqual(stamp["used_pct"], 0.25)
         self.assertEqual(stamp["last_seen"], T0)
-        # 明示新实读值再戳：used_pct 与 last_seen 一并刷新。
-        rc = self._stamp(["--as", "bai1", "stamp",
-                          "--used-pct", "0.25"], T0 + 10)
+        cli._auto_usage = lambda now: (0.25, 1799999999)
+        rc = self._stamp(["--as", "bai1", "stamp"], T0 + 10)
         self.assertEqual(rc, 0)
         members = cli.merge_stamps(self.stamps)
         self.assertEqual(members, {"bai1": {
-            "used_pct": 0.25, "last_seen": T0 + 10}})
+            "used_pct": 0.25, "last_seen": T0 + 10,
+            "reset_at": 1799999999}})
 
     def test_stamp_carries_gm_ledger(self):
         # 落戳捎带本地账本归因：gm_cum/gm_segments 进戳，
@@ -397,8 +403,7 @@ class StampMergeTest(unittest.TestCase):
                 f"{T0 + 3600}|member|repo_read": 5,
                 f"{T0 + 3600}|member|repo_write": 7}}, f)
         os.environ["TEAM_REST_COUNT_FILE"] = ledger_path
-        rc = self._stamp(["--as", "bai1", "stamp",
-                          "--used-pct", "0.25"], T0)
+        rc = self._stamp(["--as", "bai1", "stamp"], T0)
         self.assertEqual(rc, 0)
         stamp = read_json(os.path.join(self.stamps, "bai1.json"))
         self.assertEqual(stamp["gm_cum"], 12)
@@ -451,7 +456,8 @@ class StampMergeTest(unittest.TestCase):
         self.assertNotIn("reset_at", members["bai2"])
 
     def test_publish_main_writes_members_snapshot(self):
-        self._stamp(["--as", "bai1", "stamp", "--used-pct", "0.5"], T0)
+        cli._auto_usage = lambda now: (0.5, 1799999999)
+        self._stamp(["--as", "bai1", "stamp"], T0)
         out = os.path.join(self.root, "out")
         with contextlib.redirect_stdout(io.StringIO()):
             self.board.add({"title": "t", "kind": "work",

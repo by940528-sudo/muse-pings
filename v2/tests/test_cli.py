@@ -399,9 +399,13 @@ class StampTransportTest(unittest.TestCase):
                 self.sent.append((list(paths), message))
             return push
         cli._branch_push = fake_branch_push
+        self._orig_auto = cli._auto_usage
+        self.auto = (0.3, 1799999999)
+        cli._auto_usage = lambda now: self.auto
 
     def tearDown(self):
         cli._branch_push = self._orig_branch_push
+        cli._auto_usage = self._orig_auto
         for k, v in self._env.items():
             if v is None:
                 os.environ.pop(k, None)
@@ -412,8 +416,7 @@ class StampTransportTest(unittest.TestCase):
         return run(self.board, FakeGh(), {}, argv, now=now)
 
     def test_no_push_by_default(self):
-        rc, _ = self._stamp(["--as", "bai1", "stamp",
-                             "--used-pct", "0.3"])
+        rc, _ = self._stamp(["--as", "bai1", "stamp"])
         self.assertEqual(rc, 0)
         self.assertEqual(self.pushes, [])
         self.assertTrue(os.path.isfile(
@@ -421,9 +424,7 @@ class StampTransportTest(unittest.TestCase):
 
     def test_push_to_stamps_branch_when_enabled(self):
         os.environ["PINGS2_STAMPS_PUSH"] = "api"
-        rc, out = self._stamp(["--as", "bai1", "stamp",
-                               "--used-pct", "0.3",
-                               "--reset-at", "1799999999"])
+        rc, out = self._stamp(["--as", "bai1", "stamp"])
         self.assertEqual(rc, 0)
         self.assertEqual(len(self.pushes), 1)
         _root, repo, branch = self.pushes[0]
@@ -439,12 +440,10 @@ class StampTransportTest(unittest.TestCase):
         self.assertEqual(stamp["reset_at"], 1799999999)
 
     def test_reset_at_carried_forward(self):
-        rc, _ = self._stamp(["--as", "bai1", "stamp",
-                             "--used-pct", "0.3",
-                             "--reset-at", "1799999999"])
+        rc, _ = self._stamp(["--as", "bai1", "stamp"])
         self.assertEqual(rc, 0)
-        rc, _ = self._stamp(["--as", "bai1", "stamp",
-                             "--used-pct", "0.4"], now=T0 + 5)
+        self.auto = (0.4, 1799999999)
+        rc, _ = self._stamp(["--as", "bai1", "stamp"], now=T0 + 5)
         self.assertEqual(rc, 0)
         with open(os.path.join(self.stamps, "bai1.json"),
                   encoding="utf-8") as f:
@@ -453,12 +452,14 @@ class StampTransportTest(unittest.TestCase):
         self.assertEqual(stamp["last_seen"], T0 + 5)
         self.assertEqual(stamp["used_pct"], 0.4)
 
-    def test_stamp_requires_fresh_used_pct(self):
-        # 缺 --used-pct 不许沿用旧值冒充现状（陈旧用量让全队
-        # 误判谁有量、额度门误拦/漏拦）。
+    def test_stamp_auto_usage_failure_is_loud(self):
+        # 用量自动读取失败响亮报错，不沿用旧值落假戳。
+        def boom(now):
+            raise cli.CliError("用量自动读取失败")
+        cli._auto_usage = boom
         rc, out = self._stamp(["--as", "bai1", "stamp"])
         self.assertNotEqual(rc, 0)
-        self.assertIn("--used-pct", out)
+        self.assertIn("用量自动读取失败", out)
 
     def test_merge_stamps_json_inherits_txt_fields(self):
         # json 戳没带 reset_at/gm 时继承 txt 戳：reset_at 一丢
@@ -487,13 +488,13 @@ class StampTransportTest(unittest.TestCase):
         with self.assertRaises(cli.CliError) as cm:
             cli.merge_stamps(self.stamps)
         self.assertIn("bai12.json", str(cm.exception))
-        self.assertIn("0.94", str(cm.exception))
+        self.assertIn("自动读取", str(cm.exception))
 
-    def test_stamp_rejects_percent_integer(self):
+    def test_stamp_rejects_manual_used_pct(self):
+        # 用量自动读取，手动参数整类删除：带了就响亮拒绝。
         rc, out = self._stamp(
             ["--as", "bai1", "stamp", "--used-pct", "70"])
         self.assertNotEqual(rc, 0)
-        self.assertIn("0.94", out)
 
 
 class BranchPushTest(unittest.TestCase):
