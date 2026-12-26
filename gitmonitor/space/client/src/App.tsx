@@ -367,7 +367,7 @@ export function App() {
     <AppShell tab={tab} onTabChange={setTab}>
       {tab === "usage" ? <UsageTab /> : null}
       {tab === "quota" ? <QuotaTab /> : null}
-      {tab === "world" ? <WorldSection now={now} /> : null}
+      {tab === "world" ? <WorldSection /> : null}
       {tab === "intervention" ? <InterventionTab now={now} /> : null}
     </AppShell>
   );
@@ -1405,7 +1405,7 @@ function BlockerCard({
 
 type WorldCategory = "free" | "one" | "multi" | "pr";
 
-function WorldSection({ now }: { now: number }) {
+function WorldSection() {
   const world = useQuery({
     queryKey: ["world"],
     queryFn: () => api.getSnapshot({}),
@@ -1417,8 +1417,6 @@ function WorldSection({ now }: { now: number }) {
 
   const data = world.data;
   const available = !!data?.available;
-  const generatedMs = data?.generatedAt != null ? data.generatedAt * 1000 : null;
-  const staleMin = generatedMs != null ? Math.floor((now - generatedMs) / 60_000) : null;
 
   const { free, one, multi, prs, graph } = useMemo(() => {
     const graph = buildSnapshotGraph(data?.items ?? []);
@@ -1463,20 +1461,6 @@ function WorldSection({ now }: { now: number }) {
 
   return (
     <section className="pt-5">
-      {available && generatedMs != null ? (
-        <p
-          className="mb-2 font-mono text-xs"
-          style={{ color: staleMin != null && staleMin > 30 ? YELLOW : "var(--dim)" }}
-        >
-          数据 {minuteLabel(generatedMs)}
-          {staleMin != null && staleMin > 0 ? `（${staleMin} 分钟前）` : ""}
-          {data?.counts.lastActivityAt
-            ? ` · 最近活动 ${minuteLabel(data.counts.lastActivityAt * 1000)}`
-            : ""}
-          {data?.counts.done24h ? ` · 近24h完成 ${data.counts.done24h}` : ""}
-        </p>
-      ) : null}
-
       <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-4">
         {world.isPending ? (
           <p className="py-8 text-center font-mono text-sm text-[var(--dim)]">读取中…</p>

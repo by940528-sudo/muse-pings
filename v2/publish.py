@@ -741,16 +741,6 @@ def _build_snapshot(items, now):
             "blocked": sum(1 for x in out if x["blocked"]),
             "bai0_mentions": len(bai0_ids),
             # 面板要让用户一眼看清活在动：open 列表里完成的行
-            # 不出现，只看条目更新时间会误判停滞。最近活动与
-            # 近 24h 完成数随 counts 发布（含 done 板行）。
-            "last_activity_at": max(
-                (it.get("updated_at") or 0 for it in items),
-                default=0),
-            "done_24h": sum(
-                1 for it in items
-                if it.get("kind") == "board"
-                and it.get("board_state") == "done"
-                and (it.get("updated_at") or 0) >= now - 24 * 3600),
         },
         "counts_by_repo": {
             repo: {

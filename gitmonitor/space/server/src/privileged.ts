@@ -151,8 +151,6 @@ export const QuotaContracts = definePrivilegedContracts({
             blocked: z.number(),
             staleIssues: z.number(),
             bai0Mentions: z.number(),
-            lastActivityAt: z.number(),
-            done24h: z.number(),
           }),
           countsByRepo: z.record(
             z.string(),
@@ -374,8 +372,6 @@ interface SnapshotCounts {
   blocked: number;
   staleIssues: number;
   bai0Mentions: number;
-  lastActivityAt: number;
-  done24h: number;
 }
 
 interface MonitorSnapshot {
@@ -395,8 +391,6 @@ function parseSnapshotCounts(value: unknown): SnapshotCounts {
     blocked: numOrZero(row?.blocked),
     staleIssues: numOrZero(row?.stale_issues),
     bai0Mentions: numOrZero(row?.bai0_mentions),
-    lastActivityAt: numOrZero(row?.last_activity_at),
-    done24h: numOrZero(row?.done_24h),
   };
 }
 
