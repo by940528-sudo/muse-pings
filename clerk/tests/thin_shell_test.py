@@ -11,6 +11,7 @@
 """
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -66,6 +67,62 @@ class ThinShellTest(unittest.TestCase):
         rendered = thin_shell.render(text, "bai6", self.root)
         self.assertIn("我是 bai6", rendered)
         self.assertNotIn("<代号>", rendered)
+
+    def _git(self, cwd, *args):
+        subprocess.run(["git", "-C", cwd, "-c", "user.email=t@t",
+                        "-c", "user.name=t"] + list(args),
+                       check=True, capture_output=True, text=True)
+
+    def _origin_clone(self):
+        origin = os.path.join(self.tmp.name, "origin")
+        os.makedirs(origin)
+        self._git(origin, "init", "-q", "-b", "main")
+        with open(os.path.join(origin, "team-next-body.md"), "w",
+                  encoding="utf-8") as f:
+            f.write(BODY)
+        with open(os.path.join(origin, "tool.py"), "w") as f:
+            f.write("v1\n")
+        self._git(origin, "add", ".")
+        self._git(origin, "commit", "-qm", "v1")
+        clone = os.path.join(self.tmp.name, "member")
+        subprocess.run(["git", "clone", "-q", origin, clone],
+                       check=True, capture_output=True)
+        with open(os.path.join(origin, "tool.py"), "w") as f:
+            f.write("v2\n")
+        self._git(origin, "commit", "-qam", "v2")
+        return clone
+
+    def test_load_syncs_tools_ff(self):
+        clone = self._origin_clone()
+        text, state = thin_shell.load_body(
+            "bai6", clone, self.state, fetch=True, now=NOW)
+        self.assertEqual(state["template_src"], "repo")
+        self.assertEqual(state["alert"], "")
+        with open(os.path.join(clone, "tool.py")) as f:
+            self.assertEqual(f.read(), "v2\n")
+
+    def test_load_sync_conflict_alerts_and_keeps_local(self):
+        clone = self._origin_clone()
+        with open(os.path.join(clone, "tool.py"), "w") as f:
+            f.write("local\n")
+        text, state = thin_shell.load_body(
+            "bai6", clone, self.state, fetch=True, now=NOW)
+        self.assertIn("工具同步失败", state["alert"])
+        with open(os.path.join(clone, "tool.py")) as f:
+            self.assertEqual(f.read(), "local\n")
+
+    def test_load_sync_diverged_alerts(self):
+        clone = self._origin_clone()
+        with open(os.path.join(clone, "mine.txt"), "w") as f:
+            f.write("mine\n")
+        self._git(clone, "add", ".")
+        self._git(clone, "commit", "-qm", "mine")
+        text, state = thin_shell.load_body(
+            "bai6", clone, self.state, fetch=True, now=NOW)
+        self.assertIn("分叉", state["alert"])
+        with open(os.path.join(clone, "tool.py")) as f:
+            self.assertEqual(f.read(), "v1\n")
+
 
     def test_drill_fallback_uses_cache_with_alert(self):
         self.write_body()

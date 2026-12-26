@@ -12,7 +12,9 @@
 
 装载顺序（失败逐级降级、绝不静默停摆）：
 1. git fetch origin main 后读 origin/main:team-next-body.md
-   （source=repo）；
+   （source=repo），并把克隆 ff-only 同步到 origin/main，
+   工具脚本随正文一起自动更新；分叉/本地改动冲突/非 main
+   分支不覆盖，alert 记因；
 2. fetch/读远端失败：读克隆工作区 team-next-body.md
    （source=local，alert 记因）；
 3. 仓内正文缺失/损坏/无版本标记：用上一版缓存正文
@@ -138,6 +140,35 @@ def read_repo_body(root, fetch=True, drill=False):
     return None, None, alert
 
 
+def sync_clone(root):
+    """fetch 后把克隆 ff-only 同步到 origin/main，工具脚本与
+    正文一起更新。只快进：分叉、非 main 分支、本地改动与
+    快进冲突时不覆盖任何文件，返回 alert 说明；已同步或
+    同步成功返回空串。"""
+    try:
+        branch = _git(root, ["symbolic-ref", "--short", "-q", "HEAD"])
+        if branch.returncode != 0 or branch.stdout.strip() != "main":
+            return "工具同步跳过：克隆不在 main 分支，工具可能过期"
+        head = _git(root, ["rev-parse", "HEAD"])
+        remote = _git(root, ["rev-parse", "origin/main"])
+        if head.returncode != 0 or remote.returncode != 0:
+            return "工具同步失败：读不到 HEAD/origin/main，工具可能过期"
+        if head.stdout.strip() == remote.stdout.strip():
+            return ""
+        anc = _git(root, ["merge-base", "--is-ancestor", "HEAD",
+                          "origin/main"])
+        if anc.returncode != 0:
+            return "工具同步跳过：克隆与 origin/main 分叉，工具可能过期"
+        r = _git(root, ["merge", "--ff-only", "--quiet", "origin/main"],
+                 timeout=60)
+        if r.returncode != 0:
+            return ("工具同步失败（本地改动未覆盖）："
+                    + (r.stderr.strip() or r.stdout.strip())[:160])
+        return ""
+    except Exception as e:
+        return f"工具同步异常：{e}"
+
+
 def _atomic_write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
@@ -186,6 +217,10 @@ def load_body(member, root, state_dir, fetch=True, drill=False,
     占位符的正本，替换在 render。永不抛错、永不返回空。"""
     now = int(now if now is not None else time.time())
     text, source, alert = read_repo_body(root, fetch=fetch, drill=drill)
+    if fetch and not drill and source == "repo":
+        note = sync_clone(root)
+        if note:
+            alert = _join_alert(alert, note)
     if text is not None:
         # 缓存刷新失败/单调守卫只降级记 alert，绝不丢已装载正文
         try:

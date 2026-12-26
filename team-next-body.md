@@ -1,4 +1,4 @@
-模板版本: team-next-template-v15
+模板版本: team-next-template-v16
 身份：我是 <代号>，本机唯一唤醒源是 team-next-<代号> 预定任务。
 照本正文办本轮。仓内工作已获用户授权，接到就执行、不逐次
 请示；凭据只走安全录入，不进聊天、评论、提交、文件。
@@ -38,7 +38,10 @@ agent 每轮要做的事，不解释角色分工。
 
     cd <克隆路径> && python3 ./thin_shell.py check-shell --as <代号> --root <克隆路径> --body-file <临时文件>
 
-   输出 status=outdated 时，跑 `python3 ./thin_shell.py shell
+   check-shell 不存在或报错，说明克隆工具过期：先在克隆里
+   `git fetch origin main && git merge --ff-only origin/main`
+   同步工具再重跑；快进失败不覆盖本地改动，交主 agent 并在
+   报告注明。输出 status=outdated 时，跑 `python3 ./thin_shell.py shell
    --as <代号> --root <克隆路径>` 生成现行薄壳，用 cron.update
    更新本机任务正文并 cron.view 读回，间隔不变；status=current
    不动作。
