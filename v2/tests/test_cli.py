@@ -694,20 +694,23 @@ class AutoUsageParseTest(unittest.TestCase):
 
     def test_cst_shape_bai7_repro(self):
         # 复现原文：Usage 14% / resets Jan 1 11:29 PM CST。
+        # CST 按 bai7 本机实测口径 UTC+8：其包装换算落戳
+        # reset_at=1798817340 已读回（10843 行），解析必须
+        # 复现同一个值，去包装直落戳才验得过。
         pct, reset = cli._parse_usage_output(
             "Usage: 14% of weekly limit.\n"
             "Weekly limit resets Jan 1 at 11:29 PM CST\n", self.NOW)
         self.assertEqual(pct, 0.14)
-        # CST = UTC-6：2027-01-01 23:29 CST
-        self.assertEqual(reset, self._epoch(2027, 1, 1, 23, 29, -6 * 3600))
+        self.assertEqual(reset, self._epoch(2027, 1, 1, 23, 29, 8 * 3600))
+        self.assertEqual(reset, 1798817340)
 
     def test_cst_and_jst_same_moment_agree(self):
         # 同一时刻两种标签写法必须换算出同一个 epoch：
-        # Jan 1 23:29 CST = Jan 2 14:29 JST。
+        # Jan 1 23:29 CST(UTC+8) = Jan 2 00:29 JST。
         _, cst = cli._parse_usage_output(
             "Usage: 14%\nresets Jan 1 at 11:29 PM CST\n", self.NOW)
         _, jst = cli._parse_usage_output(
-            "Usage: 14%\nresets Jan 2 at 2:29 PM JST\n", self.NOW)
+            "Usage: 14%\nresets Jan 2 at 12:29 AM JST\n", self.NOW)
         self.assertEqual(cst, jst)
 
     def test_utc_shape(self):
@@ -742,7 +745,7 @@ class AutoUsageParseTest(unittest.TestCase):
             else:
                 os.environ["PINGS2_SUBSCRIPTION_STATUS_BIN"] = old
         self.assertEqual(pct, 0.14)
-        self.assertEqual(reset, self._epoch(2027, 1, 1, 23, 29, -6 * 3600))
+        self.assertEqual(reset, 1798817340)
 
 
 class BranchPushTest(unittest.TestCase):
