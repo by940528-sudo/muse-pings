@@ -58,17 +58,256 @@ def valid_capability_slug(value):
     return bool(CAPABILITY_SLUG_RE.fullmatch((value or "").strip()))
 
 
+def capability_confirmed_slug(r):
+    """行 meta capability 的合法 slug（confirmed），无/坏值
+    返回空串。slug 形态判读走 valid_capability_slug 单点，
+    不认 suspected 标题启发（出处见 rules.registry）。"""
+    slug = (teamlib.parse_meta((r or {}).get("meta") or "")
+            .get("capability") or "").strip()
+    return slug if valid_capability_slug(slug) else ""
+
+
 def capability_gate_pending(r):
     """pool ready 行是否等能力持有侧：meta capability 为合法
-    slug（confirmed）时 True。只供 stale_entity 单级面认阻塞
-    ——同一静默段已在行级 stale_unblocked／pool 队列聚合面
-    出声，单级再报只叠归因行；行级检出不消费本判据、照旧
-    逐行报，不掩盖真卡死。suspected 标题启发、具名 owner、
+    slug（confirmed）时 True。供 stale_entity 单级面认阻塞
+    ——同一静默段已在行级 capability_pending 单列面出声，
+    单级再报只叠归因行。suspected 标题启发、具名 owner、
     非 ready、坏 slug 均不抑制（出处见 rules.registry）。"""
     if r.get("owner") != "pool" or r.get("state") != "ready":
         return False
-    meta = teamlib.parse_meta(r.get("meta") or "")
-    return valid_capability_slug(meta.get("capability"))
+    return bool(capability_confirmed_slug(r))
+
+
+def capability_pending_candidate(r, now):
+    """capability_pending 单列候选 slug（不合返回空串，出处
+    见 rules.registry）：pool ready、无未满足前置由调用方
+    以 stale 静默段同源确认，本判据只判行形态——合法 slug、
+    非广播/held、decide 裁决窗内不进单列。归因行与真缺陷
+    （title_gate/dangling/全员 excluded）排除在 teamgraph
+    组装面（同 poolqueue 真卡死面口径），不在此复刻。"""
+    if not capability_gate_pending(r):
+        return ""
+    if teamlib.is_broadcast(r) or teamlib.is_held(r):
+        return ""
+    if r.get("kind") == "decide" and (r.get("due") or 0) > now:
+        return ""
+    return capability_confirmed_slug(r)
+
+
+def parse_capability_slugs(value):
+    """戳 capability_slugs 自报值解析单点：逗号分隔 slug
+    清单（或可迭代）-> 去重排序的合法 slug 元组；坏值逐项
+    丢弃、不冒充持有声明（出处见 rules.registry）。"""
+    parts = value.split(",") if isinstance(value, str) \
+        else list(value or ())
+    return tuple(sorted({p.strip() for p in parts
+                         if isinstance(p, str)
+                         and valid_capability_slug(p.strip())}))
+
+
+def capability_holders(slug, stamp_epochs, stamp_meta, now,
+                       excluded=()):
+    """机读能力持有者中当前可派者（出处见 rules.registry）：
+    戳 capability_slugs 自报含 slug、戳新鲜（TTL 内）、额度
+    已知且未 over（quota_numbers 单点）未硬耗尽
+    （quota_exhausted 单点）、非该行 excluded。无机读持有
+    证据返回空，不拿 assignable 人数冒充。bai0/pool 不算
+    持有者（池行认领面排除 bai0，同 poolqueue 口径）。"""
+    out = []
+    for name in sorted(stamp_epochs or ()):
+        if name in ("pool", "bai0") or name in (excluded or ()):
+            continue
+        meta = (stamp_meta or {}).get(name) or {}
+        if slug not in parse_capability_slugs(
+                meta.get("capability_slugs")):
+            continue
+        ep = (stamp_epochs or {}).get(name) or 0
+        if not ep or ep > now or now - ep > teamlib.stamp_ttl_sec(
+                meta, now, member=name):
+            continue
+        qn = teamlib.quota_numbers(meta, now)
+        if qn is None or qn[0] > qn[2] \
+                or teamlib.quota_exhausted(meta, now):
+            continue
+        out.append(name)
+    return out
+
+
+def relay_gate_blockers(r, by_id, archived_ids, now):
+    """doing 行是否全 gate 于 bai0 用户面 relay 行（出处见
+    rules.registry）：state=doing、owner 非 pool/bai0、
+    blocked_by 未解且全部未解 blocker 均为 bai0 行、meta
+    bai0_reason 属用户面三类（BAI0_USER_FACING_REASONS
+    单点）、blocker 静默未超 24h relay 窗
+    （BLOCKER_IDLE_BAI0_RELAY_SEC，与 blocker_idle
+    relay_pending 同窗）。满足返回未解 blocker 行清单，
+    否则 None：混合 blocker、悬空/文本门控、blocker 超窗
+    或改派非用户面均照报 owner_silent，不抑制。已解
+    blocker（blocked_resolved 单点，含 superseded 链/
+    cancel/归档）不计入未解集。"""
+    if (r or {}).get("state") != "doing" \
+            or r.get("owner") in (None, "", "pool", "bai0"):
+        return None
+    bb = r.get("blocked_by") or []
+    if not bb:
+        return None
+    out = []
+    for b in bb:
+        if isinstance(b, int) and teamlib.blocked_resolved(
+                [b], by_id or {}, archived_ids or ()):
+            continue
+        tgt = (by_id or {}).get(b) if isinstance(b, int) else None
+        if tgt is None or tgt.get("owner") != "bai0":
+            return None
+        reason = teamlib.parse_meta(
+            tgt.get("meta") or "").get("bai0_reason") or ""
+        upd = tgt.get("updated") or 0
+        if reason not in BAI0_USER_FACING_REASONS or not upd \
+                or upd > now \
+                or now - upd > BLOCKER_IDLE_BAI0_RELAY_SEC:
+            return None
+        out.append(tgt)
+    return out or None
+
+
+def capability_pending_resolution(candidates, prior_findings,
+                                  rows, stamp_epochs, stamp_meta,
+                                  now, ready_unclaimed_sec):
+    """capability_pending 候选定性组装（出处见
+    rules.registry）：候选 (行, slug, 静默起算) 中同行有真
+    缺陷（prior_findings 含 title_gate/dangling）或属真卡死
+    面（holder/personal_owner/ref 损坏/kind 未登记/全员
+    excluded，同 poolqueue 口径）者退回 report 清单由调用方
+    照报 stale_unblocked；其余按 slug 分组，静默超 24h 或
+    机读持有者可派且行龄超 ready_unclaimed_sec 时整组合并
+    一条 active finding，否则逐行单列 finding。返回
+    (findings, 单列行号->slug, report 清单)。"""
+    bad_ids = {f["row_id"] for f in prior_findings
+               if f["category"] in ("title_gate_mismatch",
+                                    "dangling_block")}
+    members = {m for m in teamlib.derive_members(
+        rows, (stamp_epochs or {}).keys())
+        if m not in ("pool", "bai0")}
+    groups, report = {}, []
+    for r, slug, since in candidates:
+        ref = r.get("ref") or ""
+        if r["id"] in bad_ids or r.get("holder") \
+                or teamlib.personal_owner(r) \
+                or (ref and teamlib.ref_target(ref) is None) \
+                or ((r.get("kind") or "")
+                    and r["kind"] not in teamlib.ROW_KINDS) \
+                or (members and members
+                    <= set(teamlib.row_excluded(r))):
+            report.append((r, slug, since))
+            continue
+        groups.setdefault(slug, []).append((r, since))
+    findings, pending_ids = [], {}
+    for slug in sorted(groups):
+        items = sorted(groups[slug], key=lambda x: x[0]["id"])
+        holders = {r["id"]: capability_holders(
+            slug, stamp_epochs, stamp_meta, now,
+            excluded=teamlib.row_excluded(r)) for r, _ in items}
+        reasons = []
+        if any(now - since > BLOCKER_IDLE_BAI0_RELAY_SEC
+               for _, since in items):
+            reasons.append("over_24h")
+        if any(holders[r["id"]]
+               and now - since > ready_unclaimed_sec
+               for r, since in items):
+            reasons.append("holder_dispatchable")
+        if reasons:
+            all_holders = sorted({h for hs in holders.values()
+                                  for h in hs})
+            oldest_r, oldest_since = min(items, key=lambda x: x[1])
+            ids = [r["id"] for r, _ in items]
+            findings.append({
+                "category": "capability_pending",
+                "row_id": oldest_r["id"], "owner": "pool",
+                "ref": oldest_r.get("ref") or "",
+                "waiting_on": f"能力门 {slug}×{len(items)} 行"
+                f"（{'、'.join('#' + str(i) for i in ids)}）"
+                f"静默最老 {(now - oldest_since) // 3600} 小时"
+                + (f"，可派持有者 {'、'.join(all_holders)}"
+                   if all_holders else "，无机读可派持有者"),
+                "since": oldest_since,
+                "action": "敲能力持有侧认领或落 decide 升级，不再"
+                "以等能力原样转手；按 slug 合并一条，不逐行归因",
+                "capability_pending": False,
+                "capability_slug": slug, "row_ids": ids,
+                "holders": all_holders,
+                "capability_realert": reasons})
+            continue
+        for r, since in items:
+            pending_ids[r["id"]] = slug
+            findings.append({
+                "category": "capability_pending",
+                "row_id": r["id"], "owner": "pool",
+                "ref": r.get("ref") or "",
+                "waiting_on": f"#{r['id']}（owner pool）等能力"
+                f"持有者（{slug}）认领，静默起算={since} 起超 "
+                f"{teamlib.stale_threshold_label()}未动",
+                "since": since,
+                "action": "capability-pending 单列：等持有者认领，"
+                "聚合巡查不唤醒；静默超 24h 或持有者可派超 4h "
+                "仍未认领按 slug 合并复报",
+                "capability_pending": True,
+                "capability_slug": slug})
+    return findings, pending_ids, report
+
+
+def relay_gate_findings(r, stamp_epoch, by_id, archived_ids, now):
+    """doing 行全 gate 于 relay 行时的 owner_silent 单列
+    finding 清单（判据 relay_gate_blockers 单点，出处见
+    rules.registry）；不满足返回 None，调用方照报
+    owner_silent。"""
+    blockers = relay_gate_blockers(r, by_id, archived_ids, now)
+    if not blockers:
+        return None
+    return [{"category": "owner_silent", "row_id": r["id"],
+             "owner": r["owner"], "ref": r.get("ref") or "",
+             "waiting_on": f"#{r['id']}（owner {r['owner']}）"
+             f"等 #{tgt['id']}（owner bai0）转达，"
+             "owner 戳过期、行 gate 中",
+             "since": stamp_epoch,
+             "action": "relay-pending：等 bai0 推进或收口 "
+             f"#{tgt['id']}，聚合巡查不重复唤醒，"
+             "blocker 静默超 24h 恢复报告",
+             "relay_pending": True, "blocker_id": tgt["id"],
+             "blocker_owner": "bai0",
+             "blocker_state": tgt["state"],
+             "blocker_updated": tgt["updated"]}
+            for tgt in blockers]
+
+
+def merge_single_listed(findings, cap_pending_ids):
+    """单列项组装收尾（出处见 rules.registry）：下游等
+    capability_pending 单列行的 blocker_idle 同单列标记；
+    owner_silent relay 项与同行同 blocker 的 blocker_idle
+    relay 项去重为一条，保留 blocker_idle 项并标注 owner
+    戳过期信息，不双计单列。返回新 findings 清单。"""
+    idle_relay = {}
+    for f in findings:
+        if f["category"] == "blocker_idle" \
+                and f.get("blocker_id") in cap_pending_ids:
+            slug = cap_pending_ids[f["blocker_id"]]
+            f["capability_pending"] = True
+            f["capability_slug"] = slug
+            f["action"] = ("capability-pending 单列：等能力持有者"
+                           f"（{slug}）推进 #{f['blocker_id']} "
+                           "解锁下游，聚合巡查不唤醒")
+        if f["category"] == "blocker_idle" \
+                and f.get("relay_pending"):
+            idle_relay[(f["row_id"], f.get("blocker_id"))] = f
+    out = []
+    for f in findings:
+        key = (f["row_id"], f.get("blocker_id"))
+        if f["category"] == "owner_silent" \
+                and f.get("relay_pending") and key in idle_relay:
+            idle_relay[key]["waiting_on"] += \
+                "；owner 戳过期、行 gate 中"
+            continue
+        out.append(f)
+    return out
 
 
 def silence_chain_covered(owner, rows, now):
