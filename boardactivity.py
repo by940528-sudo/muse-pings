@@ -11,12 +11,40 @@ gate_unblocked 写 unblocked_at，两侧口径不许分家。原住 teamlib，
 import re
 
 import teamlib
-from rules.policy import PATROL_COOLDOWN_SEC
+from rules.policy import (BLOCKER_IDLE_BAI0_RELAY_SEC,
+                          PATROL_COOLDOWN_SEC)
 
 
 def _meta_epoch(meta, key):
     v = str((meta or {}).get(key) or "").strip()
     return int(v) if v.isdigit() else 0
+
+
+# bai0 用户面标记（出处见 rules.registry）：relay/user-action/
+# human-confirm 三类行等用户本人动作或回答，池认领者不能代替
+# 转达或作答；self-channel/user-direct/milestone 不在此列，
+# 照常按静默阈值检出。
+BAI0_USER_FACING_REASONS = frozenset(
+    ("relay", "user-action", "human-confirm"))
+
+
+def bai0_user_facing_pending(r, now, since=None):
+    """bai0 用户面 ready 行是否仍在 relay-pending 窗内：meta
+    bai0_reason 为用户面三类且静默段未超既有 24h relay 窗
+    （BLOCKER_IDLE_BAI0_RELAY_SEC，与 blocker_idle 同窗不新设
+    阈值，出处见 rules.registry）时 True。stale_unblocked 与
+    stale_entity 双面共用本判据：行级抑制而单级再报只繁殖
+    归因行（与额度硬耗尽抑制同理）；超窗返回 False 照常
+    检出，防无限掩盖。since 缺省取行 updated。"""
+    if r.get("owner") != "bai0" or r.get("state") != "ready":
+        return False
+    reason = teamlib.parse_meta(
+        r.get("meta") or "").get("bai0_reason") or ""
+    if reason not in BAI0_USER_FACING_REASONS:
+        return False
+    base = since if since else (r.get("updated") or 0)
+    return bool(base) and base <= now and \
+        now - base <= BLOCKER_IDLE_BAI0_RELAY_SEC
 
 
 def substantive_activity_at(row, by_id=None, archived_ids=()):

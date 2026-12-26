@@ -36,7 +36,6 @@ from rules.policy import (  # noqa: E402 阈值单点
     PATROL_COOLDOWN_SEC, READY_UNCLAIMED_SEC)
 
 
-
 def broadcast_updated(r):
     """广播行 updated 解析：缺失/坏值返回 0（异常口径）。"""
     try:
@@ -277,33 +276,6 @@ def _unblocked(r, by_id, arch):
     return not bb or teamlib.blocked_resolved(
         bb, by_id, arch)
 
-# bai0 用户面标记（出处见 rules.registry）：relay/user-action/
-# human-confirm 三类行等的是用户本人动作或回答，池认领者不能
-# 代替转达或作答；self-channel/user-direct/milestone 是 bai0
-# 本机/亲裁转交/里程碑活，不在此列，照常按静默阈值检出。
-BAI0_USER_FACING_REASONS = frozenset(
-    ("relay", "user-action", "human-confirm"))
-
-
-def bai0_user_facing_pending(r, now, since=None):
-    """bai0 用户面 ready 行是否仍在 relay-pending 窗内（板行
-    10469）：meta bai0_reason 为用户面三类且静默段未超既有
-    24h relay 窗（BLOCKER_IDLE_BAI0_RELAY_SEC，板行 9681 裁定，
-    与 blocker_idle 同窗不新设阈值）时 True。stale_unblocked
-    与 stale_entity 双面共用本判据：行级抑制而单级再报只繁殖
-    归因行（与额度硬耗尽抑制同理）；超窗返回 False 照常检出，
-    防无限掩盖。since 缺省取行 updated。"""
-    if r.get("owner") != "bai0" or r.get("state") != "ready":
-        return False
-    reason = teamlib.parse_meta(
-        r.get("meta") or "").get("bai0_reason") or ""
-    if reason not in BAI0_USER_FACING_REASONS:
-        return False
-    base = since if since else (r.get("updated") or 0)
-    return bool(base) and base <= now and \
-        now - base <= BLOCKER_IDLE_BAI0_RELAY_SEC
-
-
 def _stale_unblocked(r, now, by_id, arch, stamp_meta=None):
     # 无阻塞超阈值未更新即异常（用户亲令，阈值现 1.5h）。只判
     # ready（doing 有 lease/dispatch 覆盖）；广播行 ready_unclaimed
@@ -336,11 +308,7 @@ def _stale_unblocked(r, now, by_id, arch, stamp_meta=None):
         r.get("blocked_by") or [], by_id, arch) or 0,
         boardactivity.substantive_activity_at(r, by_id, arch))
     since = max(updated, cand if cand <= now else 0)
-    # bai0 用户面行窗内不派生（判据 bai0_user_facing_pending）：
-    # 等用户回答/动作的转达行池里无人能代办，1.5h 派生归因行
-    # 只繁殖同义行；超 24h relay 窗照报。
-    if bai0_user_facing_pending(r, now, since):
-        return False
+    if boardactivity.bai0_user_facing_pending(r, now, since): return False
     return since if now - since > teamlib.STALE_UNBLOCKED_SEC \
         else False
 
@@ -812,12 +780,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings, stamp_meta=N
         # 单点，出处见 rules.registry）：池认领者不能替 owner 本人/
         # 用户面依赖推进，行级抑制后单级再报只繁殖归因行；任一
         # 可行动行 owner 未耗尽/未知/已重置照报，无行单照报。
-        if teamlib.quota_exhausted((stamp_meta or {}).get(r.get("owner") or ""), now):
-            return True
-        # bai0 用户面行窗内同阻塞（判据 bai0_user_facing_pending，
-        # 与行级 stale_unblocked 双面同调）：行级抑制后单级再报
-        # 只繁殖归因行；超 24h relay 窗照报。
-        if bai0_user_facing_pending(r, now):
+        if teamlib.quota_exhausted((stamp_meta or {}).get(r.get("owner") or ""), now) or boardactivity.bai0_user_facing_pending(r, now):
             return True
         bb = r.get("blocked_by") or []
         if not bb: return False
