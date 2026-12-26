@@ -986,8 +986,6 @@ def claim_quota_gate(me, t):
     机械执行（用户 2026-12-10 15:56 亲示，#349 停接裁定撤销后实测）。
     返回 (verdict, message)：verdict ∈ {"block", "pass"}，block 时
     message 即拒绝理由，由 cmd_claim 在落盘前上抛。"""
-    if me in teamlib.AUTO_ASSIGN_EXCLUDED:
-        return ("pass", teamlib.quota_route_text(me, {}, t))
     rep_ = BEGIN_INFO.get("report") or {}
     qn = teamlib.quota_numbers(rep_, t)
     if qn is None:
@@ -1193,7 +1191,6 @@ def pool_split(pool_rows, me, qn, t, members=None,
     """池行按查看者适格分段（纯函数）：返回 (可接列表, [(行, 原因)])，
     两段均按已等时长降序、同等时长按行号升序。只影响呈现，不改行数据。
     接不了判据（复用 teamlib 口径；carried＝已被聚合承接的存量归因行）：
-    - me 在 teamlib.AUTO_ASSIGN_EXCLUDED（bai0 不接池行，只走点名行）；
     - 审查行且作者＝me（防自审，作者机械键见 row_author）；
     - 名下优先（all_rows 给全板面时与 claim 硬门同判据 poolqueue.named_first_claim_block，出处见 rules.registry）：名下有未卡 ready 实质行时池 work 行移入接不了段；
     - 查看者已超 √t 软线（qn 为 teamlib.quota_numbers 的四数；
@@ -1213,8 +1210,6 @@ def pool_split(pool_rows, me, qn, t, members=None,
             reason = None  # decider 专属行对本人等同点名行（A5）
         elif _dec and _dec != me:
             reason = f"decider={_dec} 专属 decide 行（只 {_dec} 可认领）"
-        elif me in teamlib.AUTO_ASSIGN_EXCLUDED:
-            reason = "bai0 不接池行（只走点名行）"
         elif teamlib.personal_owner(r) and teamlib.personal_owner(r) != me:
             reason = (f"个人机绑定行（personal_owner="
                       f"{teamlib.personal_owner(r)}，只本人可认领）")
@@ -2314,13 +2309,6 @@ def _claim_pool_gate(me, tid, r, t, confirm_ob, contract_decider,
         if _cblock:
             raise BusinessError(
                 f"#{tid} {_cblock}：claim 拒绝")
-    # bai0 不认领池任务硬拦（ops#361）：呈现排除之外 claim
-    # 动作本身拒绝；点名行 owner 已是本人不进本分支照常办。
-    _pool_block = None if contract_decider == me else \
-        teamlib.claim_pool_block(
-            me, "pool" if as_pool else r["owner"], r)
-    if _pool_block:
-        raise BusinessError(_pool_block)
     # 额度门硬拦（落盘前判）：超线抛 BusinessError，commit 不写
     # 任何行即上抛，认领不成立。点名行（owner 已是我）不经本门。
     verdict, gate_msg = COMMANDS.quota_check("claim", me, t)
@@ -2479,10 +2467,6 @@ def _guard_claim_ref_eligibility(me, norm, ob, t):
         raise BusinessError(
             f"{norm} 是 decider={_ob_decider} 专属 decide 义务，"
             f"你（{me}）不是 decider，认领门硬拦截：claim 拒绝")
-    if _ob_decider != me:
-        block = teamlib.claim_pool_block(me, "pool")
-        if block:
-            raise BusinessError(block)
     if ob.get("suspended"):
         raise BusinessError(
             f"{norm} 义务挂起：{ob.get('suspend_reason') or '挂起'}"

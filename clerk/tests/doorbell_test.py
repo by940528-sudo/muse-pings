@@ -251,7 +251,7 @@ class DoorbellRunTest(unittest.TestCase):
         self.assertTrue(s2["world_refresh"]["triggered"])
 
     def test_bai0_auto_tier(self):
-        # bai0：恒 45（用量软档内也不切 15）、池义务不可认领、
+        # bai0：恒 45（用量软档内也不切 15）、池义务可认领、
         # 额度文案无停接、本人点名义务照常呈现
         self.files[("world", "world.json")] = json.dumps(
             {"generated_at": NOW - 60})
@@ -262,7 +262,7 @@ class DoorbellRunTest(unittest.TestCase):
         s = self.run_doorbell(member="bai0")
         self.assertNotIn("next_interval_min", s)
         self.assertEqual(s["mine"], 1)
-        self.assertEqual(s["pool_claimable"], 0)
+        self.assertEqual(s["pool_claimable"], 1)
         self.assertNotIn("停接池行新活", s["quota_route"])
         plan = doorbell.install_plan("bai0")
         self.assertIn("45 分钟↔2 小时", plan["interval_rule"])
@@ -302,12 +302,14 @@ class PureJudgeTest(unittest.TestCase):
         self.assertIsNone(doorbell.judge_empty([], [], ["x"]))
         self.assertIs(doorbell.judge_empty([ob("a")], [], ["x"]), False)
 
-    def test_claimable_pool_excluded_and_bai0(self):
+    def test_claimable_pool_excluded(self):
         pool = [ob("p1"), ob("p2", excluded=["bai6"])]
         self.assertEqual(
             [o["id"] for o in teamlib.claimable_pool(pool, "bai6")],
             ["p1"])
-        self.assertEqual(teamlib.claimable_pool(pool, "bai0"), [])
+        self.assertEqual(
+            [o["id"] for o in teamlib.claimable_pool(pool, "bai0")],
+            ["p1", "p2"])
 
     def test_claimable_pool_excludes_broadcast(self):
         # 板行 3597：广播行不进门铃 obligations/pool_claimable
