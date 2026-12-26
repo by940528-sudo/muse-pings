@@ -104,7 +104,7 @@ class ThinShellTest(unittest.TestCase):
 
     def test_shell_only_identity_and_loader(self):
         shell = thin_shell.shell_text("bai6", self.root)
-        self.assertIn("薄壳版本: team-next-shell-v1", shell)
+        self.assertIn("薄壳版本: team-next-shell-v2", shell)
         self.assertIn("thin_shell.py load --as bai6", shell)
         self.assertIn("team-next-bai6", shell)
         # 壳不内嵌模板正文段落（正文升级不改壳）
