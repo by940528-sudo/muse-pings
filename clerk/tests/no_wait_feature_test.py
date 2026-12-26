@@ -333,6 +333,15 @@ class NoWaitFeatureTest(unittest.TestCase):
             row(1, meta=cap)))
         self.assertFalse(boardactivity.capability_gate_pending(
             row(1, meta="capability=Bad Slug")))
+        # 多 slug confirmed 同抑制单级；任一分量坏照报
+        multi = "capability=supabase-mcp-deploy,sw25-pl-dev-login"
+        self.assertEqual(run([row(1, meta=multi)]), [])
+        self.assertTrue(boardactivity.capability_gate_pending(
+            row(1, meta=multi)))
+        self.assertEqual(len(run([row(
+            1, meta="capability=supabase-mcp-deploy,Bad")])), 1)
+        self.assertIs(poolqueue.valid_capability_value,
+                      boardactivity.valid_capability_value)
 
     def test_next_wait_guard_only_blocked_by_excuses(self):
         self.assertIsNotNone(stuckloop.note_next_wait_guard(

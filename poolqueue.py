@@ -15,39 +15,41 @@ resolved_stock_closeable）。容量只作派生聚合信号呈现
 落行只写板目录（apply_row/close_stock），patrol 消费。"""
 import json
 import os
-import re
 
 import boardactivity
 import stuckloop
 import teamgraph
 import teamlib
 from rules.policy import (  # noqa: E402 阈值单点
-    DUE_URGENT_SEC, POOL_QUEUE_DEPTH_PER_ASSIGNABLE,
-    POOL_QUEUE_MIN_DEPTH, POOL_QUEUE_REREPORT_SEC)
+    POOL_QUEUE_DEPTH_PER_ASSIGNABLE, POOL_QUEUE_MIN_DEPTH,
+    POOL_QUEUE_REREPORT_SEC)
 
 # slug 判读单点在 boardactivity（stale_entity 单级抑制与本模块
 # 分列同源复用，不复制判读，出处见 rules.registry）；此处
 # 再导出供既有调用点（add/correct-meta 入口）不变。
 CAPABILITY_SLUG_RE = boardactivity.CAPABILITY_SLUG_RE
 valid_capability_slug = boardactivity.valid_capability_slug
+valid_capability_value = boardactivity.valid_capability_value
+parse_capability_value = boardactivity.parse_capability_value
 
 
 def marker_value_error(key, value):
     """correct-meta 可认领性标记值校验单点（出处见
     rules.registry）：ref_anchor 只许 evidence、capability
-    须 slug；合法返回 None，非法返回拒收文案。"""
+    须 slug 清单（逗号分隔多 slug 全持语义）；合法返回 None。"""
     if key == "ref_anchor" and value != "evidence":
         return (f"correct-meta ref_anchor 只许补登 evidence："
                 f"{value!r} 硬拒（不许任意值、不许借此清除标记）")
-    if key == "capability" and not valid_capability_slug(value):
+    if key == "capability" and not valid_capability_value(value):
         return (f"correct-meta capability 新值非法：{value!r}"
-                "（须小写 slug 如 supabase-mcp-deploy）")
+                "（须小写 slug 或逗号分隔 slug 清单，如 "
+                "supabase-mcp-deploy,sw25-pl-dev-login）")
     return None
 
 
 # 能力门 suspected 标题启发词（出处见 rules.registry）：只作呈现
 # 分列、不门控、不抑制认领呈现、不进真卡死判定；confirmed
-# 只认机读 meta capability=<slug>（valid_capability_slug 单点）。
+# 只认机读 meta capability=<slug 清单>（整值判读单点在 boardactivity）。
 CAPABILITY_SUSPECTED_WORDS = (
     "migration", "部署", "デプロイ", "supabase mcp", "mcp",
     "deploy", "持有者认领", "登录持有者")
@@ -61,7 +63,7 @@ def capability_suspected(row):
 
 def queue_breakdown(queue):
     """pool ready 深度三类互斥分列单点（出处见 rules.registry）：
-    归因存量（stuckloop.is_attribution_row 单点判读，优先于
+    归因存量（boardactivity.is_attribution_row 单点判读，优先于
     能力门）／能力门（confirmed 机读标记＋suspected 标题
     启发两档）／真可认领余量；三类求和恒等于总深度。返回
     计数＋行号清单（suspected 清单供存量逐行核后补登）。"""
@@ -73,7 +75,7 @@ def queue_breakdown(queue):
         meta = teamlib.parse_meta(r.get("meta") or "")
         if stuckloop.is_attribution_row(r):
             out["attribution_row_ids"].append(r["id"])
-        elif valid_capability_slug(meta.get("capability")):
+        elif valid_capability_value(meta.get("capability")):
             out["capability_confirmed_row_ids"].append(r["id"])
         elif capability_suspected(r):
             out["capability_suspected_row_ids"].append(r["id"])
@@ -394,7 +396,7 @@ def capability_inbox_lines(cap):
              "持有者可派超 4h 按 slug 合并复报）", ""]
     for slug, grp in _capability_groups(cap):
         oldest = min((f.get("since") or 0) for f in grp)
-        lines.append(f"- {slug}×{len(grp)}（行号 "
+        lines.append(f"- {slug.replace(',', '＋')}×{len(grp)}（行号 "
                      + "、".join("#" + str(f["row_id"]) for f in grp)
                      + (f"，最老静默起算 {oldest}" if oldest else "")
                      + "）")
@@ -419,7 +421,7 @@ def capability_stuck_lines(cap, fmt_ts, emit):
              "或持有者可派超 4h 按 slug 合并复报）："]
     for slug, grp in _capability_groups(cap):
         oldest = min((f.get("since") or 0) for f in grp)
-        lines.append(f"  {slug}×{len(grp)}（行号 "
+        lines.append(f"  {slug.replace(',', '＋')}×{len(grp)}（行号 "
                      + "、".join("#" + str(f["row_id"]) for f in grp)
                      + (f"，最老静默起算 {fmt_ts(oldest)}"
                         if oldest else "") + "）")
@@ -572,53 +574,15 @@ def named_ready_rows(rows, me, archived_ids=()):
     return sorted(out, key=lambda r: r["id"])
 
 
-def due_urgent(row, now):
-    """时限紧迫判读单点（出处见 rules.registry）：行带
-    机读 due 且已到或 DUE_URGENT_SEC 窗内到期。now 缺省
-    （存量调用未传时刻）不判紧迫，呈现/claim 调用方须传
-    本轮时刻，防无时刻面误豁免。"""
-    due = (row or {}).get("due") or 0
-    return bool(now and due and int(due) <= now + DUE_URGENT_SEC)
-
-
-def pool_ok_key(row, now, wait_min, mentioned):
-    """池可接段呈现排序键（出处见 rules.registry）：用户
-    点名最前，其次 due 紧迫时限行（due 升序，到班值班行
-    已等时长最短、只按已等时长排必然沉底），其余按已等
-    时长降序。"""
-    urgent = due_urgent(row, now)
-    return (0 if mentioned else 1, 0 if urgent else 1,
-            int(row.get("due") or 0) if urgent else 0,
-            -wait_min, row["id"])
-
-
-def duty_due_guard(title, kind, due_text):
-    """值班时段行入口守卫文案（放行 None，出处见
-    rules.registry）：标题呈值班时段形态且非 decide 时
-    必须带 --due 机读化时限——时段只写标题散文则 due
-    为零，紧迫派生无从触发、到班行沉底无人认领。确非
-    时限行改标题去掉时段形态。"""
-    if kind != "decide" and not due_text and "值班" in title and \
-            re.search(r"\d{1,2}:\d{2}\s*[-–—~]\s*\d{1,2}:\d{2}",
-                      title):
-        return ("add refused: 值班时段行必须带 --due "
-                "<班次开始时刻> 机读化时限（如 --due "
-                "'2026-12-26 12:00'），未落行；时限只写标题"
-                "散文工具派生不了紧迫、到班无人认领")
-    return None
-
-
 def named_first_claim_block(rows, me, target, archived_ids=(),
-                            decider="", now=None):
+                            decider=""):
     """池 work 认领名下优先硬门文案（放行 None，出处见
     rules.registry）：认领者名下有未卡 ready 实质行时，
     池行 work 认领拒绝并回明名下行号与出口（先认领名下行
     转 doing 后可再认领池行并行派工，或 gate 写明等谁、
     交棒/escape）。豁免：目标非 work（审查/decide/check
     等高 rank 时效优先）、审查行形态、用户点名池行、
-    decider 专属行（decider=me，等同点名行）、due 紧迫
-    时限行（due_urgent 单点，值班到班行不被名下行挡住，
-    出处见 rules.registry）。target 为
+    decider 专属行（decider=me，等同点名行）。target 为
     板行 dict；claim <ref> 派生 work 义务传 {"kind": "work"}
     同门。"""
     target = target or {}
@@ -629,8 +593,6 @@ def named_first_claim_block(rows, me, target, archived_ids=(),
     if teamlib.is_user_mention_row(target):
         return None
     if decider and decider == me:
-        return None
-    if due_urgent(target, now):
         return None
     named = named_ready_rows(rows, me, archived_ids)
     if not named:
@@ -643,12 +605,11 @@ def named_first_claim_block(rows, me, target, archived_ids=(),
             "escape 后再认领池行（出处见 rules.registry）")
 
 
-def named_first_claim_gate(rows, me, target, archived_ids, decider, error,
-                           now=None):
+def named_first_claim_gate(rows, me, target, archived_ids, decider, error):
     """claim 入口硬门（出处见 rules.registry）：判据命中即以
     调用方业务异常拒绝，team 两 claim 入口共用不分叉。"""
     block = named_first_claim_block(rows, me, target, archived_ids,
-                                    decider=decider, now=now)
+                                    decider=decider)
     if block:
         raise error(block)
 

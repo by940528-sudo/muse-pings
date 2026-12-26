@@ -548,6 +548,70 @@ class AttributionLoopTest(unittest.TestCase):
         self.assertEqual(meta["gap_category"],
                          "missing_dependency")
 
+    def test_attribution_title_markers_converged(self):
+        # 板行 10710：[巡扫处置] 含归因认、无归因不认；
+        # 既有标记与 src 形态不回归，判读单点在 boardactivity。
+        import boardactivity
+        self.assertIs(stuckloop.is_attribution_row,
+                      boardactivity.is_attribution_row)
+        yes = ("[行级久未动归因] 板行1", "[久未更新归因] ops#1",
+               "[巡扫归因] x",
+               "[巡扫处置] 板行10484久未动表达归因登记 gap")
+        no = ("[巡扫处置] 板行1 催办确认", "普通行谈归因",
+              "[处置] 归因")
+        for title in yes:
+            self.assertTrue(stuckloop.is_attribution_row(
+                mkrow(title=title)), title)
+        for title in no:
+            self.assertFalse(stuckloop.is_attribution_row(
+                mkrow(title=title)), title)
+        for src in ("patrol-stale-entity:ops#1",
+                    "patrol-stale-row:1", "patrol-pool-queue"):
+            self.assertTrue(stuckloop.is_attribution_row(
+                mkrow(src=src)), src)
+
+    def test_note_gap_row_patrol_disposal_attribution(self):
+        # 板行 10700 形态：[巡扫处置]…归因 无 src 须放行登记，
+        # [巡扫处置] 无归因的泛处置行仍拒。
+        row = mkrow(id=10700, src="",
+                    title="[巡扫处置] 板行10484久未动表达归因")
+        meta = stuckloop.note_gap_row(
+            {}, row, "missing_dependency",
+            "https://e.com/x", ValueError, now=T)
+        self.assertEqual(meta["gap_category"],
+                         "missing_dependency")
+        plain = mkrow(id=10701, src="",
+                      title="[巡扫处置] 板行10484 催办")
+        with self.assertRaises(ValueError):
+            stuckloop.note_gap_row(
+                {}, plain, "missing_dependency",
+                "https://e.com/x", ValueError, now=T)
+
+    def test_fix_inflight_patrol_title_markers(self):
+        # fix_inflight 与 is_attribution_row 同源：[巡扫归因]/
+        # [巡扫处置]归因 done 行窗内抑制，泛处置 done 不抑制。
+        import tempfile
+        finding = {"category": "stale_unblocked", "row_id": 8681,
+                   "owner": "bai0", "ref": "ops#914",
+                   "since": T - 9000}
+        for rid, title, want in (
+                (10702, "[巡扫归因] 板行8681 久未动", True),
+                (10703, "[巡扫处置] 板行8681久未动归因", True),
+                (10704, "[巡扫处置] 板行8681 催办", False)):
+            prev = mkrow(id=rid, owner="bai11", state="done",
+                         ref="ops#914", updated=T - 1800,
+                         title=title)
+            with tempfile.TemporaryDirectory() as board:
+                act = stuckloop.attribution_handle(
+                    board, [], {}, "8681", finding, T, set(),
+                    [prev])
+            if want:
+                self.assertEqual(
+                    act, {"action": "suppressed_fix_inflight",
+                          "ref": "8681", "row_id": rid}, title)
+            else:
+                self.assertIsNone(act, title)
+
     def test_note_next_wait_guard(self):
         # 等待声明散文 next 无 blocked_by 须拒；等待不合法，
         # 不许登记时间等待，带 blocked_by/可行动 next 放行。

@@ -51,25 +51,42 @@ CAPABILITY_SLUG_RE = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 
 
 def valid_capability_slug(value):
-    """能力门机读标记 slug 形态单点：meta capability=<slug>
-    （如 supabase-mcp-deploy）才算 confirmed；poolqueue 分列、
-    add/correct-meta 入口与本模块判据共用，坏值不冒充机读
-    标记（出处见 rules.registry）。"""
-    return bool(CAPABILITY_SLUG_RE.fullmatch((value or "").strip()))
+    """单个能力 slug 形态单点：小写 slug 才合法，坏值不冒充
+    机读标记（出处见 rules.registry）。"""
+    v = value.strip() if isinstance(value, str) else ""
+    return bool(CAPABILITY_SLUG_RE.fullmatch(v))
+
+
+def parse_capability_value(value):
+    """meta capability 值严格解析单点：逗号分隔 slug 清单
+    （多 slug＝同一认领者须全持，AND）-> 去重排序元组；任一
+    分量非法/为空整值作废，不部分认读（出处见 rules.registry）。"""
+    parts = [p.strip() for p in str(value or "").split(",")]
+    if any(not valid_capability_slug(p) for p in parts):
+        return ()
+    return tuple(sorted(set(parts)))
+
+
+def valid_capability_value(value):
+    """meta capability 整值合法性（入口校验单点）。"""
+    return bool(parse_capability_value(value))
+
+
+def capability_confirmed_slugs(r):
+    """行 meta capability 合法 slug 元组（confirmed），无/坏值
+    空元组；不认 suspected 标题启发。"""
+    meta = teamlib.parse_meta((r or {}).get("meta") or "")
+    return parse_capability_value(meta.get("capability"))
 
 
 def capability_confirmed_slug(r):
-    """行 meta capability 的合法 slug（confirmed），无/坏值
-    返回空串。slug 形态判读走 valid_capability_slug 单点，
-    不认 suspected 标题启发（出处见 rules.registry）。"""
-    slug = (teamlib.parse_meta((r or {}).get("meta") or "")
-            .get("capability") or "").strip()
-    return slug if valid_capability_slug(slug) else ""
+    """confirmed slug 规范逗号串（分组/指纹键），无/坏值空串。"""
+    return ",".join(capability_confirmed_slugs(r))
 
 
 def capability_gate_pending(r):
     """pool ready 行是否等能力持有侧：meta capability 为合法
-    slug（confirmed）时 True。供 stale_entity 单级面认阻塞
+    slug 清单（confirmed）时 True。供 stale_entity 单级面认阻塞
     ——同一静默段已在行级 capability_pending 单列面出声，
     单级再报只叠归因行。suspected 标题启发、具名 owner、
     非 ready、坏 slug 均不抑制（出处见 rules.registry）。"""
@@ -79,9 +96,9 @@ def capability_gate_pending(r):
 
 
 def capability_pending_candidate(r, now):
-    """capability_pending 单列候选 slug（不合返回空串，出处
-    见 rules.registry）：pool ready、无未满足前置由调用方
-    以 stale 静默段同源确认，本判据只判行形态——合法 slug、
+    """capability_pending 单列候选 slug 规范串（不合返回空串，
+    出处见 rules.registry）：pool ready、无未满足前置由调用方
+    以 stale 静默段同源确认，本判据只判行形态——合法 slug 清单、
     非广播/held、decide 裁决窗内不进单列。归因行与真缺陷
     （title_gate/dangling/全员 excluded）排除在 teamgraph
     组装面（同 poolqueue 真卡死面口径），不在此复刻。"""
@@ -108,18 +125,21 @@ def parse_capability_slugs(value):
 def capability_holders(slug, stamp_epochs, stamp_meta, now,
                        excluded=()):
     """机读能力持有者中当前可派者（出处见 rules.registry）：
-    戳 capability_slugs 自报含 slug、戳新鲜（TTL 内）、额度
-    已知且未 over（quota_numbers 单点）未硬耗尽
-    （quota_exhausted 单点）、非该行 excluded。无机读持有
-    证据返回空，不拿 assignable 人数冒充。bai0/pool 不算
-    持有者（池行认领面排除 bai0，同 poolqueue 口径）。"""
+    戳 capability_slugs 自报全含所需 slug（单值/逗号串/可迭代，
+    多 slug AND：分持者拼不出一名认领者）、戳新鲜（TTL 内）、
+    额度已知未 over/未硬耗尽、非 excluded。无机读持有证据返回
+    空，不拿 assignable 冒充；bai0/pool 不算持有者。"""
+    required = set(parse_capability_value(slug) if isinstance(
+        slug, str) else parse_capability_slugs(slug))
+    if not required:
+        return []
     out = []
     for name in sorted(stamp_epochs or ()):
         if name in ("pool", "bai0") or name in (excluded or ()):
             continue
         meta = (stamp_meta or {}).get(name) or {}
-        if slug not in parse_capability_slugs(
-                meta.get("capability_slugs")):
+        if not required <= set(parse_capability_slugs(
+                meta.get("capability_slugs"))):
             continue
         ep = (stamp_epochs or {}).get(name) or 0
         if not ep or ep > now or now - ep > teamlib.stamp_ttl_sec(
@@ -173,13 +193,13 @@ def relay_gate_blockers(r, by_id, archived_ids, now):
 def capability_pending_resolution(candidates, prior_findings,
                                   rows, stamp_epochs, stamp_meta,
                                   now, ready_unclaimed_sec):
-    """capability_pending 候选定性组装（出处见
-    rules.registry）：候选 (行, slug, 静默起算) 中同行有真
+    """capability_pending 候选定性组装（出处见 rules.registry）：
+    候选 (行, slug 规范串, 静默起算) 中同行有真
     缺陷（prior_findings 含 title_gate/dangling）或属真卡死
     面（holder/personal_owner/ref 损坏/kind 未登记/全员
     excluded，同 poolqueue 口径）者退回 report 清单由调用方
-    照报 stale_unblocked；其余按 slug 分组，静默超 24h 或
-    机读持有者可派且行龄超 ready_unclaimed_sec 时整组合并
+    照报 stale_unblocked；其余按 slug 规范串分组（多 slug 同组须同一持有者全持），静默超 24h 或
+    全持持有者可派且行龄超 ready_unclaimed_sec 时整组合并
     一条 active finding，否则逐行单列 finding。返回
     (findings, 单列行号->slug, report 清单)。"""
     bad_ids = {f["row_id"] for f in prior_findings
@@ -224,7 +244,7 @@ def capability_pending_resolution(candidates, prior_findings,
                 "category": "capability_pending",
                 "row_id": oldest_r["id"], "owner": "pool",
                 "ref": oldest_r.get("ref") or "",
-                "waiting_on": f"能力门 {slug}×{len(items)} 行"
+                "waiting_on": f"能力门 {slug.replace(',', '＋')}×{len(items)} 行"
                 f"（{'、'.join('#' + str(i) for i in ids)}）"
                 f"静默最老 {(now - oldest_since) // 3600} 小时"
                 + (f"，可派持有者 {'、'.join(all_holders)}"
@@ -244,7 +264,7 @@ def capability_pending_resolution(candidates, prior_findings,
                 "row_id": r["id"], "owner": "pool",
                 "ref": r.get("ref") or "",
                 "waiting_on": f"#{r['id']}（owner pool）等能力"
-                f"持有者（{slug}）认领，静默起算={since} 起超 "
+                f"持有者（{slug.replace(',', '＋')}）认领，静默起算={since} 起超 "
                 f"{teamlib.stale_threshold_label()}未动",
                 "since": since,
                 "action": "capability-pending 单列：等持有者认领，"
@@ -293,7 +313,7 @@ def merge_single_listed(findings, cap_pending_ids):
             f["capability_pending"] = True
             f["capability_slug"] = slug
             f["action"] = ("capability-pending 单列：等能力持有者"
-                           f"（{slug}）推进 #{f['blocker_id']} "
+                           f"（{slug.replace(',', '＋')}）推进 #{f['blocker_id']} "
                            "解锁下游，聚合巡查不唤醒")
         if f["category"] == "blocker_idle" \
                 and f.get("relay_pending"):
@@ -801,6 +821,22 @@ def offline_diff(old_rows, new_rows, me, archived_ids=()):
     return out
 
 
+ATTRIBUTION_TITLE_MARKERS = ("[行级久未动归因]", "[久未更新归因]",
+                             "[巡扫归因]")
+
+
+def is_attribution_row(row):
+    """归因行判读单点（出处见 rules.registry）：stale/pool
+    队列 src，或标题标记起头的人工归因行；[巡扫处置] 为巡扫
+    轮人工处置形态，须题内含「归因」才认，泛处置不误认。"""
+    row, title = row or {}, (row or {}).get("title") or ""
+    src = row.get("src") or ""
+    return (src.startswith((teamlib.STALE_ENTITY_SRC_PREFIX,
+            teamlib.STALE_ROW_SRC_PREFIX, teamlib.POOL_QUEUE_SRC))
+            or title.startswith(ATTRIBUTION_TITLE_MARKERS)
+            or (title.startswith("[巡扫处置]") and "归因" in title))
+
+
 FIX_INFLIGHT_SUPPRESS_SEC = 4 * 3600
 
 
@@ -812,11 +848,9 @@ def fix_inflight_suppression(rows, archive_rows, key, finding, now):
     命中与上次同静默段（段信息双边齐备才比对，缺失以窗
     为准；并入键以 merged_hits 同段标签为准）时返回上次
     归因行 id，patrol 不重复派生归因行；窗外返回 None，
-    同段再命中照常按复发落行。归因行 done 只证明归因与
-    修工具已派生，修复合入与存量登记完成在其后，窗内
-    重派生只会繁殖同义归因行争认领容量。并入键同享抑制：
-    宿主 done 后并入命中若失去去重保护，会在修复合入前
-    被误判复发重落新行。"""
+    同段再命中照常按复发落行。归因行 done 只证明归因与修工具
+    已派生，修复合入与存量登记在其后，窗内重派生只繁殖同义行
+    争认领容量；并入键同享抑制，防修复合入前误判复发重落。"""
     seg = str((finding or {}).get("entity_updated_at")
               or (finding or {}).get("since") or "")
     best = None
@@ -824,10 +858,7 @@ def fix_inflight_suppression(rows, archive_rows, key, finding, now):
         if r.get("state") != "done":
             continue
         src, title = r.get("src") or "", r.get("title") or ""
-        if not (src.startswith((teamlib.STALE_ENTITY_SRC_PREFIX,
-                                teamlib.STALE_ROW_SRC_PREFIX))
-                or title.startswith(("[行级久未动归因]",
-                                     "[久未更新归因]"))):
+        if not is_attribution_row(r):
             continue
         meta = teamlib.parse_meta(r.get("meta") or "")
         # 标题认读须带数字边界：子串兜底会把超串异行

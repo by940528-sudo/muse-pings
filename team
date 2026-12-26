@@ -1100,8 +1100,6 @@ def fmt_row(r, by_id=None):
     _hold = teamlib.hold_reason(r)
     if _hold and r["state"] != "done":
         s += f"（hold 暂停：{_hold}；/ready 恢复）"
-    if r.get("due") and r.get("kind") != "decide":
-        s += f"（到期 {fmt_jst(int(r['due']), '%m-%d %H:%M')} JST）"
     if r.get("kind") == "decide":
         _m = teamlib.parse_meta(r.get("meta") or "")
         _bits = ["decide 决断行"]
@@ -1231,7 +1229,7 @@ def pool_split(pool_rows, me, qn, t, members=None,
                       + (f"；缺席 {'、'.join(_miss)}" if _miss
                          else "；份额已齐可 --close-broadcast 关行")
                       + "）")
-        elif all_rows is not None and (_named_block := poolqueue.named_first_claim_block(all_rows, me, r, archived_ids, decider=_dec, now=t)):
+        elif all_rows is not None and (_named_block := poolqueue.named_first_claim_block(all_rows, me, r, archived_ids, decider=_dec)):
             reason = _named_block
         elif over and _dec != me:
             reason = "你已超软档（停接池行新活）"
@@ -1241,7 +1239,8 @@ def pool_split(pool_rows, me, qn, t, members=None,
             ok.append(r)
     # 用户点名 pool 行最高优先级（设计 §2.4 第 3/5 点，ops#462）：
     # 池呈现排其余行之前，段内仍按已等时长降序。
-    ok.sort(key=lambda r: poolqueue.pool_ok_key(r, t, wait_minutes(r, t), teamlib.is_user_mention_row(r)))
+    ok.sort(key=lambda r: (0 if teamlib.is_user_mention_row(r) else 1,
+                           -wait_minutes(r, t), r["id"]))
     no.sort(key=lambda p: (-wait_minutes(p[0], t), p[0]["id"]))
     return ok, no
 
@@ -1939,8 +1938,6 @@ def guard_add(me, owner, title, ref, supersedes=(), design="",
         if no_default and default:
             raise BusinessError(
                 "add refused: --no-default 与 --default 互斥，未落行")
-    if (_duty_err := poolqueue.duty_due_guard(title, kind, due_text)):
-        raise BusinessError(_duty_err)
     if decider:
         if kind != "decide":
             raise BusinessError(
@@ -2032,9 +2029,9 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
                    parties=parties, no_default=no_default, broadcast=broadcast, excluded=excluded,
                    decider=decider, hold=hold, roster=roster, batch=batch,
                    personal_owner=personal_owner, bai0_reason=bai0_reason)
-    capability = (capability or "").strip()
-    if capability and not poolqueue.valid_capability_slug(capability):
-        raise BusinessError(f"add refused: --capability {capability!r} 非法（须小写 slug 如 supabase-mcp-deploy），未落行")
+    capability = ",".join(poolqueue.parse_capability_value(capability)) if poolqueue.valid_capability_value(capability) else (capability or "").strip()
+    if capability and not poolqueue.valid_capability_value(capability):
+        raise BusinessError(f"add refused: --capability {capability!r} 非法（须小写 slug 或逗号分隔 slug 清单，如 supabase-mcp-deploy,sw25-pl-dev-login；多 slug 同一认领者须全持），未落行")
     _wg = boardactivity.add_title_wait_guard(title, blocked_by, owner=owner)
     if _wg:
         raise BusinessError("add refused: " + _wg + "，未落行")
@@ -2118,7 +2115,7 @@ def cmd_add(me, owner, title, ref, blocked_by, supersedes=(), design="",
         print(f"design: {design}（出处已存行，认领简报端出开工先读；单正文顶部同贴链接，并写进机读头 origin 字段）")
     elif re.search(r"Phase|拆分|派生|子单|子任务|续办|返工|复审|按设计|设计实施|承接|落实.*裁定", title) and "http" not in title:
         print("notice: 标题像拆分／派生单但没带出处链接——补 add --design <出处URL>（设计稿／裁定帖／总单），并把链接贴单正文顶部、写进机读头 origin 字段，写明开工前先阅读出处，免执行者凭标题猜口径")
-    if capability: print(f"capability: 能力门机读标记 meta capability={capability}（容量信号 confirmed 分列；不门控、不抑制认领呈现，持该能力者认领）")
+    if capability: print(f"capability: 能力门机读标记 meta capability={capability}（容量信号 confirmed 分列；不门控、不抑制认领呈现，持全部所列能力者认领）")
     if evidence_anchor:
         print("evidence-anchor: ref 已记 meta ref_anchor=evidence（证据锚：ref 是已合入 PR/已关单的证据出处、不是本行交付物，stuck 不报 board_gh_conflict/反向僵尸，停滞仍由 ready_unclaimed/stale 按龄报；交付锚勿带此标记，follow-up 行 ref 宜挂 open 单、证据 PR 写标题/正文）")
     elif ref and kind in ("work", "review"):
@@ -2440,7 +2437,7 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
                 "文员回收会把行回绑定人")
         gate_msg = None
         if r["owner"] == "pool" or takeover_from:
-            poolqueue.named_first_claim_gate(rows, me, r, ARCHIVED_IDS, teamlib.effective_decider(r, _contract_decider), BusinessError, now=t)
+            poolqueue.named_first_claim_gate(rows, me, r, ARCHIVED_IDS, teamlib.effective_decider(r, _contract_decider), BusinessError)
             gate_msg = _claim_pool_gate(
                 me, tid, r, t, _confirm_ob, _contract_decider,
                 as_pool=bool(takeover_from))
@@ -3608,8 +3605,7 @@ CORRECT_META_ORIGIN_KEYS = ("origin", "design", "ref")  # ref 改列，见 board
 # 个人绑定补登键（出处见 rules.registry）：存量个人行无标记时经
 # correct-meta personal_owner baiN 补登，文员 personal-restore 回绑定人。
 CORRECT_META_PERSONAL_KEYS = ("personal_owner",)
-# 可认领性标记补登键（出处见 rules.registry）：ref_anchor 只许 evidence、
-# capability 能力门 slug；reason 必填、no-op/done 硬拒、留痕照旧。
+# 可认领性标记补登键（出处见 rules.registry）：ref_anchor 只许 evidence、capability 能力门 slug 清单；reason 必填、no-op/done 硬拒、留痕照旧。
 CORRECT_META_MARKER_KEYS = ("ref_anchor", "capability")
 CORRECT_META_ALL = (CORRECT_META_KEYS + CORRECT_META_ORIGIN_KEYS
                     + CORRECT_META_PERSONAL_KEYS + CORRECT_META_MARKER_KEYS)
@@ -3652,6 +3648,7 @@ def _apply_correct_meta_simple(rows, me, tid, key, value, reason, t):
     if key in CORRECT_META_MARKER_KEYS:
         if err := poolqueue.marker_value_error(key, value):
             raise BusinessError(err)
+        if key == "capability": value = ",".join(poolqueue.parse_capability_value(value))
     elif key in CORRECT_META_PERSONAL_KEYS:
         if not re.fullmatch(teamlib.MEMBER_SHAPE, value):
             raise BusinessError(
@@ -3691,7 +3688,7 @@ def apply_correct_meta(rows, me, tid, key, value, reason="", t=0,
     unmirrored_waiver 非空才放行且豁免记 meta。返回
     (被改行, 旧值文本, 新值文本, 是否走了互指豁免)。"""
     if key not in CORRECT_META_ALL:
-        raise BusinessError(f"correct-meta 只许订正白名单键 {'/'.join(CORRECT_META_ALL)}，{key!r} 硬拒（正解：引用型四键填行号，origin/design/ref 填 URL 或仓#号，personal_owner 填 baiN，ref_anchor 只填 evidence，capability 填能力门 slug）")
+        raise BusinessError(f"correct-meta 只许订正白名单键 {'/'.join(CORRECT_META_ALL)}，{key!r} 硬拒（正解：引用型四键填行号，origin/design/ref 填 URL 或仓#号，personal_owner 填 baiN，ref_anchor 只填 evidence，capability 填能力门 slug 清单）")
     reason = (reason or "").strip()
     if not re.fullmatch(r"https?://\S+", reason):
         raise BusinessError(
@@ -5143,7 +5140,7 @@ COMMANDS = cli.Registry([
         example="team handoff 4245 --action '推新头'",
         value_flags=('--action', '--tried', '--file', '--out'), bool_flags=('--json',),
         mutator=_run_handoff, positional='row'),
-    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--capability slug] [--personal|--personal-owner baiN] [--hold <原因，须含恢复责任人代号 baiN>] [--bai0-reason <类别，owner bai0 必填，见拒落提示>] [--parties <当事人，decide 用>] [--decider <代号，专属裁定>] [--no-default] [--due <时刻>（时限行必填） --default <默认裁定>] [--design <出处URL>] [--supersedes <行号>] [--supersedes-cross-ref-reason <跨 ref 取代理由>] [--idem <键>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
+    cli.Command('add', usage='team add <标题> [--owner pool|baiN] [--ref ops#N] [--kind work|review|decide|check|...] [--blocked-by 1,2] [--excluded baiN,baiM] [--broadcast] [--roster baiN,baiM] [--batch <批次号>] [--evidence-anchor] [--capability slug[,slug...]] [--personal|--personal-owner baiN] [--hold <原因，须含恢复责任人代号 baiN>] [--bai0-reason <类别，owner bai0 必填，见拒落提示>] [--parties <当事人，decide 用>] [--decider <代号，专属裁定>] [--no-default] [--due <时刻> --default <默认裁定>] [--design <出处URL>] [--supersedes <行号>] [--supersedes-cross-ref-reason <跨 ref 取代理由>] [--idem <键>] [--as <代号>]；标题以 - 开头用 team add -- <标题>',
         example="team add '[工具] 标题' --owner pool --ref ops#591",
         value_flags=('--owner', '--ref', '--supersedes', '--supersedes-cross-ref-reason', '--design', '--kind', '--due', '--default', '--excluded', '--decider', '--parties', '--idem', '--blocked-by', '--roster', '--batch', '--hold', '--personal-owner', '--capability', '--wait-until', '--wait-evidence', '--covers-ref', '--bai0-reason', '--not-before', '--not-before-approved'), bool_flags=('--no-default', '--broadcast', '--evidence-anchor', '--personal'),
         mutator=_run_add, positional='title'),
