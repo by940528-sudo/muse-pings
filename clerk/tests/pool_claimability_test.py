@@ -503,6 +503,46 @@ class MergedReviewEscapeTest(unittest.TestCase):
                 teamgraph._unblocked(
                     downstream, {x["id"]: x for x in rows3}, ()))
 
+    def test_stock_row_auto_closed_post_merge_review_kept(self):
+        # 板行 10798：合入前存量审查行自动 done；合入后落行
+        # 的补审行义务保留不进候选；合入前落行但题含补审
+        # 只提议不自动关。
+        closed = 1798217280  # 2026-12-25T16:48:00Z
+        rows = [
+            mkrow(1, kind="review", ref="tssl#233",
+                  title="复审 tssl#233",
+                  meta=teamlib.fmt_meta(
+                      {"created_at": str(closed - 3600)})),
+            mkrow(2, kind="review", ref="tssl#233",
+                  title="[补审] tssl#233 合入后补审",
+                  meta=teamlib.fmt_meta(
+                      {"created_at": str(closed + 3600)})),
+            mkrow(3, kind="review", ref="tssl#233",
+                  title="[补审] tssl#233",
+                  meta=teamlib.fmt_meta(
+                      {"created_at": str(closed - 3600)})),
+        ]
+        _f, disc = stuck(rows, self.gh())
+        cands = disc["merged_review_escape_candidates"]
+        self.assertEqual(
+            [(c["row_id"], c["auto_close"]) for c in cands],
+            [(1, True), (3, False)])
+        with tempfile.TemporaryDirectory() as td:
+            board = os.path.join(td, "board")
+            self.write_board(board, rows)
+            acts = stuckloop.derive_merged_review_escape(
+                board, cands, NOW)
+            self.assertEqual([a["action"] for a in acts],
+                             ["auto_closed", "proposed"])
+            after = {r["id"]: r
+                     for r in teamlib.load_board_dir(board)}
+            self.assertEqual(after[1]["state"], "done")
+            self.assertIn(
+                "merged_review_auto_closed",
+                teamlib.parse_meta(after[1]["meta"]))
+            self.assertEqual(after[2]["state"], "ready")
+            self.assertEqual(after[3]["state"], "ready")
+
     def test_re_review_kind_candidate_in_memory(self):
         rows = [mkrow(1, kind="re-review", ref="tssl#233")]
         _f, disc = stuck(rows, self.gh())

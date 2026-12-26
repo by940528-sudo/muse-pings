@@ -570,11 +570,41 @@ _WAIT_NEXT_RE = re.compile(
 SYSTEM_ESCAPE_PROPOSER = "patrol"
 
 
+def _iso_epoch(s):
+    """GitHub ISO8601（...Z）-> epoch；坏值/缺失返回 None。"""
+    if not s:
+        return None
+    from datetime import datetime, timezone
+    try:
+        return int(datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ")
+                   .replace(tzinfo=timezone.utc).timestamp())
+    except (ValueError, TypeError):
+        return None
+
+
+def _merged_review_auto_close(row, meta, closed_epoch):
+    """存量审查行自动收尾判据（板行 10798）：行落行时刻
+    （meta created_at）不晚于 PR 合入时刻、且非合入后补审
+    （标题含补审或 meta post_merge_review 标记）者，义务随
+    合入消解可自动 done；落行晚于合入者是补审/证据锚义务，
+    不进候选；时刻缺失 fail-safe 只提议不自动关。"""
+    if not closed_epoch:
+        return False
+    v = str(meta.get("created_at") or "")
+    if not v.isdigit() or int(v) > closed_epoch:
+        return False
+    if meta.get("post_merge_review"):
+        return False
+    return "补审" not in (row.get("title") or "")
+
+
 def merged_review_escape_candidates(rows, gh_by_ref):
-    """审查行 ref 合入后 escape close 提议候选单点（出处见
+    """审查行 ref 合入后收尾候选单点（出处见
     rules.registry）：kind=review/re-review、owner=pool、
     state=ready、ref 为 PR 且已 merged、尚无既有提议、非证据
-    锚行。closed 未合入/doing 不派生；落提议归 derive_merged_review_escape。"""
+    锚行。合入前存量行 auto_close=True 由 patrol 自动 done
+    （板行 10798）；合入后落行（补审/证据锚）不进候选保留
+    义务；时刻缺失只提议。closed 未合入/doing 不派生。"""
     out = []
     for r in sorted(rows or (), key=lambda x: x["id"]):
         ref = r.get("ref") or ""
@@ -586,18 +616,28 @@ def merged_review_escape_candidates(rows, gh_by_ref):
                 or meta.get("escape_proposal_mode")
                 or meta.get("ref_anchor") == "evidence"):
             continue
+        closed_epoch = _iso_epoch(
+            st.get("closed_at") or st.get("merged_at") or "")
+        v = str(meta.get("created_at") or "")
+        if closed_epoch and v.isdigit() \
+                and int(v) > closed_epoch:
+            continue  # 合入后补审/证据锚：义务存活，不收尾
         target = teamlib.ref_target(ref)
         if target is not None:
             out.append({"row_id": r["id"], "ref": ref, "pr_url":
-                        f"https://github.com/{target[0]}/pull/{target[1]}"})
+                        f"https://github.com/{target[0]}/pull/{target[1]}",
+                        "auto_close": _merged_review_auto_close(
+                            r, meta, closed_epoch)})
     return out
 
 
 def derive_merged_review_escape(board_dir, candidates, now):
-    """落 escape close 系统提议（出处见 rules.registry）：
-    提议人 patrol、reason 链 merged PR；落笔前重读板面复核
-    仍 pool ready 审查行且无既有提议，幂等不覆盖人工提议；
-    只提议不自动关，第二名成员 --confirm 才生效。"""
+    """合入后审查行收尾（出处见 rules.registry）：auto_close
+    存量行（合入前落行、非补审）自动置 done 并 meta 留痕
+    merged_review_auto_closed（板行 10798，防 claim 硬拒
+    样本 10808 类存量行占池）；其余落 escape close 系统
+    提议、第二名成员 --confirm 才生效。落笔前重读板面复核
+    仍 pool ready 审查行且无既有提议，幂等不覆盖人工提议。"""
     actions = []
     rows = {r["id"]: r for r in teamlib.load_board_dir(board_dir)}
     for cand in candidates or ():
@@ -611,6 +651,17 @@ def derive_merged_review_escape(board_dir, candidates, now):
         if ((r.get("kind") or "") not in ("review", "re-review")
                 or r.get("owner") != "pool" or r.get("state") != "ready"):
             actions.append({"action": "skipped", "row_id": rid}); continue
+        if cand.get("auto_close"):
+            meta.update(merged_review_auto_closed=str(now),
+                        merged_review_auto_closed_reason=
+                        cand.get("pr_url") or "")
+            r["meta"], r["updated"] = teamlib.fmt_meta(meta), now
+            r["state"] = "done"
+            _write_board_row(board_dir, r)
+            actions.append({"action": "auto_closed",
+                            "row_id": rid, "ref": cand.get("ref"),
+                            "reason": cand.get("pr_url")})
+            continue
         meta.update(escape_proposal_mode="close",
                     escape_proposal_by=SYSTEM_ESCAPE_PROPOSER,
                     escape_proposal_at=str(now),

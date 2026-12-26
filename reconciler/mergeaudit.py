@@ -52,6 +52,46 @@ def _merge_audit_known_keys(rows, ev):
     return keys
 
 
+_RED_CONCLUSIONS = ("failure", "timed_out", "cancelled",
+                    "action_required", "startup_failure")
+
+
+def _latest_red_checks(checks):
+    """check-runs 同名取最新（id 大者）后红项名集；checks
+    非 list（读不到）返回 None 与无红区分。"""
+    if not isinstance(checks, list):
+        return None
+    latest = {}
+    for c in checks:
+        if not isinstance(c, dict) or not c.get("name"):
+            continue
+        cur = latest.get(c["name"])
+        if cur is None or (c.get("id") or 0) >= (cur.get("id") or 0):
+            latest[c["name"]] = c
+    return {name for name, c in latest.items()
+            if c.get("status") == "completed"
+            and c.get("conclusion") in _RED_CONCLUSIONS}
+
+
+def _merged_red_violations(pr):
+    """红灯合入对账（板行 10798，实证 pings#499 antibloat
+    红 splice 直合）：合入头 check-runs 红项相对 base 头
+    （merge commit 第一父）同名亦红者降存量红不计，其余
+    列违规；头 checks 读不到（None）不判不假绿，base 读
+    不到时头红全列（fail-closed 同 pr_ready_verdict 口径）。
+    返回 (违规文案或空, 存量红名集)。"""
+    head_red = _latest_red_checks(pr.get("head_checks"))
+    if not head_red:
+        return "", set()
+    base_red = _latest_red_checks(pr.get("base_checks"))
+    stock = head_red & base_red if base_red else set()
+    bad = sorted(head_red - stock)
+    if not bad:
+        return "", stock
+    return ("合入头 checks 红灯合入（非存量红："
+            + "、".join(bad) + "）"), stock
+
+
 def _merged_verdict_violations(fact, chain, trace, head, exempt_gap,
                                marker_gap=""):
     """verdict 链缺环与 merge-trace 痕迹不符项汇总。
@@ -349,6 +389,9 @@ def _carrier_audit_info(repo, carrier, merged, id_rows, seen):
         return info
     violations = _merged_verdict_violations(
         fact, chain, trace, head, exempt_gap, marker_gap)
+    red_gap, _stock = _merged_red_violations(carrier)
+    if red_gap:
+        violations.append(red_gap)
     if not violations:
         return info
     merged_epoch = _derive.parse_time(
@@ -509,11 +552,22 @@ def reconcile_merged_verdict_audit(repo, data, rows, ev):
             pr.get("merge_commit_message"))
         exempt_action, exempt_gap, marker_gap, marker = \
             _exempt_audit_action(ref, pr, fact, chain, trace, head)
+        red_gap, stock_red = _merged_red_violations(pr)
         if exempt_action:
+            if red_gap:
+                # 豁免带红合入降知悉明示，不落 decide
+                # （板行 10798：豁免覆盖 verdict 链，红灯
+                # 事实仍留痕供巡查）。
+                exempt_action = dict(exempt_action)
+                exempt_action["text"] = (
+                    exempt_action.get("text") or "") + \
+                    f"；带红合入知悉：{red_gap}"
             actions.append(exempt_action)
             continue
         violations = _merged_verdict_violations(
             fact, chain, trace, head, exempt_gap, marker_gap)
+        if red_gap:
+            violations.append(red_gap)
         # 机读行判据生效时点门（板行 4119，4110 裁定，实证
         # by940528-sudo/muse-pings#181）：4083 生效前合入、
         # 唯一缺环为机读行者降知悉不落 decide——violations

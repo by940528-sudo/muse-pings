@@ -266,6 +266,7 @@ class XRepoSource:
         self._pr_verdict_extras(snap)
         self._merged_chain_extras(snap)
         self._pr_checks_extras(snap)
+        self._merged_checks_extras(snap)
         return snap
 
     def _merged_chain_extras(self, snap):
@@ -426,6 +427,57 @@ class XRepoSource:
                 _hb = (d.get("head") or {}).get("ref") or ""
                 if _hb:
                     entry["pr_checks"][str(n)]["head_branch"] = _hb
+
+    def _check_runs(self, full, sha):
+        """单提交 check-runs 精确读数；返回 (checks|None,
+        status)。形状与 _pr_checks_extras 同。"""
+        status, data = self._api(
+            "GET", full, f"commits/{sha}/check-runs")
+        if status != 200 or not isinstance(data, dict):
+            return None, status
+        return [{
+            "name": c.get("name") or "",
+            "status": c.get("status") or "",
+            "conclusion": c.get("conclusion") or "",
+            "id": c.get("id") if isinstance(
+                c.get("id"), int) else 0,
+        } for c in data.get("check_runs") or []], status
+
+    def _merged_checks_extras(self, snap):
+        """已合入 PR 红灯对账事实面（板行 10798）：裁定后
+        合入者补合入头与 base 头（merge commit 第一父）
+        check-runs，供 mergeaudit 非存量红判读。仓级探针
+        401/403（令牌无 Checks 权限）整仓跳过记 None 不判，
+        同 _pr_checks_extras 口径；逐项失败记 None。"""
+        for repo, entry in snap.items():
+            if not entry or entry.get("error"):
+                continue
+            full = f"{OWNER}/{repo}"
+            probe_dead = False
+            for pr in entry.get("merged_prs") or []:
+                merged_epoch = schema.parse_time(
+                    pr.get("merged_at")) or 0
+                if merged_epoch < schema.MERGE_AUDIT_EPOCH \
+                        or not pr.get("head_sha"):
+                    continue
+                if probe_dead:
+                    pr["head_checks"] = None
+                    pr["base_checks"] = None
+                    continue
+                checks, status = self._check_runs(
+                    full, pr["head_sha"])
+                pr["head_checks"] = checks
+                if status in (401, 403):
+                    probe_dead = True
+                    pr["base_checks"] = None
+                    continue
+                parents = pr.get("merge_commit_parents") or []
+                if parents and parents[0]:
+                    base_checks, _st = self._check_runs(
+                        full, parents[0])
+                    pr["base_checks"] = base_checks
+                else:
+                    pr["base_checks"] = None
 
     @staticmethod
     def _comment_item(c):
@@ -942,4 +994,5 @@ class XRepoSource:
             snap[repo] = self._gql_repo_entry(
                 repo, since_iso, known_heads)
         self._pr_checks_extras(snap, known_heads=known_heads)
+        self._merged_checks_extras(snap)
         return snap

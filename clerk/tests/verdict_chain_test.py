@@ -379,6 +379,47 @@ class AuditTest(unittest.TestCase):
                 "big=yes"))
         self.assertEqual(self.audit(item), [])
 
+    def _compliant_item(self, **kw):
+        comments = [
+            {"body": "[bai8] 通过\n/verdict approve head=" + HEAD[:8],
+             "created_at": "2026-12-15T14:01:00Z"},
+            {"body": "[bai1] 复核通过\n/verdict approve head="
+                     + HEAD[:8],
+             "created_at": "2026-12-15T14:02:00Z"}]
+        return merged_pr(
+            comments=comments,
+            merge_commit_message=(
+                f"Merge ops#512 into main\n\nmerge-trace: "
+                f"head={HEAD} merger=bai1 approvers=bai8,bai1 "
+                "big=yes"), **kw)
+
+    @staticmethod
+    def _check(name, conclusion, cid=1):
+        return {"name": name, "status": "completed",
+                "conclusion": conclusion, "id": cid}
+
+    def test_red_merge_non_stock_decide(self):
+        # 板行 10798：链齐正门痕迹齐但合入头 antibloat 红、
+        # base 同名绿——红灯合入对账落 decide。
+        item = self._compliant_item(
+            head_checks=[self._check("antibloat", "failure")],
+            base_checks=[self._check("antibloat", "success")])
+        rows = [a for a in self.audit(item) if a.get("row")]
+        self.assertEqual(len(rows), 1)
+        self.assertIn("红灯合入", rows[0]["draft"])
+        self.assertIn("antibloat", rows[0]["draft"])
+
+    def test_red_merge_stock_red_no_row(self):
+        item = self._compliant_item(
+            head_checks=[self._check("mech-gates", "failure")],
+            base_checks=[self._check("mech-gates", "failure")])
+        self.assertEqual(self.audit(item), [])
+
+    def test_red_merge_checks_unreadable_no_row(self):
+        item = self._compliant_item(head_checks=None,
+                                    base_checks=None)
+        self.assertEqual(self.audit(item), [])
+
     def test_ops819_extra_approve_trace_subset_no_row(self):
         # 板行 7016（ops#819 实证，板行 6997 裁误报）：大件
         # 三枚同头 approve（bai3 首审、bai4 复核、bai5 超额
