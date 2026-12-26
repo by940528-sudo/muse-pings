@@ -232,6 +232,11 @@ def load_readings_cache(cache_dir):
     try:
         doc = _load_json_file(path, "readings 缓存")
     except PublishError:
+        # 坏缓存隔离改名不静默清零：48h 归因账本丢了要看得见。
+        try: os.replace(path, path + ".bad")
+        except OSError: pass
+        print(f"警告：readings 缓存损坏，已隔离 {path}.bad",
+              file=sys.stderr)
         return None
     return doc if isinstance(doc, dict) else None
 
@@ -330,7 +335,7 @@ def build_aux(payload, members, out_dir, now):
             # 空间 readTeamQuotaData 契约 used_pct 是字符串
             # （旧戳原样），写数字整表会被解析丢弃、用量页空白。
             "used_pct": str(round((rec.get("used_pct") or 0) * 100)),
-            "quota_rem": rec.get("quota_rem"),
+            "quota_rem": (str(rec["quota_rem"]) if rec.get("quota_rem") is not None else None),
             "reset_at": str(rec["reset_at"]) if rec.get("reset_at")
             else None,
             "sync_ts": now})
@@ -941,6 +946,10 @@ def _panel_warnings(summary):
 
 def run_panel(board, gh, summary, out_dir, now, readings=None,
               collector_clone=None, members=None):
+    if members is not None and not members:
+        raise PublishError(
+            "panel 成员名册为空，拒绝发布覆盖上一份好产出；"
+            "先同步 stamps/world 检出再跑")
     rows = list(board.rows.values())
     items = _panel_items(gh, rows)
     panel = meter.panel_payload(summary, now)

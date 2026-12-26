@@ -27,7 +27,8 @@ by940528-sudo/muse-ops `spec/`，本仓不承载规范文本。
   add/claim/done/release/gate/ungate/note/progress/correct/
   show/find/next/stamp/verdict/merge。身份 `--as` 或环境
   `PINGS2_AS`；板目录 `PINGS2_BOARD_DIR`、板面推送
-  `PINGS2_BOARD_PUSH=api`、共享缓存目录 `PINGS2_SNAPSHOT_DIR`、
+  `PINGS2_BOARD_PUSH=api`、戳推送 `PINGS2_STAMPS_PUSH=api`、
+  共享缓存目录 `PINGS2_SNAPSHOT_DIR`、
   gh shim 路径 `PINGS2_GH_BIN`（组织仓 `PINGS2_GH_BIN_TSSL`）。
 - 测试：`python3 -m unittest discover -s v2/tests -p 'test_*.py'`
   及根目录 `test_connector_tripwire.py`、

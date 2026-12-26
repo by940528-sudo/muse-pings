@@ -479,6 +479,10 @@ def sync_stamps_dir(gh, stamps_dir, repo, branch="stamps"):
     except CliError as e:
         raise CliError(f"戳分支同步失败: {e}") from e
     src = os.path.join(tree_dir, "stamps")
+    if "reset_at" not in stamp:
+        print("警告：戳无 reset_at，√t 额度门对你失效；"
+              "下轮 stamp 带 --reset-at <订阅窗重置 epoch>",
+              file=sys.stderr)
     os.makedirs(stamps_dir, exist_ok=True)
     present = set()
     if os.path.isdir(src):
@@ -587,9 +591,12 @@ def cmd_add(pos, flags, ctx):
             print(f"exists #{row['id']} [{row['state']}] {row['title']}")
             return 0
     blocked = flags.get("blocked-by")
+    if blocked is not None and not blocked.isdigit():
+        raise CliError("add --blocked-by 须为行号数字")
     row = ctx.board.add(
         title, kind=flags.get("kind", "work"),
         owner=flags.get("owner", ledger.POOL), ref=ref,
+        excluded=flags.get("excluded", ""), next=flags.get("next", ""),
         blocked_by=int(blocked) if blocked else None,
         actor=ctx.member, now=ctx.now)
     print(f"added #{row['id']} [{row['state']}] {row['title']}")
@@ -665,8 +672,11 @@ def cmd_progress(pos, flags, ctx):
 def cmd_correct(pos, flags, ctx):
     if len(pos) < 3:
         raise CliError("correct 需要 <行号> <字段> <值>")
-    row_id, field, value = int(pos[0]), pos[1], pos[2]
-    row = ctx.board.correct(row_id, field, value, now=ctx.now)
+    if not pos[0].isdigit():
+        raise CliError("correct 需要 <行号> <字段> <值>，行号须为数字")
+    row_id, field, value = int(pos[0]), pos[1], " ".join(pos[2:])
+    row = ctx.board.correct(row_id, field, value,
+                            actor=ctx.member, now=ctx.now)
     print(f"corrected #{row['id']} {field}={row[field]} gen={row['gen']}")
     return 0
 
@@ -743,8 +753,11 @@ def cmd_stamp(pos, flags, ctx):
     path = os.path.join(stamps_dir, f"{ctx.member}.json")
     old = {}
     if os.path.isfile(path):
-        with open(path, encoding="utf-8") as f:
-            old = json.load(f)
+        try:
+            with open(path, encoding="utf-8") as f:
+                old = json.load(f)
+        except (OSError, ValueError):
+            old = {}  # 旧戳损坏不挡落新戳，新戳覆盖之
     # used-pct 必须本轮实读后明示：缺省沿用旧值会让戳把
     # 陈旧用量冒充现状，全队据此判谁有量、额度门据此拦人，
     # 假数比没数更坏。没读到用量就响亮失败，不落假戳。
@@ -755,13 +768,19 @@ def cmd_stamp(pos, flags, ctx):
     try:
         used_pct = float(flags["used-pct"])
     except ValueError:
-        raise CliError("--used-pct 须为小数")
+        raise CliError("--used-pct 须为 0..1 小数，如 94% 写 0.94")
+    if not 0.0 <= used_pct <= 1.0:
+        raise CliError(
+            f"--used-pct {used_pct} 不在 0..1：百分数须除以 100，"
+            "如 94% 写 0.94")
     stamp = {"used_pct": used_pct, "last_seen": ctx.now}
     if "reset-at" in flags:
         try:
             stamp["reset_at"] = int(flags["reset-at"])
         except ValueError:
             raise CliError("--reset-at 须为 epoch 整数")
+        if stamp["reset_at"] <= 0:
+            raise CliError("--reset-at 须为正 epoch（订阅窗重置时刻）")
     elif old.get("reset_at") is not None:
         stamp["reset_at"] = old["reset_at"]
     else:
@@ -1105,7 +1124,10 @@ def cmd_next(pos, flags, ctx):
         lines.append(f"! {f['expectation']} {where} {f['evidence']}")
 
     if len(lines) > 40:
-        lines = lines[:39] + [f"…… 余 {len(lines) - 39} 行略"]
+        # 截断只砍池段中段，对账/findings 尾段保底呈现：
+        # 简报目的是让人知道卡在哪，尾段正是卡点。
+        lines = (lines[:24] + [f"…… 中段 {len(lines) - 39} 行略"]
+                 + lines[-15:])
     print("\n".join(lines))
     return 0
 
@@ -1121,12 +1143,22 @@ def cmd_verdict(pos, flags, ctx):
     fact = ctx.gh.get_fact(ref)
     if not fact or fact.get("kind") != "pr":
         raise CliError(f"{ref} 不是可读的 PR")
+    author = fact.get("author") or ""
+    if author and author.strip("[]") == ctx.member:
+        raise CliError(
+            f"{ref} 是你自己的 PR，作者自审不计票；"
+            "落审查行进池请他人审")
+    if v == "changes" and not flags.get("reason"):
+        raise CliError(
+            "verdict changes 须带 --reason <改什么>，"
+            "返工者要知道改哪")
     head8 = (fact.get("head") or "")[:8].lower()
     if not head8:
         raise CliError(f"{ref} 读不到当前头")
     # 署名尾行与散文一句：组织仓全日语口径下机读行不许裸发；
     # 个人仓同样带署名，评论出处一眼可查。
-    ja = "結論：承認します。" if v == "approve" else "差し戻し理由：修正をお願いします。"
+    ja = "結論：承認します。" if v == "approve" else \
+        f"差し戻し理由：{flags['reason']}"
     body = (f"{ja}\n\nverdict: {v} @{head8} by {ctx.member}"
             f"\n\nAgent: {ctx.member}")
     ctx.gh.post_comment(ref, body)
@@ -1190,11 +1222,38 @@ def main(argv=None, board=None, gh=None, members=None, config=None,
     if not member:
         print("缺身份：--as <成员> 或环境 PINGS2_AS", file=sys.stderr)
         return 2
+    if not ledger._NAME_RE.match(member):
+        print(f"拒绝：成员名非法 {member!r}，须为字母数字_- 组成"
+              "（如 bai6）；拼错名会造假 owner、戳写错位置",
+              file=sys.stderr)
+        return 2
     if not rest or rest[0] not in COMMANDS:
         print(f"用法：cli.py <{'|'.join(COMMANDS)}> [--as 成员] ...",
               file=sys.stderr)
         return 2
     cmd, argv = rest[0], rest[1:]
+    try:
+        return _run(cmd, argv, board, gh, members, config, now, member)
+    except (LedgerError, CliError) as e:
+        print(f"拒绝：{e}", file=sys.stderr)
+        return 1
+    except (OSError, ValueError, KeyError) as e:
+        print(f"拒绝：{type(e).__name__}: {e}；先核装机"
+              "（team-next-task.md）与检出同步再重试", file=sys.stderr)
+        return 1
+
+
+_ALLOWED_FLAGS = {
+    "add": {"title", "ref", "kind", "owner", "blocked-by",
+            "excluded", "next"},
+    "gate": {"blocked-by"}, "ungate": {"blocked-by"},
+    "note": {"next"}, "progress": {"next"},
+    "stamp": {"used-pct", "reset-at", "template-ver"},
+    "verdict": {"reason"},
+}
+
+
+def _run(cmd, argv, board, gh, members, config, now, member):
     if board is None:
         board = _default_board()
     if gh is None and cmd in ("next", "verdict", "merge"):
@@ -1207,12 +1266,14 @@ def main(argv=None, board=None, gh=None, members=None, config=None,
     if config is None:
         config = _load_json_env("PINGS2_CONFIG")
     ctx = Ctx(member, board, gh, members, config, now)
-    try:
-        pos, flags = _parse(argv)
-        return COMMANDS[cmd](pos, flags, ctx)
-    except (LedgerError, CliError) as e:
-        print(f"拒绝：{e}", file=sys.stderr)
-        return 1
+    pos, flags = _parse(argv)
+    unknown = set(flags) - _ALLOWED_FLAGS.get(cmd, set())
+    if unknown:
+        raise CliError(
+            f"{cmd} 不认旗标 --{'/--'.join(sorted(unknown))}；"
+            f"可用：{' '.join('--'+f for f in sorted(_ALLOWED_FLAGS.get(cmd, set()))) or '无'}"
+            "。未知旗标静默吞掉会让排除/理由等没落行")
+    return COMMANDS[cmd](pos, flags, ctx)
 
 
 if __name__ == "__main__":

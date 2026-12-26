@@ -8,6 +8,18 @@ PINGS2=/home/hatch/workspace/pings2
 CLONE=/home/hatch/workspace/muse-pings
 WT=$PINGS2/board-checkout
 
+# 首装播种：pings2 是 sched 运行目录（v2 内容去一层），与成员
+# board/world/stamps 检出容器同名易混——检出容器布局直接拒绝，
+# 防镜像同步把检出当旧文件删掉。sched 只装 bai0 机，需 root。
+if [ -d "$PINGS2/board" ] || [ -d "$PINGS2/world" ]; then
+  echo "拒绝：$PINGS2 是成员检出容器布局，不是 sched 运行目录；" >&2
+  echo "sched 只装 bai0 机，运行目录须与检出容器分开" >&2
+  exit 1
+fi
+if [ ! -f "$PINGS2/deploy/run-sched.sh" ]; then
+  mkdir -p "$PINGS2"
+  git -C "$CLONE" archive origin/main v2 | tar -x -C "$PINGS2" --strip-components=1
+fi
 chmod +x "$PINGS2/deploy/run-sched.sh"
 
 if [ ! -d "$WT" ]; then

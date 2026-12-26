@@ -10,11 +10,12 @@
 
 ## 统一安装（按身份选件，一次装入）
 
-- 同一工具包（本仓克隆）：`v2/` 六个模块（ledger/derive/cli/
+- 同一工具包（本仓克隆）：`v2/` 七个模块（ledger/derive/cli/mirror/
   meter/publish/sched）随克隆更新，不按人改脚本、不手工改
   正文或间隔。
 - board 检出：另备一个切到 board 分支的克隆目录，v2 CLI 以
-  环境 PINGS2_BOARD_DIR=<该检出>/board、PINGS2_BOARD_PUSH=api
+  环境 PINGS2_BOARD_DIR=<该检出>/board、PINGS2_BOARD_PUSH=api、
+  PINGS2_STAMPS_PUSH=api（缺它戳只落本地、全队看不见你）
   运行，板面写入经 gh shim 整树提交（本机 git 直推无凭据）。
   戳目录缺省在该检出上级 stamps/，刷新缓存时汇戳成
   共享缓存的 members.json（next 与 claim 额度门共用一份）。

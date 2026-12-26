@@ -19,7 +19,7 @@ export function Widget() {
   const compact = size === "small" || size === "watch" || size === "watch_round";
   const data = useQuery({
     queryKey: ["monitor-view", "members", 8, "actor"],
-    queryFn: () => api.getMonitorView({ cycles: 8 }),
+    queryFn: () => api.getMonitorView({ cycles: 8, counter: "b" }),
   });
   const view = data.data;
   const windows = view?.available ? view.windows : [];

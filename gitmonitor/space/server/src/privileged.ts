@@ -658,7 +658,6 @@ function usageFileCandidates(dir: string, filename: string): string[] {
     // server/src (dev) or server/dist (built): two levels up is the
     // artifact root, where the collector's mirrors land.
     join(here, "..", "..", filename),
-    join(panelRoot(), filename),
   ];
 }
 
@@ -678,17 +677,14 @@ async function readFirstExisting(candidates: string[]): Promise<string | null> {
   return null;
 }
 
-function panelRoot(): string {
-  return join(homedir(), "workspace", "ts-spaces", "yong-liang-mian-ban");
-}
-
 export const QuotaHandlers = definePrivilegedHandlers(QuotaContracts, {
   readMonitorPayload: async (args) => {
     // Candidate order: the gitmonitor host's data directory (the
     // publisher's canonical copy), then this space's root, then
     // the working directory.
+    // 空间根即正本（去中心化 publish 直写空间根）；旧中心
+    // 采集目录残留不许遮蔽现行数据。
     const candidates = [
-      join(homedir(), "workspace", "gitmonitor-host", "data", "payload.json"),
       join(args.dir, "payload.json"),
       join(process.cwd(), "payload.json"),
     ];

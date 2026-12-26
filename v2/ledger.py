@@ -235,7 +235,7 @@ class Board:
             excluded="", next="", blocked_by=None, actor=None, now=None):
         """建行：state=ready，owner 为 pool（池行）或成员名（指名行）。"""
         if kind not in KINDS:
-            raise LedgerError(f"kind 非法: {kind!r}")
+            raise LedgerError(f"kind 非法: {kind!r}；合法 kind：{'/'.join(KINDS)}")
         title = _clean_text(title)
         if not title:
             raise LedgerError("title 不可为空")
@@ -347,6 +347,18 @@ class Board:
         if row["state"] == "done":
             raise LedgerError(f"#{row_id} 已 done，不可 gate")
         self._check_block_target(blocked_by, self_id=row_id)
+        # 成环检出：阻塞链绕回自己则两行永久互卡、无人能解。
+        seen, stack = set(), [blocked_by]
+        while stack:
+            cur_id = stack.pop()
+            if cur_id == row_id:
+                raise LedgerError(
+                    f"gate 成环：#{blocked_by} 的阻塞链绕回 #{row_id}，"
+                    "互卡无解；先 ungate 拆掉链上某一环")
+            if cur_id in seen: continue
+            seen.add(cur_id)
+            t = self.rows.get(cur_id)
+            if t: stack.extend(t.get("blocked_by") or [])
         cur = list(row.get("blocked_by") or [])
         if blocked_by not in cur:
             cur.append(blocked_by)
@@ -385,18 +397,27 @@ class Board:
             raise LedgerError(f"#{row_id} 持有者是 {row['owner']}")
         if next_text is not None:
             row["next"] = _clean_text(next_text)
+        # 报进度即续租：长活派工期间行不回池，防他人重复认领。
+        row["lease_until"] = now + LEASE_SEC
         return self._commit(row, f"progress #{row_id} by {member}", now)
 
     CORRECT_FIELDS = ("excluded", "ref", "title", "next")
 
-    def correct(self, row_id, field, value, now=None):
+    def correct(self, row_id, field, value, actor=None, now=None):
         """订正元数据：只许 CORRECT_FIELDS 四个字段，走 gen 校验。"""
         if field not in self.CORRECT_FIELDS:
-            raise LedgerError(f"correct 不许改字段 {field}")
+            raise LedgerError(
+                f"correct 不许改字段 {field}；可改："
+                f"{'/'.join(self.CORRECT_FIELDS)}")
         row = self.get(row_id)
         if row["state"] == "done":
             raise LedgerError(f"#{row_id} 已 done，不可 correct")
         if field == "excluded":
+            if actor and actor in excluded_members(row) \
+                    and actor not in _split_list(value):
+                raise LedgerError(
+                    f"#{row_id} 已排除 {actor}，当事人不可自助解除排除；"
+                    "请落行请他人订正")
             _check_names(value, "excluded 成员名")
             row[field] = ",".join(_split_list(value))
         else:
