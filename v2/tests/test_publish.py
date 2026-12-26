@@ -478,12 +478,23 @@ class StampMergeTest(unittest.TestCase):
 
 
 class FakeGhApi:
-    """内存版 gh --raw 通道（树/blob 两读），供戳同步测试。
-    blob 读回按真实 shim 契约返回解析后的文件内容。"""
+    """内存版 gh 通道，供戳同步测试。戳同步走 repo_snapshot：
+    把 files 物化成一棵快照树返回其根目录。"""
 
     def __init__(self, files):
         self.files = files
         self.shas = {p: f"sha{i}" for i, p in enumerate(sorted(files))}
+        self._snap_root = None
+
+    def repo_snapshot(self, repo, branch):
+        if self._snap_root is None:
+            self._snap_root = tempfile.mkdtemp(prefix="fake-snap-")
+            for p, raw in self.files.items():
+                dest = os.path.join(self._snap_root, p)
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                with open(dest, "wb") as f:
+                    f.write(raw)
+        return self._snap_root
 
     def _api(self, method, path):
         if "/git/trees/" in path:
@@ -552,9 +563,9 @@ class StampSyncWiringTest(unittest.TestCase):
             os.path.join(self.stamps, "bai0.txt")))
 
     def test_sync_failure_keeps_old_output(self):
-        def boom(method, path):
+        def boom(repo, branch):
             raise cli.CliError("读不到")
-        self.fake._api = boom
+        self.fake.repo_snapshot = boom
         out = os.path.join(self.root, "out")
         os.makedirs(out)
         sentinel = '{"sentinel": true}'

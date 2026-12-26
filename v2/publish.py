@@ -156,19 +156,36 @@ def merge_stamps(stamps_dir):
 
 
 def sync_stamps_dir(gh, stamps_dir, repo, branch="stamps"):
-    """读戳前先把 stamps 分支镜像到本地戳目录（cli.sync_branch_files
-    的 publish 定式）：戳的权威存放在分支上，本地目录只是镜像。
-    两种戳都要镜像：.json（v2 自报）与 .txt（旧格式，名册补全靠它，
-    merge_stamps 同口径）。同步失败抛 PublishError——整轮不发，
-    旧产出继续服役。"""
+    """读戳前先把 stamps 分支镜像到本地戳目录：戳的权威存放在
+    分支上，本地目录只是镜像。读法走整仓快照（gh.repo_snapshot，
+    ≤2 次 REST）：逐 blob 读有绊线计数、且戳量每轮全读必自噬，
+    整包读不计。两种戳都镜像：.json（v2 自报）与 .txt（旧格式，
+    名册补全靠它，merge_stamps 同口径）；分支没有的本地同类
+    文件删掉。同步失败抛 PublishError——整轮不发，旧产出继续
+    服役。"""
     try:
-        names = []
-        for suffix in (".json", ".txt"):
-            names += cli.sync_branch_files(gh, repo, branch, "stamps",
-                                           stamps_dir, suffix=suffix)
-        return names
+        tree_dir = gh.repo_snapshot(repo, branch)
     except cli.CliError as e:
         raise PublishError(f"戳分支同步失败: {e}") from e
+    src = os.path.join(tree_dir, "stamps")
+    os.makedirs(stamps_dir, exist_ok=True)
+    present = set()
+    if os.path.isdir(src):
+        for fn in sorted(os.listdir(src)):
+            if not (fn.endswith(".json") or fn.endswith(".txt")):
+                continue
+            with open(os.path.join(src, fn), "rb") as f:
+                raw = f.read()
+            tmp = os.path.join(stamps_dir, fn + ".tmp")
+            with open(tmp, "wb") as f:
+                f.write(raw)
+            os.replace(tmp, os.path.join(stamps_dir, fn))
+            present.add(fn)
+    for fn in os.listdir(stamps_dir):
+        if (fn.endswith(".json") or fn.endswith(".txt")) \
+                and fn not in present:
+            os.unlink(os.path.join(stamps_dir, fn))
+    return sorted(present)
 
 
 

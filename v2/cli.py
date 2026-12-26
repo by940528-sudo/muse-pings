@@ -109,6 +109,26 @@ class GhChannel:
         except ValueError:
             return text
 
+    def repo_snapshot(self, repo, branch):
+        """整仓快照读（shim 的 repo-read 入口，≤2 次 REST）：返回
+        快照树目录。逐文件/blob 读有绊线计数，整树读不计——
+        批量镜像只走这里，不逐 blob 拉。"""
+        args = [sys.executable, self._bin_for(f"/repos/{repo}/"),
+                "repo-read", repo, branch]
+        out = subprocess.run(args, capture_output=True, text=True)
+        if out.returncode != 0:
+            raise CliError(
+                f"repo-read {repo}@{branch} 失败: "
+                f"{(out.stderr or out.stdout or '')[:200]}")
+        try:
+            info = json.loads(out.stdout)
+        except ValueError as e:
+            raise CliError(f"repo-read 输出不可解析: {e}") from e
+        path = info.get("path")
+        if not path or not os.path.isdir(path):
+            raise CliError(f"repo-read 未给快照目录: {info!r:.200}")
+        return path
+
     def _repo_num(self, ref):
         alias, _, num = (ref or "").partition("#")
         repo = self.repos.get(alias)
