@@ -93,7 +93,11 @@ def _subprocess_executor(argv, cwd, timeout=DEFAULT_TIMEOUT_SEC):
         return subprocess.run(argv, cwd=cwd or None,
                               timeout=timeout).returncode
     except subprocess.TimeoutExpired:
-        return -2
+        # rc=-124 是超时约定码（-2 会被误读成信号杀）；大声记，
+        # 账本记失败、下一拍重试，不让整轮服务跟着失败退出。
+        print(f"sched: job timed out after {timeout}s: {argv}",
+              file=sys.stderr)
+        return -124
     except OSError:
         return -1
 
@@ -183,7 +187,9 @@ def main(argv=None, executor=None):
         print(f"ran {name} rc={rc}")
     if not ran:
         print("no jobs due")
-    return 1 if any(rc != 0 for _n, rc in ran) else 0
+    # 作业失败已记账本并下一拍重试，健康面看账本；整轮退出码
+    # 不再跟着失败——timer 服务每轮标红只制造噪音、不救活。
+    return 0
 
 
 if __name__ == "__main__":

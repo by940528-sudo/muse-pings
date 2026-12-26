@@ -46,7 +46,8 @@ def mirror_tree(src, dst, preserve=()):
     """镜像 src 到 dst。返回 {"copied": [...], "deleted": [...]}。"""
     src, dst = os.path.abspath(src), os.path.abspath(dst)
     if src == dst or src.startswith(dst + os.sep):
-        raise ValueError(f"mirror dst must not contain src: {dst}")
+        raise ValueError(f"mirror dst must not contain src: {dst} "
+                         f"(src={src}; 同步临时目录须建在目标外)")
     if not os.path.isdir(src):
         raise ValueError(f"mirror src missing: {src}")
     os.makedirs(dst, exist_ok=True)

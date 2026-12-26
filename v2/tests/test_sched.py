@@ -112,13 +112,14 @@ class MainTest(unittest.TestCase):
         self.assertIn("a: last_start=10s ago", out)
         self.assertIn("last_rc=0", out)
 
-    def test_run_failure_exit_code(self):
+    def test_run_failure_recorded_not_whole_round(self):
+        # 作业失败记账本下一拍重试，整轮不跟着失败退出。
         ex = FakeExecutor(rc_map={"run-b": 2})
         with contextlib.redirect_stdout(io.StringIO()):
             rc = sched.main(["run", "--registry", self.registry,
                              "--ledger", self.ledger_path,
                              "--now", str(T0)], executor=ex)
-        self.assertEqual(rc, 1)
+        self.assertEqual(rc, 0)
 
 
 class SampleRegistryTest(unittest.TestCase):
@@ -132,3 +133,22 @@ class SampleRegistryTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TimeoutTest(unittest.TestCase):
+    def test_timeout_rc_is_124_not_signal(self):
+        rc = sched._subprocess_executor(
+            [sys.executable, "-c", "import time; time.sleep(5)"],
+            None, timeout=1)
+        self.assertEqual(rc, -124)
+
+    def test_job_failure_does_not_fail_whole_round(self):
+        with tempfile.TemporaryDirectory() as td:
+            reg = os.path.join(td, "jobs.json")
+            led = os.path.join(td, "ledger.json")
+            json.dump([{"name": "j", "argv": ["x"],
+                        "every_seconds": 300}], open(reg, "w"))
+            rc = sched.main(["run", "--registry", reg, "--ledger", led],
+                            executor=lambda a, c, t=None: -124)
+            self.assertEqual(rc, 0)
+            self.assertEqual(json.load(open(led))["j"]["last_rc"], -124)

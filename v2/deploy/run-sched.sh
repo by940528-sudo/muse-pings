@@ -9,13 +9,14 @@ if [ -z "${PINGS2_SYNCED:-}" ]; then
   CLONE="${PINGS2_CLONE:-/home/hatch/workspace/muse-pings}"
   # 镜像同步不是覆盖解包：先解到临时目录，再 mirror 到 pings2，
   # 源头删掉的旧文件一并删（state/、board-checkout/ 白名单保留）。
-  SYNC_TMP=$(mktemp -d /home/hatch/workspace/pings2/.sync-tmp.XXXXXX)
+  # 临时目录必须建在目标外（同级同文件系统）：建在目标内则
+  # mirror 的「目标不许包含源」安全检查必拒、每轮回退旧代码。
+  SYNC_TMP=$(mktemp -d /home/hatch/workspace/.pings2-sync.XXXXXX)
   if git -C "$CLONE" fetch --quiet origin main \
      && git -C "$CLONE" archive origin/main v2 \
         | tar -x --strip-components=1 -C "$SYNC_TMP" \
      && python3 "$SYNC_TMP/mirror.py" \
           --preserve state --preserve board-checkout \
-          --preserve "$(basename "$SYNC_TMP")" \
           "$SYNC_TMP" /home/hatch/workspace/pings2; then
     :
   else

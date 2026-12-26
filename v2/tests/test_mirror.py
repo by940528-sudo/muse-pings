@@ -88,3 +88,21 @@ class CloneClean(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MirrorDstContainsSrcTest(unittest.TestCase):
+    def test_tmp_inside_dst_rejected_with_guidance(self):
+        # run-sched 旧形状：同步临时目录建在目标内，必被拒且指路。
+        with tempfile.TemporaryDirectory() as td:
+            dst = os.path.join(td, "pings2")
+            src = os.path.join(dst, ".sync-tmp.abc")
+            os.makedirs(src)
+            with self.assertRaisesRegex(ValueError, "临时目录须建在目标外"):
+                mirror.mirror_tree(src, dst)
+
+    def test_run_sched_tmp_outside_dst(self):
+        script = open(os.path.join(os.path.dirname(__file__), "..",
+                                   "deploy", "run-sched.sh")).read()
+        self.assertIn("mktemp -d /home/hatch/workspace/.pings2-sync.",
+                      script)
+        self.assertNotIn("pings2/.sync-tmp", script)
