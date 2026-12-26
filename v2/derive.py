@@ -479,6 +479,7 @@ def derive(rows, github, members, now, config=None):
             obligations["pool"].append({
                 "kind": "claim", "row": row.get("id"),
                 "ref": row.get("ref"), "claimable_by": claimable_by,
+                "since": row.get("created") or row.get("updated") or 0,
                 "evidence": f"pool ready，可认领：{','.join(claimable_by)}",
             })
 
@@ -502,6 +503,7 @@ def derive(rows, github, members, now, config=None):
             obligations["pool"].append({
                 "kind": "review", "row": None, "ref": ref,
                 "eligible": eligible,
+                "since": fact.get("created_at") or fact.get("updated_at") or 0,
                 "approvals": st["approvals"], "needed": st["needed"],
                 "evidence": f"当前头 {(fact.get('head') or '')[:8]} "
                             f"approve {st['approvals']}/{st['needed']}",

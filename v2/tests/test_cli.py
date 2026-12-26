@@ -276,6 +276,23 @@ class NextTest(CliTestBase):
         self.assertIn("-- findings（与本人相关）--", out)
         self.assertLessEqual(len(out.rstrip().splitlines()), 40)
 
+    def test_next_order_pr_first_then_oldest(self):
+        # 排序契约：优先 PR 审查，然后单子；组内久的在前。
+        self.board.add("新单", ref="ops#20", now=T0 - 100)
+        self.board.add("旧单", ref="ops#21", now=T0 - 9000)
+        obs = [{"kind": "claim", "ref": "ops#20", "since": T0 - 100},
+               {"kind": "review", "ref": "pings#30", "since": T0 - 50},
+               {"kind": "claim", "ref": "ops#21", "since": T0 - 9000},
+               {"kind": "review", "ref": "pings#31", "since": T0 - 8000}]
+        obs.sort(key=cli._pool_order_key)
+        self.assertEqual([o["ref"] for o in obs],
+                         ["pings#31", "pings#30", "ops#21", "ops#20"])
+        rc, out = run(self.board, self.gh, self.members,
+                      ["--as", "bai1", "next"], now=T0)
+        self.assertEqual(rc, 0)
+        seg = out.split("-- 可认领 --")[1]
+        self.assertLess(seg.index("旧单"), seg.index("新单"))
+
     def test_next_claimable_shown_when_on_duty(self):
         rc, out = run(self.board, self.gh, self.members,
                       ["--as", "bai1", "next"], now=T0)

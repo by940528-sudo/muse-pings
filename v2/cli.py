@@ -1124,6 +1124,13 @@ def _pool_ob_line(ob, by_id):
     return None
 
 
+def _pool_order_key(ob):
+    """池排序：优先 PR 审查，然后单子；组内久的在前。"""
+    return (0 if ob["kind"] == "review" else 1,
+            ob.get("since") or 0,
+            str(ob.get("ref") or ob.get("row") or ""))
+
+
 def cmd_next(pos, flags, ctx):
     board = ctx.board
     rows = list(board.rows.values())
@@ -1180,23 +1187,18 @@ def cmd_next(pos, flags, ctx):
                 and member in ob["claimable_by"])
             or (ob["kind"] == "review"
                 and member in ob["eligible"])]
-        # 最旧优先防旧行饿死；按成员轮转起点，全员不挤同一批
-        # 前排、尾部也有人看得到。总数明示，不静默截断。
-        pool_ready.sort(key=lambda ob: (
-            (by_id.get(ob.get("row")) or {}).get("updated") or 0,
-            ob.get("row") or 0))
+        # 排序口径：优先 PR 审查，然后单子；两组内部都按时间
+        # 久的排前边（since=创建时间）。不轮转打散。总数明示。
+        pool_ready.sort(key=_pool_order_key)
         total = len(pool_ready)
-        if total > 20:
-            start = (sum(member.encode()) % total)
-            pool_ready = pool_ready[start:] + pool_ready[:start]
-            pool_ready = pool_ready[:20]
+        pool_ready = pool_ready[:20]
         shown = [ln for ln in
                  (_pool_ob_line(ob, by_id) for ob in pool_ready)
                  if ln]
         lines.extend(shown or ["（无）"])
         if total > len(shown):
             lines.append(f"（可认领共 {total} 件，本轮呈现 "
-                         f"{len(shown)} 件，认领最旧一件办完再取）")
+                         f"{len(shown)} 件，按序认领第一件办完再取）")
 
     rec = out.get("reconcile") or {}
     if rec:
