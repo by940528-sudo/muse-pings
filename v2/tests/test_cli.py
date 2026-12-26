@@ -132,6 +132,19 @@ class ClaimDoneTest(CliTestBase):
         self.assertEqual(rc, 0)
         self.assertEqual(self.board.get(1)["state"], "done")
 
+    def test_claim_newer_requires_skip_reason(self):
+        self.board.add("老活", ref="ops#1", now=T0)
+        self.board.add("新活", ref="ops#2", now=T0 + 3600)
+        rc, _ = run(self.board, self.gh, self.members,
+                    ["--as", "bai1", "claim", "2"])
+        self.assertEqual(rc, 1)
+        rc, out = run(self.board, self.gh, self.members,
+                      ["--as", "bai1", "claim", "2",
+                       "--skip-reason", "缺登录"])
+        self.assertEqual(rc, 0)
+        self.assertIn("跳过（bai1）：缺登录",
+                      self.board.get(1)["next"])
+
     def test_release_returns_to_pool(self):
         self.board.add("活", ref="ops#3", now=T0)
         self.board.claim(1, "bai1", now=T0)

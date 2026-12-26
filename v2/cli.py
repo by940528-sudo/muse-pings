@@ -627,8 +627,39 @@ def cmd_claim(pos, flags, ctx):
                     f"额度未知（名册无 {ctx.member} 的 "
                     "used_pct/reset_at，自动刷新后仍未知），"
                     "拒绝池认领；指名行不受影响，先 stamp 后重试")
+    # 老的优先不是口号：认领比队首新的池行必须说明为何跳过
+    # 队首，理由落队首行 next（巡扫据此拆/关/点名持有者），
+    # 不许默默挑新避旧、老行饿死在队首无人处置。
+    skipped = None
+    target = ctx.board.rows.get(row_id) or {}
+    if target.get("owner") == ledger.POOL \
+            and target.get("state") == "ready":
+        by_id = ctx.board.rows
+        older = [r for r in by_id.values()
+                 if r["id"] != row_id
+                 and r.get("owner") == ledger.POOL
+                 and r.get("state") == "ready"
+                 and not _unresolved_blockers(r, by_id)
+                 and ctx.member not in
+                 (r.get("excluded") or "").split(",")
+                 and (r.get("created") or 0)
+                 < (target.get("created") or 0)]
+        if older:
+            skipped = min(older,
+                          key=lambda r: r.get("created") or 0)
+            if not flags.get("skip-reason"):
+                raise CliError(
+                    f"队首是更旧的 #{skipped['id']}（老的优先）；"
+                    "认领它，或带 --skip-reason \"<为何办不了>\""
+                    "说明跳过理由（理由落队首行，巡扫据此处置）")
     row = ctx.board.claim(row_id, ctx.member,
                           quota=quota, now=ctx.now)
+    if skipped is not None:
+        old_next = (skipped.get("next") or "").strip()
+        mark = f"跳过（{ctx.member}）：{flags['skip-reason']}"
+        ctx.board.note(skipped["id"],
+                       (old_next + "；" + mark) if old_next else mark,
+                       actor=ctx.member, now=ctx.now)
     print(f"claimed #{row['id']} by {ctx.member} "
           f"lease_until={row['lease_until']}")
     return 0
@@ -1404,6 +1435,7 @@ def main(argv=None, board=None, gh=None, members=None, config=None,
 _ALLOWED_FLAGS = {
     "add": {"title", "ref", "kind", "owner", "blocked-by",
             "excluded", "next"},
+    "claim": {"skip-reason"},
     "gate": {"blocked-by"}, "ungate": {"blocked-by"},
     "note": {"next"}, "progress": {"next"},
     "stamp": {"template-ver"},
