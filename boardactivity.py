@@ -11,8 +11,7 @@ gate_unblocked 写 unblocked_at，两侧口径不许分家。原住 teamlib，
 import re
 
 import teamlib
-from rules.policy import (BLOCKER_IDLE_BAI0_RELAY_SEC,
-                          PATROL_COOLDOWN_SEC)
+from rules.policy import BLOCKER_IDLE_BAI0_RELAY_SEC, PATROL_COOLDOWN_SEC
 
 
 def _meta_epoch(meta, key):
@@ -20,23 +19,17 @@ def _meta_epoch(meta, key):
     return int(v) if v.isdigit() else 0
 
 
-# bai0 用户面标记（出处见 rules.registry）：relay/user-action/
-# human-confirm 三类行等用户本人动作或回答，池认领者不能代替
-# 转达或作答；self-channel/user-direct/milestone 不在此列，
-# 照常按静默阈值检出。
-BAI0_USER_FACING_REASONS = frozenset(
-    ("relay", "user-action", "human-confirm"))
+# bai0 用户面标记（出处见 rules.registry）：relay/user-action/human-confirm
+# 三类行等用户本人动作或回答，池认领者不能代替转达或作答；其余照常检出。
+BAI0_USER_FACING_REASONS = frozenset(("relay", "user-action", "human-confirm"))
 
-# 归因行标题标记单点（出处见 rules.registry）：patrol 两类落行标题
-# [久未更新归因]/[行级久未动归因] 与巡扫人工落行 [巡扫归因]/
-# [巡扫处置] 同属归因行，src 为空的存量行靠标题认读登记
-# gap_category。判读方
-# stuckloop.is_attribution_row 与本模块 fix_inflight_suppression
-# 共用本表，不许各写一份漂移；新标题形态只加这里。
-ATTRIBUTION_TITLE_PREFIXES = (
-    "[久未更新归因]", "[行级久未动归因]",
-    "[巡扫归因]", "[巡扫处置]")
-
+# 归因行标题判读单点（出处见 rules.registry）：[久未更新归因]/[行级久未动归因]/
+# [巡扫归因] 直接认；[巡扫处置] 题内含「归因」才认。stuckloop 与 fix_inflight 共用。
+ATTRIBUTION_TITLE_PREFIXES = ("[久未更新归因]", "[行级久未动归因]", "[巡扫归因]")
+def is_attribution_title(title):
+    title = title or ""
+    return title.startswith(ATTRIBUTION_TITLE_PREFIXES) or (
+        title.startswith("[巡扫处置]") and "归因" in title)
 
 def bai0_user_facing_pending(r, now, since=None):
     """bai0 用户面 ready 行是否仍在 relay-pending 窗内：meta
@@ -102,6 +95,34 @@ def capability_pending_candidate(r, now):
     if r.get("kind") == "decide" and (r.get("due") or 0) > now:
         return ""
     return capability_confirmed_slug(r)
+
+
+# 能力限定认领标题声明（出处见 rules.registry）：标题明示仅限
+# 能力持有者认领而 meta capability 非合法 slug 时，行在机读面
+# 呈真可认领、capability_pending 无从路由。
+_CAPABILITY_TITLE_RE = re.compile(
+    r"を持つ者のみ|持つ者のみ|ログイン済み[^，。；]{0,24}のみ"
+    r"|実機(?:を持つ|所有)者?のみ|只有[^，。；]{0,32}才能(?:认领|claim)"
+    r"|仅限[^，。；]{0,32}(?:认领|claim)|能力持有者(?:のみ|才能|才可)")
+_CAPABILITY_TITLE_QUOTED_RE = re.compile(
+    r"「[^」\n]*」|『[^』\n]*』|“[^”\n]*”|`[^`\n]*`")
+
+
+def capability_title_gate_errors(title, meta=""):
+    """能力限定认领标题与机读 capability 不一致 -> 错误文案
+    列表（空＝一致，出处见 rules.registry）。引号段描述性提及
+    不触发；合法 slug 放行，坏 slug 不冒充机读标记照报。"""
+    text = _CAPABILITY_TITLE_QUOTED_RE.sub("", title or "")
+    if not _CAPABILITY_TITLE_RE.search(text):
+        return []
+    meta_d = meta if isinstance(meta, dict) else teamlib.parse_meta(meta or "")
+    if valid_capability_slug(meta_d.get("capability")):
+        return []
+    return ["能力限定认领标题（仅限能力持有者 claim）须带机读 capability："
+            "落行带 --capability <slug>（如 live-browser），存量行用 team "
+            "correct-meta <行号> capability <slug> --reason <链接> 补登；"
+            "只有标题声明的行呈现为真可认领、capability_pending 无从路由"
+            "到持有者（出处见 rules.registry）"]
 
 
 def parse_capability_slugs(value):
@@ -772,6 +793,8 @@ def add_row_warnings(rows, row, title, blocked_by, kind,
     errs = teamlib.title_gate_errors(
         rows, row["title"], row["blocked_by"], kind=kind,
         meta=row["meta"], archived_ids=archived_ids)
+    errs += capability_title_gate_errors(row["title"],
+                                         row["meta"])
     if errs:
         raise error("add refused: " + "；".join(errs) + "，未落行")
     warns = teamlib.hard_dep_warnings(rows, title, blocked_by)
@@ -836,8 +859,7 @@ def fix_inflight_suppression(rows, archive_rows, key, finding, now):
         src, title = r.get("src") or "", r.get("title") or ""
         if not (src.startswith((teamlib.STALE_ENTITY_SRC_PREFIX,
                                 teamlib.STALE_ROW_SRC_PREFIX))
-                or title.startswith(
-                    ATTRIBUTION_TITLE_PREFIXES)):
+                or is_attribution_title(title)):
             continue
         meta = teamlib.parse_meta(r.get("meta") or "")
         # 标题认读须带数字边界：子串兜底会把超串异行

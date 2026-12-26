@@ -702,13 +702,12 @@ ATTRIBUTION_DUTY = (
 
 def is_attribution_row(row):
     """归因行判读单点：stale 两类 src 前缀，或标题带归因标记
-    （boardactivity.ATTRIBUTION_TITLE_PREFIXES，出处见 registry）。"""
+    （boardactivity.is_attribution_title，出处见 registry）。"""
     row = row or {}
     return ((row.get("src") or "").startswith(
         (teamlib.STALE_ENTITY_SRC_PREFIX, teamlib.STALE_ROW_SRC_PREFIX,
          teamlib.POOL_QUEUE_SRC))
-        or (row.get("title") or "").startswith(
-            boardactivity.ATTRIBUTION_TITLE_PREFIXES))
+        or boardactivity.is_attribution_title(row.get("title")))
 
 
 def stale_signature(finding):

@@ -549,14 +549,14 @@ class AttributionLoopTest(unittest.TestCase):
                          "missing_dependency")
 
     def test_note_gap_row_all_attribution_title_markers(self):
-        # 板行 10716：巡扫处置行 10704 标题 [巡扫处置]、src 空，
-        # gap_category 被硬拒；patrol 落行 [久未更新归因] 同样
-        # 不在旧认读表。整类标题标记（单点表）逐一须认，
-        # 存量行合入后可直接补登，不改标题。
+        # 巡扫处置归因行标题 [巡扫处置]、src 空曾被硬拒；
+        # patrol 落行 [久未更新归因] 同样不在旧认读表。整类
+        # 标题标记（单点判据）逐一须认，存量行合入后可直接
+        # 补登，不改标题。
         import boardactivity
         for i, prefix in enumerate(
                 boardactivity.ATTRIBUTION_TITLE_PREFIXES):
-            row = mkrow(id=10704 + i, src="",
+            row = mkrow(id=9000 + i, src="",
                         title=f"{prefix} 存量归因行")
             self.assertTrue(stuckloop.is_attribution_row(row),
                             prefix)
@@ -565,9 +565,12 @@ class AttributionLoopTest(unittest.TestCase):
                 "https://e.com/x", ValueError, now=T)
             self.assertEqual(meta["gap_category"],
                              "missing_derivation")
+        # [巡扫处置] 题内含归因才认，无归因的泛处置行不误认；
         # 非归因巡扫标题不误认：标记须整段命中。
-        for title in ("[巡扫] 例行检查", "[巡扫检查] 板行1",
-                      "巡扫处置 板行10704"):
+        row = mkrow(id=2, src="", title="[巡扫处置] 久未动归因")
+        self.assertTrue(stuckloop.is_attribution_row(row))
+        for title in ("[巡扫处置] 例行检查", "[巡扫] 例行检查",
+                      "[巡扫检查] 板行1", "巡扫处置 板行1"):
             row = mkrow(id=1, src="", title=title)
             self.assertFalse(stuckloop.is_attribution_row(row),
                              title)
