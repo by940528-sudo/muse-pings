@@ -133,14 +133,28 @@ class GhChannel:
         }
 
     def open_prs(self):
-        """全部已知仓的 open PR 事实 {ref: fact}（供 review 义务派生）。"""
+        """全部已知仓的 open PR 事实 {ref: fact}（供 review 义务派生）。
+
+        经 shim 列表端点时 state=open 会被滤空（实测），故取
+        state=all 后本地按 state 过滤；单仓读失败只跳过该仓，
+        不拖垮整轮简报。
+        """
         out = {}
         for alias, repo in self.repos.items():
-            prs = self._api(
-                "GET", f"/repos/{repo}/pulls?state=open&per_page=100") or []
+            try:
+                prs = self._api(
+                    "GET", f"/repos/{repo}/pulls?state=all&per_page=100")
+            except CliError:
+                continue
+            if not isinstance(prs, list):
+                continue
             for pr in prs:
-                out[f"{alias}#{pr.get('number')}"] = self.get_fact(
-                    f"{alias}#{pr.get('number')}")
+                if not isinstance(pr, dict) or pr.get("state") != "open":
+                    continue
+                ref = f"{alias}#{pr.get('number')}"
+                fact = self.get_fact(ref)
+                if fact:
+                    out[ref] = fact
         return out
 
     def checks(self, ref):
