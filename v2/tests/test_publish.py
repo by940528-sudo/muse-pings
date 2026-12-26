@@ -268,7 +268,9 @@ class PanelTest(PublishTestBase):
         self.assertEqual(windows[0]["total"], 150)  # 取大不相加
         self.assertNotIn("counter", windows[0])
         self.assertEqual(len(windows[0]["segments"]), 2)  # 按计数器分套
-        codes = [w["code"] for w in payload["warnings"]]
+        self.assertEqual(payload["warnings"], [])
+        codes = [w["code"] for w in publish._backend_warnings(
+            self._summary(readings))]
         self.assertIn("counter_identity_conflict", codes)
 
 

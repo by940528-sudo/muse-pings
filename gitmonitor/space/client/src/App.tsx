@@ -67,32 +67,6 @@ function StaleBadge() {
     </span>
   );
 }
-type Diagnostic = { code: string; detail: string; count: number };
-type PayloadWarning = {
-  code: string;
-  detail: string;
-  pool: string | null;
-  resetAt: number | null;
-  severity: string;
-};
-function DiagnosticsLine({
-  diagnostics,
-  warnings,
-}: {
-  diagnostics?: readonly Diagnostic[];
-  warnings?: readonly PayloadWarning[];
-}) {
-  const parts = [
-    ...(warnings ?? []).map((w) => `${w.code}: ${w.detail}`),
-    ...(diagnostics ?? []).map((d) => `${d.code}×${d.count} ${d.detail}`),
-  ];
-  if (parts.length === 0) return null;
-  return (
-    <p className="mb-2 font-mono text-xs break-words" style={{ color: YELLOW }} role="status">
-      {parts.join("；")}
-    </p>
-  );
-}
 const BLUE = "#7aa2f7";
 const GREEN = "#34d399";
 const YELLOW = "#f5b83d";
@@ -415,7 +389,6 @@ function QuotaTab() {
             </div>
           </div>
           {view.error && view.data ? <StaleBadge /> : null}
-          <DiagnosticsLine diagnostics={data?.diagnostics} warnings={data?.warnings} />
           {view.isPending ? (
             <p className="py-14 text-center font-mono text-sm text-[var(--dim)]">读取中…</p>
           ) : view.error && !view.data ? (
@@ -990,7 +963,6 @@ function InterventionTab({ now }: { now: number }) {
   return (
     <section className="pt-5">
       {series.error && series.data ? <StaleBadge /> : null}
-      <DiagnosticsLine diagnostics={data?.diagnostics} />
       {available && staleMin != null && staleMin > 30 ? (
         <p className="mb-2 font-mono text-xs" style={{ color: YELLOW }}>
           快照已 {staleMin} 分钟未更新
@@ -1228,7 +1200,6 @@ function WorldSection({ now }: { now: number }) {
   return (
     <section className="pt-5">
       {world.error && world.data ? <StaleBadge /> : null}
-      <DiagnosticsLine diagnostics={data?.diagnostics} warnings={data?.warnings} />
       <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-4">
         {world.isPending ? (
           <p className="py-8 text-center font-mono text-sm text-[var(--dim)]">读取中…</p>
@@ -1663,7 +1634,6 @@ function UsageTab() {
   return (
     <div className="pt-5">
       {query.error && query.data ? <StaleBadge /> : null}
-      <DiagnosticsLine diagnostics={query.data?.diagnostics} />
       {query.isPending ? (
         <p className="py-16 text-center text-sm" style={{ color: COLORS.dim }}>
           读取中…

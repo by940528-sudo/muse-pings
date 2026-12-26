@@ -22,8 +22,8 @@
   同 id 异载荷是数据冲突，后到者隔离披露，不静默吞。±5 秒
   偏差内有多个候选窗即多窗歧义，隔离不猜。读数 read_at 落在
   自己窗外（[reset_at-3600, reset_at) 之外）隔离披露，t 不钳制
-  冒充窗内读数。隔离与 org_excluded 全部进 warnings 披露，
-  panel_payload 带隔离明细，不只给计数。
+  冒充窗内读数。隔离按原因聚合计数进 warnings（后端
+  publish-status），不逐条刷屏、不进面板 payload/前端。
 """
 
 WINDOW_SEC = 3600
@@ -187,11 +187,9 @@ def summarize(readings, calls, registry):
     quarantined_readings = []
 
     def quarantine_call(call, reason):
+        # 明细只留后端 quarantine 列表；warnings 按原因聚合，
+        # 不逐条生成原始报错刷屏（no_window 曾刷满面板）。
         quarantine.append({**call, "reason": reason})
-        warnings.append(
-            f"隔离调用 {reason}: credential={call.get('credential')!r} "
-            f"count={call.get('count')!r} "
-            f"reset_at={call.get('reset_at')!r} id={call.get('id')!r}")
 
     # 读数先过形状+窗内校验：窗外读数隔离，不钳 t、不进总量/current。
     good_readings = []
@@ -318,6 +316,13 @@ def summarize(readings, calls, registry):
             account, {"windows": [], "current": None})
         cur=_current(best); cur["stale"]=bool(voided_keys and max((x[1] for x in voided_keys if x[0]==account),default=0)>best["reset_at"]); acct["current"]=cur
 
+    from collections import Counter
+    for reason, n in sorted(Counter(
+            q["reason"] for q in quarantine).items()):
+        total = sum(q.get("count") or 0 for q in quarantine
+                    if q["reason"] == reason
+                    and isinstance(q.get("count"), int))
+        warnings.append(f"隔离调用 {reason}: {n} 条 count合计{total}")
     return {"accounts": accounts, "voided": voided,
             "quarantine": quarantine,
             "quarantined_readings": quarantined_readings,
@@ -335,8 +340,8 @@ def gate_view(summary):
 def panel_payload(summary, now):
     """面板唯一数据源：24h 窗序列 + 当前余量 + 构成。面板只读不算。
 
-    作废窗不进序列（坏数字不呈现），但计数、隔离明细与 warnings
-    照发——删的是错数字，不是错误信号。org_excluded 逐窗在窗
+    作废窗不进序列（坏数字不呈现）；隔离只给计数，明细与
+    warnings 留后端 publish-status，不进面板/前端。org_excluded 逐窗在窗
     dict 里、逐账号在 org_excluded 合计里披露。
     """
     lo = now - DAY_SEC
@@ -352,8 +357,4 @@ def panel_payload(summary, now):
         "generated_at": now, "accounts": accounts,
         "voided_count": len(summary["voided"]),
         "quarantine_count": len(summary["quarantine"]),
-        "quarantine": list(summary["quarantine"]),
-        "quarantined_readings": list(
-            summary.get("quarantined_readings") or []),
-        "warnings": list(summary["warnings"]),
     }

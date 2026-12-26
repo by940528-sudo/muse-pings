@@ -910,11 +910,9 @@ def build_payload(panel, rows, now, warnings, items=None,
     return payload
 
 
-def _panel_warnings(summary):
-    """计量警告 -> 现行警告形状。作废窗带 pool/reset_at 出，
-    code 用现行词表 attribution_over_total；其余计量警告
-    pool/reset_at 为 None（无从归属，不编）。多计数器同窗的
-    counter 缺失警告也在这里发（见 _panel_window）。"""
+def _backend_warnings(summary):
+    """计量警告 -> 后端 publish-status 形状。不进面板 payload/
+    前端：报错给能修的后端，不刷给用户。"""
     warnings = []
     voided = {(w["account"], w["reset_at"])
               for w in summary.get("voided") or []}
@@ -956,13 +954,9 @@ def run_panel(board, gh, summary, out_dir, now, readings=None,
             "先同步 board/stamps/world 检出再跑")
     items = _panel_items(gh, rows)
     panel = meter.panel_payload(summary, now)
-    warnings = _panel_warnings(summary)
-    # 采集隔离警告进面板诊断（后端看得见、自动处置中，
-    # 不是把原始报错抛给用户）：坏行跳过、其余数据照常新鲜。
-    for text in extra_warnings or []:
-        warnings.append({"code": "collect_isolated", "detail": text,
-                         "pool": None, "reset_at": None,
-                         "severity": "warn"})
+    # 诊断只进后端 publish-status（main 汇总），payload 不带
+    # 原始报错，前端不显示隔离明细。
+    warnings = []
     collector = collector_code(_collector_clone(collector_clone))
     payload = build_payload(panel, rows, now, warnings, items=items,
                             segments=_segments_by_window(readings),
@@ -1178,7 +1172,9 @@ def main(argv=None):
                             "severity": "error"}
                            for d in push_failures]
               + [{"code": "collect_isolated", "detail": d,
-                  "severity": "warn"} for d in collect_warnings]}
+                  "severity": "warn"} for d in collect_warnings]
+              + (_backend_warnings(summary)
+                 if summary else [])}
     if snap_status is not None:
         status["snapshot_push"] = snap_status
     write_json(os.path.join(out_dir, "publish-status.json"), status)
