@@ -158,10 +158,15 @@ def merge_stamps(stamps_dir):
 def sync_stamps_dir(gh, stamps_dir, repo, branch="stamps"):
     """读戳前先把 stamps 分支镜像到本地戳目录（cli.sync_branch_files
     的 publish 定式）：戳的权威存放在分支上，本地目录只是镜像。
-    同步失败抛 PublishError——整轮不发，旧产出继续服役。"""
+    两种戳都要镜像：.json（v2 自报）与 .txt（旧格式，名册补全靠它，
+    merge_stamps 同口径）。同步失败抛 PublishError——整轮不发，
+    旧产出继续服役。"""
     try:
-        return cli.sync_branch_files(gh, repo, branch, "stamps",
-                                     stamps_dir)
+        names = []
+        for suffix in (".json", ".txt"):
+            names += cli.sync_branch_files(gh, repo, branch, "stamps",
+                                           stamps_dir, suffix=suffix)
+        return names
     except cli.CliError as e:
         raise PublishError(f"戳分支同步失败: {e}") from e
 
