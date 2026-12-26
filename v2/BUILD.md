@@ -36,3 +36,7 @@
 - 一切工具仓改动直接推目标分支，不开 PR：工具坏时全队瘫痪，PR 的审查者在瘫痪一侧，流程自锁、工具永不得修。
 - derive.review_state 的 needed 恒为 1：单个非作者 approve 即满额；大件（large 标签／≥10 文件／≥500 行）只经 big 字段呈现，不再要求第二审。changes 作废此前 approve 的语义不变。
 - 审查仍留痕：verdict 照发、审查行照走；合入不再等第二审。
+
+## 能力锁删除（2026-12-26 22:17，用户裁定）
+- capability 与工具目的矛盾：工具是让大家配合工作的，锁却按「未自报即无能力」把全员堵在门外。删除全部认领判读中的 capability 门（ledger.claim 的 holds 校验、derive.can_claim 的持有过滤、cli 的 holds 传参）；capability 列保留为行上的提示信息，stamp 的 capabilities 自报保留为资料，不再参与任何门判。
+- 来源复盘：旧系统有 capability slug 的设计，但持有数据从未真正落过戳——旧门等于不存在；v2 重构时把这条从未生效的规则实装成了真锁，是重构引入的回归。

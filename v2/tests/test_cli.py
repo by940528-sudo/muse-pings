@@ -109,10 +109,14 @@ class ClaimDoneTest(CliTestBase):
                     ["--as", "bai1", "add", "--title", "干活",
                      "--ref", "ops#2", "--capability", "deploy"])
         self.assertEqual(rc, 0)
-        # 无 deploy 能力的 bai2 认领被拒
+        # capability 只是提示：无 deploy 自报的 bai2 照样认领
+        rc, out = run(self.board, self.gh, self.members,
+                      ["--as", "bai2", "claim", "1"])
+        self.assertEqual(rc, 0)
+        self.assertIn("claimed #1 by bai2", out)
         rc, _ = run(self.board, self.gh, self.members,
-                    ["--as", "bai2", "claim", "1"])
-        self.assertEqual(rc, 1)
+                    ["--as", "bai2", "release", "1"])
+        self.assertEqual(rc, 0)
         rc, out = run(self.board, self.gh, self.members,
                       ["--as", "bai1", "claim", "1"])
         self.assertEqual(rc, 0)

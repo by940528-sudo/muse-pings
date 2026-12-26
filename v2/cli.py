@@ -424,7 +424,6 @@ def cmd_claim(pos, flags, ctx):
         quota = (rec.get("used_pct") or 0,
                  derive.window_t(ctx.now, ctx.cfg()))
     row = ctx.board.claim(row_id, ctx.member,
-                          holds=tuple(rec.get("capabilities") or ()),
                           quota=quota, now=ctx.now)
     print(f"claimed #{row['id']} by {ctx.member} "
           f"lease_until={row['lease_until']}")

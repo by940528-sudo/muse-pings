@@ -10,8 +10,8 @@ finding 只是数据（呈现层消费），处置由人或后续模块决定。
             gen, ref, capability, excluded, next, created, updated}
            kind ∈ work/review/decide/check；state ∈ ready/doing/done；
            owner 为成员名或 "pool"；blocked_by 为行 id 列表（或单值/None）；
-           capability 为该行要求认领者持有的 slug（逗号分隔多值＝须全持，
-           空/None＝无要求）；excluded 为不得认领的成员名列表（或逗号串）；
+           capability 为该行所需能力的提示 slug（逗号分隔，仅作
+           呈现，不参与认领判读）；excluded 为不得认领的成员名列表（或逗号串）；
            ref 为 GitHub 对象键，如 "ops#1068"、"pings#510"；
            created/updated/lease_until 为 epoch 秒（可为 None）。
   github:  {ref: 事实} —— 事实字段：
@@ -143,15 +143,15 @@ def review_state(pr, cfg):
 
 def can_claim(member, member_rec, row, by_id):
     """某人能否认领某行（通则②）：pool 的 ready 行、无未解 blocked_by、
-    行要求的 capability 本人全持、本人不在 excluded。"""
+    本人不在 excluded。capability 只是行上的提示，不设认领门
+    （用户 2026-12-26 裁定：能力锁卡活即删）。"""
     if row.get("owner") != "pool" or row.get("state") != "ready":
         return False
     if _unresolved_blockers(row, by_id):
         return False
     if member in _name_list(row.get("excluded")):
         return False
-    held = set((member_rec or {}).get("capabilities") or [])
-    return set(_name_list(row.get("capability"))) <= held
+    return True
 
 
 # ---------------------------------------------------------------- 期望对表

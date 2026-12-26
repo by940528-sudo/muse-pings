@@ -89,7 +89,7 @@ out = derive(rows, {}, MEMBERS, NOW)
 claims = {o["row"]: o["claimable_by"] for o in out["obligations"].get("pool", [])
           if o["kind"] == "claim"}
 check("无门槛行全员可认领", claims.get(10) == ["bai1", "bai2", "bai3"])
-check("capability 只认持有者", claims.get(11) == ["bai3"])
+check("capability 只是提示，全员可认领", claims.get(11) == ["bai1", "bai2", "bai3"])
 check("excluded 的人不出现在 claimable_by", claims.get(12) == ["bai2", "bai3"])
 check("被未完行阻塞不可认领", 13 not in claims)
 check("阻塞者已 done 则可认领", claims.get(15) == ["bai1", "bai2", "bai3"])

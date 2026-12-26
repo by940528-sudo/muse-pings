@@ -245,7 +245,7 @@ class Board:
         return self._commit(row, f"add #{row['id']} {title}", now,
                             is_new=True)
 
-    def claim(self, row_id, member, holds=(), quota=None,
+    def claim(self, row_id, member, quota=None,
               lease_sec=LEASE_SEC, now=None):
         """认领：ready -> doing，写租约，owner=member。
 
@@ -254,7 +254,6 @@ class Board:
           （到期与否只按 lease_until 读判，不另写回收动作）；
         - 指名行（owner 为他人）不可抢；
         - blocked_by 未解不可 claim；
-        - capability 的 slug 须被 member 全持（holds）；
         - member 在 excluded 内不可 claim；
         - 额度门：quota 给出 (used, elapsed) 或 member->(used, elapsed)
           的可调用对象时，须 used <= sqrt(elapsed)。
@@ -280,10 +279,6 @@ class Board:
         if not self.blocker_resolved(row):
             raise ClaimDenied(
                 f"#{row_id} 被 {self.unresolved_blockers(row)} 卡住，未解")
-        need = set(capability_slugs(row))
-        if not need <= set(holds):
-            raise ClaimDenied(
-                f"#{row_id} 需能力 {sorted(need - set(holds))} 未持有")
         if member in excluded_members(row):
             raise ClaimDenied(f"#{row_id} 已排除 {member}")
         if quota is not None:

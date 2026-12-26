@@ -123,14 +123,12 @@ class ClaimTest(unittest.TestCase):
         r = b.claim(row["id"], "bai3", now=T0 + 2)
         self.assertEqual(r["state"], "doing")
 
-    def test_claim_capability_must_fully_hold(self):
+    def test_claim_capability_is_hint_not_gate(self):
+        # capability 只是行上的提示，不设认领门（用户 2026-12-26
+        # 裁定：能力锁与工具目的矛盾，删）。
         row = self.b.add("部署", capability="supabase-mcp-deploy,db-admin",
                          now=T0)
-        with self.assertRaises(ClaimDenied):
-            self.b.claim(row["id"], "bai3", holds=("supabase-mcp-deploy",),
-                         now=T0)
-        r = self.b.claim(row["id"], "bai3",
-                         holds=("db-admin", "supabase-mcp-deploy"), now=T0)
+        r = self.b.claim(row["id"], "bai3", now=T0)
         self.assertEqual(r["owner"], "bai3")
 
     def test_claim_excluded_refused(self):
