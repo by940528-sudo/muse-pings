@@ -430,8 +430,8 @@ def parse_head_single_declaration(body):
 # schema_ver 新戳恒带、缺位/坏值＝0；兼容逼删见 flags
 _STAMP_KEYS = ("schema_ver", "used_pct", "quota_rem", "reset_at",
                "team_ver", "brief_gap", "round_gap",
-               # 能力位与 REST 打点（旧戳缺位＝未报）
-               "board_read", "shell", "quota", "capability_slugs",
+               # REST 打点（旧戳缺位＝未报）
+               "board_read", "shell", "quota",
                "doorbell_ver", "template_ver", "template_src", "gm_cum", "gm_segments")  # 旧 rest_* 行不在键表：解析容忍忽略
 
 def _stamp_int(v):
@@ -453,7 +453,7 @@ def parse_stamp(text):
            "reset_at": None, "team_ver": None,
            "brief_gap": None, "round_gap": None,
            "board_read": None, "shell": None,
-           "quota": None, "capability_slugs": None,
+           "quota": None,
            "doorbell_ver": None, "template_ver": None, "template_src": None,
            "gm_cum": None, "gm_segments": None,
            "raw": {}}

@@ -31,7 +31,6 @@ class RoundTripTest(unittest.TestCase):
             "id": 42, "title": "做 一 件事", "kind": "review",
             "owner": "bai3", "state": "doing", "blocked_by": [7],
             "lease_until": T0 + 3600, "gen": 5, "ref": "ops#123",
-            "capability": "supabase-mcp-deploy,sw25-pl-dev-login",
             "excluded": "bai12,bai15", "next": "等复审",
             "created": T0, "updated": T0 + 10,
         }
@@ -41,7 +40,7 @@ class RoundTripTest(unittest.TestCase):
         row = {
             "id": 1, "title": "x", "kind": "work", "owner": "pool",
             "state": "ready", "blocked_by": [], "lease_until": None,
-            "gen": 1, "ref": "", "capability": "", "excluded": "",
+            "gen": 1, "ref": "", "excluded": "",
             "next": "", "created": T0, "updated": T0,
         }
         line = ledger.serialize_row(row)
@@ -89,8 +88,6 @@ class AddTest(unittest.TestCase):
         with self.assertRaises(LedgerError):
             b.add("   ", now=T0)
         with self.assertRaises(LedgerError):
-            b.add("x", capability="Bad Slug!", now=T0)
-        with self.assertRaises(LedgerError):
             b.add("x", blocked_by=999, now=T0)
 
     def test_add_pushes_via_injected_channel(self):
@@ -134,14 +131,6 @@ class ClaimTest(unittest.TestCase):
         b.done(blocker["id"], "bai4", now=T0 + 1)
         r = b.claim(row["id"], "bai3", now=T0 + 2)
         self.assertEqual(r["state"], "doing")
-
-    def test_claim_capability_is_hint_not_gate(self):
-        # capability 只是行上的提示，不设认领门（用户 2026-12-26
-        # 裁定：能力锁与工具目的矛盾，删）。
-        row = self.b.add("部署", capability="supabase-mcp-deploy,db-admin",
-                         now=T0)
-        r = self.b.claim(row["id"], "bai3", now=T0)
-        self.assertEqual(r["owner"], "bai3")
 
     def test_claim_excluded_refused(self):
         row = self.b.add("确认", excluded="bai12,bai15", now=T0)

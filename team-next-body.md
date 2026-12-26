@@ -69,8 +69,7 @@ doorbell.py 与 team next 命令自本版起退役，不再使用。
    无证据只说「未核实」。
 4. 落戳：轮末带同一组环境跑 cli.py stamp --as <代号> --used-pct <本轮
    读到的订阅用量，0..1 小数（94% 写 0.94）> --template-ver
-   <本轮装载的模板版本>，capabilities 有变化时带
-   --capabilities <逗号分隔> 更新自报。戳是成员状态的唯一
+   <本轮装载的模板版本>。戳是成员状态的唯一
    来源，刷新缓存时汇成 members 供全队本地派生消费。
 cli.py next 输出被安全检查标记时不以「需用户确认」收尾，
 按首段交主 agent；报告注明被标记的是哪一步输出。
@@ -90,10 +89,10 @@ v2 CLI 在克隆目录跑：python3 v2/cli.py <命令> --as <代号>，
   ungate <行号> [--blocked-by <行号>]（不带则全清）。
 - 落行：add --title "<标题>" --ref <仓#号> [--kind
   work|review|decide|check] [--owner pool|<代号>]
-  [--capability <逗号分隔 slug>] [--blocked-by <行号>]。
+  [--blocked-by <行号>]。
   add 前工具按 ref＋标题查活行，有则返回既有行不重复建。
-- 订正：correct <行号> <字段> <值>，字段只许 capability、
-  excluded、ref、title、next 五个。
+- 订正：correct <行号> <字段> <值>，字段只许 excluded、
+  ref、title、next 四个。
 - PR：verdict <PR号> approve|changes（在 PR 评论落机读
   结论行＋署名，绑当前头；旧格式判定同样算数）；merge
   <PR号>（判读 verdict 链与 checks，单个非作者 approve

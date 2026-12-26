@@ -75,10 +75,8 @@ class PublishTestBase(unittest.TestCase):
         self.out = os.path.join(self.root, "out")
         self.gh = FakeGh()
         self.members = {
-            "bai1": {"used_pct": 0.1, "last_seen": T0,
-                     "capabilities": []},
-            "bai2": {"used_pct": 0.1, "last_seen": T0 - 20000,
-                     "capabilities": []},
+            "bai1": {"used_pct": 0.1, "last_seen": T0},
+            "bai2": {"used_pct": 0.1, "last_seen": T0 - 20000},
         }
         self.board.add("池活", ref="ops#10", now=T0)                    # 1
         self.board.add("指名活", owner="bai1", ref="ops#9", now=T0)    # 2
@@ -364,28 +362,24 @@ class StampMergeTest(unittest.TestCase):
                             members={}, config={}, now=now)
 
     def test_stamp_then_merge(self):
-        rc = self._stamp(["--as", "bai1", "stamp", "--used-pct", "0.25",
-                          "--capabilities", "deploy,review"], T0)
+        rc = self._stamp(["--as", "bai1", "stamp", "--used-pct", "0.25"], T0)
         self.assertEqual(rc, 0)
         stamp = read_json(os.path.join(self.stamps, "bai1.json"))
-        self.assertEqual(stamp, {"used_pct": 0.25, "last_seen": T0,
-                                 "capabilities": ["deploy", "review"]})
-        # 不带参数再戳一次：used_pct/capabilities 沿用，last_seen 刷新。
+        self.assertEqual(stamp, {"used_pct": 0.25, "last_seen": T0})
+        # 不带参数再戳一次：used_pct 沿用，last_seen 刷新。
         rc = self._stamp(["--as", "bai1", "stamp"], T0 + 10)
         self.assertEqual(rc, 0)
         stamp = read_json(os.path.join(self.stamps, "bai1.json"))
         self.assertEqual(stamp["used_pct"], 0.25)
-        self.assertEqual(stamp["capabilities"], ["deploy", "review"])
         self.assertEqual(stamp["last_seen"], T0 + 10)
         members = cli.merge_stamps(self.stamps)
         self.assertEqual(members, {"bai1": {
-            "used_pct": 0.25, "last_seen": T0 + 10,
-            "capabilities": ["deploy", "review"]}})
+            "used_pct": 0.25, "last_seen": T0 + 10}})
 
     def test_merge_stamps_txt_only_member_joins_roster(self):
         # 名册以戳分支全集为准：只有 .txt 戳的成员也要进 members
         # （用量百分数换算成分数、reset_at 的 JST 字符串换算成 epoch、
-        # 能力为空——.txt 时代无自报）。
+        # 无自报字段）。
         os.makedirs(self.stamps, exist_ok=True)
         with open(os.path.join(self.stamps, "bai5.txt"), "w",
                   encoding="utf-8") as f:
@@ -396,7 +390,6 @@ class StampMergeTest(unittest.TestCase):
         self.assertIn("bai5", members)
         self.assertEqual(members["bai5"]["used_pct"], 1.0)
         self.assertEqual(members["bai5"]["last_seen"], 1798288826)
-        self.assertEqual(members["bai5"]["capabilities"], [])
         self.assertEqual(members["bai5"]["reset_at"], 1798461600)
 
     def test_merge_stamps_json_overrides_txt(self):
@@ -406,11 +399,9 @@ class StampMergeTest(unittest.TestCase):
             f.write("1798288826\nused_pct: 100\n")
         with open(os.path.join(self.stamps, "bai5.json"), "w",
                   encoding="utf-8") as f:
-            json.dump({"used_pct": 0.3, "last_seen": T0,
-                       "capabilities": ["live-browser"]}, f)
+            json.dump({"used_pct": 0.3, "last_seen": T0}, f)
         members = cli.merge_stamps(self.stamps)
         self.assertEqual(members["bai5"]["used_pct"], 0.3)
-        self.assertEqual(members["bai5"]["capabilities"], ["live-browser"])
 
     def test_merge_stamps_passes_reset_at_through(self):
         # S14：戳带的 reset_at 透传进 members 快照；没带的键不出现。
@@ -418,19 +409,16 @@ class StampMergeTest(unittest.TestCase):
         with open(os.path.join(self.stamps, "bai1.json"), "w",
                   encoding="utf-8") as f:
             json.dump({"used_pct": 0.4, "last_seen": T0,
-                       "capabilities": [],
                        "reset_at": 1799999999}, f)
         with open(os.path.join(self.stamps, "bai2.json"), "w",
                   encoding="utf-8") as f:
-            json.dump({"used_pct": 0.1, "last_seen": T0,
-                       "capabilities": []}, f)
+            json.dump({"used_pct": 0.1, "last_seen": T0}, f)
         members = cli.merge_stamps(self.stamps)
         self.assertEqual(members["bai1"]["reset_at"], 1799999999)
         self.assertNotIn("reset_at", members["bai2"])
 
     def test_publish_main_writes_members_snapshot(self):
-        self._stamp(["--as", "bai1", "stamp", "--used-pct", "0.5",
-                     "--capabilities", "deploy"], T0)
+        self._stamp(["--as", "bai1", "stamp", "--used-pct", "0.5"], T0)
         out = os.path.join(self.root, "out")
         with contextlib.redirect_stdout(io.StringIO()):
             self.board.add({"title": "t", "kind": "work",
@@ -446,7 +434,6 @@ class StampMergeTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         members = read_json(os.path.join(out, "members.json"))
         self.assertEqual(members["bai1"]["used_pct"], 0.5)
-        self.assertEqual(members["bai1"]["capabilities"], ["deploy"])
 
 
 class FakeGhApi:
@@ -497,12 +484,10 @@ class StampSyncWiringTest(unittest.TestCase):
         # 本地有一份分支上已不存在的旧戳，同步后应被镜像清掉。
         with open(os.path.join(self.stamps, "ghost.json"), "w",
                   encoding="utf-8") as f:
-            json.dump({"used_pct": 0.9, "last_seen": T0,
-                       "capabilities": []}, f)
+            json.dump({"used_pct": 0.9, "last_seen": T0}, f)
         self.fake = FakeGhApi({
             "stamps/bai9.json": json.dumps(
                 {"used_pct": 0.33, "last_seen": T0,
-                 "capabilities": ["deploy"],
                  "reset_at": 1799999999}).encode(),
             "stamps/bai0.txt": b"old format stays on branch only",
         })
@@ -525,12 +510,11 @@ class StampSyncWiringTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         members = read_json(os.path.join(out, "members.json"))
         # bai9 走 .json；bai0 只有 .txt 戳，同步后同样进名册
-        # （内容无字段 → 用量 0、无 last_seen、能力空）。
+        # （内容无字段 → 用量 0、无 last_seen）。
         self.assertEqual(members, {"bai9": {
             "used_pct": 0.33, "last_seen": T0,
-            "capabilities": ["deploy"], "reset_at": 1799999999},
-            "bai0": {"used_pct": 0, "last_seen": None,
-                     "capabilities": []}})
+            "reset_at": 1799999999},
+            "bai0": {"used_pct": 0, "last_seen": None}})
         self.assertFalse(os.path.exists(
             os.path.join(self.stamps, "ghost.json")))
         # .txt 戳同样镜像到本地（名册补全靠它）。

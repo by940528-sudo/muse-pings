@@ -23,15 +23,14 @@ def check(name, cond):
 def mkrow(id, **kw):
     row = {"id": id, "title": f"row{id}", "kind": "work", "owner": "pool",
            "state": "ready", "blocked_by": [], "lease_until": None,
-           "gen": 1, "ref": None, "capability": None, "excluded": [],
+           "gen": 1, "ref": None, "excluded": [],
            "next": None, "created": NOW - 100, "updated": NOW - 100}
     row.update(kw)
     return row
 
 
-def mkmember(used_pct=0.1, last_seen=NOW - 60, capabilities=()):
-    return {"used_pct": used_pct, "last_seen": last_seen,
-            "capabilities": list(capabilities)}
+def mkmember(used_pct=0.1, last_seen=NOW - 60):
+    return {"used_pct": used_pct, "last_seen": last_seen}
 
 
 def mkpr(author="bai1", head="abcdef1234567890", comments=(), **kw):
@@ -49,7 +48,7 @@ def mkissue(state="open"):
 
 
 MEMBERS = {"bai1": mkmember(), "bai2": mkmember(),
-           "bai3": mkmember(capabilities=["deploy"])}
+           "bai3": mkmember()}
 
 
 def kinds(obs, who):
@@ -78,7 +77,7 @@ check("pool 的 doing 不算本人的活", "pool" not in
 # ---------------------------------------------------------------- ② 可认领
 print("② 可认领")
 rows = [mkrow(10),                                        # 无门槛
-        mkrow(11, capability="deploy"),                   # 需 deploy
+        mkrow(11),                                        # 无门槛
         mkrow(12, excluded=["bai1"]),                     # 排除 bai1
         mkrow(13, blocked_by=[14]),
         mkrow(14, owner="bai2", state="doing"),           # 未解阻塞
@@ -89,7 +88,7 @@ out = derive(rows, {}, MEMBERS, NOW)
 claims = {o["row"]: o["claimable_by"] for o in out["obligations"].get("pool", [])
           if o["kind"] == "claim"}
 check("无门槛行全员可认领", claims.get(10) == ["bai1", "bai2", "bai3"])
-check("capability 只是提示，全员可认领", claims.get(11) == ["bai1", "bai2", "bai3"])
+check("无门槛行全员可认领（11）", claims.get(11) == ["bai1", "bai2", "bai3"])
 check("excluded 的人不出现在 claimable_by", claims.get(12) == ["bai2", "bai3"])
 check("被未完行阻塞不可认领", 13 not in claims)
 check("阻塞者已 done 则可认领", claims.get(15) == ["bai1", "bai2", "bai3"])

@@ -20,7 +20,5 @@
 - 一切工具仓改动直接推目标分支，不开 PR。derive.review_state
   的 needed 恒为 1；大件只经 big 字段呈现。changes 作废此前
   approve 的语义不变。
-- capability 是行上的提示信息，stamp 自报保留为资料，
-  不参与任何认领门判。
 - claim 额度门只拦从池认领新活；指名行、在办续租超线放行，
   租约过期回池仍拦。

@@ -1,7 +1,7 @@
-"""存量迁移（一次性工具）：旧板面 TSV（17 列＋meta）→ 新 schema（14 列）。
+"""存量迁移（一次性工具）：旧板面 TSV（17 列＋meta）→ 新 schema（13 列）。
 用法：python3 migrate.py <旧板面目录> <输出目录>
 规则（定版）：kind 四值原样、silence 整行丢弃、空 kind 记 work 并点名；
-meta 只提取 capability/excluded/created_at（URL 解码），余键丢弃并统计；
+meta 只提取 excluded/created_at（URL 解码），余键丢弃并统计；
 其余字段直搬，created 缺失用 updated 兜底并点名；state 别的值停下报错。
 产出 <id>.tsv（无表头）＋同级 MIGRATION-REPORT.md；写完用 ledger.Board
 重开校验，结果记入报告，不过退出码 3。已知冲突（待裁定）：旧板面 13 行
@@ -19,7 +19,7 @@ import ledger  # noqa: E402
 
 KEEP_KINDS = ("work", "review", "decide", "check")
 STATES = ("ready", "doing", "done")
-META_KEEP = ("capability", "excluded", "created_at")
+META_KEEP = ("excluded", "created_at")
 CARRY = ("id", "title", "owner", "blocked_by", "lease_until", "gen", "ref", "next", "updated")
 
 class MigrateError(Exception):
@@ -70,7 +70,6 @@ def convert(old):
         raise MigrateError(
             f"#{old.get('id')} blocked_by 无法解析: {raw_bb!r}，不猜")
     row.update(kind=kind, state=state, created=created,
-               capability=kept.get("capability", ""),
                excluded=kept.get("excluded", ""))
     return row, flags
 

@@ -8,7 +8,7 @@
 
 1. **账本** `ledger.py`：每件活的状态。ready/doing/done 三态
    ＋blocked_by（多值列表）＋租约＋owner＋结构化字段
-   （capability 是提示字段、ref 是链接字段）。板行一行一文件
+   （ref 是链接字段）。板行一行一文件
    住 board 分支，一套写入口，gen 校验防过期覆盖，远端 CAS
    防撞号与覆盖。租约过期 doing 行视同回池可认领。
 2. **派生** `derive.py`：纯函数，状态 → 谁欠什么。本人义务、

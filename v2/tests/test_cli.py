@@ -74,10 +74,8 @@ class CliTestBase(unittest.TestCase):
         self.board = Board(os.path.join(d, "board"))
         self.gh = FakeGh()
         self.members = {
-            "bai1": {"used_pct": 0.1, "last_seen": T0,
-                     "capabilities": ["deploy"]},
-            "bai2": {"used_pct": 0.1, "last_seen": T0,
-                     "capabilities": []},
+            "bai1": {"used_pct": 0.1, "last_seen": T0},
+            "bai2": {"used_pct": 0.1, "last_seen": T0},
         }
 
 
@@ -107,9 +105,8 @@ class ClaimDoneTest(CliTestBase):
     def test_claim_done_full_flow(self):
         rc, _ = run(self.board, self.gh, self.members,
                     ["--as", "bai1", "add", "--title", "干活",
-                     "--ref", "ops#2", "--capability", "deploy"])
+                     "--ref", "ops#2"])
         self.assertEqual(rc, 0)
-        # capability 只是提示：无 deploy 自报的 bai2 照样认领
         rc, out = run(self.board, self.gh, self.members,
                       ["--as", "bai2", "claim", "1"])
         self.assertEqual(rc, 0)
@@ -151,8 +148,7 @@ class ClaimQuotaWiringTest(CliTestBase):
         super().setUp()
         self.board.add("池活", ref="ops#5", now=T0)
         over = {"bai6": {"used_pct": 0.74, "last_seen": T0,
-                         "reset_at": T0 + 7 * 86400 // 2,
-                         "capabilities": []}}
+                         "reset_at": T0 + 7 * 86400 // 2}}
         snap = os.path.join(os.path.dirname(self.board.dir),
                             "snapshot")
         cli.write_cache(snap, {}, over, T0)
@@ -184,10 +180,10 @@ class CorrectTest(CliTestBase):
     def test_correct_whitelist(self):
         self.board.add("活", ref="ops#4", now=T0)
         rc, out = run(self.board, self.gh, self.members,
-                      ["--as", "bai1", "correct", "1", "capability",
-                       "deploy"])
+                      ["--as", "bai1", "correct", "1", "excluded",
+                       "bai2"])
         self.assertEqual(rc, 0)
-        self.assertEqual(self.board.get(1)["capability"], "deploy")
+        self.assertEqual(self.board.get(1)["excluded"], "bai2")
         rc, _ = run(self.board, self.gh, self.members,
                     ["--as", "bai1", "correct", "1", "owner", "bai2"])
         self.assertEqual(rc, 1)  # 白名单外字段拒
@@ -261,8 +257,7 @@ class NextTest(CliTestBase):
         self.board.add("在办的活", ref="ops#11", now=T0 - 7200)
         self.board.claim(3, "bai1", now=T0 - 7200)
         self.members["bai9"] = {"used_pct": 0.1,
-                                "last_seen": T0 - 20000,
-                                "capabilities": []}
+                                "last_seen": T0 - 20000}
 
     def test_next_three_sections_and_on_duty_filter(self):
         rc, out = run(self.board, self.gh, self.members,

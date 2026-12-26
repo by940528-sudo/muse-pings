@@ -361,16 +361,9 @@ def _stamps_push(stamps_dir):
 
 # ---------------------------------------------------------------- 成员戳
 
-def _stamp_caps(raw):
-    if isinstance(raw, str):
-        return [c.strip() for c in raw.split(",") if c.strip()]
-    return list(raw or [])
-
-
 def _parse_txt_stamp(path):
     """旧格式 .txt 戳 -> 同形记录。成员名册以戳分支全集为准：
-    只有 .txt 戳的成员同样是成员（身份、用量、重置时刻都在 .txt 里），
-    能力自报只认 .json（.txt 时代该字段从未落过戳）。"""
+    只有 .txt 戳的成员同样是成员（身份、用量、重置时刻都在 .txt 里）。"""
     with open(path, encoding="utf-8") as f:
         lines = f.read().splitlines()
     kv = {}
@@ -385,14 +378,12 @@ def _parse_txt_stamp(path):
         if ": " in ln:
             k, v = ln.split(": ", 1)
             kv[k.strip()] = v.strip()
-    rec = {"used_pct": 0, "last_seen": last_seen, "capabilities": []}
+    rec = {"used_pct": 0, "last_seen": last_seen}
     if kv.get("used_pct"):
         try:
             rec["used_pct"] = float(kv["used_pct"]) / 100.0  # .txt 是百分数
         except ValueError:
             pass
-    if kv.get("capability_slugs"):
-        rec["capabilities"] = _stamp_caps(kv["capability_slugs"])
     if kv.get("gm_cum"):
         try:
             rec["gm_cum"] = int(kv["gm_cum"])
@@ -433,8 +424,8 @@ def _parse_gm_segments(text):
 
 def merge_stamps(stamps_dir):
     """stamps/<成员>.{json,txt} -> members 快照
-    {成员: {used_pct, last_seen, capabilities}}。名册覆盖戳分支全集：
-    .json 优先（v2 自报，含能力），无 .json 的成员用 .txt 补名册。
+    {成员: {used_pct, last_seen}}。名册覆盖戳分支全集：
+    .json 优先（v2 自报），无 .json 的成员用 .txt 补名册。
     单个 .json 戳坏了整轮抛 CliError：宁可不发，不拿半份成员表算义务；
     .txt 坏行只跳过该字段，名册本身不丢人。"""
     members = {}
@@ -460,7 +451,6 @@ def merge_stamps(stamps_dir):
         rec = {
             "used_pct": stamp.get("used_pct") or 0,
             "last_seen": stamp.get("last_seen"),
-            "capabilities": _stamp_caps(stamp.get("capabilities")),
         }
         if stamp.get("reset_at") is not None:
             rec["reset_at"] = stamp["reset_at"]
@@ -596,7 +586,6 @@ def cmd_add(pos, flags, ctx):
     row = ctx.board.add(
         title, kind=flags.get("kind", "work"),
         owner=flags.get("owner", ledger.POOL), ref=ref,
-        capability=flags.get("capability", ""),
         blocked_by=int(blocked) if blocked else None,
         actor=ctx.member, now=ctx.now)
     print(f"added #{row['id']} [{row['state']}] {row['title']}")
@@ -680,8 +669,8 @@ def cmd_correct(pos, flags, ctx):
 
 def cmd_stamp(pos, flags, ctx):
     """写自己的成员戳：stamps/<成员>.json（成员戳的单一来源，
-    publish 汇成 members 快照）。--used-pct / --capabilities /
-    --reset-at 缺省沿用现有戳值（无则 0 / 空 / 不带）；last_seen
+    publish 汇成 members 快照）。--used-pct / --reset-at
+    缺省沿用现有戳值（无则 0 / 不带）；last_seen
     恒为本轮时刻。reset_at 是本人订阅窗的重置时刻（epoch），
     随戳走，额度窗按人算的原料（S14）。
     本地写完后，PINGS2_STAMPS_PUSH=api 时经 _stamps_push 把戳推
@@ -703,13 +692,7 @@ def cmd_stamp(pos, flags, ctx):
             raise CliError("--used-pct 须为小数")
     else:
         used_pct = old.get("used_pct", 0.0)
-    if "capabilities" in flags:
-        caps = [c.strip() for c in flags["capabilities"].split(",")
-                if c.strip()]
-    else:
-        caps = old.get("capabilities") or []
-    stamp = {"used_pct": used_pct, "last_seen": ctx.now,
-             "capabilities": caps}
+    stamp = {"used_pct": used_pct, "last_seen": ctx.now}
     if "reset-at" in flags:
         try:
             stamp["reset_at"] = int(flags["reset-at"])
@@ -726,8 +709,7 @@ def cmd_stamp(pos, flags, ctx):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(stamp, f, ensure_ascii=False)
     os.replace(tmp, path)
-    print(f"stamped {ctx.member} used_pct={used_pct} "
-          f"capabilities={','.join(caps)}")
+    print(f"stamped {ctx.member} used_pct={used_pct}")
     push = _stamps_push(stamps_dir)
     if push is not None:
         push([path], f"stamp {ctx.member}")

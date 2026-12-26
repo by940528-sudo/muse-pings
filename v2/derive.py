@@ -7,19 +7,17 @@ finding 只是数据（呈现层消费），处置由人或后续模块决定。
 
   rows:    板面行列表，每行字段
            {id, title, kind, owner, state, blocked_by, lease_until,
-            gen, ref, capability, excluded, next, created, updated}
+            gen, ref, excluded, next, created, updated}
            kind ∈ work/review/decide/check；state ∈ ready/doing/done；
            owner 为成员名或 "pool"；blocked_by 为行 id 列表（或单值/None）；
-           capability 为该行所需能力的提示 slug（逗号分隔，仅作
-           呈现，不参与认领判读）；excluded 为不得认领的成员名列表（或逗号串）；
+           excluded 为不得认领的成员名列表（或逗号串）；
            ref 为 GitHub 对象键，如 "ops#1068"、"pings#510"；
            created/updated/lease_until 为 epoch 秒（可为 None）。
   github:  {ref: 事实} —— 事实字段：
            {kind: "issue"|"pr", state: "open"|"closed", merged: bool,
             author: 成员名, head: 当前头 sha（PR）, comments: [评论正文 str],
             labels: [str], changed_files: int, additions: int}
-  members: {成员名: {used_pct: 0..1 的小数, last_seen: epoch 秒,
-                     capabilities: [slug]}}
+  members: {成员名: {used_pct: 0..1 的小数, last_seen: epoch 秒}}
   now:     epoch 秒。
   config:  可选，覆盖 DEFAULT_CONFIG 的阈值；window 为 (起, 止) epoch，
            额度门 t = now 在窗口内的进度（0..1），缺省 t=1。
@@ -63,7 +61,7 @@ def _id_list(value):
 
 
 def _name_list(value):
-    """excluded/capability 归一化为名字列表（接受 None/逗号串/列表）。"""
+    """excluded 归一化为名字列表（接受 None/逗号串/列表）。"""
     if value is None:
         return []
     if isinstance(value, str):
@@ -172,8 +170,7 @@ def _claimable_shape(row, now):
 
 def can_claim(member, member_rec, row, by_id, now=None):
     """某人能否认领某行（通则②）：pool ready 或租约过期 doing 行、
-    无未解 blocked_by、本人不在 excluded。capability 只是行上的
-    提示，不设认领门（用户 2026-12-26 裁定：能力锁卡活即删）。"""
+    无未解 blocked_by、本人不在 excluded。"""
     if not _claimable_shape(row, now):
         return False
     if _unresolved_blockers(row, by_id):

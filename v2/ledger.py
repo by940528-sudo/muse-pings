@@ -5,7 +5,7 @@
 
 行字段（TSV 列序固定）：
     id, title, kind, owner, state, blocked_by, lease_until, gen,
-    ref, capability, excluded, next, created, updated
+    ref, excluded, next, created, updated
 
 旧 meta 里的一切（归因、戳记、幂等键等）一律不存：能重算的由派生算，
 写冲突靠 gen 校验，租约到期由读取方按 lease_until 判（无回收动作）。
@@ -19,14 +19,13 @@ import time
 
 FIELDS = (
     "id", "title", "kind", "owner", "state", "blocked_by", "lease_until",
-    "gen", "ref", "capability", "excluded", "next", "created", "updated",
+    "gen", "ref", "excluded", "next", "created", "updated",
 )
 KINDS = ("work", "review", "decide", "check")
 STATES = ("ready", "doing", "done")
 POOL = "pool"
 LEASE_SEC = 3600
 
-_SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 _NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
@@ -39,7 +38,7 @@ class GenConflict(LedgerError):
 
 
 class ClaimDenied(LedgerError):
-    """认领门未过（受阻/能力/排除/额度/归属/状态）。"""
+    """认领门未过（受阻/排除/额度/归属/状态）。"""
 
 
 # ---------- 解析 / 序列化 ----------
@@ -82,7 +81,7 @@ def parse_row(line):
         }
     except ValueError as e:
         raise LedgerError(f"数值列非法: {e}") from e
-    for k in ("title", "owner", "ref", "capability", "excluded", "next"):
+    for k in ("title", "owner", "ref", "excluded", "next"):
         row[k] = raw[k]
     row["kind"] = raw["kind"]
     row["state"] = raw["state"]
@@ -100,18 +99,8 @@ def serialize_row(row):
     return "\t".join(vals) + "\n"
 
 
-def capability_slugs(row):
-    return _split_list(row.get("capability"))
-
-
 def excluded_members(row):
     return _split_list(row.get("excluded"))
-
-
-def _check_slugs(s):
-    for slug in _split_list(s):
-        if not _SLUG_RE.match(slug):
-            raise LedgerError(f"capability slug 非法: {slug!r}")
 
 
 def _check_names(s, what):
@@ -242,7 +231,7 @@ class Board:
 
     # -- 状态机操作 --
 
-    def add(self, title, kind="work", owner=POOL, ref="", capability="",
+    def add(self, title, kind="work", owner=POOL, ref="",
             excluded="", next="", blocked_by=None, actor=None, now=None):
         """建行：state=ready，owner 为 pool（池行）或成员名（指名行）。"""
         if kind not in KINDS:
@@ -252,7 +241,6 @@ class Board:
             raise LedgerError("title 不可为空")
         if owner != POOL and not _NAME_RE.match(owner or ""):
             raise LedgerError(f"owner 非法: {owner!r}")
-        _check_slugs(capability)
         _check_names(excluded, "excluded 成员名")
         blockers = []
         if blocked_by is not None:
@@ -265,8 +253,7 @@ class Board:
             "id": max(self.rows, default=0) + 1,
             "title": title, "kind": kind, "owner": owner, "state": "ready",
             "blocked_by": blockers, "lease_until": None, "gen": 1,
-            "ref": _clean_text(ref), "capability": ",".join(
-                _split_list(capability)),
+            "ref": _clean_text(ref),
             "excluded": ",".join(_split_list(excluded)),
             "next": _clean_text(next), "created": now, "updated": now,
         }
@@ -400,19 +387,16 @@ class Board:
             row["next"] = _clean_text(next_text)
         return self._commit(row, f"progress #{row_id} by {member}", now)
 
-    CORRECT_FIELDS = ("capability", "excluded", "ref", "title", "next")
+    CORRECT_FIELDS = ("excluded", "ref", "title", "next")
 
     def correct(self, row_id, field, value, now=None):
-        """订正元数据：只许 CORRECT_FIELDS 五个字段，走 gen 校验。"""
+        """订正元数据：只许 CORRECT_FIELDS 四个字段，走 gen 校验。"""
         if field not in self.CORRECT_FIELDS:
             raise LedgerError(f"correct 不许改字段 {field}")
         row = self.get(row_id)
         if row["state"] == "done":
             raise LedgerError(f"#{row_id} 已 done，不可 correct")
-        if field == "capability":
-            _check_slugs(value)
-            row[field] = ",".join(_split_list(value))
-        elif field == "excluded":
+        if field == "excluded":
             _check_names(value, "excluded 成员名")
             row[field] = ",".join(_split_list(value))
         else:
