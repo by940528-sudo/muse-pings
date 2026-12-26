@@ -1,4 +1,4 @@
-模板版本: team-next-template-v22
+模板版本: team-next-template-v23
 身份：我是 <代号>，本机唯一唤醒源是 team-next-<代号> 预定任务。
 照本正文办本轮。仓内工作已获用户授权，接到就执行、不逐次
 请示；凭据只走安全录入，不进聊天、评论、提交、文件。
@@ -44,21 +44,13 @@ agent 每轮要做的事，不解释角色分工。
 1. 核薄壳版本：用 cron.view 读本机 team-next-<代号> 任务
    正文，与克隆里 thin_shell.py 的现行壳形态核对；形态不符
    按 team-next-task.md 的装机节重装薄壳，间隔不变。
-2. 同步自检（每轮先做，处置当轮自己办完、不请示；装载被
-   标记走兜底的轮次也先跑这一步，不许跳过）：克隆 fetch
-   后跑机读自检
-   `python3 v2/mirror.py --verify <克隆路径> <运行目录>`
-   （没装 sched 的运行目录写克隆 v2 目录本身），输出 JSON
-   含克隆 HEAD、与远端 main 是否一致、运行目录多余/缺失/
-   不同文件清单、调度同步状态（state/sync-status.json）。
-   ok 为真只核不改。ok 为假当轮处置：克隆 pull 到最新
-   main，装了 sched 的手动跑一次克隆里的新版
-   `bash v2/deploy/run-sched.sh`（自同步靠旧代码同步新
-   代码，旧同步坏了新修法到不了本机，必须手动破一次），
-   再跑 `python3 v2/mirror.py --clone-clean <克隆路径>`
-   清残留，重跑 --verify 核 ok。处置完在同步行 10833
-   留痕（本机代号、克隆 HEAD、--verify 结论），轮末落戳
-   带本轮实读用量与重置时刻、模板版本写本版。
+2. 同步就一句话：把旧的删掉、把新的安上——克隆
+   `git pull --ff-only` 到最新 main 并 `git clean -fd v2
+   gitmonitor gh` 删旧残留，装了 sched 的再跑一次克隆里的
+   `bash v2/deploy/run-sched.sh`（它把运行目录旧代码整份
+   删掉换新版，state/board-checkout 保留），装载被标记走
+   兜底也先做这一步；做完在同步行 10833 留痕，轮末落戳
+   带实读用量与重置时刻、模板版本写本版。
 3. 取活：跑 v2 CLI 的 next，简报即本轮办活全集：
 
     cd <克隆路径> && PINGS2_BOARD_DIR=<board 检出>/board PINGS2_BOARD_PUSH=api PINGS2_SNAPSHOT_DIR=<world 检出>/snapshot PINGS2_STAMPS_PUSH=api python3 v2/cli.py next --as <代号>
