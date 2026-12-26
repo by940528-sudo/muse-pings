@@ -6,11 +6,11 @@ gh 与 board 存储都是可注入通道（构造参数），测试用假通道�
 
 身份：--as <成员> 或环境 PINGS2_AS，缺失即报错——身份实现只有这一个。
 board 目录：环境 PINGS2_BOARD_DIR，缺省 ~/workspace/pings2/board。
-成员表：JSON 文件，环境 PINGS2_MEMBERS，缺省 <board 上级>/members.json，
-        形状 {成员名: {used_pct, last_seen, capabilities}}，缺文件视为空表。
-发布快照：next 优先读 <board 上级>/snapshot（环境 PINGS2_SNAPSHOT_DIR
-        可覆盖）下的 world.json＋inbox/<成员>.json，新鲜线 10 分钟，
-        不可用则回退 live 采集（见 load_snapshot）。
+共享缓存：<board 上级>/snapshot（环境 PINGS2_SNAPSHOT_DIR 可覆盖）
+        下的 facts.json＋members.json，next 本地 derive、claim
+        额度门共用同一成员表；缓存新鲜线 10 分钟，过期顺手
+        刷新（PINGS2_NO_REFRESH=1 时只读不刷新），刷新失败
+        按板面派生不藏活。成员表缺文件视为空表。
 配置：JSON 文件，环境 PINGS2_CONFIG，覆盖 derive.DEFAULT_CONFIG 的阈值。
 """
 
@@ -463,8 +463,9 @@ class Ctx:
         return self.members.get(self.member) or {}
 
 
-def _load_json_env(env_name, default_path=None):
-    path = os.environ.get(env_name) or default_path
+def _load_json_env(env_name=None, default_path=None):
+    path = (os.environ.get(env_name) if env_name else None) \
+        or default_path
     if path and os.path.isfile(path):
         with open(path, encoding="utf-8") as f:
             return json.load(f)
@@ -896,9 +897,11 @@ def cmd_next(pos, flags, ctx):
     if cache and 0 <= age <= CACHE_MAX_AGE_SEC:
         facts, members = cache["facts"], cache["members"]
         lines.append(f"数据：共享缓存（{age // 60} 分钟前）本地派生")
-    elif ctx.gh is not None and (cache is None or age is None
-                                 or age > CACHE_MAX_AGE_SEC
-                                 + _refresh_offset(member)):
+    elif ctx.gh is not None \
+            and not os.environ.get("PINGS2_NO_REFRESH") \
+            and (cache is None or age is None
+                 or age > CACHE_MAX_AGE_SEC
+                 + _refresh_offset(member)):
         try:
             facts, members = refresh_cache(ctx, rows, cache)
             lines.append("数据：本轮刷新共享缓存后本地派生")
@@ -1052,9 +1055,10 @@ def main(argv=None, board=None, gh=None, members=None, config=None,
     if gh is None and cmd in ("next", "verdict", "merge"):
         gh = GhChannel()
     if members is None:
-        members = _load_json_env(
-            "PINGS2_MEMBERS",
-            os.path.join(os.path.dirname(board.dir), "members.json"))
+        # 成员表与 next 共用共享缓存一份（snapshot/members.json）：
+        # 另设 env/路径只会让 claim 额度门读到空表静默失效。
+        members = _load_json_env(default_path=os.path.join(
+            snapshot_dir(board), "members.json"))
     if config is None:
         config = _load_json_env("PINGS2_CONFIG")
     ctx = Ctx(member, board, gh, members, config, now)

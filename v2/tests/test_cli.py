@@ -142,6 +142,44 @@ class ClaimDoneTest(CliTestBase):
                          ("ready", ledger.POOL))
 
 
+class ClaimQuotaWiringTest(CliTestBase):
+    """claim 额度门成员表定位须与 next 共用共享缓存：
+    文档口径只带 PINGS2_SNAPSHOT_DIR（或缺省 <board 上级>/
+    snapshot），不设 PINGS2_MEMBERS，超 √t 仍须被拒。"""
+
+    def setUp(self):
+        super().setUp()
+        self.board.add("池活", ref="ops#5", now=T0)
+        over = {"bai6": {"used_pct": 0.74, "last_seen": T0,
+                         "reset_at": T0 + 7 * 86400 // 2,
+                         "capabilities": []}}
+        snap = os.path.join(os.path.dirname(self.board.dir),
+                            "snapshot")
+        cli.write_cache(snap, {}, over, T0)
+        self._env = {k: os.environ.get(k) for k in
+                     ("PINGS2_MEMBERS", "PINGS2_SNAPSHOT_DIR")}
+        for k in self._env:
+            os.environ.pop(k, None)
+
+    def tearDown(self):
+        for k, v in self._env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def test_over_quota_claim_rejected_doc_env(self):
+        # members=None 走 main 的真实装载路径（注入成员表测不到接线）
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), \
+                contextlib.redirect_stderr(io.StringIO()):
+            rc = cli.main(["--as", "bai6", "claim", "1"],
+                          board=self.board, gh=self.gh,
+                          members=None, config={}, now=T0)
+        self.assertEqual(rc, 1)
+        self.assertEqual(self.board.get(1)["state"], "ready")
+
+
 class CorrectTest(CliTestBase):
     def test_correct_whitelist(self):
         self.board.add("活", ref="ops#4", now=T0)
@@ -301,6 +339,25 @@ class NextCacheTest(CliTestBase):
         # 池活照常呈现，不呈现假「没活」。
         rc, out = self._next()
         self.assertEqual(rc, 0)
+        self.assertIn("板面本地派生", out.splitlines()[0])
+        self.assertIn("池活", out)
+
+    def test_no_refresh_env_is_read_only(self):
+        # 缓存陈旧＋PINGS2_NO_REFRESH：不采集不推送，板面派生
+        cli.write_cache(self.snap, {}, self.members,
+                        T0 - cli.CACHE_MAX_AGE_SEC - 1000)
+        os.environ["PINGS2_NO_REFRESH"] = "1"
+        calls = []
+        orig = cli.refresh_cache
+        cli.refresh_cache = lambda *a: calls.append(a) or ({}, {})
+        try:
+            rc, out = self._next()
+        finally:
+            cli.refresh_cache = orig
+            os.environ.pop("PINGS2_NO_REFRESH", None)
+        self.assertEqual(rc, 0)
+        self.assertEqual(calls, [])
+        self.assertEqual(self.gh.calls, 0)
         self.assertIn("板面本地派生", out.splitlines()[0])
         self.assertIn("池活", out)
 

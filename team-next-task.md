@@ -16,8 +16,8 @@
 - board 检出：另备一个切到 board 分支的克隆目录，v2 CLI 以
   环境 PINGS2_BOARD_DIR=<该检出>/board、PINGS2_BOARD_PUSH=api
   运行，板面写入经 gh shim 整树提交（本机 git 直推无凭据）。
-  成员表与戳目录缺省在该
-  检出上级（members.json / stamps/），刷新缓存时汇戳成 members。
+  戳目录缺省在该检出上级 stamps/，刷新缓存时汇戳成
+  共享缓存的 members.json（next 与 claim 额度门共用一份）。
 - world 检出：另备一个切到 world 分支的克隆目录（与 board
   检出同法），共享缓存住在它的 snapshot/ 下（见「共享缓存」
   节）；v2 CLI 以环境 PINGS2_SNAPSHOT_DIR=<该检出>/snapshot
@@ -73,6 +73,8 @@
   CAS 推 world 分支），竞态只有一个赢家生效，输家用自己
   刚采的 facts 本地派生。bai0 机调度里的 world-publish
   只是备份刷新者之一，不是单点。
+- 只读：PINGS2_NO_REFRESH=1 时 next 不采集不推送（审计/
+  实测用），只按现有缓存或板面派生。
 - 回退：缓存缺失/过期且刷新失败时，next 按板面本地派生
   （池活/名下活照常呈现，审查义务标注 facts 陈旧），
   永不呈现假「没活」，不因缓存不可用停轮。
