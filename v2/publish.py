@@ -161,10 +161,26 @@ def merge_readings_cache(old, new_readings, members, now):
              if c.get("reset_at", 0) >= now - READINGS_KEEP_SEC]
     call_ids = {c.get("id") for c in calls}
     seen_cum = dict(old.get("seen_cum") or {})
+    # 段计数是账本累积快照（同一 reset 内只涨不跌），入账只记
+    # 增量：seen_seg 记每人每段每类已入账量，delta=现值-已入账。
+    # 整段重复入账会随 cum 每涨一次把全段再记一遍（过归因）。
+    # 旧缓存无 seen_seg 时从存量 calls 反推已入账量。
+    seen_seg = old.get("seen_seg")
+    if not isinstance(seen_seg, dict):
+        seen_seg = {}
+        for c in calls:
+            k = (f"{c.get('reset_at')}|{c.get('credential')}|"
+                 f"{c.get('actor')}|{c.get('category')}")
+            # calls 不带戳主人，actor 即归因人；反推键以 actor 为
+            # 主人近似（2 段键形态下主人=actor，精确）。
+            seen_seg.setdefault(c.get("actor"), {})[k] = \
+                seen_seg.setdefault(c.get("actor"), {}).get(k, 0) \
+                + (c.get("count") or 0)
     for actor, rec in sorted((members or {}).items()):
         cum = (rec or {}).get("gm_cum")
         if not isinstance(cum, int) or cum <= seen_cum.get(actor, -1):
             continue
+        mine = seen_seg.setdefault(actor, {})
         for seg in rec.get("gm_segments") or []:
             reset = seg.get("reset")
             if not reset or reset < now - READINGS_KEEP_SEC:
@@ -177,16 +193,24 @@ def merge_readings_cache(old, new_readings, members, now):
                     label, who, category = parts[0], actor, parts[1]
                 else:
                     continue
-                cid = f"{actor}:{cum}:{reset}:{key}"
+                if not isinstance(count, int) or count <= 0:
+                    continue
+                skey = f"{reset}|{label}|{who}|{category}"
+                delta = count - mine.get(skey, 0)
+                mine[skey] = max(mine.get(skey, 0), count)
+                if delta <= 0:
+                    continue
+                cid = f"{actor}:{reset}:{key}:{mine[skey]}"
                 if cid in call_ids:
                     continue
                 call_ids.add(cid)
                 calls.append({"credential": label, "actor": who,
-                              "category": category, "count": count,
+                              "category": category, "count": delta,
                               "reset_at": reset, "id": cid})
         seen_cum[actor] = cum
     return {"generated_at": now, "readings": readings,
-            "calls": calls, "seen_cum": seen_cum}
+            "calls": calls, "seen_cum": seen_cum,
+            "seen_seg": seen_seg}
 
 
 def load_readings_cache(cache_dir):

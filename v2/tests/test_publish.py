@@ -349,12 +349,19 @@ class StampMergeTest(unittest.TestCase):
         self.stamps = os.path.join(self.root, "stamps")
         self._old_env = os.environ.get("PINGS2_STAMPS_DIR")
         os.environ["PINGS2_STAMPS_DIR"] = self.stamps
+        self._old_ledger = os.environ.get("TEAM_REST_COUNT_FILE")
+        os.environ["TEAM_REST_COUNT_FILE"] = os.path.join(
+            self.root, "no-ledger.json")
 
     def tearDown(self):
         if self._old_env is None:
             del os.environ["PINGS2_STAMPS_DIR"]
         else:
             os.environ["PINGS2_STAMPS_DIR"] = self._old_env
+        if self._old_ledger is None:
+            del os.environ["TEAM_REST_COUNT_FILE"]
+        else:
+            os.environ["TEAM_REST_COUNT_FILE"] = self._old_ledger
 
     def _stamp(self, argv, now):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -375,6 +382,27 @@ class StampMergeTest(unittest.TestCase):
         members = cli.merge_stamps(self.stamps)
         self.assertEqual(members, {"bai1": {
             "used_pct": 0.25, "last_seen": T0 + 10}})
+
+    def test_stamp_carries_gm_ledger(self):
+        # 落戳捎带本地账本归因：gm_cum/gm_segments 进戳，
+        # merge_stamps 透传，publish 才能按成员归因。
+        ledger_path = os.path.join(self.root, "ledger.json")
+        with open(ledger_path, "w") as f:
+            json.dump({"gm_cum": 12, "gm": {
+                f"{T0 + 3600}|member|repo_read": 5,
+                f"{T0 + 3600}|member|repo_write": 7}}, f)
+        os.environ["TEAM_REST_COUNT_FILE"] = ledger_path
+        rc = self._stamp(["--as", "bai1", "stamp",
+                          "--used-pct", "0.25"], T0)
+        self.assertEqual(rc, 0)
+        stamp = read_json(os.path.join(self.stamps, "bai1.json"))
+        self.assertEqual(stamp["gm_cum"], 12)
+        self.assertEqual(stamp["gm_segments"], [{
+            "reset": T0 + 3600,
+            "counts": {"member|repo_read": 5,
+                       "member|repo_write": 7}}])
+        members = cli.merge_stamps(self.stamps)
+        self.assertEqual(members["bai1"]["gm_cum"], 12)
 
     def test_merge_stamps_txt_only_member_joins_roster(self):
         # 名册以戳分支全集为准：只有 .txt 戳的成员也要进 members
@@ -743,6 +771,24 @@ class ReadingsCacheTest(unittest.TestCase):
             self.assertIn('"used_pct": "50"',quota)
             hist=open(os.path.join(d,"team-usage-history.jsonl")).read()
             self.assertIn('"pct": 50',hist)
+
+
+class MergeReadingsDeltaTest(unittest.TestCase):
+    def test_segment_counts_ingested_as_delta(self):
+        # 段计数是累积快照：cum 涨时只入账增量，整段不重记。
+        members = {"bai1": {"gm_cum": 10, "gm_segments": [
+            {"reset": T0 + 3600,
+             "counts": {"member|repo_read": 10}}]}}
+        doc = publish.merge_readings_cache(None, [], members, T0)
+        self.assertEqual(sum(c["count"] for c in doc["calls"]), 10)
+        members["bai1"]["gm_cum"] = 15
+        members["bai1"]["gm_segments"][0]["counts"][
+            "member|repo_read"] = 15
+        doc = publish.merge_readings_cache(doc, [], members, T0 + 60)
+        self.assertEqual(sum(c["count"] for c in doc["calls"]), 15)
+        # 同戳重读不重复入账。
+        doc = publish.merge_readings_cache(doc, [], members, T0 + 120)
+        self.assertEqual(sum(c["count"] for c in doc["calls"]), 15)
 
 
 if __name__ == "__main__":

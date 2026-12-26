@@ -170,6 +170,17 @@ def summarize(readings, calls, registry):
             continue
         w = windows.get((reg["account"], call["reset_at"]))
         if w is None:
+            # 同窗 reset 秒级偏差：账本段 reset 来自响应头
+            # x-ratelimit-reset，读数窗 reset 来自 /rate_limit
+            # 体，两者实测差 1-2 秒；±5 秒内最近窗即同一窗，
+            # 不是跨窗挪（窗长 3600 秒，偏差三数量级更小）。
+            near = [x for (acct, reset), x in windows.items()
+                    if acct == reg["account"]
+                    and abs(reset - call["reset_at"]) <= 5]
+            if near:
+                w = min(near, key=lambda x: abs(
+                    x["reset_at"] - call["reset_at"]))
+        if w is None:
             quarantine.append({**call, "reason": "no_window"})
             continue
         if reg["kind"] == "org":

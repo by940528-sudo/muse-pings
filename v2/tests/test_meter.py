@@ -169,6 +169,16 @@ class QuarantineTest(unittest.TestCase):
         self.assertEqual(only_window(s)["attributed"], 0)
         self.assertEqual(s["quarantine"][0]["reason"], "no_window")
 
+    def test_reset_skew_seconds_same_window(self):
+        # 账本段 reset（响应头）与读数窗 reset（/rate_limit 体）
+        # 差 1-2 秒是同一窗，归因不进隔离；差一小时仍隔离。
+        s = meter.summarize(
+            [reading("A", 1000)],
+            [call("member:bai3", 50, reset_at=R - 1),
+             call("member:bai3", 30, reset_at=R + 2)], REG)
+        self.assertEqual(only_window(s)["attributed"], 80)
+        self.assertEqual(s["quarantine"], [])
+
     def test_duplicate_call_id_counted_once(self):
         s = meter.summarize(
             [reading("A", 1000)],

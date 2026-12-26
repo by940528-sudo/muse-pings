@@ -480,8 +480,9 @@ function QuotaTab() {
 // 每小时用量叠加图：一窗一线，点列直接吃窗口自带的 segments——
 // x =（点时刻 − 窗 start）/60 分钟（0–60），y = used / 5000 × 100%。
 // 每段单独成一条路径：段与段之间断线（缺测断线），绝不跨段连
-// 线、绝不补 0、绝不钳平或改点值。所有线一律同样黄色、单调三次
-// 插值平滑曲线、同样 2px 线宽；当前（最新）窗口全不透明，历史
+// 线、绝不补 0、绝不钳平或改点值。所有线一律同样黄色、线性
+// 插值（与横坐标读数/标记点同口径，平滑曲线会让标记点偏离
+// 线面）、同样 2px 线宽；当前（最新）窗口全不透明，历史
 // 窗口越旧透明度越低。浅色虚线对角线是匀速消耗参照：线在虚线
 // 之上 = 烧得比平均快。每条线的收尾：第一次到达 100% 的段在该
 // 点截断、只在截断点画一个同色圆点；没顶满的段一律画到其最后
@@ -575,7 +576,7 @@ function OverlayChart({ windows: curveWindows }: { windows: CurveWindow[] }) {
           ref={wrapRef}
           className="h-60 w-full touch-none select-none sm:h-72"
           role="img"
-          aria-label="每小时用量叠加图：每条线是一个小时窗口内已用额度的百分比走势，所有线都是黄色平滑曲线，当前窗口最亮，越旧的窗口越淡；顶满 100% 的线在第一次到达处以圆点收尾，其余线一律画到最后一个数据点为止；虚线对角线是匀速消耗参照；按住曲线，悬浮窗列出该横坐标处每一条线的值，按窗口起始时间排序，标清各窗起始时间与已用，顶部一行显示当前窗在该位置的已用"
+          aria-label="每小时用量叠加图：每条线是一个小时窗口内已用额度的百分比走势，所有线都是黄色折线，当前窗口最亮，越旧的窗口越淡；顶满 100% 的线在第一次到达处以圆点收尾，其余线一律画到最后一个数据点为止；虚线对角线是匀速消耗参照；按住曲线，悬浮窗列出该横坐标处每一条线的值，按窗口起始时间排序，标清各窗起始时间与已用，顶部一行显示当前窗在该位置的已用"
           onPointerDown={(e) => {
             if (!e.isPrimary) return;
             scrubbingRef.current = true;
@@ -653,7 +654,7 @@ function OverlayChart({ windows: curveWindows }: { windows: CurveWindow[] }) {
                     <Line
                       key={`${w.startMs}-${j}`}
                       dataKey={`w${i}p${j}`}
-                      type="monotone"
+                      type="linear"
                       stroke={YELLOW}
                       strokeOpacity={opacity}
                       strokeWidth={2}

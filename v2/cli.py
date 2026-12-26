@@ -666,6 +666,62 @@ def cmd_correct(pos, flags, ctx):
     return 0
 
 
+def _gm_stamp_fields():
+    """本地 REST 账本 -> 戳捎带字段 {gm_cum, gm_segments}。
+
+    归因链：connector 每次响应入账本 .gm-ledger.json（gm 键
+    reset|凭据标签|类别），落戳捎带，publish 汇入 readings
+    缓存按成员归因。账本缺失/损坏回空 dict（戳照常落，
+    归因残差吸收，不猜）。落点与 transport.ledger_file 同
+    口径：TEAM_REST_COUNT_FILE > TEAM_CLONE 旁 > 本克隆旁。"""
+    candidates = []
+    if os.environ.get("TEAM_REST_COUNT_FILE"):
+        # 明示落点只认明示，不回退猜其他账本。
+        candidates.append(os.environ["TEAM_REST_COUNT_FILE"])
+        return _gm_from_ledger(candidates[0])
+    if os.environ.get("TEAM_CLONE"):
+        candidates.append(os.path.join(
+            os.environ["TEAM_CLONE"], ".gm-ledger.json"))
+    clone = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    candidates.append(os.path.join(clone, ".gm-ledger.json"))
+    for path in candidates:
+        out = _gm_from_ledger(path)
+        if out:
+            return out
+    return {}
+
+
+def _gm_from_ledger(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(d, dict) or not isinstance(d.get("gm"), dict):
+        return {}
+    segments = {}
+    for key, count in d["gm"].items():
+        parts = str(key).split("|")
+        if len(parts) != 3 or not isinstance(count, int) \
+                or count <= 0:
+            continue
+        try:
+            reset = int(parts[0])
+        except ValueError:
+            continue
+        seg = segments.setdefault(reset, {})
+        k = f"{parts[1]}|{parts[2]}"
+        seg[k] = seg.get(k, 0) + count
+    out = {}
+    if isinstance(d.get("gm_cum"), int):
+        out["gm_cum"] = d["gm_cum"]
+    if segments:
+        out["gm_segments"] = [
+            {"reset": reset, "counts": counts}
+            for reset, counts in sorted(segments.items())]
+    return out
+
+
 def cmd_stamp(pos, flags, ctx):
     """写自己的成员戳：stamps/<成员>.json（成员戳的单一来源，
     publish 汇成 members 快照）。--used-pct / --reset-at
@@ -703,6 +759,14 @@ def cmd_stamp(pos, flags, ctx):
         stamp["template_ver"] = flags["template-ver"]
     elif old.get("template_ver"):
         stamp["template_ver"] = old["template_ver"]
+    # REST 归因捎带：账本现值优先，账本读不到沿用旧戳字段
+    # （不因一轮读不到账本把归因清零）。
+    gm = _gm_stamp_fields()
+    for field in ("gm_cum", "gm_segments"):
+        if field in gm:
+            stamp[field] = gm[field]
+        elif old.get(field) is not None:
+            stamp[field] = old[field]
     os.makedirs(stamps_dir, exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
