@@ -290,6 +290,15 @@ def _stale_unblocked(r, now, by_id, arch, stamp_meta=None):
         return False
     if teamlib.is_broadcast(r) or teamlib.is_held(r):
         return False
+    # 静默行本身生命周期归文员静默检出（teamlib.is_silence_row
+    # 注释），不自触发行级归因；指名 owner 已在静默链处置中
+    # （活问行/升级行，判据 boardactivity.silence_chain_covered
+    # 单点，板行 10487）同样不叠归因行，链断裂/终结照报。
+    if teamlib.is_silence_row(r):
+        return False
+    if boardactivity.silence_chain_covered(
+            r.get("owner"), by_id.values(), now):
+        return False
     # 巡查机制行不自触发，不算实质静默行；例外归因行自指
     # 一层（判据 stuckloop.attribution_self_trigger，出处见
     # rules.registry），回路不靠人工巡查保。
@@ -781,6 +790,13 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings, stamp_meta=N
         # 用户面依赖推进，行级抑制后单级再报只繁殖归因行；任一
         # 可行动行 owner 未耗尽/未知/已重置照报，无行单照报。
         if teamlib.quota_exhausted((stamp_meta or {}).get(r.get("owner") or ""), now) or boardactivity.bai0_user_facing_pending(r, now):
+            return True
+        # owner 已在静默链处置中同阻塞（判据 boardactivity.
+        # silence_chain_covered 单点，与行级 stale_unblocked
+        # 同调，板行 10487）：行级抑制后单级再报只繁殖归因行；
+        # 任一可行动行 owner 未被静默链覆盖照报。
+        if boardactivity.silence_chain_covered(
+                r.get("owner"), snap["all_rows"], now):
             return True
         bb = r.get("blocked_by") or []
         if not bb: return False

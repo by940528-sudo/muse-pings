@@ -632,5 +632,63 @@ class AttributionSelfTriggerTest(unittest.TestCase):
         self.assertIn("归因＋修工具", stale[1]["action"])
 
 
+
+class SilenceChainCoverTest(unittest.TestCase):
+    """静默链覆盖（板行 10487）：指名 owner 已在静默链处置中
+    （活问行/升级行）时 stale_unblocked 不叠归因行，静默行
+    本身不自触发；问行超阈未升级（链断裂）/链终结照报；
+    pool 行不受影响。"""
+
+    def stale_ids(self, rows):
+        f = teamgraph.board_findings(
+            teamgraph.build_index(rows), rows, {}, NOW)
+        return {x["row_id"] for x in f
+                if x["category"] == "stale_unblocked"}
+
+    def work(self):
+        return mkrow(1, owner="bai7", updated=NOW - 2 * 3600)
+
+    def ask(self, updated, state="ready"):
+        return mkrow(2, owner="bai7", kind="silence", state=state,
+                     src="clerk-silence-bai7", updated=updated,
+                     meta=teamlib.fmt_meta({"member": "bai7"}))
+
+    def test_live_ask_covers_named_row(self):
+        # 实证形态：问行活行（42 分钟）期间指名行 idle 超阈
+        self.assertEqual(
+            self.stale_ids([self.work(), self.ask(NOW - 42 * 60)]),
+            set())
+
+    def test_live_escalation_covers_named_row(self):
+        esc = mkrow(3, owner="pool", kind="silence",
+                    src="clerk-silence-esc-bai7",
+                    updated=NOW - 10 * 60,
+                    meta=teamlib.fmt_meta(
+                        {"member": "bai7", "esc": "1",
+                         "exclude": "bai7"}))
+        self.assertEqual(self.stale_ids([self.work(), esc]), set())
+
+    def test_silence_row_itself_no_self_trigger(self):
+        self.assertEqual(
+            self.stale_ids([self.ask(NOW - 3 * 3600)]), set())
+
+    def test_broken_chain_ask_too_old_reports(self):
+        # 问行超 STALE_THRESHOLD_SEC 仍未升级＝链断裂，照报
+        self.assertEqual(
+            self.stale_ids([self.work(),
+                            self.ask(NOW - 2 * 3600)]), {1})
+
+    def test_chain_done_reports(self):
+        self.assertEqual(
+            self.stale_ids([self.work(),
+                            self.ask(NOW - 42 * 60, state="done")]),
+            {1})
+
+    def test_pool_row_not_covered(self):
+        pool = mkrow(4, owner="pool", updated=NOW - 2 * 3600)
+        self.assertEqual(
+            self.stale_ids([pool, self.ask(NOW - 42 * 60)]), {4})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

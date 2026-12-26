@@ -47,6 +47,37 @@ def bai0_user_facing_pending(r, now, since=None):
         now - base <= BLOCKER_IDLE_BAI0_RELAY_SEC
 
 
+def silence_chain_covered(owner, rows, now):
+    """指名 owner 是否已在文员静默链处置中（板行 10487，实证
+    ops#1048：bai7 静默问行 10464 活行期间，其名下 ready 行
+    10439 仍被 stale_unblocked 叠归因行 10487）：活的静默问行
+    （owner 本人、kind=silence/src=clerk-silence-<代号>）或静默
+    升级行（meta member=<代号>）任一在板即覆盖——等待对象与
+    到期动作（两轮无应答升级进池改派/回收）已被静默链机读
+    承载，行级/单级 stale 再报只繁殖归因行（与额度硬耗尽、
+    bai0 用户面抑制同理，出处见 rules.registry）。问行覆盖
+    有界：问行 updated 超 STALE_THRESHOLD_SEC 仍未升级说明
+    静默链本身断裂，不再覆盖、照常检出防无限掩盖；升级行
+    是 pool 行，idle 超阈由其自身 stale_unblocked 出声，
+    不另设界。pool/bai0 不走静默链，恒不覆盖。"""
+    if not owner or owner in ("pool", "bai0"):
+        return False
+    for r in rows or ():
+        if r.get("state") == "done" or not teamlib.is_silence_row(r):
+            continue
+        meta = teamlib.parse_meta(r.get("meta") or "")
+        if meta.get("esc") == "1":
+            if meta.get("member") == owner:
+                return True
+            continue
+        if r.get("owner") == owner:
+            upd = r.get("updated") or 0
+            if upd and upd <= now and \
+                    now - upd <= teamlib.STALE_THRESHOLD_SEC:
+                return True
+    return False
+
+
 def substantive_activity_at(row, by_id=None, archived_ids=()):
     """活行最近一次实质板面活动时刻（epoch），无可靠记录返回 0。
 
