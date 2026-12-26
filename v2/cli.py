@@ -7,9 +7,10 @@ gh 与 board 存储都是可注入通道（构造参数），测试用假通道�
 board 目录：环境 PINGS2_BOARD_DIR，缺省 ~/workspace/pings2/board。
 共享缓存：<board 上级>/snapshot（环境 PINGS2_SNAPSHOT_DIR 可覆盖）
         下的 facts.json＋members.json，next 本地 derive、claim
-        额度门共用同一成员表；缓存新鲜线 10 分钟，过期顺手
-        刷新（PINGS2_NO_REFRESH=1 时只读不刷新），刷新失败
-        按板面派生不藏活。成员表缺文件视为空表。
+        额度门共用同一成员表；next 永不阻塞呈现：缓存先出带
+        年龄，过期只触发后台单飞增量刷新（PINGS2_NO_REFRESH=1
+        时只读不刷新），刷新失败只进后端状态文件。成员表缺
+        文件视为空表。
 """
 
 import calendar
@@ -234,6 +235,36 @@ class GhChannel:
                     out[ref] = fact
         return out
 
+    def open_refs(self):
+        """全部已知仓 open issue/PR 的 {ref: (kind, updated_at)}，
+        每仓列表接口一遍（分页）。增量采集靠它判谁变了：updated
+        未变的已知 fact 复用，只采新 ref 与变化 ref。单仓读失败
+        返回 None（整表不可信，调用方全量采，不拿半表判关闭）。"""
+        out = {}
+        for alias, repo in self.repos.items():
+            page = 1
+            try:
+                while True:
+                    batch = self._api(
+                        "GET", f"/repos/{repo}/issues?state=open"
+                               f"&per_page=100&page={page}")
+                    if not isinstance(batch, list):
+                        return None
+                    for obj in batch:
+                        if not isinstance(obj, dict) \
+                                or not obj.get("number"):
+                            continue
+                        kind = "pr" if obj.get("pull_request") \
+                            else "issue"
+                        out[f"{alias}#{obj['number']}"] = (
+                            kind, _iso_ts(obj.get("updated_at")))
+                    if len(batch) < 100:
+                        break
+                    page += 1
+            except CliError:
+                return None
+        return out
+
     def checks(self, ref):
         """当前头 checks 聚合：green/red/pending/unknown。读不到就是
         unknown——不许替代核实（DESIGN 接缝原则）。"""
@@ -353,21 +384,6 @@ def _api_push(board_dir, gh_bin=None):
     root = os.path.dirname(os.path.abspath(board_dir))
     return _branch_push(root, repo, branch, gh_bin)
 
-
-def _stamps_push(stamps_dir):
-    """stamps 分支的推送通道：PINGS2_STAMPS_PUSH=api 时返回，
-    否则 None（只写本地）。仓缺省与 board 同仓（PINGS2_STAMPS_REPO
-    > PINGS2_BOARD_REPO > muse-pings），分支缺省 stamps
-    （PINGS2_STAMPS_BRANCH 可覆盖）；root = 戳目录的上级，
-    仓内路径即 stamps/<成员>.json。"""
-    if os.environ.get("PINGS2_STAMPS_PUSH") != "api":
-        return None
-    repo = (os.environ.get("PINGS2_STAMPS_REPO")
-            or os.environ.get("PINGS2_BOARD_REPO")
-            or "by940528-sudo/muse-pings")
-    branch = os.environ.get("PINGS2_STAMPS_BRANCH", "stamps")
-    root = os.path.dirname(os.path.abspath(stamps_dir))
-    return _branch_push(root, repo, branch)
 
 
 # ---------------------------------------------------------------- 成员戳
@@ -582,13 +598,43 @@ def _quota_of(rec, now):
     return (used, t)
 
 
+def _stamps_dir(ctx):
+    return os.environ.get(
+        "PINGS2_STAMPS_DIR",
+        os.path.join(os.path.dirname(ctx.board.dir), "stamps"))
+
+
+def _own_stamp_rec(ctx):
+    """本人额度真相在本人戳里（装载器刚落）：claim 额度未知
+    先读本人戳，不触发全队缓存刷新挡认领。"""
+    path = os.path.join(_stamps_dir(ctx), f"{ctx.member}.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            stamp = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(stamp, dict):
+        return None
+    rec = {"used_pct": stamp.get("used_pct"),
+           "last_seen": stamp.get("last_seen")}
+    if stamp.get("reset_at") is not None:
+        rec["reset_at"] = stamp["reset_at"]
+    return rec
+
+
 def cmd_claim(pos, flags, ctx):
     row_id = _need_id(pos, "claim")
     quota = _quota_of(ctx.member_rec(), ctx.now)
     if quota is None:
-        # 额度未知不许静默绕过 √t 门：先自动刷新共享缓存
-        # 重读名册；仍未知只阻断池认领（指名/续租照常，
-        # 与额度门本身只拦池行同一口径）。
+        # 额度未知不许静默绕过 √t 门，也不许全队刷新挡认领：
+        # 先读本人戳（装载器刚落的额度真相）；仍未知只阻断
+        # 池认领（指名/续租照常，与额度门只拦池行同口径）。
+        rec = _own_stamp_rec(ctx)
+        if rec is not None:
+            ctx.members = dict(ctx.members)
+            ctx.members[ctx.member] = rec
+            quota = _quota_of(rec, ctx.now)
+    if quota is None:
         row0 = ctx.board.rows.get(row_id)
         effective_pool = row0 is not None \
             and row0.get("state") != "done" and (
@@ -597,22 +643,10 @@ def cmd_claim(pos, flags, ctx):
                 and not (row0.get("lease_until") is not None
                          and row0["lease_until"] > ctx.now)))
         if effective_pool:
-            if ctx.gh is not None \
-                    and not os.environ.get("PINGS2_NO_REFRESH"):
-                try:
-                    _facts, members = refresh_cache(
-                        ctx, list(ctx.board.rows.values()),
-                        load_cache(ctx.board))
-                    ctx.members = members
-                except Exception as e:
-                    print(f"警告：claim 前自动刷新缓存失败，"
-                          f"额度仍未知：{e}", file=sys.stderr)
-            quota = _quota_of(ctx.member_rec(), ctx.now)
-            if quota is None:
-                raise CliError(
-                    f"额度未知（名册无 {ctx.member} 的 "
-                    "used_pct/reset_at，自动刷新后仍未知），"
-                    "拒绝池认领；指名行不受影响，先 stamp 后重试")
+            raise CliError(
+                f"额度未知（名册与本人戳均无 {ctx.member} 的 "
+                "used_pct/reset_at），拒绝池认领；指名行不受"
+                "影响，装载一轮自动落戳后重试")
     row = ctx.board.claim(row_id, ctx.member,
                           quota=quota, now=ctx.now)
     print(f"claimed #{row['id']} by {ctx.member} "
@@ -796,13 +830,14 @@ def cmd_stamp(pos, flags, ctx):
     subscription-status，成员不手填；last_seen
     恒为本轮时刻。reset_at 是本人订阅窗的重置时刻（epoch），
     随戳走，额度窗按人算的原料（S14）。
-    本地写完后，PINGS2_STAMPS_PUSH=api 时经 _stamps_push 把戳推
-    到 stamps 分支——戳的权威存放在分支上，本地只是先行落盘；
-    推送失败抛错（本地戳保留，下一轮重戳即重试）。
+    本地写完后，PINGS2_STAMPS_PUSH=api 时把戳推到 stamps
+    分支——戳的权威存放在分支上，本地只是先行落盘；推送
+    失败抛错（本地戳保留，下一轮重戳即重试）。本人旧格式
+    戳文件（<成员>.* 非 .json，如 .txt）落戳时整类清掉：
+    本地删、分支同提交删；旧 json 里的已删字段（如
+    capabilities）不沿用，新戳只写现行字段。
     戳目录：环境 PINGS2_STAMPS_DIR，缺省 <board 上级>/stamps。"""
-    stamps_dir = os.environ.get(
-        "PINGS2_STAMPS_DIR",
-        os.path.join(os.path.dirname(ctx.board.dir), "stamps"))
+    stamps_dir = _stamps_dir(ctx)
     path = os.path.join(stamps_dir, f"{ctx.member}.json")
     old = {}
     if os.path.isfile(path):
@@ -831,15 +866,29 @@ def cmd_stamp(pos, flags, ctx):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(stamp, f, ensure_ascii=False)
     os.replace(tmp, path)
+    # 本人旧格式戳整类清：本地删，分支同提交删（见 docstring）
+    stale = sorted(
+        fn for fn in os.listdir(stamps_dir)
+        if fn.startswith(ctx.member + ".")
+        and fn != f"{ctx.member}.json"
+        and os.path.isfile(os.path.join(stamps_dir, fn)))
+    for fn in stale:
+        os.unlink(os.path.join(stamps_dir, fn))
     print(f"stamped {ctx.member} used_pct={used_pct}")
-    push = _stamps_push(stamps_dir)
-    if push is not None:
-        push([path], f"stamp {ctx.member}")
-        rel = os.path.relpath(
-            path, os.path.dirname(os.path.abspath(stamps_dir))
-        ).replace(os.sep, "/")
+    if os.environ.get("PINGS2_STAMPS_PUSH") == "api":
+        repo = (os.environ.get("PINGS2_STAMPS_REPO")
+                or os.environ.get("PINGS2_BOARD_REPO")
+                or "by940528-sudo/muse-pings")
         branch = os.environ.get("PINGS2_STAMPS_BRANCH", "stamps")
-        print(f"pushed {rel} -> {branch}")
+        root = os.path.dirname(os.path.abspath(stamps_dir))
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
+        deletes = [os.path.relpath(
+            os.path.join(stamps_dir, fn), root).replace(os.sep, "/")
+            for fn in stale]
+        branch_batch_push(repo, branch)(
+            [(rel, path)], f"stamp {ctx.member}", deletes=deletes)
+        print(f"pushed {rel} -> {branch}"
+              + (f"（清旧格式 {', '.join(stale)}）" if stale else ""))
     return 0
 
 
@@ -879,14 +928,19 @@ def quota_ok(rec, now):
     return quota is not None and quota[0] <= math.sqrt(quota[1])
 
 
-def collect_facts(gh, rows, warnings=None):
-    """逐 ref 采集；单行坏（ref 认不出/事实读失败）隔离该行、
-    警告计数、其余照常——一行坏不停整条管线（fail fast 真义：
-    错误最早暴露给后端并自动隔离修复，不藏、不抛前端、不停摆）。
-    warnings 给出时逐条 append，调用方落看得见处。"""
+def collect_facts(gh, rows, warnings=None, known=None):
+    """采集 ref 事实；单行坏（ref 认不出/事实读失败）隔离该行、
+    警告计数、其余照常——一行坏不停整条管线。
+    known 给出旧缓存 facts 时增量采：open 列表一遍判变化，
+    updated 未变的已知 fact 复用、已关闭的已知 fact 复用，
+    只逐个采新 ref 与变化 ref；open PR 同理（列表已含，
+    不再逐仓枚举补采）。known 缺省或通道无 open_refs 时
+    全量采（publish 首跑/假通道）。"""
     facts = {}
     if gh is None:
         return facts
+    known = known or {}
+    wanted = {}  # canonical -> [原始 ref...]
     for ref in sorted({r.get("ref") for r in rows if r.get("ref")}):
         try:
             canonical = ledger.normalize_ref(ref)
@@ -896,6 +950,61 @@ def collect_facts(gh, rows, warnings=None):
             if warnings is not None:
                 warnings.append(msg)
             continue
+        wanted.setdefault(canonical, []).append(ref)
+    open_map = None
+    if known and callable(getattr(gh, "open_refs", None)):
+        try:
+            open_map = gh.open_refs()
+        except Exception:
+            open_map = None
+    if open_map is not None:
+        # 增量：板面 ref ＋ 全部 open PR（审查义务来源）
+        targets = dict(wanted)
+        for ref, (kind, _upd) in open_map.items():
+            if kind == "pr":
+                targets.setdefault(ref, [ref])
+        for canonical in sorted(targets):
+            old = known.get(canonical)
+            if old is None:
+                for orig in targets[canonical]:
+                    if known.get(orig) is not None:
+                        old = known[orig]
+                        break
+            if old is not None:
+                if canonical in open_map:
+                    if old.get("updated_at") is not None and \
+                            old.get("updated_at") == \
+                            open_map[canonical][1]:
+                        fact = old
+                    else:
+                        fact = None
+                elif old.get("state") == "closed":
+                    fact = old
+                else:
+                    fact = None  # 曾 open 现不在 open 表：采一次确认
+                if fact is not None:
+                    for orig in targets[canonical]:
+                        facts[orig] = fact
+                    facts.setdefault(canonical, fact)
+                    continue
+            try:
+                fact = gh.get_fact(canonical)
+            except Exception as e:
+                msg = f"{canonical} 事实采集失败隔离跳过: {e}"
+                print(f"警告：{msg}", file=sys.stderr)
+                if warnings is not None:
+                    warnings.append(msg)
+                if old is not None:
+                    for orig in targets[canonical]:
+                        facts[orig] = old
+                    facts.setdefault(canonical, old)
+                continue
+            if fact is not None:
+                for orig in targets[canonical]:
+                    facts[orig] = fact
+                facts.setdefault(canonical, fact)
+        return facts
+    for canonical in sorted(wanted):
         try:
             fact = gh.get_fact(canonical)
         except Exception as e:
@@ -905,7 +1014,8 @@ def collect_facts(gh, rows, warnings=None):
                 warnings.append(msg)
             continue
         if fact is not None:
-            facts[ref] = fact
+            for orig in wanted[canonical]:
+                facts[orig] = fact
             facts.setdefault(canonical, fact)
     open_prs = getattr(gh, "open_prs", None)
     if callable(open_prs):
@@ -920,12 +1030,12 @@ def collect_facts(gh, rows, warnings=None):
 # 去中心化缓存：板面是真相、derive 是便宜纯函数，真正贵的是
 # facts 采集（逐 ref REST）。所以只共享贵的 facts＋members
 # 缓存（world 分支 snapshot/），义务每人本地 derive——没有
-# 中心生产者就没有单点停摆。缓存新鲜直接用；过期时唤醒的
-# 成员顺手刷新（按成员名哈希错峰 0..240s 防同拍齐刷），
-# 推送带远端 CAS（--expect 旧 blob sha），竞态只有一个赢家
-# 生效，输家用自己刚采的 facts 本地派生，工作不白做。
-# 缓存为空/过期且刷新失败：按板面本地派生（池活/名下活照常
-# 呈现，审查义务标注 facts 陈旧），永不呈现假「没活」。
+# 中心生产者就没有单点停摆。next 永不阻塞呈现：缓存先出
+# 带年龄，过期只触发后台单飞刷新（锁文件防齐刷，分离进程
+# 增量采集），呈现不等采集。推送带远端 CAS（--expect 旧
+# blob sha），竞态只有一个赢家生效。缓存为空：按板面本地
+# 派生（池活/名下活照常呈现），永不呈现假「没活」；刷新
+# 失败只进后端 publish-status，不进简报、不进前端。
 CACHE_MAX_AGE_SEC = 600
 
 
@@ -1030,13 +1140,11 @@ def refresh_cache(ctx, rows, old_cache):
     刚采的 facts 派生）；其余推送/采集失败抛 CliError，
     调用方保留旧缓存并警告。"""
     board = ctx.board
-    stamps_dir = os.environ.get(
-        "PINGS2_STAMPS_DIR",
-        os.path.join(os.path.dirname(board.dir), "stamps"))
+    stamps_dir = _stamps_dir(ctx)
     repo = os.environ.get("PINGS2_BOARD_REPO",
                           "by940528-sudo/muse-pings")
     # 缓存刷新采集是系统消耗，归因 actor=world，不记在
-    # 顺手刷新的成员头上（饼图 world 块）。
+    # 触发刷新的成员头上（饼图 world 块）。
     prev_actor = os.environ.get("GM_ACTOR")
     os.environ["GM_ACTOR"] = "world"
     try:
@@ -1044,7 +1152,9 @@ def refresh_cache(ctx, rows, old_cache):
         members = merge_stamps(stamps_dir)
         if not members:
             raise CliError("戳同步后名册为空，拒绝刷新缓存")
-        facts = collect_facts(ctx.gh, rows)
+        facts = collect_facts(
+            ctx.gh, rows,
+            known=(old_cache or {}).get("facts"))
     finally:
         if prev_actor is None:
             os.environ.pop("GM_ACTOR", None)
@@ -1069,6 +1179,81 @@ def refresh_cache(ctx, rows, old_cache):
             raise
     return facts, members
 
+
+
+REFRESH_LOCK_STALE_SEC = 900
+
+
+def spawn_background_refresh(ctx):
+    """后台单飞刷新：锁文件防齐刷，分离进程跑 refresh-cache，
+    next 呈现不等它。已有未过期锁＝已有人在刷，直接返回；
+    锁过期（进程死了）清掉重抢。失败只写后端状态，不抛错
+    不挡呈现。返回是否已触发/已有在刷。"""
+    cache_dir = snapshot_dir(ctx.board)
+    try:
+        os.makedirs(cache_dir, exist_ok=True)
+        lock = os.path.join(cache_dir, ".refresh.lock")
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            try:
+                age = time.time() - os.path.getmtime(lock)
+            except OSError:
+                age = REFRESH_LOCK_STALE_SEC + 1
+            if age <= REFRESH_LOCK_STALE_SEC:
+                return True
+            try:
+                os.unlink(lock)
+                fd = os.open(lock, os.O_CREAT | os.O_EXCL
+                             | os.O_WRONLY)
+            except OSError:
+                return True
+        with os.fdopen(fd, "w") as f:
+            f.write(f"{ctx.member} {ctx.now}\n")
+        env = {**os.environ,
+               "PINGS2_BOARD_DIR": ctx.board.dir,
+               "PINGS2_SNAPSHOT_DIR": cache_dir}
+        log = open(os.path.join(cache_dir, "refresh.log"), "ab")
+        try:
+            subprocess.Popen(
+                [sys.executable, os.path.abspath(__file__),
+                 "refresh-cache", "--as", ctx.member],
+                cwd=os.path.dirname(os.path.abspath(__file__)),
+                env=env, stdin=subprocess.DEVNULL,
+                stdout=log, stderr=log, start_new_session=True)
+        finally:
+            log.close()
+        return True
+    except Exception:
+        return False
+
+
+def cmd_refresh_cache(pos, flags, ctx):
+    """后台刷新入口（next 分离进程调）：增量采集＋CAS 推
+    world。成败只落 snapshot/publish-status.json 后端聚合，
+    不进简报不进前端；锁文件收尾必清。"""
+    cache_dir = snapshot_dir(ctx.board)
+    status = {"ok": True, "at": ctx.now, "by": ctx.member}
+    try:
+        refresh_cache(ctx, list(ctx.board.rows.values()),
+                      load_cache(ctx.board))
+    except Exception as e:
+        status = {"ok": False, "at": ctx.now, "by": ctx.member,
+                  "error": str(e)[:300]}
+    try:
+        os.makedirs(cache_dir, exist_ok=True)
+        tmp = os.path.join(cache_dir, "publish-status.json.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(status, f, ensure_ascii=False, sort_keys=True)
+        os.replace(tmp, os.path.join(cache_dir,
+                                     "publish-status.json"))
+    except OSError:
+        pass
+    try:
+        os.unlink(os.path.join(cache_dir, ".refresh.lock"))
+    except OSError:
+        pass
+    return 0 if status["ok"] else 1
 
 
 def _named_ob_lines(obs, by_id):
@@ -1143,30 +1328,29 @@ def cmd_next(pos, flags, ctx):
 
     cache = load_cache(board)
     age = ctx.now - cache["generated_at"] if cache else None
-    facts = members = None
-    if cache and 0 <= age <= CACHE_MAX_AGE_SEC:
+    # 永不阻塞呈现：缓存先出带年龄；过期/缺失/未来戳只触发
+    # 后台单飞增量刷新，呈现不等采集、不等推送。
+    stale = cache is None or age is None or age < 0 \
+        or age > CACHE_MAX_AGE_SEC
+    refreshing = False
+    if stale and ctx.gh is not None \
+            and not os.environ.get("PINGS2_NO_REFRESH"):
+        refreshing = spawn_background_refresh(ctx)
+    if cache:
         facts, members = cache["facts"], cache["members"]
-        lines.append(f"数据：共享缓存（{age // 60} 分钟前）本地派生")
-    elif ctx.gh is not None \
-            and not os.environ.get("PINGS2_NO_REFRESH") \
-            and (cache is None or age is None or age < 0
-                 or age > CACHE_MAX_AGE_SEC):
-        # age<0：generated_at 在未来，按陈旧立即刷新，
-        # 不许未来戳冒充新鲜把缓存冻结。
-        try:
-            facts, members = refresh_cache(ctx, rows, cache)
-            lines.append("数据：本轮刷新共享缓存后本地派生")
-        except Exception as e:
-            facts = members = None
-            lines.append(f"警告：缓存刷新失败（{e}），"
-                         "保留旧缓存派生")
-    if facts is None:
-        # 缓存陈旧未到本人刷新槽、或刷新失败：用旧 facts（没有
-        # 就空）按板面派生——池活/名下活不许被缓存问题藏住。
-        facts = cache["facts"] if cache else {}
-        members = cache["members"] if cache else ctx.members
-        lines.append("数据：板面本地派生（facts 缓存陈旧/缺失，"
-                     "审查义务可能不全）")
+        if age is not None and age >= 0:
+            lines.append(
+                f"数据：共享缓存（{age // 60} 分钟前）本地派生"
+                + ("，后台刷新中" if refreshing and stale else ""))
+        else:
+            lines.append("数据：共享缓存（时间异常）本地派生"
+                         + ("，后台刷新中" if refreshing else ""))
+    else:
+        facts, members = {}, ctx.members
+        lines.append("数据：板面本地派生（无共享缓存，审查义务"
+                     "可能不全"
+                     + ("，后台刷新中" if refreshing else "")
+                     + "）")
     if not members:
         members = ctx.members
     if member not in members:
@@ -1303,6 +1487,7 @@ COMMANDS = {
     "show": cmd_show, "find": cmd_find, "next": cmd_next,
     "patrol-list": cmd_patrol_list,
     "stamp": cmd_stamp, "verdict": cmd_verdict, "merge": cmd_merge,
+    "refresh-cache": cmd_refresh_cache,
 }
 
 
@@ -1360,7 +1545,8 @@ _ALLOWED_FLAGS = {
 def _run(cmd, argv, board, gh, members, now, member):
     if board is None:
         board = _default_board()
-    if gh is None and cmd in ("next", "verdict", "merge", "claim"):
+    if gh is None and cmd in ("next", "verdict", "merge", "claim",
+                              "refresh-cache"):
         gh = GhChannel()
     warnings = []
     if members is None and cmd in ("next", "claim"):
