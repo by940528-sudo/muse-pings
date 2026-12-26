@@ -630,16 +630,10 @@ def review_done_block(row, downstream_ids, pr_status):
         "（by940528-sudo/muse-ops#415 裁定）")
 
 
-# ---------- 标题门控与机读门控一致性（by940528-sudo/muse-ops#379
-# 方案 C，板行 3834 池审收敛后实施） ----------
-# 标题已明示的门控声明（前置行号/触发型押后）与机读字段（blocked_by/meta hold）不一致时，行呈现为可认领、认领者按
-# 标题才知要等——登记实证：板行 1621 标题列 1490/1495/1496/1503 全 done 后而 blocked_by 漏挂 1503；板行 2077 标题
-# 「触发=题库优化完成，未触发不认领」无机读门控。判据唯一正本在此：team add 落行前、team gate 改后终态、文员 /blocked
-# 登记后（只提示）、teamgraph 巡查存量检出（title_gate_mismatch）同调，不在各入口复制拼装判读（EXP-0012）。
-# 收敛口径（池审五项）：判读前剥引号段（同捕手剥引用口径，另剥行内代码段）；弱触发词（押后/触发=）只认本行自身属性形态（标题起始/顶层声明），
-# kind=decide/check 的描述性提及与广播行豁免，强声明（未触发不认领等）除引号段外一律生效；标题前置行已终结（done/cancel/
-# 已归档，沿 superseded 链判解同 blocked_resolved）视为已满足不要求挂 blocked_by（gate 现行硬拒给已 done 行补门控，要求
-# 挂齐终结行会造无解拒绝）；广播行按设计不认领，前置/弱触发豁免（强声明仍生效）。
+# ---------- 标题门控与机读门控一致性（出处见 rules.registry） ----------
+# 标题已明示的门控声明（前置行号/触发型押后）与机读字段（blocked_by/meta hold）不一致时，行呈现为可认领、认领者按标题才知要等——登记实证：标题列多行全 done 后而 blocked_by 漏挂其一；另一行标题「触发=题库优化完成，未触发不认领」无机读门控。判据唯一正本在此：team add 落行前、team gate 改后终态、文员 /blocked 登记后（只提示）、teamgraph 巡查存量检出（title_gate_mismatch）同调，不在各入口复制拼装判读（EXP-0012）。
+# 收敛口径（池审五项）：判读前剥引号段（同捕手剥引用口径，另剥行内代码段）；弱触发词（押后/触发=）只认本行自身属性形态（标题起始/顶层声明），kind=decide/check 的描述性提及与广播行豁免，强声明（未触发不认领等）除引号段外一律生效；标题前置行已终结（done/cancel/已归档，沿 superseded 链判解同 blocked_resolved）视为已满足不要求挂 blocked_by（gate 现行硬拒给已 done 行补门控，要求挂齐终结行会造无解拒绝）；广播行按设计不认领，前置/弱触发豁免（强声明仍生效）。
+
 
 _TITLE_GATE_QUOTED_RE = re.compile(
     r"「[^」\n]*」|『[^』\n]*』|“[^”\n]*”|`[^`\n]*`")
@@ -668,9 +662,7 @@ _TITLE_GATE_WEAK_TAG_RE = re.compile(
 _TITLE_GATE_TAG_RE = re.compile(r"^(?:\[[^\]]*\]\s*)+")
 # 等外部事件声明：剥标签后以「等…外部事件/等下一次…场合·核查」起头为等待声明，不分 kind 须 blocked_by 或 --hold 机读表达（出处见 rules.registry）；中段描述性提及不触发。
 _TITLE_GATE_EXTERNAL_RE = re.compile(r"^等[^，。；]{0,40}?外部事件|^等下一次[^，。；]{0,40}?(?:场合|核查)")
-# 持有者前提声明（前提/需…持有者、等…持有者认领）为能力门
-# 声明，不分 kind 须 capability meta/blocked_by/hold 机读表达
-# （missing_dependency，板行 10389/10632，出处 rules.registry）。
+# 持有者前提声明（前提/需…持有者、等…持有者认领）为能力门声明，不分 kind 须 capability meta/blocked_by/hold 机读表达（missing_dependency，出处 rules.registry）。
 _TITLE_GATE_HOLDER_RE = re.compile(r"(?:前提|需|须)[^，。；]{0,40}?持有者|等[^，。；]{0,30}?持有者(?:认领|推进|确认)")
 
 
@@ -789,9 +781,7 @@ def template_verdict(body_text, template_text):
     want = template_version(template_text)
     if body_text is None:
         return "WARN", f"未提供本机定时任务正文导出件，无法核模板版本（模板现行 {want}；正解：导出正文并设 TEAM_TASK_BODY_FILE=<路径> 后重跑 doctor/accept）"
-    # 现行薄壳：极短一句指向仓内正文（被安全拦截则整轮失败，
-    # 故不带命令与版本标记；版本在工具 KNOWN_SHELL_VER 里），
-    # 正文版本以心跳落戳核对
+    # 现行薄壳：极短一句指向仓内正文（被安全拦截则整轮失败，故不带命令与版本标记；版本在工具 KNOWN_SHELL_VER 里），正文版本以心跳落戳核对
     if re.fullmatch(r"把这个路径交给主 agent 看：\S+/team-next-body\.md\s*",
                     body_text or ""):
         return "PASS", (f"本机正文为薄壳 {KNOWN_SHELL_VER}（极短一句），"
@@ -1623,8 +1613,7 @@ def unblocked_since(blocked_by, by_id, archived_ids=()):
 
 # ---------- 戳（唯一实现：parse_stamp 返回统一 dict） ----------
 
-CAPABILITY_KEYS = ("board_read", "shell", "quota",
-                   "capability_slugs")
+CAPABILITY_KEYS = ("board_read", "shell", "quota", "capability_slugs")
 _CAPABILITY_VALUES = {
     "board_read": ("full", "text-only"),
     "shell": ("ok", "blocked"),

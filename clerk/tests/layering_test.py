@@ -48,6 +48,8 @@ LAYER = {
     "stuckloop": 2,  # 卡死判定/豁免门/检查者规范单点（ops#692）
     "mergegate": 2,  # 合入门判据（只依赖事实层）
     "selfmerge": 2,  # 解冲突自合判据单点
+    "poolqueue": 2,  # pool 队列容量聚合判读（只依赖判据层）
+    "quota": 2,  # rules/quota.py 周用量额度判据单点
     # 3 呈现层：只呈现不判读
     "render": 3, "patrol": 3,
     # 4 命令层：只解析与调度
@@ -57,6 +59,7 @@ LAYER = {
     "commands": 4, "misc": 4, "xrepo": 4, "apply": 4, "entry": 4,
     "stale_copies": 4,  # reconciler 已归档副本清理 mixin
     "gm_flush": 4,  # reconciler gm 归因统一发射入口（只调度 emit_gm）
+    "mergeaudit": 4,  # reconciler 已合入 PR verdict 链对账（命令层）
 }
 
 # 存量上行边：R2（ops#610）已清事实层 8 条静态边与动态边

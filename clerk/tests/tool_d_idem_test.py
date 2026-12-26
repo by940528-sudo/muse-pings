@@ -318,6 +318,32 @@ class PatrolFingerprintTest(unittest.TestCase):
             f.write(teamlib.dump_row(rows[0]))
         acts2 = patrol.apply_finding_rows(self.board, teamlib.load_board_dir(self.arch), p,
                                           NOW + 60, "stale_entity")
+        # 同键 done 归因行在修复抑制窗内：归因修复在办抑制
+        # 抢先于指纹抑制命中（两路都不重落、仅标签不同，
+        # 新机制有意抢先，boardactivity.fix_inflight_suppression）
+        self.assertEqual([a["action"] for a in acts2],
+                         ["suppressed_fix_inflight"])
+
+    def test_finding_row_fp_suppressed_without_fix_inflight(self):
+        # 无在办修复行（非归因类不走修复抑制）时同指纹已核销
+        # 行仍走指纹抑制，不重落——保住 suppressed_fp 覆盖。
+        p = {"findings": [{"category": "closed_issue_open_rows",
+                           "ref": "ops#78",
+                           "entity_title": "已关单",
+                           "row_ids": [11]}],
+             "disclosures": {}}
+        acts = patrol.apply_finding_rows(
+            self.board, teamlib.load_board_dir(self.arch), p,
+            NOW, "closed_issue_open_rows")
+        self.assertEqual([a["action"] for a in acts], ["added"])
+        rows = teamlib.load_board_dir(self.board)
+        rows[0]["state"] = "done"
+        with open(os.path.join(self.board, f"{rows[0]['id']}.tsv"),
+                  "w", encoding="utf-8") as f:
+            f.write(teamlib.dump_row(rows[0]))
+        acts2 = patrol.apply_finding_rows(
+            self.board, teamlib.load_board_dir(self.arch), p,
+            NOW + 60, "closed_issue_open_rows")
         self.assertEqual([a["action"] for a in acts2],
                          ["suppressed_fp"])
 
