@@ -2,9 +2,11 @@
 """connector_tripwire — 逐文件读写绊线（ops#581/ops#674）。
 
 自 connector_gh.py 拆出（板行 4869：connector_gh.py 超体量门
-文件上限 1000 行，新超标须拆小、不进灰名单）：读侧 GET
-contents/git/blobs 按仓滚动 60 分钟计数，提醒线（缺省 15）由
-调用方在响应头加 X-Connector-Warning 指路 repo-read，拦截线
+文件上限 1000 行，新超标须拆小、不进灰名单）：短时高频判断
+（2026-12-26 用户口径）——逐文件批量读写是短时连发，正常
+成员操作间隔分钟级，长窗口只会误伤正常累计，故读/写两侧
+同改滚动 60 秒窗口。读侧 GET contents/git/blobs 按仓计数，
+提醒线（缺省 15）由调用方在响应头加 X-Connector-Warning 指路 repo-read，拦截线
 （缺省 40）发送前本地拒绝（429 + X-Connector-Tripwire，不达
 GitHub 不入账本）；写侧逐次提交（PUT/DELETE contents、POST
 git/commits）同窗计数，提醒 3/拦截 10，指路整树批量写
@@ -37,7 +39,7 @@ _FILE_READ_RE = re.compile(
     r"^/repos/([^/]+)/([^/]+)/(?:contents(?:/|$)|git/blobs/)")
 _FILE_WRITE_RE = re.compile(
     r"^/repos/([^/]+)/([^/]+)/(?:contents(?:/|$)|git/commits/?$)")
-_FILE_READ_WINDOW = 3600
+_WINDOW = 60  # 滚动窗口秒数，读/写同窗
 STATE_BRANCHES = frozenset({"board", "stamps", "world"})
 # cmd_push 整树提交期间的目标分支（POST git/commits 本身
 # 不带分支，只能由推送入口声明）；状态分支据此豁免写计数。
@@ -104,12 +106,14 @@ def _file_read_state_path():
                         ".file-read-window.json")
 
 
-def _tripwire_check(repo, kind="read"):
+def _tripwire_check(repo, kind="read", now=None):
     """发送前计数并记一次。返回 (blocked_body|None, warning|None)。
 
     kind=read 逐文件读（提醒 15/拦截 40），kind=write 逐次
     提交写（提醒 3/拦截 10，写侧少数判据为单文件一次故更严，
-    ops#674）。状态键 read:/write: 分开，旧裸仓名键按读侧兼容。
+    ops#674）；窗口滚动 60 秒，窗口内已达拦截线时本次拦
+    （写侧即 1 分钟内第 11 次拦）。now 仅供测试注入。状态键
+    read:/write: 分开，旧裸仓名键按读侧兼容。
     计数在发送时记（含 HTTP 错误响应，已达 GitHub 占池；网络层
     失败抛 URLError 前已记，保守侧可接受）。拦截时不记、不发送。
     状态文件读写失败不拦正常调用（绊线是防呆不是门禁）。
@@ -123,7 +127,7 @@ def _tripwire_check(repo, kind="read"):
     key = f"{kind}:{repo}"
     if warn <= 0 and block <= 0:
         return None, None
-    now = int(time.time())
+    now = int(time.time()) if now is None else int(now)
     state_path = _file_read_state_path()
     try:
         os.makedirs(os.path.dirname(os.path.abspath(state_path)),
@@ -137,7 +141,7 @@ def _tripwire_check(repo, kind="read"):
                     state = {}
             except (OSError, ValueError):
                 state = {}
-            cutoff = now - _FILE_READ_WINDOW
+            cutoff = now - _WINDOW
             state = {k: [t for t in v if isinstance(t, (int, float))
                          and t > cutoff]
                      for k, v in state.items() if isinstance(v, list)}
@@ -147,27 +151,50 @@ def _tripwire_check(repo, kind="read"):
             if block > 0 and count >= block:
                 if legacy:
                     state[key] = legacy
+                stamps = state.get(key, []) + legacy
+                wait = max(1, int(min(stamps)) + _WINDOW - now) \
+                    if stamps else _WINDOW
+                # 拦截输出必须带原因与正确方法指路（2026-12-26
+                # 用户口径）：不能只报错啥也不说。
                 if kind == "write":
-                    msg = (f"逐文件写绊线拦截：{repo} 滚动 60 分钟"
-                           f"窗口内已 {count} 次逐次提交写（拦截线 "
-                           f"{block}），本次未发送。批量写改走整树"
-                           "一次提交（gh.py push）或 git 直推，勿逐"
-                           "文件推；确属合法单文件小写被累计误拦，"
-                           "单次 TEAM_FILE_WRITE_BLOCK=0 放行并在"
-                           "单内说明。")
-                    hint = ("gh.py push <repo> <branch> --file ... "
-                            "整树批量写入口")
+                    msg = (
+                        f"逐文件写绊线拦截（未发送）：{repo} 滚动 "
+                        f"60 秒窗口内已 {count} 次逐次提交写，达"
+                        f"拦截线 {block}，本次是窗口内第 "
+                        f"{count + 1} 次。拦的原因：短时高频逐文件"
+                        "写是逐文件批量写仓的形状，会吃 GitHub "
+                        "内容创建二次限流（约 500 次/小时，主额度"
+                        "百分比看不见），也绕过批量口径，故设此门。"
+                        "正确方法：多文件改动整树一次提交——"
+                        f"gh.py push {repo} <branch> --file "
+                        "<仓内路径>=<本地文件> 可带多个 --file，"
+                        "一提交只计 1 次；或 git 直推。确属单文件"
+                        f"小写，等窗口滑过约 {wait} 秒再推即可。"
+                        "状态分支 board/stamps/world 已豁免不计"
+                        "（板行/戳/快照正常推送不会撞此门，撞了"
+                        "说明推的是代码分支）。确属误拦单次 "
+                        "TEAM_FILE_WRITE_BLOCK=0 放行并在单内说明。")
+                    hint = (f"gh.py push {repo} <branch> --file "
+                            "<仓内路径>=<本地文件> [...] 整树批量写入口")
                 else:
-                    msg = (f"逐文件读绊线拦截：{repo} 滚动 60 分钟"
-                           f"窗口内已 {count} 次 GET contents/"
-                           f"git/blobs（拦截线 {block}），本次未"
-                           "发送。整仓走读改走整仓读入口，勿逐"
-                           "文件拉取。")
+                    msg = (
+                        f"逐文件读绊线拦截（未发送）：{repo} 滚动 "
+                        f"60 秒窗口内已 {count} 次 GET contents/"
+                        f"git/blobs，达拦截线 {block}，本次是窗口"
+                        f"内第 {count + 1} 次。拦的原因：短时高频"
+                        "逐文件读是逐文件拉整仓的形状，吃二次限流"
+                        "与额度，故设此门。正确方法：整仓/整目录"
+                        f"走整包——gh.py repo-read {repo} [branch]"
+                        "（本地缓存树，≤2 次 REST）；只读少数文件"
+                        f"等窗口滑过约 {wait} 秒再读即可。确属误拦"
+                        "单次 TEAM_FILE_READ_BLOCK=0 放行并在单内"
+                        "说明。")
                     hint = (f"gh.py repo-read {repo} [branch] "
                             "整仓读入口（本地缓存树，≤2 次 REST）")
-                body = json.dumps({"message": msg,
-                                   "repo_read": hint},
-                                  ensure_ascii=False).encode()
+                body = json.dumps(
+                    {"message": msg, "repo_read": hint,
+                     "retry_after_seconds": wait},
+                    ensure_ascii=False).encode()
                 return body, None
             state[key] = state.get(key, []) + legacy + [now]
             tmp = state_path + ".tmp"
@@ -179,11 +206,11 @@ def _tripwire_check(repo, kind="read"):
         return None, None
     if warn > 0 and count >= warn:
         if kind == "write":
-            return None, (f"{repo} 滚动 60 分钟逐次提交写已 "
+            return None, (f"{repo} 滚动 60 秒逐次提交写已 "
                           f"{count} 次（提醒线 {warn}）；批量写"
                           "改走整树一次提交（gh.py push）或 "
                           "git 直推")
-        return None, (f"{repo} 滚动 60 分钟逐文件读已 {count} 次"
+        return None, (f"{repo} 滚动 60 秒逐文件读已 {count} 次"
                       f"（提醒线 {warn}）；整仓走读改走 "
                       f"gh.py repo-read {repo} [branch]")
     return None, None

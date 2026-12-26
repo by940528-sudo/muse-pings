@@ -84,8 +84,9 @@ batch_commit 建 tree/commit/ref 并读回核 sha，支持 --parent
                                 TEAM_REPO_CACHE，缺省
                                 ~/workspace/repo-cache。
   实现正本 gh.repo_read，本文件只做连接器形态适配。
-逐文件读写绊线（ops#581/ops#674）：读侧 GET contents/git/blobs
-按仓滚动 60 分钟计数，提醒线（缺省 15）响应头加
+逐文件读写绊线（ops#581/ops#674）：短时高频判断，读/写两侧
+滚动 60 秒窗口（2026-12-26 用户口径，长窗口误伤正常累计）；
+读侧 GET contents/git/blobs 按仓计数，提醒线（缺省 15）响应头加
 X-Connector-Warning 指路 repo-read，拦截线（缺省 40）发送前
 本地拒绝（429 + X-Connector-Tripwire，不达 GitHub 不入账本）；
 写侧逐次提交（PUT/DELETE contents、POST git/commits）同窗计数，
