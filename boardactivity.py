@@ -27,6 +27,16 @@ def _meta_epoch(meta, key):
 BAI0_USER_FACING_REASONS = frozenset(
     ("relay", "user-action", "human-confirm"))
 
+# 归因行标题标记单点（出处见 rules.registry）：patrol 两类落行标题
+# [久未更新归因]/[行级久未动归因] 与巡扫人工落行 [巡扫归因]/
+# [巡扫处置] 同属归因行，src 为空的存量行靠标题认读登记
+# gap_category。判读方
+# stuckloop.is_attribution_row 与本模块 fix_inflight_suppression
+# 共用本表，不许各写一份漂移；新标题形态只加这里。
+ATTRIBUTION_TITLE_PREFIXES = (
+    "[久未更新归因]", "[行级久未动归因]",
+    "[巡扫归因]", "[巡扫处置]")
+
 
 def bai0_user_facing_pending(r, now, since=None):
     """bai0 用户面 ready 行是否仍在 relay-pending 窗内：meta
@@ -826,8 +836,8 @@ def fix_inflight_suppression(rows, archive_rows, key, finding, now):
         src, title = r.get("src") or "", r.get("title") or ""
         if not (src.startswith((teamlib.STALE_ENTITY_SRC_PREFIX,
                                 teamlib.STALE_ROW_SRC_PREFIX))
-                or title.startswith(("[行级久未动归因]",
-                                     "[久未更新归因]"))):
+                or title.startswith(
+                    ATTRIBUTION_TITLE_PREFIXES)):
             continue
         meta = teamlib.parse_meta(r.get("meta") or "")
         # 标题认读须带数字边界：子串兜底会把超串异行
