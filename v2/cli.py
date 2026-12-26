@@ -1157,6 +1157,9 @@ def cmd_next(pos, flags, ctx):
         lines.append("-- findings 全队摘要（处置走池行认领）--")
         lines.append(" ".join(f"{k}={v}" for k, v in
                               sorted(tally.items())))
+        lines.append("处置：pr_merged/issue_closed 行核证据后关行"
+                     "置 done；lease_expired 行可直接 claim 接手；"
+                     "ready_unclaimed 认领最旧一件")
     lines.append("-- findings（与本人相关）--")
     rel = []
     for f in findings:
