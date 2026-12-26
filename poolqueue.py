@@ -50,7 +50,7 @@ def marker_value_error(key, value):
 CAPABILITY_SUSPECTED_WORDS = (
     "migration", "部署", "デプロイ", "supabase mcp", "mcp",
     "deploy", "ログイン済み", "実機確認", "を持つ者のみ",
-    "logged-in")
+    "logged-in", "持有者认领", "登录持有者")
 
 
 def capability_suspected(row):

@@ -163,6 +163,40 @@ class TitleGateErrorsTest(unittest.TestCase):
             self.rows, "转述「等下一次核查场合」是否属实", [],
             kind="check"), [])
 
+    def test_holder_prereq_needs_machine_expression(self):
+        # 板行 10389 实证形态：check 行前提持有者认领裸 ready
+        title = ("[check][SW2.5][F53残件] dev站PL视角浏览器确认"
+                 "（前提：已存PL开发测试登录持有者认领；"
+                 "无PL登录持有者时落行给bai0转达）")
+        for kind in ("check", "work", ""):
+            errs = teamlib.title_gate_errors(
+                self.rows, title, [], kind=kind)
+            self.assertEqual(len(errs), 1, kind)
+            self.assertIn("--capability", errs[0])
+        # capability slug / blocked_by / hold 任一机读表达放行
+        self.assertEqual(teamlib.title_gate_errors(
+            self.rows, title, [], kind="check",
+            meta="capability=sw25-pl-dev-login"), [])
+        self.assertEqual(teamlib.title_gate_errors(
+            self.rows, title, [1503], kind="check"), [])
+        self.assertEqual(teamlib.title_gate_errors(
+            self.rows, title, [], kind="check",
+            meta="hold=bai0 等PL登录提供后恢复"), [])
+        # 需…持有者 / 等…持有者认领形态同认
+        for t in ("dev站确认（需已存登录持有者认领）",
+                  "等PL登录持有者认领后确认"):
+            self.assertEqual(len(teamlib.title_gate_errors(
+                self.rows, t, [], kind="check")), 1, t)
+        # 描述性提及/引号转述/广播不触发
+        self.assertEqual(teamlib.title_gate_errors(
+            self.rows, "核持有者认领行现状并回帖", [],
+            kind="check"), [])
+        self.assertEqual(teamlib.title_gate_errors(
+            self.rows, "转述「前提：持有者认领」是否属实", [],
+            kind="check"), [])
+        self.assertEqual(teamlib.title_gate_errors(
+            self.rows, "[全队] 前提：持有者认领份额", []), [])
+
 
 class GateFinalStateTest(unittest.TestCase):
     def test_gate_remove_prereq_refused_rows_untouched(self):
