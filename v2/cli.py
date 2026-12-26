@@ -17,6 +17,7 @@ board 目录：环境 PINGS2_BOARD_DIR，缺省 ~/workspace/pings2/board。
 import json
 import math
 import os
+import hashlib
 import re
 import subprocess
 import sys
@@ -85,6 +86,28 @@ class GhChannel:
             raise CliError(
                 f"gh {method} {path} 失败: {(out.stderr or '')[:200]}")
         return json.loads(text) if text.strip() else None
+
+    def _api_blob(self, path):
+        """blob 读回：shim 打印的是解码后的文件内容本身——JSON 内容
+        解析成对象返回，其余原样返回字符串（与 shim 的 _payload_json
+        同契约）。_api 的无条件 json.loads 会在纯文本 blob（首行是
+        数字的戳文件）上抛 Extra data，故 blob 只走这里。"""
+        args = [sys.executable, self._bin_for(path), "--raw", "GET", path]
+        out = subprocess.run(args, capture_output=True, text=True)
+        text = out.stdout or ""
+        if text.startswith("HTTP "):
+            status, _, text = text.partition("\n")
+            if not status.startswith("HTTP 200"):
+                raise CliError(f"gh GET {path}: {status}")
+        if out.returncode != 0 and not text:
+            raise CliError(
+                f"gh GET {path} 失败: {(out.stderr or '')[:200]}")
+        if not text.strip():
+            return None
+        try:
+            return json.loads(text)
+        except ValueError:
+            return text
 
     def _repo_num(self, ref):
         alias, _, num = (ref or "").partition("#")
@@ -283,9 +306,12 @@ def sync_branch_files(gh, repo, branch, prefix, dest_dir,
     读不到/树被截断抛 CliError，不动本地半份。
 
     通道契约（实测）：shim 的 blob 读回的是解码后的文件内容
-    本身——JSON 文件经 _api 解析成对象返回。故这里收到的
-    dict/list 按 JSON 重新序列化落盘（戳文件本就是 JSON，
-    语义等价）；字符串原样落盘；其余形状拒。
+    本身——经 GhChannel._api_blob 读：JSON 内容解析成对象，
+    其余原样字符串。故 dict/list 按 JSON 重新序列化落盘（戳
+    文件本就是 JSON，语义等价）；字符串原样落盘。形状按后缀
+    验（.txt 须字符串、.json 须对象），不合即抛——通道错误体
+    不许落盘成假文件。本地已有同 git-blob-sha 的文件直接复用，
+    未变文件不读 blob。
     """
     tree = gh._api("GET",
                    f"/repos/{repo}/git/trees/{branch}?recursive=1")
@@ -301,12 +327,34 @@ def sync_branch_files(gh, repo, branch, prefix, dest_dir,
         if "/" in name or not name.endswith(suffix):
             continue
         want[name] = node.get("sha")
+    blob_api = getattr(gh, "_api_blob", None)
     blobs = {}
     for name, sha in sorted(want.items()):
+        # 本地已有同 sha 的文件就复用，不再读 blob：戳多为未变，
+        # 全量逐个读会把读侧绊线吃穿（同步在自噬）。
+        local = os.path.join(dest_dir, name)
+        if os.path.isfile(local):
+            with open(local, "rb") as f:
+                raw_local = f.read()
+            digest = hashlib.sha1(
+                b"blob " + str(len(raw_local)).encode()
+                + b"\0" + raw_local).hexdigest()
+            if digest == sha:
+                blobs[name] = raw_local
+                continue
+        blob_path = f"/repos/{repo}/git/blobs/{sha}"
         try:
-            data = gh._api("GET", f"/repos/{repo}/git/blobs/{sha}")
+            data = (blob_api(blob_path) if blob_api is not None
+                    else gh._api("GET", blob_path))
         except ValueError as e:
             raise CliError(f"blob 读不到: {pre}{name}: {e}") from e
+        # 形状按后缀验：.txt 必须是字符串、.json 必须是对象——
+        # 通道把错误体（如绊线拦截报文）当内容返回时在这里炸响，
+        # 不许落盘成假文件（曾把拦截 JSON 写进 bai0.txt）。
+        if suffix == ".txt" and not isinstance(data, str):
+            raise CliError(f"blob 形状不对（.txt 应为文本）: {pre}{name}")
+        if suffix == ".json" and not isinstance(data, (dict, list)):
+            raise CliError(f"blob 形状不对（.json 应为对象）: {pre}{name}")
         if isinstance(data, (dict, list)):
             blobs[name] = json.dumps(
                 data, ensure_ascii=False).encode("utf-8")

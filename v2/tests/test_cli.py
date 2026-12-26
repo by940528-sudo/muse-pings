@@ -487,6 +487,43 @@ class SyncBranchFilesTest(unittest.TestCase):
         self.assertFalse(os.path.exists(
             os.path.join(self.dest, "bai0.txt")))     # 只镜像 .json
 
+    def test_txt_dict_result_refused(self):
+        # 通道把错误体（dict）当 .txt 内容返回时炸响，不落盘。
+        class DictTxtGh(FakeGhApi):
+            def _api_blob(self, path):
+                return {"message": "tripwire block"}
+        gh = DictTxtGh({"stamps/bai0.txt": b"1798288098\nused_pct: 19\n"})
+        with self.assertRaises(cli.CliError):
+            cli.sync_branch_files(gh, "r", "stamps", "stamps",
+                                  self.dest, suffix=".txt")
+        self.assertFalse(os.path.exists(
+            os.path.join(self.dest, "bai0.txt")))
+
+    def test_unchanged_local_file_not_refetched(self):
+        # 本地文件 git-blob-sha 与分支一致时不读 blob。
+        import hashlib
+        raw = b'{"used_pct": 0.2}'
+        sha = hashlib.sha1(
+            b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+        with open(os.path.join(self.dest, "bai1.json"), "wb") as f:
+            f.write(raw)
+
+        class CountingGh(FakeGhApi):
+            def __init__(self, files, shas):
+                super().__init__(files)
+                self.shas = shas
+                self.blob_reads = 0
+
+            def _api_blob(self, path):
+                self.blob_reads += 1
+                return {"used_pct": 0.2}
+        gh = CountingGh({"stamps/bai1.json": raw},
+                        {"stamps/bai1.json": sha})
+        names = cli.sync_branch_files(
+            gh, "r", "stamps", "stamps", self.dest)
+        self.assertEqual(names, ["bai1.json"])
+        self.assertEqual(gh.blob_reads, 0)
+
     def test_truncated_tree_refused(self):
         gh = FakeGhApi({})
         gh._api_orig = gh._api
