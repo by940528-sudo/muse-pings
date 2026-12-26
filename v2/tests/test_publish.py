@@ -494,7 +494,12 @@ class FakeGhApi:
             sha = path.rsplit("/", 1)[1]
             for p, s in self.shas.items():
                 if s == sha:
-                    return json.loads(self.files[p].decode("utf-8"))
+                    # 真实 shim 契约：JSON 文件解析成对象返回，
+                    # 其余（如 .txt 戳）原样字符串返回。
+                    try:
+                        return json.loads(self.files[p].decode("utf-8"))
+                    except ValueError:
+                        return self.files[p].decode("utf-8")
         raise AssertionError(f"未知路径 {path}")
 
 
@@ -533,9 +538,13 @@ class StampSyncWiringTest(unittest.TestCase):
                                "--now", str(T0)])
         self.assertEqual(rc, 0)
         members = read_json(os.path.join(out, "members.json"))
+        # bai9 走 .json；bai0 只有 .txt 戳，同步后同样进名册
+        # （内容无字段 → 用量 0、无 last_seen、能力空）。
         self.assertEqual(members, {"bai9": {
             "used_pct": 0.33, "last_seen": T0,
-            "capabilities": ["deploy"], "reset_at": 1799999999}})
+            "capabilities": ["deploy"], "reset_at": 1799999999},
+            "bai0": {"used_pct": 0, "last_seen": None,
+                     "capabilities": []}})
         self.assertFalse(os.path.exists(
             os.path.join(self.stamps, "ghost.json")))
         self.assertFalse(os.path.exists(
