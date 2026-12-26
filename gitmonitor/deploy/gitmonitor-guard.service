@@ -10,4 +10,4 @@ WorkingDirectory=%h/workspace/muse-pings
 # for guard liveness. SuccessExitStatus keeps a wake from being
 # reported as a unit failure; the wake file is the signal.
 SuccessExitStatus=2 3
-ExecStart=/usr/bin/python3 -m gitmonitor.guard --config %h/.config/gitmonitor/config.json
+ExecStart=/usr/bin/python3 -m gitmonitor.guard --config %h/.config/gitmonitor/config.json --payload %h/workspace/gitmonitor-host/data/payload.json

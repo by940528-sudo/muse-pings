@@ -9,4 +9,4 @@ WorkingDirectory=@CLONE@
 Environment=HOME=@HOME@
 Environment=GITMONITOR_CONFIG=@CONFIG@
 SuccessExitStatus=2 3
-ExecStart=/usr/bin/python3 -m gitmonitor.guard --config @CONFIG@
+ExecStart=/usr/bin/python3 -m gitmonitor.guard --config @CONFIG@ --payload @PAYLOAD@
