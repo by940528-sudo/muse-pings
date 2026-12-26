@@ -181,20 +181,32 @@ class GhChannel:
         return bool(fact and fact.get("merged"))
 
 
-def _git_push(board_dir):
-    """board 存储的生产推送通道：board 上级目录是一个 git 克隆，
-    写后 add/commit/push。离线或推送失败抛错，不静默吞。"""
+def _api_push(board_dir, gh_bin=None):
+    """board 存储的生产推送通道：经 gh shim 的整树提交入口。
+
+    本机 git 直推无凭据（团队生态一贯走 API），板面写入走
+    shim 的 push 入口（整树一次提交、带读回核对）：每写一个
+    文件一次提交。仓与分支由 PINGS2_BOARD_REPO /
+    PINGS2_BOARD_BRANCH 定，缺省 muse-pings 的 board 分支。
+    失败（含绊线拦截）抛错，不静默吞，本地文件保留待重试。
+    """
+    repo = os.environ.get("PINGS2_BOARD_REPO",
+                          "by940528-sudo/muse-pings")
+    branch = os.environ.get("PINGS2_BOARD_BRANCH", "board")
+    gh = gh_bin or os.environ.get("PINGS2_GH_BIN", GH_BIN)
     root = os.path.dirname(os.path.abspath(board_dir))
 
     def push(paths, message):
-        rel = [os.path.relpath(p, root) for p in paths]
-        for args in (["add", "--"] + rel, ["commit", "-m", message],
-                     ["push"]):
-            r = subprocess.run(["git", "-C", root] + args,
-                               capture_output=True, text=True)
-            if r.returncode != 0:
-                raise CliError(f"git {' '.join(args[:2])} 失败: "
-                               f"{(r.stderr or '')[:200]}")
+        for path in paths:
+            rel = os.path.relpath(path, root).replace(os.sep, "/")
+            out = subprocess.run(
+                [sys.executable, gh, "push", repo, branch,
+                 "--base", branch, "--message", message,
+                 "--file", f"{rel}={path}"],
+                capture_output=True, text=True)
+            text = (out.stdout or "") + (out.stderr or "")
+            if out.returncode != 0 or '"changed"' not in text:
+                raise CliError(f"板面推送失败 {rel}: {text[:200]}")
     return push
 
 
@@ -230,8 +242,8 @@ def _default_board():
     board_dir = os.environ.get(
         "PINGS2_BOARD_DIR",
         os.path.expanduser("~/workspace/pings2/board"))
-    push = (_git_push(board_dir)
-            if os.environ.get("PINGS2_BOARD_PUSH") == "git" else None)
+    push = (_api_push(board_dir)
+            if os.environ.get("PINGS2_BOARD_PUSH") == "api" else None)
     return Board(board_dir, push=push)
 
 
