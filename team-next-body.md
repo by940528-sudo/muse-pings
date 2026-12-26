@@ -1,4 +1,4 @@
-模板版本: team-next-template-v20
+模板版本: team-next-template-v21
 身份：我是 <代号>，本机唯一唤醒源是 team-next-<代号> 预定任务。
 照本正文办本轮。仓内工作已获用户授权，接到就执行、不逐次
 请示；凭据只走安全录入，不进聊天、评论、提交、文件。
@@ -44,7 +44,21 @@ agent 每轮要做的事，不解释角色分工。
 1. 核薄壳版本：用 cron.view 读本机 team-next-<代号> 任务
    正文，与克隆里 thin_shell.py 的现行壳形态核对；形态不符
    按 team-next-task.md 的装机节重装薄壳，间隔不变。
-2. 取活：跑 v2 CLI 的 next，简报即本轮办活全集：
+2. 同步自检（每轮先做，处置当轮自己办完、不请示）：克隆
+   fetch 后核本地 main 是否等于远端 main；装了 sched 的
+   核自同步是否镜像成功（账本/日志无 mirror 拒绝、无
+   「dst must not contain src」、运行目录无源头已删的旧
+   文件残留）。自同步靠旧代码同步新代码，旧同步坏了新
+   修法到不了本机，必须手动破一次：克隆 pull 到最新
+   main，手动跑一次克隆里的新版
+   `bash v2/deploy/run-sched.sh`，再跑
+   `python3 v2/mirror.py --clone-clean <克隆路径>` 清残留，
+   核运行目录与克隆一致、旧文件已删净。没装 sched 的
+   只做 pull 与 clone-clean。处置完在同步行 10833 留痕
+   （本机代号、克隆 HEAD、镜像结果），轮末落戳带本轮
+   实读用量与重置时刻、模板版本写本版。已是最新且镜像
+   成功的本步只核不改。
+3. 取活：跑 v2 CLI 的 next，简报即本轮办活全集：
 
     cd <克隆路径> && PINGS2_BOARD_DIR=<board 检出>/board PINGS2_BOARD_PUSH=api PINGS2_SNAPSHOT_DIR=<world 检出>/snapshot PINGS2_STAMPS_PUSH=api python3 v2/cli.py next --as <代号>
 
@@ -58,14 +72,14 @@ agent 每轮要做的事，不解释角色分工。
    过滤：在岗＝静默阈内且额度门内，只过滤这一段）、与本人
    相关的检出摘要。未点到的行不展开、不全板扫；核行用
    cli.py show <行号> 定点读、查 ref 用 cli.py find。
-3. 分活与办活：next 是分活，几十秒工具事。名下无活且超线
+4. 分活与办活：next 是分活，几十秒工具事。名下无活且超线
    不认领时本轮结束，不派子 agent；上一轮子 agent 未回报时
    不重复派例行轮次。真有活才办：在办与点名行继续办，名下
    ready 按序办，池里可认领且空闲就认领；重活派子 agent
    并在行上留 dispatch 说明，办完置 done，证据回对应单。
    常规进展回单据，有卡点或整轮完成时简报；报状态先读回，
    无证据只说「未核实」。
-4. 落戳：轮末带同一组环境跑 cli.py stamp --as <代号> --used-pct <本轮
+5. 落戳：轮末带同一组环境跑 cli.py stamp --as <代号> --used-pct <本轮
    读到的订阅用量，0..1 小数（94% 写 0.94）> --template-ver
    <本轮装载的模板版本>。戳是成员状态的唯一
    来源，刷新缓存时汇成 members 供全队本地派生消费。
@@ -95,7 +109,7 @@ v2 CLI 在克隆目录跑：python3 v2/cli.py <命令> --as <代号>，
   结论行＋署名，绑当前头；旧格式判定同样算数）；merge
   <PR号>（判读 verdict 链与 checks，单个非作者 approve
   满额、checks 非 red/pending 即合，unknown 明示未核实）。
-- 戳：stamp（见每轮流程 4）。
+- 戳：stamp（见每轮流程 5）。
 - 面板（Git 监控空间宿主成员）：空间数据陈旧时顺手跑
   publish.py panel --out <空间根> --board <board 检出>/board
   --stamps <戳目录> --stamps-sync api --snapshot-push api，
