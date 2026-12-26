@@ -312,6 +312,7 @@ def _reap_ready_doing(ctx):
                      holder="", gen=r["gen"] + 1,
                      meta=teamlib.fmt_meta(meta))
             else:
+                meta["returned_at"] = str(t)
                 emit("lease-expired", r,
                      f"行 #{r['id']} doing 租约过期 → ready"
                      f"（owner {r['owner']} 不变，gen "
