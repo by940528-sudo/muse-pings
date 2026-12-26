@@ -222,7 +222,8 @@ class PanelPayloadTest(unittest.TestCase):
         p = meter.panel_payload(s, T0 + 1800)
         self.assertEqual(p["accounts"]["acct"]["windows"], [])
         self.assertEqual(p["voided_count"], 1)
-        self.assertEqual(len(p["warnings"]), 1)
+        # 诊断不进 payload 刷用户，只留计数（后端聚合另走）
+        self.assertNotIn("warnings", p)
 
 
 
@@ -239,9 +240,10 @@ class FailFastTest(unittest.TestCase):
         self.assertTrue(any("org_excluded=200" in w
                             for w in s["warnings"]))
         p = meter.panel_payload(s, T0 + 1800)
-        self.assertEqual(p["quarantine"][0]["reason"], "unregistered")
+        self.assertEqual(p["quarantine_count"], 1)
+        self.assertNotIn("quarantine", p)
+        self.assertNotIn("warnings", p)
         self.assertEqual(p["accounts"]["acct"]["org_excluded"], 200)
-        self.assertEqual(p["warnings"], s["warnings"])
 
     def test_ambiguous_near_windows_quarantined(self):
         # 两个窗 reset 只差 4 秒，调用 reset 落在两者 ±5 内：歧义隔离。
@@ -278,7 +280,7 @@ class FailFastTest(unittest.TestCase):
         cur = meter.gate_view(s)["acct"]
         self.assertEqual((cur["counter"], cur["t"]), ("B", 0.5))
         p = meter.panel_payload(s, T0 + 1800)
-        self.assertEqual(len(p["quarantined_readings"]), 1)
+        self.assertNotIn("quarantined_readings", p)
 
     def test_malformed_call_quarantined_rest_still_counts(self):
         s = meter.summarize(

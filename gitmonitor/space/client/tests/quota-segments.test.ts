@@ -1,27 +1,3 @@
-// 余量图新推导校验（payload 单一数据源）：
-// 一、周期切片：档位＝最近 N 个重置周期（窗），取尾 N 窗；1 档
-//     恒为 8 档的最后一窗（与服务端 getMonitorView 切片同口径，
-//     客户端 curveWindowsFromView 防御性重申）。
-// 二、段间断线：窗口 segments 每段单独成路径，段间不产连接点；
-//     段首锚点 (窗 start, 0) 是带 ts 的真值点。
-// 三、顶满截断：段在第一次到达 100% 处截断并标记截断点。
-// 四、饼图求和：pieDisplaySlices 的切片之和恒等于响应 pie 的
-//     总和（含未归因）；未归因恒为独立切片、永不并入「其他」，
-//     为 0 时也保留数据项。
-// 五、状态标签：workStatusLabel 把发布方的 work_status 映射成
-//     编号下的黄字（doing＝人名、ready＝行主/待接、blocked＝被阻塞、
-//     awaiting_close/no_row＝待关、未知＝不编造）。
-// 六、横坐标读数：crosshairEntries 全窗都列、按窗起始升序，段内
-//     插值，段间缺口与晚于末点为 null（无数据），顶满后读真值。
-// 七、阻塞深度（板行图）：单子的阻塞经名下板行传递——深度＝
-//     开着的阻塞链最长长度（0/1/≥2 记 2），已关阻塞者不算，
-//     环不死循环；子卡片的直接阻塞层与深度同出一函数。
-// 八、自依赖不变量：单子与它名下板行是一个逻辑单元，自己不能
-//     依赖自己——同 ref 组内的边（行等同单行、blocked_by 含自
-//     己 id）一律不算阻塞；跨单链不因对方的同单内边加深。
-// 运行（空间根目录）：bun client/tests/quota-segments.test.ts
-// 任一断言失败即以非零码退出。
-
 import {
   boardRowLabel,
   buildSnapshotGraph,
@@ -35,12 +11,9 @@ import {
   type MonitorWindow,
   type SnapshotItem,
 } from "../src/quota";
-
-const HOUR = 3600; // 秒（payload 口径）
+const HOUR = 3600;
 const MIN = 60;
-// 任意整点基准（epoch 秒），窗都相对它构造。
 const BASE = 1797800000;
-
 function win(
   start: number,
   total: number,
@@ -49,7 +22,6 @@ function win(
 ): MonitorWindow {
   return { resetAt: start + HOUR, start, total, segments, ...extra };
 }
-
 let failures = 0;
 function check(name: string, cond: boolean, detail = "") {
   if (cond) {
@@ -59,8 +31,6 @@ function check(name: string, cond: boolean, detail = "") {
     console.error(`FAIL - ${name}${detail ? ` (${detail})` : ""}`);
   }
 }
-
-// 10 个连续小时窗 W0..W9，每窗一段、段首点恒为 [start, 0]。
 const windows: MonitorWindow[] = Array.from({ length: 10 }, (_, i) => {
   const start = BASE + i * HOUR;
   return win(start, 100 * (i + 1), [
@@ -71,9 +41,6 @@ const windows: MonitorWindow[] = Array.from({ length: 10 }, (_, i) => {
     ],
   ]);
 });
-
-// (a) 周期切片：8 档取尾 8 窗、1 档只取最后一窗，且 1 档的窗
-// 恒等于 8 档的最后一窗。
 const c8 = curveWindowsFromView(windows, 8);
 const c1 = curveWindowsFromView(windows, 1);
 check("(a) 8 档恰好 8 窗", c8.length === 8, `got ${c8.length}`);
@@ -88,14 +55,10 @@ check(
     c1[0]!.resetAt === c8[c8.length - 1]!.resetAt &&
     c1[0]!.total === c8[c8.length - 1]!.total,
 );
-// 响应窗数不足档位时只画已有的（切片不造窗）。
 check(
   "(a) 窗数不足时不造窗",
   curveWindowsFromView(windows.slice(0, 3), 8).length === 3,
 );
-
-// (b) 段间断线：两段窗 → 两条路径，路径点集互不相交、无连接点，
-// 点值与点序与 payload 原样一致（不钳平：第二段中途回落保留）。
 const gapStart = BASE + 20 * HOUR;
 const gapWin = win(gapStart, 900, [
   [
@@ -126,9 +89,6 @@ check(
   gapDrawn.paths[0]?.[gapDrawn.paths[0].length - 1]?.x === 20 &&
     gapDrawn.paths[1]?.[0]?.x === 35,
 );
-
-// (c) 段首锚点：每窗第一段第一点＝(窗 start, 0)，映射后落在
-// 原点、带 ts、已用 0（真值点）。
 const anchorDrawn = buildWindows(c8);
 check(
   "(c) 每窗首点＝原点锚点 (0, 0)、ts＝窗起点、已用 0",
@@ -137,9 +97,6 @@ check(
     return p !== undefined && p.x === 0 && p.y === 0 && p.ts === w.startMs && p.used === 0;
   }),
 );
-
-// (d) 顶满截断：段中途到达 100% 时在该点截断、其后同段点不画，
-// 截断点被标记；未顶满的段点列完整。
 const topStart = BASE + 30 * HOUR;
 const topWin = win(topStart, 5000, [
   [
@@ -163,9 +120,6 @@ check(
   "(d) 未顶满窗 top 为 null、点列完整",
   gapDrawn.top === null && gapDrawn.paths.every((p, i) => p.length === gapWin.segments[i]!.length),
 );
-
-// (e) 饼图求和含未归因：切片之和＝pie 总和；未归因独立成片、
-// 为 0 时仍在；超过 7 项时尾部并入「其他」但未归因不并入。
 const pie1 = [
   { key: "bai1", count: 30 },
   { key: "bai2", count: 10 },
@@ -210,8 +164,6 @@ check(
     slicesMany.reduce((s, x) => s + x.value, 0) ===
       manyPie.reduce((s, x) => s + x.count, 0),
 );
-
-// (f) 状态标签：work_status → 编号下黄字。
 function snapItem(partial: Partial<SnapshotItem>): SnapshotItem {
   return {
     id: "by940528-sudo/muse-ops#1",
@@ -269,8 +221,6 @@ check(
     boardRowLabel(snapItem({ kind: "board", owner: "pool" })) === "待接" &&
     boardRowLabel(snapItem({ kind: "board", owner: null })) === "待接",
 );
-
-// (g) 阻塞深度（板行图）：行按 ref 挂靠单子，blocked_by 在行间连链。
 function boardRow(
   id: string,
   ref: string,
@@ -291,7 +241,6 @@ function boardRow(
 }
 const issueA = snapItem({ id: "i:a", ref: "ops#1", number: 1 });
 const issueB = snapItem({ id: "i:b", ref: "ops#2", number: 2 });
-// A 的行 a1 被 B 的行 b1 阻塞，b1 不被阻塞 → A 一层阻塞。
 const gOne = buildSnapshotGraph([
   issueA,
   issueB,
@@ -306,7 +255,6 @@ check(
   "(g) 直接阻塞层＝阻塞了名下行的那一行",
   directBlockers(issueA, gOne).map((b) => b.id).join() === "board:b1",
 );
-// 链再深一节：b1 被 C 的行 c1 阻塞 → A 多层（记 2）。
 const issueC = snapItem({ id: "i:c", ref: "ops#3", number: 3 });
 const gDeep = buildSnapshotGraph([
   issueA,
@@ -320,14 +268,12 @@ check(
   "(g) 阻塞者还被阻塞＝多层（记 2），中节自身＝1",
   effectiveBlockDepth(issueA, gDeep) === 2 && effectiveBlockDepth(issueB, gDeep) === 1,
 );
-// 已关的阻塞者不构成阻塞。
 const gClosed = buildSnapshotGraph([
   issueA,
   boardRow("a1", "ops#1", ["board:b1"]),
   boardRow("b1", "ops#2", [], { state: "closed" }),
 ]);
 check("(g) 已关阻塞者不算", effectiveBlockDepth(issueA, gClosed) === 0);
-// 单子自身 blocked_by（GitHub 侧）同样计入：A 直接被 B 阻塞、B 不被阻塞＝1。
 const gDirect = buildSnapshotGraph([
   snapItem({ id: "i:a", ref: "ops#1", number: 1, blockedBy: ["i:b"] }),
   issueB,
@@ -336,7 +282,6 @@ check(
   "(g) 单子自身 blocked_by 计入深度",
   effectiveBlockDepth(gDirect.index.get("i:a")!, gDirect) === 1,
 );
-// 环：a1 与 b1 互阻 → 不死循环、深度有限（≥1）。
 const gCycle = buildSnapshotGraph([
   issueA,
   boardRow("a1", "ops#1", ["board:b1"]),
@@ -346,10 +291,6 @@ check(
   "(g) 互阻成环不死循环",
   effectiveBlockDepth(issueA, gCycle) >= 1,
 );
-
-// (h) 自依赖不变量（2026-12-22 回归钉死）：单子与名下板行是一个
-// 逻辑单元，自己不能依赖自己。真实样本 ops#848：名下行 7648 的
-// blocked_by 指向同单行 7632 → 单子不得被算成被自己阻塞。
 const issueSelf = snapItem({ id: "i:s", ref: "ops#848", number: 848 });
 const gSelfRows = buildSnapshotGraph([
   issueSelf,
@@ -366,7 +307,6 @@ check(
   effectiveBlockDepth(gSelfRows.index.get("board:7648")!, gSelfRows) === 0 &&
     directBlockers(gSelfRows.index.get("board:7648")!, gSelfRows).length === 0,
 );
-// blocked_by 字面含自己的 id（单子与板行各一例）→ 不是阻塞边。
 const gSelfId = buildSnapshotGraph([
   snapItem({ id: "i:a", ref: "ops#1", number: 1, blockedBy: ["i:a"] }),
   boardRow("a1", "ops#1", ["board:a1"]),
@@ -376,7 +316,6 @@ check(
   effectiveBlockDepth(gSelfId.index.get("i:a")!, gSelfId) === 0 &&
     effectiveBlockDepth(gSelfId.index.get("board:a1")!, gSelfId) === 0,
 );
-// 自依赖与真阻塞并存：只剔自边，真阻塞照常算一层。
 const gSelfMixed = buildSnapshotGraph([
   snapItem({ id: "i:a", ref: "ops#1", number: 1, blockedBy: ["i:a", "i:b"] }),
   issueB,
@@ -388,8 +327,6 @@ check(
       .map((b) => b.id)
       .join() === "i:b",
 );
-// 跨单链不被对方的同单内边加深：A 的行等 B 的行 b1，b1 只等它
-// 同单的 b2 → A 是一层阻塞（不是多层），B 本身未阻塞。
 const gCrossSelf = buildSnapshotGraph([
   issueA,
   issueB,
@@ -402,7 +339,6 @@ check(
   effectiveBlockDepth(issueA, gCrossSelf) === 1 &&
     effectiveBlockDepth(issueB, gCrossSelf) === 0,
 );
-// 同单内成环：两行互等 → 不死循环、深度 0。
 const gSelfCycle = buildSnapshotGraph([
   issueSelf,
   boardRow("s1", "ops#848", ["board:s2"]),
@@ -412,10 +348,6 @@ check(
   "(h) 同单行互阻成环：深度 0、不死循环",
   effectiveBlockDepth(issueSelf, gSelfCycle) === 0,
 );
-
-// (i) 横坐标读数（悬浮窗）：8 档在窗内第 25 分钟——8 条全列、
-// 按窗起始升序、当前窗标 isCurrent；每窗点列 [0,0]→[10,40k]
-// →[40,100k]，25 分钟在 10 与 40 之间线性插值＝70k（k＝窗序+3）。
 const cross25 = crosshairEntries(c8, 25);
 check("(i) 8 档横坐标读数恰好 8 条全列", cross25.length === 8, `got ${cross25.length}`);
 check(
@@ -430,14 +362,11 @@ check(
   cross25.every((e, i) => e.used === 70 * (i + 3)),
   JSON.stringify(cross25.map((e) => e.used)),
 );
-// 恰落在真值点上读真值（第 10 分钟＝40k）；第 0 分钟已用 0。
 check(
   "(i) 落在真值点读真值（10 分钟＝40×(窗序+3)，0 分钟＝0）",
   crosshairEntries(c8, 10).every((e, i) => e.used === 40 * (i + 3)) &&
     crosshairEntries(c8, 0).every((e) => e.used === 0),
 );
-// 段间缺口（gapWin 20–35 分钟无段）与晚于末点（当前窗未走到）
-// 都是无数据 null，不跨段插值、不外推；缺口两侧段内照常有值。
 const gapCross = (x: number) =>
   crosshairEntries(curveWindowsFromView([gapWin], 1), x)[0]!.used;
 check(
@@ -449,13 +378,10 @@ check(
   "(i) 晚于最后一个真实点无数据（gapWin 55 分钟 null，50 分钟＝900）",
   gapCross(55) === null && gapCross(50) === 900,
 );
-// 顶满窗：图上截断在 20 分钟，但 30 分钟已用仍读真值 5000。
 check(
   "(i) 顶满后已用读真值 5000（不因图上截断变无数据）",
   crosshairEntries(curveWindowsFromView([topWin], 1), 30)[0]!.used === 5000,
 );
-
-
 if (failures > 0) {
   console.error(`${failures} 项断言失败`);
   process.exit(1);

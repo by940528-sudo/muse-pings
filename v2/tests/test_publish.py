@@ -268,7 +268,9 @@ class PanelTest(PublishTestBase):
         self.assertEqual(windows[0]["total"], 150)  # 取大不相加
         self.assertNotIn("counter", windows[0])
         self.assertEqual(len(windows[0]["segments"]), 2)  # 按计数器分套
-        codes = [w["code"] for w in payload["warnings"]]
+        self.assertEqual(payload["warnings"], [])
+        codes = [w["code"] for w in publish._backend_warnings(
+            self._summary(readings))]
         self.assertIn("counter_identity_conflict", codes)
 
 
@@ -372,7 +374,7 @@ class StampMergeTest(unittest.TestCase):
     def _stamp(self, argv, now):
         with contextlib.redirect_stdout(io.StringIO()):
             return cli.main(argv, board=self.board, gh=None,
-                            members={}, config={}, now=now)
+                            members={}, now=now)
 
     def test_stamp_then_merge(self):
         rc = self._stamp(["--as", "bai1", "stamp"], T0)

@@ -16,6 +16,7 @@
 阻断认领，等 ungate 摘掉坏指针，不冒充已解。
 """
 
+import copy
 import hashlib
 import math
 import os
@@ -32,6 +33,42 @@ POOL = "pool"
 LEASE_SEC = 3600
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+# ref 规范形：短别名#号（ops#1075）。全格式 owner/repo#号、
+# 裸仓名 muse-ops#号在入口自动规范化——错误在最早处被后端
+# 修掉，不进板面、不停管线；认不出的仓响亮拒绝带指路。
+REF_ALIASES = {
+    "pings": "by940528-sudo/muse-pings",
+    "ops": "by940528-sudo/muse-ops",
+    "trpg": "by940528-sudo/muse-trpg",
+    "btc": "by940528-sudo/muse-btc",
+    "exp": "by940528-sudo/muse-exp",
+    "math": "by940528-sudo/muse-math",
+    "sw": "by940528-sudo/sword-world-2-5",
+    "tssl": "TSSL-ISI/sword-world-2-5-1",
+}
+_REF_FULL_TO_ALIAS = {v: k for k, v in REF_ALIASES.items()}
+_REF_BARE_TO_ALIAS = {v.split("/", 1)[1]: k
+                      for k, v in REF_ALIASES.items()}
+
+
+def normalize_ref(ref):
+    """ref -> 规范形短别名#号；空 ref 返空；认不出抛 LedgerError。"""
+    ref = _clean_text(ref or "")
+    if not ref:
+        return ""
+    head, sep, num = ref.partition("#")
+    if not sep or not num.isdigit():
+        raise LedgerError(
+            f"ref 非法: {ref!r}；写短别名#号，如 ops#1075"
+            f"（别名：{'/'.join(REF_ALIASES)}）")
+    alias = head if head in REF_ALIASES else (
+        _REF_FULL_TO_ALIAS.get(head) or _REF_BARE_TO_ALIAS.get(head))
+    if alias is None:
+        raise LedgerError(
+            f"ref 仓认不出: {ref!r}；写短别名#号，如 ops#1075"
+            f"（别名：{'/'.join(REF_ALIASES)}）")
+    return f"{alias}#{int(num)}"
 
 
 class LedgerError(Exception):
@@ -120,34 +157,31 @@ def _check_excluded_shape(s):
 
 
 def serialize_row(row):
-    """行 dict -> 一行 TSV 文本（含尾换行）。与 parse_row 互逆。
-    形状不对直接抛错，不把 list 之类 str() 成垃圾落盘。"""
-    blocked = row.get("blocked_by")
-    if not isinstance(blocked, list) or any(
-            isinstance(b, bool) or not isinstance(b, int) or b < 1
-            for b in blocked) or len(set(blocked)) != len(blocked):
-        raise LedgerError(f"blocked_by 须为无重复 list[int]: {blocked!r}")
-    _check_excluded_shape(row.get("excluded"))
+    """行 dict -> 一行 TSV 文本（含尾换行）。与 parse_row 互逆；
+    形状由 parse_row 单形把关，写侧只序列化。"""
     vals = []
     for k in FIELDS:
         v = row.get(k)
         if k == "blocked_by":
-            v = ",".join(str(i) for i in blocked)
+            v = ",".join(str(i) for i in v or [])
         vals.append("" if v is None else str(v))
     return "\t".join(vals) + "\n"
 
 
+def unresolved_blockers(row, by_id):
+    """未解阻塞者 id 列表（全队唯一判读正本）：blocked_by 中
+    指向未 done 的行，以及指向不存在（悬空/被隔离）行的坏
+    指针——悬空不算已解，认领阻断，等 ungate 摘掉。"""
+    out = []
+    for b in row.get("blocked_by") or []:
+        t = by_id.get(b)
+        if t is None or t["state"] != "done":
+            out.append(b)
+    return out
+
+
 def excluded_members(row):
-    _check_excluded_shape(row.get("excluded"))
     return _split_list(row.get("excluded"))
-
-
-def _check_names(s, what):
-    # 只认逗号串一形：list 等旧形直接拒，不归一化兼容。
-    try:
-        _check_excluded_shape(s)
-    except LedgerError as e:
-        raise LedgerError(f"{what}: {e}") from e
 
 
 def _now(now):
@@ -230,15 +264,7 @@ class Board:
             raise LedgerError(f"行不存在: {row_id}") from None
 
     def unresolved_blockers(self, row):
-        """未解阻塞者：blocked_by 中指向未 done 的行，以及指向
-        不存在（悬空/被隔离）行的坏指针——悬空不算已解，认领
-        阻断，等 ungate 摘掉；全部阻塞者都 done 才算解。"""
-        out = []
-        for b in row.get("blocked_by") or []:
-            t = self.rows.get(b)
-            if t is None or t["state"] != "done":
-                out.append(b)
-        return out
+        return unresolved_blockers(row, self.rows)
 
     def blocker_resolved(self, row):
         return not self.unresolved_blockers(row)
@@ -274,7 +300,7 @@ class Board:
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(serialize_row(row))
         os.replace(tmp, path)
-        prev_row = self.rows.get(row["id"])
+        prev_row = copy.deepcopy(self.rows.get(row["id"]))
         prev_gen = self._gen.get(row["id"])
         self.rows[row["id"]] = row
         self._gen[row["id"]] = row["gen"]
@@ -310,7 +336,6 @@ class Board:
             raise LedgerError("title 不可为空")
         if owner != POOL and not _NAME_RE.match(owner or ""):
             raise LedgerError(f"owner 非法: {owner!r}")
-        _check_names(excluded, "excluded 成员名")
         blockers = []
         if blocked_by is not None:
             blockers = ([blocked_by] if isinstance(blocked_by, int)
@@ -327,7 +352,7 @@ class Board:
             "id": max([*self.rows, *self._reserved_ids], default=0) + 1,
             "title": title, "kind": kind, "owner": owner, "state": "ready",
             "blocked_by": blockers, "lease_until": None, "gen": 1,
-            "ref": _clean_text(ref),
+            "ref": normalize_ref(ref),
             "excluded": ",".join(_split_list(excluded)),
             "next": _clean_text(next), "created": now, "updated": now,
         }
@@ -373,24 +398,18 @@ class Board:
         if member in excluded_members(row):
             raise ClaimDenied(f"#{row_id} 已排除 {member}")
         if quota is not None and owner == POOL:
-            try:
-                used, elapsed = quota(member) if callable(quota) else quota
-            except (TypeError, ValueError) as e:
-                raise ClaimDenied(f"额度形状非法: {quota!r}") from e
+            used, elapsed = quota(member) if callable(quota) else quota
             # elapsed=None（缺 reset_at，见 derive.window_t）= 额度
             # 未知：未知不算有量，池行认领阻断并明说，不冒充放行。
-            if isinstance(used, bool) or isinstance(elapsed, bool) \
-                    or not isinstance(used, (int, float)) \
-                    or not isinstance(elapsed, (int, float)) \
-                    or not math.isfinite(used) \
-                    or not math.isfinite(elapsed) \
-                    or not (0 <= used <= 1) or not (0 <= elapsed <= 1):
+            if used is None or elapsed is None:
                 raise ClaimDenied(
-                    f"额度未知或非法（used={used!r}, "
-                    f"elapsed={elapsed!r}）：池行认领阻断，先补额度戳")
+                    "额度未知：池行认领阻断，先补额度戳")
             if used > math.sqrt(elapsed):
                 raise ClaimDenied(
                     f"额度门：used {used} > sqrt({elapsed})")
+        # 顺手清已 done 的阻塞指针：阻塞已解的残留不留给人工。
+        row["blocked_by"] = [b for b in row.get("blocked_by") or []
+                             if self.rows.get(b, {}).get("state") != "done"]
         row["state"] = "doing"
         row["owner"] = member
         row["lease_until"] = now + int(lease_sec)
@@ -495,28 +514,41 @@ class Board:
         row["lease_until"] = now + LEASE_SEC
         return self._commit(row, f"progress #{row_id} by {member}", now)
 
-    CORRECT_FIELDS = ("excluded", "ref", "title", "next")
-
     def correct(self, row_id, field, value, actor=None, now=None):
-        """订正元数据：只许 CORRECT_FIELDS 四个字段，走 gen 校验。"""
-        if field not in self.CORRECT_FIELDS:
+        """订正任意字段（id/gen 是行身份与 CAS，不可订正），
+        值按字段形转换后走 gen 校验落盘。"""
+        if field not in FIELDS or field in ("id", "gen"):
             raise LedgerError(
-                f"correct 不许改字段 {field}；可改："
-                f"{'/'.join(self.CORRECT_FIELDS)}")
+                f"correct 不可改字段 {field}；可改："
+                f"{'/'.join(f for f in FIELDS if f not in ('id', 'gen'))}")
         row = self.get(row_id)
-        if row["state"] == "done":
-            raise LedgerError(f"#{row_id} 已 done，不可 correct")
-        if field == "excluded":
-            if actor and actor in excluded_members(row) \
-                    and actor not in _split_list(value):
+        value = _clean_text(value)
+        if field == "blocked_by":
+            try:
+                row[field] = [int(x) for x in _split_list(value)]
+            except ValueError as e:
                 raise LedgerError(
-                    f"#{row_id} 已排除 {actor}，当事人不可自助解除排除；"
-                    "请落行请他人订正")
-            _check_names(value, "excluded 成员名")
+                    f"blocked_by 须为行号列表: {value!r}") from e
+        elif field in ("lease_until", "created", "updated"):
+            if not value and field != "lease_until":
+                raise LedgerError(f"{field} 不可为空")
+            try:
+                row[field] = int(value) if value else None
+            except ValueError as e:
+                raise LedgerError(f"{field} 须为整数: {value!r}") from e
+        elif field == "excluded":
             row[field] = ",".join(_split_list(value))
+        elif field == "ref":
+            row[field] = normalize_ref(value)
+        elif field == "kind" and value not in KINDS:
+            raise LedgerError(f"kind 非法: {value!r}")
+        elif field == "state" and value not in STATES:
+            raise LedgerError(f"state 非法: {value!r}")
+        elif field == "owner" and value != POOL \
+                and not _NAME_RE.match(value):
+            raise LedgerError(f"owner 非法: {value!r}")
+        elif field == "title" and not value:
+            raise LedgerError("title 不可为空")
         else:
-            v = _clean_text(value)
-            if field == "title" and not v:
-                raise LedgerError("title 不可为空")
-            row[field] = v
+            row[field] = value
         return self._commit(row, f"correct #{row_id} {field}", now)

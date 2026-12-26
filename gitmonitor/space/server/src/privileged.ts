@@ -1,99 +1,16 @@
-// Host-only readers for this monitor's external data files.
-//
-// Action code runs in the portable sandbox and may not touch the
-// filesystem, so the reads live here as privileged handlers. This space
-// never writes any of these files; all are produced by external
-// collectors and mirrored into this space's root (args.dir) — that
-// directory is the ONLY place looked at; there are no fallback
-// candidate paths (a stale copy elsewhere must never mask the
-// mirrored one).
-//
-// 1. payload.json — the gitmonitor pipeline's single published
-//    artifact. It is the ONLY data source for the 单子/PR tab, the
-//    git 余量 tab and the widget:
-//      {"schema": number, "generated_at": epoch seconds,
-//       "pools": {"account": {
-//         "last_reading_at": epoch seconds,
-//         "windows": [{"reset_at", "start", "counter"? ("a"|"b",
-//                      absent only on a broken/conflicting window),
-//                      "total", "unattributed",
-//                      "by_actor": {actor: count},
-//                      "segments": [[[epoch seconds, cumulative
-//                      used], ...], ...]}]}},
-//       "snapshot": {"generated_at": epoch seconds,
-//                    "items": [{"id", "ref", "kind", "repo",
-//                               "repo_short", "number", "title",
-//                               "state", "owner", "created_at",
-//                               "updated_at", "url",
-//                               "blocked_by": [id, ...], "blocked",
-//                               "mentions_bai0", "board_state",
-//                               "work_status", "work_owners"}],
-//                    "counts": {"open_issues", "open_pulls",
-//                               "board_rows", "blocked",
-//                               "bai0_mentions"},
-//                    "counts_by_repo": {repo: {"open_issues",
-//                               "open_pulls", "repo_short"}},
-//                    "bai0_mention_ids": [id, ...]},
-//       "warnings": [{"code", "detail", "pool", "reset_at",
-//                     "severity"}]}
-//    The reader passes values through with camelCase field names —
-//    never recomputed, stitched or smoothed; derivation lives in
-//    the actions. schema and warnings pass through verbatim so a
-//    publisher-side problem is visible on the page, not swallowed.
-//    Nothing in this space ever calls the GitHub API.
-// 2. team-quota-data.jsonl / team-usage-history.jsonl — the usage
-//    tab's member-quota snapshot and per-member usage history,
-//    mirrored into this space's root. Read live, never written.
-// 3. intervention-series.json — the derived hourly series behind
-//    the 人工介入 tab: 48 hour-aligned buckets. bai0_named is a
-//    per-hour count with a 48-hour total; stale_pool is a stock
-//    measure (open issues last updated over 2 hours earlier at
-//    each hour point), so its "total" is the latest sample and
-//    pre-launch hour points are null, never 0. Read live, never
-//    written.
-//
-// Diagnostics channel: every reader returns `diagnostics`, a list
-// of {code, detail, count}. A malformed row/window/bucket is
-// isolated (skipped) so one bad record never blanks a tab, but the
-// isolation is counted and reported — silent skipping hid real
-// publisher bugs. Automatic repairs (e.g. a numeric used_pct
-// coerced to its string form) are likewise reported, never silent.
-
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { definePrivilegedContracts, definePrivilegedHandlers, z } from "@hatch/space-sdk";
-
-const diagnosticShape = z.object({
-  code: z.string(),
-  detail: z.string(),
-  count: z.number(),
-});
-
-const warningShape = z.object({
-  code: z.string(),
-  detail: z.string(),
-  pool: z.string().nullable(),
-  resetAt: z.number().nullable(),
-  severity: z.string(),
-});
-
 export const QuotaContracts = definePrivilegedContracts({
-  // Reads and parses payload.json (see item 1 in the file header).
-  // Pass-through with camelCase names; malformed windows/items are
-  // isolated and counted in diagnostics. `found` is false while
-  // the file is absent/empty or does not parse as a JSON object —
-  // the actions then report their empty forms and the page shows
-  // its waiting state.
   readMonitorPayload: {
     request: z.object({ dir: z.string() }),
     response: z.object({
       found: z.boolean(),
       schema: z.number().nullable(),
       generatedAt: z.number().nullable(),
-      warnings: z.array(warningShape),
-      diagnostics: z.array(diagnosticShape),
+      warnings: z.array(z.object({ code: z.string(), detail: z.string(), pool: z.string().nullable(), resetAt: z.number().nullable(), severity: z.string() })),
+      diagnostics: z.array(z.object({ code: z.string(), detail: z.string(), count: z.number() })),
       pools: z.object({
-        // account 是发布方的账号级合并池，可选＋可空。
         account: z
           .object({
             lastReadingAt: z.number().nullable(),
@@ -105,9 +22,6 @@ export const QuotaContracts = definePrivilegedContracts({
                 unattributed: z.number(),
                 byActor: z.record(z.string(), z.number()),
                 segments: z.array(z.array(z.tuple([z.number(), z.number()]))),
-                // 计数器身份（a=/rate_limit、b=issues 探针），
-                // 发布方记录于读数时。无标记窗不猜套（相位聚类
-                // 已删）：actions 隔离并报诊断，见 counter.ts。
                 counter: z.enum(["a", "b"]).nullable(),
               }),
             ),
@@ -125,8 +39,6 @@ export const QuotaContracts = definePrivilegedContracts({
               kind: z.string(),
               repo: z.string(),
               repoShort: z.string(),
-              // 板行条目可以没有编号（ref 指向组织仓 PR 的行
-              // repo/number 为空）；单子/PR 恒有编号。
               number: z.number().nullable(),
               title: z.string(),
               state: z.string(),
@@ -137,10 +49,6 @@ export const QuotaContracts = definePrivilegedContracts({
               blockedBy: z.array(z.string()),
               blocked: z.boolean(),
               mentionsBai0: z.boolean(),
-              // 发布方按板行派生的工作状态（issue/pull 才有，板行
-              // 条目为空串）：doing（有人在干，workOwners 是其代号）
-              // ／blocked／ready（待接）／awaiting_close（待关）／
-              // no_row（名下无板行）。原样透传。
               workStatus: z.string(),
               workOwners: z.array(z.string()),
             }),
@@ -164,18 +72,6 @@ export const QuotaContracts = definePrivilegedContracts({
         .nullable(),
     }),
   },
-  // Reads and parses team-quota-data.jsonl, the member quota
-  // snapshot mirrored into this space's root (one row per member,
-  // rewritten wholesale — a snapshot, not a time series).
-  // stamp_ts is the member's last stamp moment (null when they
-  // never stamped); used_pct / quota_rem / reset_at are raw
-  // strings ("47", "3756", "unknown", or an epoch-seconds digit
-  // string for reset_at; null when unreported) — a numeric
-  // used_pct is coerced to its string form and reported in
-  // diagnostics instead of dropping the member's whole row.
-  // sync_ts is the snapshot's sync moment, the same on every row.
-  // A missing or empty file returns an empty record list. Rows
-  // come back sorted by who; malformed rows are isolated+counted.
   readTeamQuotaData: {
     request: z.object({ dir: z.string() }),
     response: z.object({
@@ -189,12 +85,9 @@ export const QuotaContracts = definePrivilegedContracts({
           sync_ts: z.number(),
         }),
       ),
-      diagnostics: z.array(diagnosticShape),
+      diagnostics: z.array(z.object({ code: z.string(), detail: z.string(), count: z.number() })),
     }),
   },
-  // Reads and parses team-usage-history.jsonl (one record per
-  // line: {who, ts, pct, reset}). Rows come back sorted by who,
-  // then ts; malformed rows are isolated+counted.
   readUsageHistory: {
     request: z.object({ dir: z.string() }),
     response: z.object({
@@ -206,20 +99,9 @@ export const QuotaContracts = definePrivilegedContracts({
           reset: z.number(),
         }),
       ),
-      diagnostics: z.array(diagnosticShape),
+      diagnostics: z.array(z.object({ code: z.string(), detail: z.string(), count: z.number() })),
     }),
   },
-  // Reads and parses intervention-series.json:
-  // {"generated_at": epoch seconds, "bucket_seconds": 3600,
-  // "buckets": [{"start": epoch seconds, "bai0_named": int,
-  // "stale_pool": int | null}, ...48 ascending, hour-aligned...],
-  // "totals": {"bai0_named": int, "stale_pool": int | null}}.
-  // stale_pool null means "no sample at this hour point" and
-  // stays null to the client (the chart breaks the line there —
-  // never coerced to 0); totals.stale_pool is the latest sample.
-  // `found` is false while the file is missing or unparseable.
-  // Malformed buckets are isolated+counted; a missing total falls
-  // back to the buckets' own aggregate and is reported.
   readInterventionSeries: {
     request: z.object({ dir: z.string() }),
     response: z.object({
@@ -237,52 +119,41 @@ export const QuotaContracts = definePrivilegedContracts({
         bai0Named: z.number(),
         stalePool: z.number().nullable(),
       }),
-      diagnostics: z.array(diagnosticShape),
+      diagnostics: z.array(z.object({ code: z.string(), detail: z.string(), count: z.number() })),
     }),
   },
 });
-
 export interface Diagnostic {
   code: string;
   detail: string;
   count: number;
 }
-
-/** Counts isolated/repaired records by code for one read. */
 class Diagnostics {
   private byCode = new Map<string, Diagnostic>();
-
   add(code: string, detail: string): void {
     const existing = this.byCode.get(code);
     if (existing) existing.count += 1;
     else this.byCode.set(code, { code, detail, count: 1 });
   }
-
   list(): Diagnostic[] {
     return [...this.byCode.values()];
   }
 }
-
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
 }
-
 function strOrNull(value: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
-
 function numOrZero(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
-
 function numOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
-
 function finiteNum(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
-
 function parseCountRecord(value: unknown, diag: Diagnostics): Record<string, number> {
   const row = asRecord(value);
   if (!row) {
@@ -296,14 +167,6 @@ function parseCountRecord(value: unknown, diag: Diagnostics): Record<string, num
   }
   return out;
 }
-
-/**
- * One window's published segments, verbatim: an array of runs,
- * each run an array of [epoch seconds, cumulative used] points.
- * Points that are not a pair of finite numbers are isolated and
- * counted; runs and points are otherwise carried across
- * untouched — no stitching, no smoothing.
- */
 function parseSegments(value: unknown, diag: Diagnostics): Array<Array<[number, number]>> {
   if (!Array.isArray(value)) {
     if (value != null) diag.add("bad_segments", "窗 segments 不是数组，已按无曲线隔离");
@@ -333,7 +196,6 @@ function parseSegments(value: unknown, diag: Diagnostics): Array<Array<[number, 
   }
   return out;
 }
-
 interface MonitorWindow {
   resetAt: number;
   start: number;
@@ -343,12 +205,10 @@ interface MonitorWindow {
   segments: Array<Array<[number, number]>>;
   counter: "a" | "b" | null;
 }
-
 interface MonitorPool {
   lastReadingAt: number | null;
   windows: MonitorWindow[];
 }
-
 function parseMonitorPool(value: unknown, diag: Diagnostics): MonitorPool | null {
   const row = asRecord(value);
   if (!row) return null;
@@ -375,7 +235,6 @@ function parseMonitorPool(value: unknown, diag: Diagnostics): MonitorPool | null
   }
   return { lastReadingAt: numOrNull(row.last_reading_at), windows };
 }
-
 interface SnapshotItem {
   id: string;
   ref: string;
@@ -395,7 +254,6 @@ interface SnapshotItem {
   workStatus: string;
   workOwners: string[];
 }
-
 interface SnapshotCounts {
   openIssues: number;
   openPulls: number;
@@ -403,14 +261,12 @@ interface SnapshotCounts {
   blocked: number;
   bai0Mentions: number;
 }
-
 interface MonitorSnapshot {
   generatedAt: number | null;
   items: SnapshotItem[];
   counts: SnapshotCounts;
   countsByRepo: Record<string, { openIssues: number; openPulls: number; repoShort: string }>;
 }
-
 function parseSnapshotCounts(value: unknown): SnapshotCounts {
   const row = asRecord(value);
   return {
@@ -421,7 +277,6 @@ function parseSnapshotCounts(value: unknown): SnapshotCounts {
     bai0Mentions: numOrZero(row?.bai0_mentions),
   };
 }
-
 function parseMonitorSnapshot(value: unknown, diag: Diagnostics): MonitorSnapshot | null {
   const row = asRecord(value);
   if (!row) return null;
@@ -431,9 +286,6 @@ function parseMonitorSnapshot(value: unknown, diag: Diagnostics): MonitorSnapsho
     const id = item ? strOrNull(item.id) : null;
     const kind = (item ? strOrNull(item.kind) : null) ?? "issue";
     const number = item ? finiteNum(item.number) : null;
-    // 板行条目是阻塞图的节点（单子的阻塞深度与阻塞子卡片都经
-    // 它们推导），没有编号也必须留下；单子/PR 没有编号则无法
-    // 成行，隔离并计数。
     if (!item || id == null || typeof item.title !== "string" ||
         (kind !== "board" && number == null)) {
       diag.add("bad_items", "snapshot 里有字段不全的条目，已隔离该条目");
@@ -449,8 +301,6 @@ function parseMonitorSnapshot(value: unknown, diag: Diagnostics): MonitorSnapsho
       title: item.title,
       state: strOrNull(item.state) ?? "open",
       owner: strOrNull(item.owner),
-      // 创建时刻是 payload 自带的真值；个别条目缺失时保持
-      // null、页面只显示更新时间，不拿更新时间冒充创建时间。
       createdAt: numOrNull(item.created_at),
       updatedAt: numOrZero(item.updated_at),
       url: strOrNull(item.url) ?? "",
@@ -488,7 +338,6 @@ function parseMonitorSnapshot(value: unknown, diag: Diagnostics): MonitorSnapsho
     countsByRepo,
   };
 }
-
 interface PayloadWarning {
   code: string;
   detail: string;
@@ -496,7 +345,6 @@ interface PayloadWarning {
   resetAt: number | null;
   severity: string;
 }
-
 function parseWarnings(value: unknown, diag: Diagnostics): PayloadWarning[] {
   if (value == null) return [];
   if (!Array.isArray(value)) {
@@ -527,7 +375,6 @@ function parseWarnings(value: unknown, diag: Diagnostics): PayloadWarning[] {
   }
   return out;
 }
-
 interface MonitorPayload {
   schema: number | null;
   generatedAt: number | null;
@@ -538,14 +385,6 @@ interface MonitorPayload {
   };
   snapshot: MonitorSnapshot | null;
 }
-
-/**
- * Parses payload.json. Returns null when the text is missing or
- * does not parse as a JSON object — the handler then reports
- * found=false. Everything else is a faithful pass-through with
- * camelCase field names (see the contract comment); schema and
- * warnings ride along, isolated records are counted.
- */
 function parseMonitorPayload(text: string | null): MonitorPayload | null {
   if (text == null || text.trim() === "") return null;
   let parsed: unknown;
@@ -574,13 +413,11 @@ function parseMonitorPayload(text: string | null): MonitorPayload | null {
     snapshot,
   };
 }
-
 interface InterventionBucket {
   start: number;
   bai0Named: number;
   stalePool: number | null;
 }
-
 function parseInterventionSeries(text: string | null): {
   generatedAt: number | null;
   bucketSeconds: number | null;
@@ -619,8 +456,6 @@ function parseInterventionSeries(text: string | null): {
     buckets.push({
       start: row.start,
       bai0Named: numOrZero(row.bai0_named),
-      // Stock measure: null means "no sample at this hour point"
-      // and must survive as null — never coerce to 0.
       stalePool: numOrNull(row.stale_pool),
     });
   }
@@ -639,8 +474,6 @@ function parseInterventionSeries(text: string | null): {
   }
   const totals = {
     bai0Named: bai0Total ?? buckets.reduce((sum, b) => sum + b.bai0Named, 0),
-    // Latest sample value (current count), not a sum; the fallback
-    // is the newest non-null bucket, null when there is none.
     stalePool:
       staleTotal ??
       ([...buckets].reverse().find((b) => b.stalePool != null)?.stalePool ?? null),
@@ -653,7 +486,6 @@ function parseInterventionSeries(text: string | null): {
     diagnostics: diag.list(),
   };
 }
-
 interface TeamQuotaRecord {
   who: string;
   stamp_ts: number | null;
@@ -662,7 +494,6 @@ interface TeamQuotaRecord {
   reset_at: string | null;
   sync_ts: number;
 }
-
 function parseTeamQuotaData(text: string | null): {
   records: TeamQuotaRecord[];
   diagnostics: Diagnostic[];
@@ -681,8 +512,6 @@ function parseTeamQuotaData(text: string | null): {
     } catch {
       row = null;
     }
-    // used_pct 写成数字是已知生产者形状漂移：自动转字符串保住
-    // 该成员整行，并报诊断，不整行丢弃、不静默。
     const usedPct =
       row && typeof row.used_pct === "number" && Number.isFinite(row.used_pct)
         ? String(row.used_pct)
@@ -711,20 +540,15 @@ function parseTeamQuotaData(text: string | null): {
       diag.add("bad_quota_rows", "team-quota-data 里有坏行，已隔离该行");
     }
   }
-  // The member set is whatever the file carries; order the rows by
-  // who so the client gets a stable order (it re-sorts into its own
-  // natural codename order for display).
   records.sort((a, b) => (a.who < b.who ? -1 : a.who > b.who ? 1 : 0));
   return { records, diagnostics: diag.list() };
 }
-
 interface UsageHistoryRecord {
   who: string;
   ts: number;
   pct: number;
   reset: number;
 }
-
 function parseUsageHistory(text: string | null): {
   records: UsageHistoryRecord[];
   diagnostics: Diagnostic[];
@@ -758,10 +582,6 @@ function parseUsageHistory(text: string | null): {
   records.sort((a, b) => (a.who < b.who ? -1 : a.who > b.who ? 1 : a.ts - b.ts));
   return { records, diagnostics: diag.list() };
 }
-
-/** The one place a data file is read: this space's root. An
- * absent or empty file reads as null (no data), never as a
- * reason to fall back to some other copy. */
 async function readSpaceFile(dir: string, filename: string): Promise<string | null> {
   try {
     const text = await readFile(join(dir, filename), "utf8");
@@ -770,7 +590,6 @@ async function readSpaceFile(dir: string, filename: string): Promise<string | nu
     return null;
   }
 }
-
 export const QuotaHandlers = definePrivilegedHandlers(QuotaContracts, {
   readMonitorPayload: async (args) => {
     const text = await readSpaceFile(args.dir, "payload.json");

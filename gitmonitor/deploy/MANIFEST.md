@@ -17,4 +17,10 @@
    宿主镜像重发/同步。空间同步是镜像：源没有的文件删掉，
    数据四件与生成件保留。
 
-无 systemd timer、无中心采集机、无主/备发布者。
+无 systemd timer、无中心采集机、无主/备发布者。半迁移
+旧 unit 须删除（装机时逐个核、删后读回）：gitmonitor、
+gitmonitor-guard、gitmonitor-stale、gitmonitor-space-sync
+（后者调用已删的 space_aux_build.py，失败还会挡 payload
+复制）。空间源码正本只有主克隆 gitmonitor/space/ 一份；
+其他克隆里的副本不是正本，删掉或不再同步，免得两份
+不一致分不清。

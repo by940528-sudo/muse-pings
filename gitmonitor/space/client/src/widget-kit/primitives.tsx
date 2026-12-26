@@ -1,20 +1,8 @@
-// Small parts the layouts are built from. Use them directly when no layout in
-// ./layouts.tsx fits the content. They draw with the kit's tokens (see
-// widget.css): the Space's own colors, on the host's light or dark surface.
-
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Icon } from "@hatch/space-sdk/icons";
 import type { IconGlyph } from "@hatch/space-sdk/icons";
-
-/** How a number reads: `Intl.NumberFormat` options. Money is
- *  `{ style: "currency", currency }` with the currency code the Space's own
- *  data or formatting uses (EUR, GBP, JPY); a percent of 0 to 1 is
- *  `{ style: "percent" }`. Without one, numbers get digit grouping. */
 export type ValueFormat = Intl.NumberFormatOptions;
-
-/** A number as the widget shows it: "3,000", "$1,154.75", "72%". Whole
- *  numbers show no decimals unless `format` asks for them. */
 export function formatNumber(value: number, format?: ValueFormat): string {
   const digits =
     format?.minimumFractionDigits !== undefined || format?.maximumFractionDigits !== undefined
@@ -30,14 +18,7 @@ export function formatNumber(value: number, format?: ValueFormat): string {
     return String(value);
   }
 }
-
-/** A level's color: `ok` (in range, done, a win), `warn` (elevated, due
- *  soon), `alert` (high, overdue, a conflict), `neutral` (ordinary readings in
- *  a chart), or `accent` (the Space's accent). Use one only when the data
- *  has a level. */
 export type Tone = "accent" | "ok" | "warn" | "alert" | "neutral";
-
-/** The focal number, with its unit. Long values step down a size so they fit. */
 export function Value({
   children,
   unit,
@@ -46,15 +27,11 @@ export function Value({
   large = false,
   compact = false,
 }: {
-  /** A number is formatted with `format`; a string shows as given. */
   children: string | number;
   unit?: string;
   format?: ValueFormat;
-  /** Colors the number by its level. */
   tone?: Tone;
-  /** The largest size, for a large widget's one number. */
   large?: boolean;
-  /** A small widget's box: a value longer than five characters steps down. */
   compact?: boolean;
 }) {
   const text = typeof children === "number" ? formatNumber(children, format) : children;
@@ -73,8 +50,6 @@ export function Value({
     </div>
   );
 }
-
-/** A circular gauge. `value` runs 0 to 1; children sit in the middle. */
 export function Ring({
   value,
   thickness = 10,
@@ -87,9 +62,6 @@ export function Ring({
   const fraction = Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
   const radius = 50 - thickness / 2;
   const circumference = 2 * Math.PI * radius;
-  // Round ends reach half the thickness past each end of the dash, so the
-  // dash is drawn that much shorter and starts that much later: the arc then
-  // covers exactly its fraction, and the gap before 100% stays visible.
   const dash = Math.max(0, circumference * fraction - thickness);
   return (
     <div className="widget-ring" role="img" aria-label={`${Math.round(fraction * 100)}%`}>
@@ -113,8 +85,6 @@ export function Ring({
     </div>
   );
 }
-
-/** A horizontal gauge. `value` runs 0 to 1. */
 export function Bar({ value }: { value: number }) {
   const fraction = Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
   return (
@@ -123,8 +93,6 @@ export function Bar({ value }: { value: number }) {
     </div>
   );
 }
-
-/** A trend line that fills the space it is given. Needs at least two points. */
 export function Sparkline({ points }: { points: readonly number[] }) {
   if (points.length < 2) return null;
   const low = Math.min(...points);
@@ -140,22 +108,11 @@ export function Sparkline({ points }: { points: readonly number[] }) {
     </svg>
   );
 }
-
 export interface BarPoint {
-  /** A short name under the bar: "M", "Tue", "Wk 3". Leave every label out
-   *  for a dense run of readings. */
   label?: string;
   value: number;
-  /** Colors this bar by its level; untoned bars use the accent. */
   tone?: Tone;
 }
-
-/** Labeled bars for recent periods, oldest first; the last, usually today, is
- *  drawn strongest. Fills the space it is given. Pass every period, zeros
- *  included: an empty day shows as a stub, which is how a person sees that
- *  nothing happened. Many readings (more than 12) draw as a dense run of thin
- *  bars; give each a `tone` to show levels, and `threshold` to draw the line
- *  they cross, in the same units as the values. */
 export function Bars({ points, threshold }: { points: readonly BarPoint[]; threshold?: number }) {
   if (points.length === 0) return null;
   const max = Math.max(0, threshold ?? 0, ...points.map((point) => point.value)) || 1;
@@ -193,18 +150,6 @@ export function Bars({ points, threshold }: { points: readonly BarPoint[]; thres
     </div>
   );
 }
-
-/** A photo of what the widget is about (the meal, the plant, the place),
- *  cropped to fill its box. With a `title` it carries the thing's name (and a
- *  line under it) on a dark scrim so they read on any photo. The photo comes
- *  from the Space's own data; it is never decoration. Without a photo, or when
- *  it fails to load, the box shows the name on a panel. Size it from the
- *  parent: the layouts place it, or give it a width and height. Its corners
- *  are 20px, concentric with the widget's; `corner="small"` (12px) is for
- *  several pictures side by side. `bleed` runs it off the widget's edges
- *  instead, with no corners of its own: `start` (top, left and bottom),
- *  `top` (top, left and right), or `full` (behind everything); the layouts
- *  set it from PhotoWithDetail's `bleed`. */
 export function Media({
   src,
   alt,
@@ -216,11 +161,9 @@ export function Media({
   style,
 }: {
   src?: string | null;
-  /** What the photo shows, for people who cannot see it. */
   alt: string;
   title?: string;
   subtitle?: ReactNode;
-  /** Larger title type, for a banner across a large widget. */
   large?: boolean;
   corner?: "inner" | "small";
   bleed?: "start" | "top" | "full";
@@ -249,9 +192,6 @@ export function Media({
     </div>
   );
 }
-
-/** A level in a word or two ("High spike", "On track"), beside the number it
- *  describes, in the level's color. */
 export function Pill({ children, tone }: { children: ReactNode; tone?: Tone }) {
   return (
     <span className="widget-pill" data-tone={tone}>
@@ -259,9 +199,6 @@ export function Pill({ children, tone }: { children: ReactNode; tone?: Tone }) {
     </span>
   );
 }
-
-/** A short label in a chip: an eyebrow over a title ("DAILY ESPRESSO"), or a
- *  tag beside one ("FINAL", "LIVE", "boarding in 40 m"). Uppercase. */
 export function Tag({ children, tone }: { children: ReactNode; tone?: Tone }) {
   return (
     <span className="widget-tag widget-eyebrow" data-tone={tone}>
@@ -269,20 +206,10 @@ export function Tag({ children, tone }: { children: ReactNode; tone?: Tone }) {
     </span>
   );
 }
-
-/** What an icon slot takes: a glyph from `@space/icons` in a Space whose
- *  template has icons (the Muse template), such as `CheckGlyph` or
- *  `PlantWght600Glyph`, or any element, such as an inline <svg>. */
 export type WidgetIcon = IconGlyph | ReactNode;
-
 function isGlyph(icon: WidgetIcon): icon is IconGlyph {
   return typeof icon === "object" && icon !== null && "paths" in icon && "viewBox" in icon;
 }
-
-/** An icon in its box, decorative. A glyph is painted at three quarters of
- *  the box (15px in 20, 18px in 24), as the Muse web app and @hatch/muse-ui
- *  draw them, in the current text color; an element is painted the same
- *  size. The layouts use 20px boxes beside text and 24px in a round button. */
 export function Glyph({ icon, box = 20 }: { icon: WidgetIcon; box?: 20 | 24 }) {
   return (
     <span className="widget-glyph" data-box={box} aria-hidden="true">
@@ -290,9 +217,6 @@ export function Glyph({ icon, box = 20 }: { icon: WidgetIcon; box?: 20 | 24 }) {
     </span>
   );
 }
-
-/** One line of why, under a chart: an optional mark, a bold lead, and the
- *  rest. Clamped to two lines. */
 export function Note({ icon, lead, children }: { icon?: WidgetIcon; lead?: ReactNode; children?: ReactNode }) {
   return (
     <div className="widget-why widget-text">
@@ -305,19 +229,12 @@ export function Note({ icon, lead, children }: { icon?: WidgetIcon; lead?: React
     </div>
   );
 }
-
 export interface ListItem {
   id: string;
   title: string;
-  /** Short text at the end of the row: a time, an amount. */
   detail?: string;
-  /** Struck through and dimmed. */
   done?: boolean;
 }
-
-/** Rows that fill the space they are given: as many as fit, then a "+N more"
- *  line, so pass them most important first. `compact` uses the smaller type
- *  and drops each row's detail. */
 export function Rows({ items, compact = false }: { items: readonly ListItem[]; compact?: boolean }) {
   const list = useRef<HTMLUListElement>(null);
   const [room, setRoom] = useState(items.length);
@@ -352,7 +269,6 @@ export function Rows({ items, compact = false }: { items: readonly ListItem[]; c
     </ul>
   );
 }
-
 const RELATIVE_STEPS: readonly [limit: number, divisor: number, unit: Intl.RelativeTimeFormatUnit][] = [
   [60, 1, "second"],
   [3600, 60, "minute"],
@@ -360,7 +276,6 @@ const RELATIVE_STEPS: readonly [limit: number, divisor: number, unit: Intl.Relat
   [604_800, 86_400, "day"],
   [Number.POSITIVE_INFINITY, 604_800, "week"],
 ];
-
 function relative(date: Date, now: number): string {
   const seconds = Math.round((date.getTime() - now) / 1000);
   const magnitude = Math.abs(seconds);
@@ -371,8 +286,6 @@ function relative(date: Date, now: number): string {
   }
   return formatter.format(0, "second");
 }
-
-/** "5 min. ago", kept current in the page, so a picture taken later is still right. */
 export function RelativeTime({ date }: { date: Date | number | string }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -383,15 +296,6 @@ export function RelativeTime({ date }: { date: Date | number | string }) {
   if (Number.isNaN(parsed.getTime())) return null;
   return <time dateTime={parsed.toISOString()}>{relative(parsed, now)}</time>;
 }
-
-/** A widget's control: a real button, 40px tall and fully rounded. Tapping
- *  the widget already opens the Space, so most widgets need none. It takes a
- *  role, not a color: `primary` is the action (the default), in the Space's
- *  accent; `secondary` the way to pass. Give `label` the words a person would
- *  use for it. `onPress` may return a promise; the button shows as busy until
- *  it settles. Put two in an <Actions>. An `icon` goes before the label; with
- *  `iconOnly` the button is round and shows the icon alone, `label` naming
- *  it. */
 export function Action({
   label,
   onPress,
@@ -405,7 +309,6 @@ export function Action({
   kind?: "primary" | "secondary";
   icon?: WidgetIcon;
   iconOnly?: boolean;
-  /** What the button shows instead of `label`. A single element makes it round. */
   children?: ReactNode;
 }) {
   const [busy, setBusy] = useState(false);
@@ -432,14 +335,9 @@ export function Action({
     </button>
   );
 }
-
-/** One or two Actions in a row, 8px apart, each as wide as its label needs,
- *  sharing the rest. */
 export function Actions({ children }: { children: ReactNode }) {
   return <div className="widget-actions">{children}</div>;
 }
-
-/** A stand-in the same shape as text that hasn't loaded, so nothing jumps. */
 export function Placeholder({ width = "60%", role = "widget-body" }: { width?: string; role?: string }) {
   return (
     <span className={`${role} widget-placeholder`} style={{ display: "block", width }} aria-hidden="true">

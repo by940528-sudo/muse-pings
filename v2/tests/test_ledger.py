@@ -132,6 +132,7 @@ class ClaimTest(unittest.TestCase):
         b.done(blocker["id"], "bai4", now=T0 + 1)
         r = b.claim(row["id"], "bai3", now=T0 + 2)
         self.assertEqual(r["state"], "doing")
+        self.assertEqual(r["blocked_by"], [])  # claim 顺手清 done 指针
 
     def test_claim_excluded_refused(self):
         row = self.b.add("确认", excluded="bai12,bai15", now=T0)
@@ -341,13 +342,35 @@ class PurposeFixTest(unittest.TestCase):
         with self.assertRaises(LedgerError):
             b.gate(c["id"], a["id"], now=1000)
 
-    def test_correct_excluded_self_rejected(self):
+    def test_correct_excluded_self_allowed(self):
+        # 无限制人规则：被排除者本人也可订正 excluded。
         b, _ = fresh_board()
         r = b.add("排除行", excluded="bai6", now=1000)
-        with self.assertRaises(LedgerError):
-            b.correct(r["id"], "excluded", "", actor="bai6", now=1000)
-        b.correct(r["id"], "excluded", "", actor="bai7", now=1000)
+        b.correct(r["id"], "excluded", "", actor="bai6", now=1000)
+        self.assertEqual(b.get(r["id"])["excluded"], "")
 
+
+
+class NormalizeRefTest(unittest.TestCase):
+    """ref 入口规范化：全格式自动修、认不出响亮拒绝。"""
+
+    def test_full_and_bare_normalized_at_add_and_correct(self):
+        b, _ = fresh_board()
+        row = b.add("活", ref="by940528-sudo/muse-ops#1075", now=T0)
+        self.assertEqual(row["ref"], "ops#1075")
+        row = b.correct(row["id"], "ref",
+                        "TSSL-ISI/sword-world-2-5-1#233", now=T0)
+        self.assertEqual(row["ref"], "tssl#233")
+        self.assertEqual(ledger.normalize_ref("muse-pings#510"),
+                         "pings#510")
+        self.assertEqual(ledger.normalize_ref(""), "")
+
+    def test_unknown_ref_rejected_with_guidance(self):
+        b, _ = fresh_board()
+        with self.assertRaises(ledger.LedgerError):
+            b.add("活", ref="someone/else#1", now=T0)
+        with self.assertRaises(ledger.LedgerError):
+            b.add("活", ref="ops1075", now=T0)
 
 
 class FailFastTest(unittest.TestCase):

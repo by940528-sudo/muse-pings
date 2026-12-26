@@ -22,8 +22,8 @@
   同 id 异载荷是数据冲突，后到者隔离披露，不静默吞。±5 秒
   偏差内有多个候选窗即多窗歧义，隔离不猜。读数 read_at 落在
   自己窗外（[reset_at-3600, reset_at) 之外）隔离披露，t 不钳制
-  冒充窗内读数。隔离与 org_excluded 全部进 warnings 披露，
-  panel_payload 带隔离明细，不只给计数。
+  冒充窗内读数。隔离按原因聚合计数进 warnings（后端
+  publish-status），不逐条刷屏、不进面板 payload/前端。
 """
 
 WINDOW_SEC = 3600
@@ -86,14 +86,15 @@ def read_counters(source, account, now, via=None):
     读不到（返回 None 或抛错）的计数器跳过：单计数器读数仍可用，
     缺了谁从汇总窗的 counters 构成上看得出来，不假装读全了。
     """
-    out = []
+    out, errors = [], []
     for counter in COUNTERS:
         try:
             raw = source(counter)
-        except Exception:
-            raw = None
-        if raw is not None:
+            if raw is None: errors.append(f"计数器{counter} 无读数"); continue
             out.append(stamp_reading(account, counter, raw, now, via=via))
+        except Exception as e:
+            errors.append(f"计数器{counter} 读失败隔离: {e}")
+    read_counters.last_errors = errors
     return out
 
 
@@ -147,6 +148,8 @@ def _reading_error(r):
             _check_int(f, r.get(f), lo)
         except MeterError as e:
             return str(e)
+    if r["used"] > r["limit"]:
+        return f"used>limit 隔离: {r['used']}>{r['limit']}"
     return None
 
 
@@ -169,8 +172,10 @@ def summarize(readings, calls, registry):
     坏读数/坏调用只隔离自己、其余照算；注册表形状非法是配置
     错误，整份拒绝（MeterError），不猜。
     """
-    if not isinstance(registry, dict):
-        raise MeterError(f"注册表须为 dict: {registry!r}")
+    if not isinstance(readings,(list,tuple)) or not isinstance(calls,(list,tuple)):
+        raise MeterError("readings/calls 须为 list")
+    if not isinstance(registry, dict) or not registry:
+        raise MeterError(f"注册表须为非空 dict: {registry!r}")
     for cred, reg in registry.items():
         if not isinstance(reg, dict) or reg.get("kind") not in CRED_KINDS \
                 or not isinstance(reg.get("account"), str) \
@@ -182,11 +187,9 @@ def summarize(readings, calls, registry):
     quarantined_readings = []
 
     def quarantine_call(call, reason):
+        # 明细只留后端 quarantine 列表；warnings 按原因聚合，
+        # 不逐条生成原始报错刷屏（no_window 曾刷满面板）。
         quarantine.append({**call, "reason": reason})
-        warnings.append(
-            f"隔离调用 {reason}: credential={call.get('credential')!r} "
-            f"count={call.get('count')!r} "
-            f"reset_at={call.get('reset_at')!r} id={call.get('id')!r}")
 
     # 读数先过形状+窗内校验：窗外读数隔离，不钳 t、不进总量/current。
     good_readings = []
@@ -285,6 +288,7 @@ def summarize(readings, calls, registry):
                 "不进归因维度）")
         if w["unattributed"] < 0:
             voided.append(w)
+            accounts.setdefault(w["account"],{"windows":[],"current":None})
             warnings.append(
                 f"窗作废 {w['account']}@{w['reset_at']}: "
                 f"归因 {w['attributed']} > 总量 {w['total']}")
@@ -295,8 +299,11 @@ def summarize(readings, calls, registry):
     for acct in accounts.values():
         acct["windows"].sort(key=lambda w: w["reset_at"])
 
+    voided_keys={(w["account"],w["reset_at"]) for w in voided}
     latest = {}
     for r in good_readings:
+        if (r["account"],r["reset_at"]) in voided_keys:
+            continue  # 作废窗坏读数不作 current
         k = (r["account"], r["counter"])
         if k not in latest or r["read_at"] > latest[k]["read_at"]:
             latest[k] = r
@@ -307,8 +314,15 @@ def summarize(readings, calls, registry):
         best = max(rs, key=lambda r: r["used"] / r["limit"])
         acct = accounts.setdefault(
             account, {"windows": [], "current": None})
-        acct["current"] = _current(best)
+        cur=_current(best); cur["stale"]=bool(voided_keys and max((x[1] for x in voided_keys if x[0]==account),default=0)>best["reset_at"]); acct["current"]=cur
 
+    from collections import Counter
+    for reason, n in sorted(Counter(
+            q["reason"] for q in quarantine).items()):
+        total = sum(q.get("count") or 0 for q in quarantine
+                    if q["reason"] == reason
+                    and isinstance(q.get("count"), int))
+        warnings.append(f"隔离调用 {reason}: {n} 条 count合计{total}")
     return {"accounts": accounts, "voided": voided,
             "quarantine": quarantine,
             "quarantined_readings": quarantined_readings,
@@ -326,8 +340,8 @@ def gate_view(summary):
 def panel_payload(summary, now):
     """面板唯一数据源：24h 窗序列 + 当前余量 + 构成。面板只读不算。
 
-    作废窗不进序列（坏数字不呈现），但计数、隔离明细与 warnings
-    照发——删的是错数字，不是错误信号。org_excluded 逐窗在窗
+    作废窗不进序列（坏数字不呈现）；隔离只给计数，明细与
+    warnings 留后端 publish-status，不进面板/前端。org_excluded 逐窗在窗
     dict 里、逐账号在 org_excluded 合计里披露。
     """
     lo = now - DAY_SEC
@@ -343,8 +357,4 @@ def panel_payload(summary, now):
         "generated_at": now, "accounts": accounts,
         "voided_count": len(summary["voided"]),
         "quarantine_count": len(summary["quarantine"]),
-        "quarantine": list(summary["quarantine"]),
-        "quarantined_readings": list(
-            summary.get("quarantined_readings") or []),
-        "warnings": list(summary["warnings"]),
     }

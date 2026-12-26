@@ -32,7 +32,6 @@ from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import cli
-import derive
 import ledger
 import meter
 
@@ -56,9 +55,11 @@ def write_json(path, obj):
     os.replace(tmp, path)
 
 
-def _facts(gh, rows):
+def _facts(gh, rows, warnings=None):
+    # 单行坏在 collect_facts 内隔离警告、其余照常发；
+    # 这里只剩整通道级失败才拒发保旧产出。
     try:
-        return cli.collect_facts(gh, rows)
+        return cli.collect_facts(gh, rows, warnings=warnings)
     except Exception as e:
         raise PublishError(f"GitHub 事实读不到: {e}") from e
 
@@ -73,7 +74,8 @@ def _meter_summary(readings, calls, registry):
 
 # ---------------------------------------------------------------- world
 
-def run_world(board, gh, members, out_dir, now, config=None):
+def run_world(board, gh, members, out_dir, now,
+              warnings=None):
     """刷新共享缓存（facts＋members）到 out_dir。空板/空名册
     响亮失败保旧缓存——只可能是目录指错或戳同步坏了。"""
     rows = list(board.rows.values())
@@ -98,7 +100,7 @@ def run_world(board, gh, members, out_dir, now, config=None):
         cli.write_cache(out_dir, existing["facts"], members,
                         existing["generated_at"])
         return existing["facts"]
-    facts = _facts(gh, rows)
+    facts = _facts(gh, rows, warnings=warnings)
     cli.write_cache(out_dir, facts, members, now)
     return facts
 
@@ -908,11 +910,9 @@ def build_payload(panel, rows, now, warnings, items=None,
     return payload
 
 
-def _panel_warnings(summary):
-    """计量警告 -> 现行警告形状。作废窗带 pool/reset_at 出，
-    code 用现行词表 attribution_over_total；其余计量警告
-    pool/reset_at 为 None（无从归属，不编）。多计数器同窗的
-    counter 缺失警告也在这里发（见 _panel_window）。"""
+def _backend_warnings(summary):
+    """计量警告 -> 后端 publish-status 形状。不进面板 payload/
+    前端：报错给能修的后端，不刷给用户。"""
     warnings = []
     voided = {(w["account"], w["reset_at"])
               for w in summary.get("voided") or []}
@@ -943,7 +943,7 @@ def _panel_warnings(summary):
 
 
 def run_panel(board, gh, summary, out_dir, now, readings=None,
-              collector_clone=None, members=None):
+              collector_clone=None, members=None, extra_warnings=None):
     rows = list(board.rows.values())
     if not rows or not members:
         # 空板/空名册只可能是目录指错或同步坏了：拒发保旧
@@ -954,7 +954,9 @@ def run_panel(board, gh, summary, out_dir, now, readings=None,
             "先同步 board/stamps/world 检出再跑")
     items = _panel_items(gh, rows)
     panel = meter.panel_payload(summary, now)
-    warnings = _panel_warnings(summary)
+    # 诊断只进后端 publish-status（main 汇总），payload 不带
+    # 原始报错，前端不显示隔离明细。
+    warnings = []
     collector = collector_code(_collector_clone(collector_clone))
     payload = build_payload(panel, rows, now, warnings, items=items,
                             segments=_segments_by_window(readings),
@@ -1105,8 +1107,10 @@ def main(argv=None):
                                readings_doc)
         snap_status = None
         push_failures = []
+        collect_warnings = []
         if mode in ("all", "world"):
-            run_world(board, gh, members, out_dir, now)
+            run_world(board, gh, members, out_dir, now,
+                      warnings=collect_warnings)
             # 快照分发（world 产物的跨机出口）：--snapshot-push
             # api（或环境 PINGS2_SNAPSHOT_PUSH=api）时把刚产出的
             # world＋inbox 推到 world 分支 snapshot/；离线模式
@@ -1135,7 +1139,8 @@ def main(argv=None):
             run_panel(board, gh, summary, out_dir, now,
                       readings=readings,
                       collector_clone=opts.get("collector-clone"),
-                      members=members)
+                      members=members,
+                      extra_warnings=collect_warnings)
         if mode == "panel" and snap_mode == "api" \
                 and os.environ.get("PINGS2_NO_GH") != "1" \
                 and readings_doc is not None:
@@ -1165,7 +1170,11 @@ def main(argv=None):
               "mode": mode,
               "warnings": [{"code": "push_failed", "detail": d,
                             "severity": "error"}
-                           for d in push_failures]}
+                           for d in push_failures]
+              + [{"code": "collect_isolated", "detail": d,
+                  "severity": "warn"} for d in collect_warnings]
+              + (_backend_warnings(summary)
+                 if summary else [])}
     if snap_status is not None:
         status["snapshot_push"] = snap_status
     write_json(os.path.join(out_dir, "publish-status.json"), status)

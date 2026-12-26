@@ -10,7 +10,8 @@
   --snapshot-push api`，产 payload.json＋intervention-series.json
   （含 bai0_named：当刻 owner 为 bai0 的 open 板行数，48 小时
   小时桶）＋team-quota-data.jsonl＋team-usage-history.jsonl。
-- 空间宿主成员在 next 轮发现空间数据陈旧时顺手跑上面命令；
+- 空间宿主成员每轮查 payload 年龄，超 15 分钟必跑上面
+  命令（正文义务，不是顺手；guard 唤醒只兜底）；
   空间服务端只读文件、不调外部 API。
 - 前端代码漂移与数据陈旧：guard hook（薄壳
   `hooks/gitmonitor-guard-shim.sh` 注册进钩子运行时，逻辑

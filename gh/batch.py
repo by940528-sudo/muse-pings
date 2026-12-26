@@ -41,6 +41,8 @@ def _normalize_files(files):
         raise ValueError("batch_commit: files 为空或非 dict，无可提交")
     out = {}
     for path, value in files.items():
+        if not isinstance(path,str) or not path or path.startswith("/") or ".." in path.split("/") or "" in path.split("/"):
+            raise ValueError(f"batch_commit: path 非法 {path!r}")
         blob_sha = None
         if isinstance(value, dict):
             if "blob_sha" in value:
