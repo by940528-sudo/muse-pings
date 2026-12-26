@@ -36,7 +36,6 @@ from rules.policy import (  # noqa: E402 阈值单点
     PATROL_COOLDOWN_SEC, READY_UNCLAIMED_SEC)
 
 
-
 def broadcast_updated(r):
     """广播行 updated 解析：缺失/坏值返回 0（异常口径）。"""
     try:
@@ -309,6 +308,7 @@ def _stale_unblocked(r, now, by_id, arch, stamp_meta=None):
         r.get("blocked_by") or [], by_id, arch) or 0,
         boardactivity.substantive_activity_at(r, by_id, arch))
     since = max(updated, cand if cand <= now else 0)
+    if boardactivity.bai0_user_facing_pending(r, now, since): return False
     return since if now - since > teamlib.STALE_UNBLOCKED_SEC \
         else False
 
@@ -780,7 +780,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings, stamp_meta=N
         # 单点，出处见 rules.registry）：池认领者不能替 owner 本人/
         # 用户面依赖推进，行级抑制后单级再报只繁殖归因行；任一
         # 可行动行 owner 未耗尽/未知/已重置照报，无行单照报。
-        if teamlib.quota_exhausted((stamp_meta or {}).get(r.get("owner") or ""), now):
+        if teamlib.quota_exhausted((stamp_meta or {}).get(r.get("owner") or ""), now) or boardactivity.bai0_user_facing_pending(r, now):
             return True
         bb = r.get("blocked_by") or []
         if not bb: return False
