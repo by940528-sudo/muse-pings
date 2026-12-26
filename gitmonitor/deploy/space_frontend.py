@@ -37,6 +37,12 @@ tooling) and client/tests/ (not shipped runtime) are excluded
 from the comparison: changes there need no re-publish, and
 including them would wake forever on tooling-owned drift.
 
+同步是镜像不是覆盖：目标端多出源头没有的文件同样是漂移
+（extra_files），旧文件留着会被误用。数据文件与空间生成件
+在白名单内（DATA_FILES / GENERATED_*），不报不多删；
+mirror_space 把已装空间镜像到 origin/main：拷源文件、
+删白名单外多余文件、剪空目录。
+
 The installed space's package.json "name" is rewritten by the
 build system to the space slug (by940528-sudo/muse-ops#1028:
 repo "hatch-ts-space-git-jian-kong" vs installed "...-2"), so
@@ -53,6 +59,20 @@ import subprocess
 SPACE_PREFIX = "gitmonitor/space/"
 EXCLUDED = ("AGENTS.md",)
 EXCLUDED_PREFIXES = ("client/tests/",)
+# 目标端自有文件：数据四件（publish panel 产出）＋空间生成件，
+# 镜像同步永不删、漂移检查不报。
+DATA_FILES = ("payload.json", "intervention-series.json",
+              "team-quota-data.jsonl", "team-usage-history.jsonl",
+              "members.json", "readings.json", "publish-status.json")
+GENERATED_FILES = ("AGENTS.md", "DATA-PLAN.md", "space.json",
+                   ".xmds-icon", "icon.webp", "bun.lock",
+                   "app.db", "app.db-shm", "app.db-wal")
+GENERATED_PREFIXES = (".harness/", ".space-build/",
+                      ".space-build-cloudflare/", ".space-build-cvm/",
+                      "node_modules/", "client/tests/", "audits/",
+                      "client/dist/", "server/dist/",
+                      "server/.generated/")
+GENERATED_SUFFIXES = (".tsbuildinfo.client", ".tsbuildinfo.server")
 REWAKE_SECONDS = 2700  # 45 min
 WAKE_SOURCE = "space-frontend"
 FAULT_STALE = "space_frontend_stale"
@@ -90,10 +110,12 @@ PUBLISH_STEPS = (
     "(1) pull the muse-pings clone to origin/main; "
     "(2) artifact.edit the git-jian-kong space so every file under "
     "gitmonitor/space/ matches the clone verbatim (changed_files "
-    "in this wake); do not hand-edit the data files "
-    "(payload.json, intervention-series.json, team-quota-data.jsonl, "
-    "team-usage-history.jsonl); "
-    "(3) verify: diff vs gitmonitor/space/ empty, build succeeds, "
+    "in this wake) and delete extra_files (mirror sync: files the "
+    "source no longer has must not stay); do not hand-edit the "
+    "data files (payload.json, intervention-series.json, "
+    "team-quota-data.jsonl, team-usage-history.jsonl); "
+    "(3) verify: diff vs gitmonitor/space/ empty both ways "
+    "(no changed/missing/extra), build succeeds, "
     "space actions return data; "
     "(4) no marker to clear by hand: the next space-sync round "
     "compares hashes and clears this wake itself. If publishing "
@@ -141,6 +163,62 @@ def installed_blob_sha(path):
         return None
     return hashlib.sha1(
         b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def _whitelisted(rel):
+    return (rel in DATA_FILES or rel in GENERATED_FILES
+            or rel.startswith(GENERATED_PREFIXES)
+            or rel.endswith(GENERATED_SUFFIXES))
+
+
+def extra_files(space_dir, blobs):
+    """已装空间里源头没有、白名单外的文件（旧残留）。"""
+    extra = []
+    for dirpath, dirnames, filenames in os.walk(space_dir):
+        dirnames[:] = [d for d in dirnames if not _whitelisted(
+            os.path.relpath(os.path.join(dirpath, d), space_dir) + "/")]
+        for name in filenames:
+            rel = os.path.relpath(os.path.join(dirpath, name), space_dir)
+            if rel not in blobs and not _whitelisted(rel):
+                extra.append(rel)
+    return sorted(extra)
+
+
+def mirror_space(clone, space_dir, ref="origin/main"):
+    """把已装空间镜像到 ref 的 gitmonitor/space/。
+
+    拷源文件（package.json 保留已装 name）、删白名单外多余
+    文件、剪空目录。返回 {"copied": [...], "deleted": [...]}。
+    """
+    blobs = repo_space_blobs(clone, ref)
+    os.makedirs(space_dir, exist_ok=True)
+    deleted = []
+    for rel in extra_files(space_dir, blobs):
+        os.unlink(os.path.join(space_dir, rel))
+        deleted.append(rel)
+    copied = []
+    for rel, sha in sorted(blobs.items()):
+        data = _repo_blob_bytes(clone, sha)
+        if data is None:
+            raise RuntimeError(f"unreadable blob {rel}@{sha}")
+        dst = os.path.join(space_dir, rel)
+        if rel == PACKAGE_JSON and os.path.exists(dst):
+            with open(dst, "rb") as f:
+                m = _NAME_RE.search(f.read())
+            if m:
+                data = _NAME_RE.sub(
+                    rb'\1' + m.group(0).split(b":", 1)[1].strip(),
+                    data, count=1)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(dst, "wb") as f:
+            f.write(data)
+        copied.append(rel)
+    for dirpath, dirnames, filenames in os.walk(space_dir, topdown=False):
+        rel = os.path.relpath(dirpath, space_dir)
+        if rel != "." and not dirnames and not filenames \
+                and not _whitelisted(rel + "/"):
+            os.rmdir(dirpath)
+    return {"copied": copied, "deleted": deleted}
 
 
 def tree_hash(blobs):
@@ -271,10 +349,11 @@ def check_frontend(clone, space_dir, wake_path, state, now,
                     clone, sha, installed_path):
                 continue
             changed.append(rel)
+    extra = extra_files(space_dir, blobs)
     sf = state.setdefault("space_frontend", {})
     sf.update({"checked_at": now, "repo_hash": repo_hash,
                "main_sha": main_sha})
-    if not changed and not missing:
+    if not changed and not missing and not extra:
         _write_wakes(wake_path, [e for e in wake_entries(wake_path) if e.get("source") != WAKE_SOURCE])
         sf.update({"published_hash": repo_hash, "wake_key": None})
         return {"status": "current", "repo_hash": repo_hash,
@@ -283,10 +362,12 @@ def check_frontend(clone, space_dir, wake_path, state, now,
         wake_path, state, now, FAULT_STALE,
         {"repo_hash": repo_hash, "main_sha": main_sha,
          "changed_files": changed[:50], "missing_files": missing[:50],
+         "extra_files": extra[:50],
          "clone": clone, "space_dir": space_dir,
          "fetch_error": fetch_error},
-        key=repo_hash)
+        key=hashlib.sha256(
+            (repo_hash + "\0" + "\0".join(extra)).encode()).hexdigest())
     return {"status": "stale", "repo_hash": repo_hash,
             "main_sha": main_sha, "changed_files": changed,
-            "missing_files": missing, "fetch_error": fetch_error,
-            "wake": woke}
+            "missing_files": missing, "extra_files": extra,
+            "fetch_error": fetch_error, "wake": woke}

@@ -70,7 +70,11 @@ readings 缓存（world 分支 snapshot/ 下三件）。面板同理：
   <board 上级>/snapshot，装机时显式设）。
 - 每轮同步（跑 next 之前，board 与 world 两个检出各自）：
   `git fetch` 后 `git reset --hard` 到远端分支。同步的是
-  检出工作区，不逐文件拉 API。
+  检出工作区，不逐文件拉 API。主克隆同法更新到 origin/main
+  后跑 `python3 v2/mirror.py --clone-clean <克隆>` 清未跟踪
+  残留：pull 只删已跟踪文件的删除，旧模块等未跟踪件靠镜像
+  清理删（只动工具路径 v2/gitmonitor/gh 与根 *.py，克隆根
+  状态文件与成员自己的文件不动）。
 - 刷新不重复：缓存 10 分钟内新鲜直接用；过期后按成员名
   哈希错峰，轮到的成员顺手刷新（同步戳＋采集 facts＋
   CAS 推 world 分支），竞态只有一个赢家生效，输家用自己

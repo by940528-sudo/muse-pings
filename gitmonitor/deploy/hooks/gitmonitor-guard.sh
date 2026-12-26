@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Git 监控空间守护（去中心化口径）：只做两件检测，不采集、不发布。
-# 1. 前端漂移：space_frontend.check_frontend 比对 origin/main 的
-#    gitmonitor/space/ 与已装空间，漂移 wake 宿主 agent 重发。
+# 1. 前端漂移：space_frontend.check_frontend 双向比对 origin/main
+#    的 gitmonitor/space/ 与已装空间（改/缺/多余旧文件都算漂移，
+#    数据文件与生成件白名单除外），漂移 wake 宿主 agent 镜像重发。
 # 2. 数据陈旧：空间根 payload.json generated_at 超 15 分钟 wake
 #    宿主 agent 跑 publish.py panel 同步（hook 无连接器凭据，
 #    不能自己聚合；宿主 next 轮顺手同步是常态，本守护是兜底）。
@@ -43,12 +44,13 @@ if fe.get("status") == "stale":
     faults.append("space_frontend_stale")
     detail["changed_files"] = fe.get("changed_files", [])[:50]
     detail["missing_files"] = fe.get("missing_files", [])[:50]
+    detail["extra_files"] = fe.get("extra_files", [])[:50]
 elif fe.get("status") == "error":
     faults.append("space_frontend_check_failed")
     detail["error"] = fe.get("error")
 if age is None or age > 900:
     faults.append("space_payload_stale")
-key = ",".join(faults) + ":" + str(detail.get("changed_files", ""))
+key = ",".join(faults) + ":" + str(detail.get("changed_files", "")) + ":" + str(detail.get("extra_files", ""))
 last = state.get("guard") or {}
 wake_now = bool(faults) and not (
     last.get("key") == key and now - int(last.get("last_wake_at") or 0) < 2700)

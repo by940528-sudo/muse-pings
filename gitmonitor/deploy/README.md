@@ -14,9 +14,12 @@
   空间服务端只读文件、不调外部 API。
 - 前端代码漂移与数据陈旧：guard hook（薄壳
   `hooks/gitmonitor-guard-shim.sh` 注册进钩子运行时，逻辑
-  `hooks/gitmonitor-guard.sh` 随仓）每分钟比对
-  `gitmonitor/space/` 与已装空间哈希、看 payload 年龄，
-  漂移或数据超 15 分钟 wake 宿主 agent 重发/跑 publish
-  panel 同步；同一故障 45 分钟只 wake 一次。hook 无连接器
-  凭据，只检测不聚合。数据文件不手改。
+  `hooks/gitmonitor-guard.sh` 随仓）每分钟双向比对
+  `gitmonitor/space/` 与已装空间（改/缺/多余旧文件都算
+  漂移，数据四件与空间生成件白名单除外）、看 payload
+  年龄，漂移或数据超 15 分钟 wake 宿主 agent 镜像重发
+  （含删 extra_files）/跑 publish panel 同步；同一故障
+  45 分钟只 wake 一次。hook 无连接器凭据，只检测不聚合。
+  数据文件不手改。同步是镜像不是覆盖：源头删掉的文件
+  空间端一并删，白名单外旧文件不留。
 

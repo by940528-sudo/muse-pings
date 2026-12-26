@@ -7,13 +7,21 @@ set -uo pipefail
 cd /home/hatch/workspace/pings2
 if [ -z "${PINGS2_SYNCED:-}" ]; then
   CLONE="${PINGS2_CLONE:-/home/hatch/workspace/muse-pings}"
+  # 镜像同步不是覆盖解包：先解到临时目录，再 mirror 到 pings2，
+  # 源头删掉的旧文件一并删（state/、board-checkout/ 白名单保留）。
+  SYNC_TMP=$(mktemp -d /home/hatch/workspace/pings2/.sync-tmp.XXXXXX)
   if git -C "$CLONE" fetch --quiet origin main \
      && git -C "$CLONE" archive origin/main v2 \
-        | tar -x --strip-components=1 -C /home/hatch/workspace/pings2; then
+        | tar -x --strip-components=1 -C "$SYNC_TMP" \
+     && python3 "$SYNC_TMP/mirror.py" \
+          --preserve state --preserve board-checkout \
+          --preserve "$(basename "$SYNC_TMP")" \
+          "$SYNC_TMP" /home/hatch/workspace/pings2; then
     :
   else
     echo "pings2-sched: code sync failed; using local copy" >&2
   fi
+  rm -rf "$SYNC_TMP"
   # 脚本自身可能已被同步替换：重 exec 新版再继续，避免 bash
   # 按旧偏移读新文件。
   PINGS2_SYNCED=1 exec "$0" "$@"

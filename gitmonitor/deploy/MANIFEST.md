@@ -12,7 +12,9 @@
    bai0_named 统计）。
 4. guard hook 注册薄壳 hooks/gitmonitor-guard-shim.sh
    （hooks.update 注册＋dry_run＋enable，只拷盘上文件不算），
-   逻辑 hooks/gitmonitor-guard.sh 随仓：前端漂移或数据超
-   15 分钟 wake 宿主重发/同步。
+   逻辑 hooks/gitmonitor-guard.sh 随仓：前端双向漂移
+   （改/缺/多余旧文件，白名单除外）或数据超 15 分钟 wake
+   宿主镜像重发/同步。空间同步是镜像：源没有的文件删掉，
+   数据四件与生成件保留。
 
 无 systemd timer、无中心采集机、无主/备发布者。

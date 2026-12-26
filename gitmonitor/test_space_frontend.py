@@ -158,6 +158,37 @@ class SpaceFrontend(unittest.TestCase):
         self.assertEqual(r["status"], "stale")
         self.assertEqual(r["missing_files"], ["client/src/App.tsx"])
 
+    def test_extra_old_file_is_stale_data_whitelisted(self):
+        # 源头删掉的旧文件在目标端留着：漂移报 extra_files；
+        # 数据文件与生成件白名单不报。
+        (self.space_dir / "client/src/Old.tsx").write_text("旧\n")
+        (self.space_dir / "payload.json").write_text("{}")
+        (self.space_dir / ".harness").mkdir()
+        (self.space_dir / ".harness" / "x.json").write_text("{}")
+        (self.space_dir / "app.db").write_text("db")
+        (self.space_dir / "client" / "dist").mkdir()
+        (self.space_dir / "client" / "dist" / "index.html").write_text("x")
+        r = self.check()
+        self.assertEqual(r["status"], "stale")
+        self.assertEqual(r["extra_files"], ["client/src/Old.tsx"])
+        entries = sf.wake_entries(str(self.wake))
+        self.assertEqual(entries[0]["detail"]["extra_files"],
+                         ["client/src/Old.tsx"])
+        self.assertIn("extra_files", entries[0]["reason"])
+
+    def test_mirror_space_deletes_extra_keeps_data(self):
+        (self.space_dir / "client/src/Old.tsx").write_text("旧\n")
+        (self.space_dir / "payload.json").write_text('{"keep":1}')
+        (self.space_dir / "client/src/App.tsx").write_text("stale\n")
+        r = sf.mirror_space(str(self.clone), str(self.space_dir))
+        self.assertEqual(r["deleted"], ["client/src/Old.tsx"])
+        self.assertFalse((self.space_dir / "client/src/Old.tsx").exists())
+        self.assertEqual((self.space_dir / "payload.json").read_text(),
+                         '{"keep":1}')
+        self.assertEqual(
+            (self.space_dir / "client/src/App.tsx").read_text(), "v1\n")
+        self.assertEqual(self.check()["status"], "current")
+
     def test_not_installed_skips_without_wake(self):
         r = sf.check_frontend(str(self.clone), str(self.space_dir) + "-x",
                               str(self.wake), self.state, NOW,
