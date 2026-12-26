@@ -477,14 +477,17 @@ class StampTransportTest(unittest.TestCase):
         self.assertEqual(members["bai1"]["gm_cum"], 123)
         self.assertTrue(members["bai1"]["gm_segments"])
 
-    def test_merge_stamps_corrects_percent_integer(self):
-        # 存量 json 戳把百分数整数写成 used_pct（70 而非 0.70，
-        # 落戳校验上线前）：合并纠正单位，否则面板显示 7000%。
+    def test_merge_stamps_rejects_percent_integer(self):
+        # 旧版落戳把百分数整数写成 used_pct（70 而非 0.70）：
+        # 不兼容纠正，响亮报错指路 pull 最新重新 stamp，
+        # 否则面板显示 7000%、全队误判用量。
         os.makedirs(self.stamps, exist_ok=True)
         with open(os.path.join(self.stamps, "bai12.json"), "w") as f:
             json.dump({"used_pct": 70, "last_seen": 1798295737}, f)
-        members = cli.merge_stamps(self.stamps)
-        self.assertEqual(members["bai12"]["used_pct"], 0.7)
+        with self.assertRaises(cli.CliError) as cm:
+            cli.merge_stamps(self.stamps)
+        self.assertIn("bai12.json", str(cm.exception))
+        self.assertIn("0.94", str(cm.exception))
 
     def test_stamp_rejects_percent_integer(self):
         rc, out = self._stamp(

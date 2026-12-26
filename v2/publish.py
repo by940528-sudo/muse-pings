@@ -348,10 +348,7 @@ def build_aux(payload, members, out_dir, now):
             "who": who, "stamp_ts": rec.get("last_seen"),
             # 空间 readTeamQuotaData 契约 used_pct 是字符串
             # （旧戳原样），写数字整表会被解析丢弃、用量页空白。
-            # 写出侧钳 0..100：存量异常值（百分数整数冒充小数）
-            # 在合并侧已纠正，这里兜底不让面板再出现 7000%。
-            "used_pct": str(min(100, max(0, round(
-                (rec.get("used_pct") or 0) * 100)))),
+            "used_pct": str(round((rec.get("used_pct") or 0) * 100)),
             "quota_rem": (str(rec["quota_rem"]) if rec.get("quota_rem") is not None else None),
             "reset_at": str(rec["reset_at"]) if rec.get("reset_at")
             else None,
