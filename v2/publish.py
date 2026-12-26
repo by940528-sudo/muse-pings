@@ -1054,7 +1054,7 @@ def main(argv=None):
         if mode in ("all", "world", "panel"):
             board_dir = opts.get("board") or os.environ.get(
                 "PINGS2_BOARD_DIR",
-                os.path.expanduser("~/workspace/pings2/board"))
+                os.path.expanduser("~/workspace/pings2/board/board"))
             board = ledger.Board(board_dir)
             if os.environ.get("PINGS2_NO_GH") != "1":
                 # panel 的条目枚举要 title/url/时间戳，走面板通道；

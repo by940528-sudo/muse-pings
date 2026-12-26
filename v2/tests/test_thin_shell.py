@@ -54,3 +54,35 @@ class SyncCloneTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EnsureCheckoutTest(unittest.TestCase):
+    def test_missing_checkout_auto_created(self):
+        root = tempfile.mkdtemp(prefix="thin-ensure-")
+        origin = os.path.join(root, "origin.git")
+        subprocess.run(["git", "init", "--bare", "-q", origin],
+                       check=True)
+        seed = os.path.join(root, "seed")
+        subprocess.run(["git", "clone", "-q", origin, seed],
+                       check=True, capture_output=True)
+        git(seed, "checkout", "-q", "-b", "board")
+        os.makedirs(os.path.join(seed, "board"))
+        with open(os.path.join(seed, "board", "1.tsv"), "w") as f:
+            f.write("row\n")
+        git(seed, "add", ".")
+        git(seed, "commit", "-qm", "board")
+        git(seed, "push", "-q", "origin", "board")
+        clone = os.path.join(root, "clone")
+        subprocess.run(["git", "clone", "-q", origin, clone],
+                       check=True, capture_output=True)
+        checkout = os.path.join(root, "pings2", "board")
+        note = thin_shell.ensure_checkout(clone, checkout, "board")
+        self.assertIn("自动建", note)
+        self.assertTrue(os.path.isfile(
+            os.path.join(checkout, "board", "1.tsv")))
+
+    def test_alert_failures_only_failures(self):
+        alert = "本地改动已整份留档；同步失败：x；已对齐 origin/main"
+        self.assertEqual(thin_shell.alert_failures(alert),
+                         ["同步失败：x"])
+        self.assertEqual(thin_shell.alert_failures(""), [])

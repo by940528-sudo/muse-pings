@@ -4,7 +4,7 @@
 gh 与 board 存储都是可注入通道（构造参数），测试用假通道。
 
 身份：--as <成员> 或环境 PINGS2_AS，缺失即报错——身份实现只有这一个。
-board 目录：环境 PINGS2_BOARD_DIR，缺省 ~/workspace/pings2/board。
+board 目录：环境 PINGS2_BOARD_DIR，缺省 ~/workspace/pings2/board/board（装载器同口径）。
 共享缓存：<board 上级>/snapshot（环境 PINGS2_SNAPSHOT_DIR 可覆盖）
         下的 facts.json＋members.json，next 本地 derive、claim
         额度门共用同一成员表；next 永不阻塞呈现：缓存先出带
@@ -516,7 +516,7 @@ def _load_json_env(env_name=None, default_path=None):
 def _default_board():
     board_dir = os.environ.get(
         "PINGS2_BOARD_DIR",
-        os.path.expanduser("~/workspace/pings2/board"))
+        os.path.expanduser("~/workspace/pings2/board/board"))
     if not os.path.isdir(board_dir):
         # 目录指错时静默空板会让 next 报「没活」藏住全队活：
         # 配置错误必须响亮，不许冒充空板。
@@ -1045,7 +1045,12 @@ def snapshot_dir(board):
     env = os.environ.get("PINGS2_SNAPSHOT_DIR")
     if env:
         return env
-    return os.path.join(os.path.dirname(board.dir), "snapshot")
+    # 单口径布局 pings2/board/board + pings2/world/snapshot
+    parent = os.path.dirname(os.path.abspath(board.dir))
+    if os.path.basename(parent) == "board":
+        return os.path.join(os.path.dirname(parent),
+                            "world", "snapshot")
+    return os.path.join(parent, "snapshot")
 
 
 def _blob_sha(raw):
@@ -1237,6 +1242,11 @@ def cmd_refresh_cache(pos, flags, ctx):
     try:
         refresh_cache(ctx, list(ctx.board.rows.values()),
                       load_cache(ctx.board))
+        # 触发不算数，读回验证：缓存生成时刻须为本轮，
+        # 否则记失败（旧 stale-refresh 204 不验证的整类病）
+        cache = load_cache(ctx.board)
+        if not cache or cache["generated_at"] < ctx.now - 60:
+            raise CliError("刷新后缓存仍陈旧，验证不过")
     except Exception as e:
         status = {"ok": False, "at": ctx.now, "by": ctx.member,
                   "error": str(e)[:300]}

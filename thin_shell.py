@@ -189,6 +189,126 @@ def sync_clone(root, target="main"):
         return f"同步异常（{root}）：{e}"
 
 
+def ensure_checkout(root, checkout, branch):
+    """检出自足装机：缺失自动建（worktree detach 远端分支，
+    不抢分支名）、存在对齐远端、非 git 占位整份改名留档。
+    返回注记；失败注记含「失败」供 alert 落行判定。"""
+    try:
+        _git(root, ["fetch", "--quiet", "origin", branch])
+        if os.path.exists(os.path.join(checkout, ".git")):
+            _git(checkout, ["fetch", "--quiet", "origin", branch])
+            status = _git(checkout, ["status", "--porcelain"])
+            notes = []
+            if status.stdout.strip():
+                ts = time.strftime("%Y%m%d%H%M%S")
+                r = _git(checkout, ["stash", "push",
+                                    "--include-untracked", "-m",
+                                    f"thin-shell-{branch}-archive-{ts}"],
+                         timeout=60)
+                if r.returncode != 0:
+                    return f"{branch} 检出同步失败（留档失败）"
+                notes.append(f"{branch} 检出改动已留档")
+            r = _git(checkout, ["reset", "--hard", "-q",
+                                f"origin/{branch}"], timeout=60)
+            if r.returncode != 0:
+                return (f"{branch} 检出同步失败："
+                        + (r.stderr or r.stdout).strip()[:120])
+            return "；".join(notes)
+        if os.path.isdir(checkout) and os.listdir(checkout):
+            ts = time.strftime("%Y%m%d%H%M%S")
+            os.rename(checkout, f"{checkout}.archive-{ts}")
+        os.makedirs(os.path.dirname(checkout), exist_ok=True)
+        r = _git(root, ["worktree", "add", "--detach", "-q",
+                        checkout, f"origin/{branch}"], timeout=60)
+        if r.returncode != 0:
+            _git(root, ["worktree", "prune"])
+            r = _git(root, ["worktree", "add", "--detach", "-q",
+                            checkout, f"origin/{branch}"], timeout=60)
+        if r.returncode != 0:
+            return (f"{branch} 检出自建失败："
+                    + (r.stderr or r.stdout).strip()[:120])
+        return f"{branch} 检出已自动建（装机自愈）"
+    except Exception as e:
+        return f"{branch} 检出装机异常：{e}"
+
+
+_FAIL_WORDS = ("失败", "异常", "不可用", "读不到", "就绪不过")
+
+
+def alert_failures(alert):
+    return [x for x in (alert or "").split("；")
+            if any(w in x for w in _FAIL_WORDS)]
+
+
+def readiness(member, root, template_ver):
+    """逐成员就绪门：board 有行、本人戳新鲜且版本对齐。
+    不过返回失败注记（走 alert 落行），过返回空串。"""
+    board_dir, _ = _dirs(root)
+    try:
+        rows = [f for f in os.listdir(board_dir)
+                if f.endswith(".tsv")]
+    except OSError:
+        rows = []
+    if not rows:
+        return "就绪不过：board 检出无行"
+    stamp_path = os.path.join(os.path.dirname(board_dir),
+                              "stamps", f"{member}.json")
+    try:
+        with open(stamp_path, encoding="utf-8") as f:
+            stamp = json.load(f)
+        fresh = abs(time.time() - float(stamp["last_seen"])) < 900
+        ver_ok = stamp.get("template_ver") == template_ver
+    except Exception:
+        return "就绪不过：本人戳读不到"
+    if not fresh or not ver_ok:
+        return "就绪不过：本人戳不新鲜或版本未对齐"
+    return ""
+
+
+def ensure_alert_row(member, root, state_dir, alert):
+    """alert 消费者：失败类 alert 当轮自动落指名 check 行
+    （同标题去重在 cli add）；连续失败 ≥4 轮升级指名 bai0。
+    无失败清零计数。返回注记（落行失败才有）。"""
+    fails = alert_failures(alert)
+    count_path = os.path.join(state_dir, f"{member}-alert-count.json")
+    count = 0
+    try:
+        with open(count_path, encoding="utf-8") as f:
+            count = int(json.load(f).get("count", 0))
+    except Exception:
+        count = 0
+    count = count + 1 if fails else 0
+    try:
+        _atomic_write(count_path, json.dumps({"count": count}) + "\n")
+    except OSError:
+        pass
+    if not fails:
+        return ""
+    owner = "bai0" if count >= 4 else member
+    title = (f"[工具故障] {member} 装载自愈连续失败{count}轮，"
+             "请处置" if count >= 4 else
+             f"[工具故障] {member} 装载自愈失败，请处置")
+    board_dir, snapshot_dir = _dirs(root)
+    env = {**os.environ, "PINGS2_BOARD_DIR": board_dir,
+           "PINGS2_BOARD_PUSH": "api",
+           "PINGS2_SNAPSHOT_DIR": snapshot_dir,
+           "PINGS2_STAMPS_PUSH": "api"}
+    try:
+        r = subprocess.run(
+            [sys.executable, os.path.join(root, "v2", "cli.py"),
+             "add", "--as", member, "--title", title,
+             "--kind", "check", "--owner", owner,
+             "--next", "入口：alert 原文 " + "；".join(fails)[:280]],
+            cwd=root, capture_output=True, text=True,
+            timeout=120, env=env)
+    except Exception as e:
+        return f"alert 落行失败：{e}"
+    if r.returncode != 0:
+        return ("alert 落行失败："
+                + (r.stderr or r.stdout).strip()[:160])
+    return ""
+
+
 def _atomic_write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
@@ -249,15 +369,9 @@ def load_body(member, root, state_dir, fetch=True, drill=False,
         for checkout, branch in (
                 (os.path.dirname(board_dir), "board"),
                 (os.path.dirname(snapshot_dir), "world")):
-            if not os.path.isdir(os.path.join(checkout, ".git")):
-                continue
-            try:
-                _git(checkout, ["fetch", "--quiet", "origin", branch])
-            except Exception:
-                pass
-            note = sync_clone(checkout, branch)
+            note = ensure_checkout(root, checkout, branch)
             if note:
-                alert = _join_alert(alert, f"{branch} 检出{note}")
+                alert = _join_alert(alert, note)
     if text is not None:
         # 缓存刷新失败/单调守卫只降级记 alert，绝不丢已装载正文
         try:
@@ -311,9 +425,9 @@ def load_body(member, root, state_dir, fetch=True, drill=False,
 def _dirs(root):
     sibling = os.path.dirname(os.path.abspath(root))
     board_dir = os.environ.get("PINGS2_BOARD_DIR") or os.path.join(
-        sibling, "muse-pings-board", "board")
+        sibling, "pings2", "board", "board")
     snapshot_dir = os.environ.get("PINGS2_SNAPSHOT_DIR") \
-        or os.path.join(sibling, "muse-pings-world", "snapshot")
+        or os.path.join(sibling, "pings2", "world", "snapshot")
     return board_dir, snapshot_dir
 
 
@@ -345,8 +459,8 @@ def render(text, member, root):
     """占位符替换单点：<代号>/<克隆路径> 直接替换；
     <board目录>/<快照目录> 自动派生——环境
     PINGS2_BOARD_DIR/PINGS2_SNAPSHOT_DIR 明示优先，否则按
-    装机约定取克隆同级 muse-pings-board/board 与
-    muse-pings-world/snapshot（v2/install.py 同口径）。
+    装机约定取克隆同级 pings2/board/board 与
+    pings2/world/snapshot（cli 缺省同口径，单正本）。
     路径经 shlex.quote，含空格亦可直接执行。旧占位别名
     <本机 muse-pings 克隆路径> 已删，不再认。"""
     board_dir, snapshot_dir = _dirs(root)
@@ -417,6 +531,13 @@ def main(argv=None):
                             drill=args.drill_fallback)
     if not args.no_stamp and not args.drill_fallback:
         note = auto_stamp(args.member, root, state["template_ver"])
+        if note:
+            state["alert"] = _join_alert(state["alert"], note)
+        note = readiness(args.member, root, state["template_ver"])
+        if note:
+            state["alert"] = _join_alert(state["alert"], note)
+        note = ensure_alert_row(args.member, root, state_dir,
+                                state["alert"])
         if note:
             state["alert"] = _join_alert(state["alert"], note)
     print(f"[thin-shell] template_ver={state['template_ver']} "
