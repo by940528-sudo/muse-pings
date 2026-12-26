@@ -22,10 +22,12 @@ world.json＋inbox/ 整批一提交推到 world 分支的 snapshot/ 下，
 产出与退出码；内容（除 generated_at）与上次已推一致时不推，
 不为心跳烧写计数。
 
-成员戳单一来源：stamps 分支上的 stamps/<成员>.json（cli stamp
-写本地后经 API 推分支）；publish 以 --stamps-sync api 在读戳前
-把分支镜像到本地 --stamps 目录，再汇成 members 快照
-（members.json）供 derive/cli 消费；有戳时戳即成员表。
+成员戳单一来源：stamps 分支上的 stamps/<成员>.{json,txt}；
+publish 以 --stamps-sync api 在读戳前把分支镜像到本地 --stamps
+目录，再汇成 members 快照（members.json）供 derive/cli 消费。
+名册以戳分支全集为准：.json 是 v2 自报（用量为分数、含能力），
+无 .json 的成员以 .txt 补名册（用量为百分数、重置时刻为 JST
+字符串，汇算时换算）；能力只认 .json 自报。
 
 失败语义：任一输入读不到 → 不覆盖上一份好产出，只把警告写进
 publish-status.json，退出码非零。坏数据不冻结面板＝旧产出继续服役。
@@ -45,7 +47,7 @@ import subprocess
 import sys
 import time
 import types
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -74,13 +76,65 @@ def write_json(path, obj):
     os.replace(tmp, path)
 
 
+def _stamp_caps(raw):
+    if isinstance(raw, str):
+        return [c.strip() for c in raw.split(",") if c.strip()]
+    return list(raw or [])
+
+
+def _parse_txt_stamp(path):
+    """旧格式 .txt 戳 -> 同形记录。成员名册以戳分支全集为准：
+    只有 .txt 戳的成员同样是成员（身份、用量、重置时刻都在 .txt 里），
+    能力自报只认 .json（.txt 时代该字段从未落过戳）。"""
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    kv = {}
+    last_seen = None
+    for i, ln in enumerate(lines):
+        if i == 0:
+            try:
+                last_seen = int(ln.strip())
+            except ValueError:
+                pass
+            continue
+        if ": " in ln:
+            k, v = ln.split(": ", 1)
+            kv[k.strip()] = v.strip()
+    rec = {"used_pct": 0, "last_seen": last_seen, "capabilities": []}
+    if kv.get("used_pct"):
+        try:
+            rec["used_pct"] = float(kv["used_pct"]) / 100.0  # .txt 是百分数
+        except ValueError:
+            pass
+    if kv.get("capability_slugs"):
+        rec["capabilities"] = _stamp_caps(kv["capability_slugs"])
+    if kv.get("reset_at"):
+        try:
+            dt = datetime.strptime(kv["reset_at"], "%Y-%m-%d %H:%M JST")
+            rec["reset_at"] = int(
+                dt.replace(tzinfo=timezone(timedelta(hours=9))).timestamp())
+        except ValueError:
+            pass
+    return rec
+
+
 def merge_stamps(stamps_dir):
-    """stamps/<成员>.json -> members 快照
-    {成员: {used_pct, last_seen, capabilities}}。
-    单个戳坏了整轮抛 PublishError：宁可不发，不拿半份成员表算义务。"""
+    """stamps/<成员>.{json,txt} -> members 快照
+    {成员: {used_pct, last_seen, capabilities}}。名册覆盖戳分支全集：
+    .json 优先（v2 自报，含能力），无 .json 的成员用 .txt 补名册。
+    单个 .json 戳坏了整轮抛 PublishError：宁可不发，不拿半份成员表算义务；
+    .txt 坏行只跳过该字段，名册本身不丢人。"""
     members = {}
     if not stamps_dir or not os.path.isdir(stamps_dir):
         return members
+    for name in sorted(os.listdir(stamps_dir)):
+        if not name.endswith(".txt"):
+            continue
+        try:
+            members[name[:-len(".txt")]] = _parse_txt_stamp(
+                os.path.join(stamps_dir, name))
+        except OSError:
+            continue
     for name in sorted(os.listdir(stamps_dir)):
         if not name.endswith(".json"):
             continue
@@ -90,13 +144,10 @@ def merge_stamps(stamps_dir):
                 stamp = json.load(f)
         except (OSError, ValueError) as e:
             raise PublishError(f"戳文件读不到: {path}: {e}") from e
-        caps = stamp.get("capabilities") or []
-        if isinstance(caps, str):
-            caps = [c.strip() for c in caps.split(",") if c.strip()]
         rec = {
             "used_pct": stamp.get("used_pct") or 0,
             "last_seen": stamp.get("last_seen"),
-            "capabilities": list(caps),
+            "capabilities": _stamp_caps(stamp.get("capabilities")),
         }
         if stamp.get("reset_at") is not None:
             rec["reset_at"] = stamp["reset_at"]

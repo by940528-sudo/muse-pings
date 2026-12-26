@@ -416,6 +416,36 @@ class StampMergeTest(unittest.TestCase):
             "used_pct": 0.25, "last_seen": T0 + 10,
             "capabilities": ["deploy", "review"]}})
 
+    def test_merge_stamps_txt_only_member_joins_roster(self):
+        # 名册以戳分支全集为准：只有 .txt 戳的成员也要进 members
+        # （用量百分数换算成分数、reset_at 的 JST 字符串换算成 epoch、
+        # 能力为空——.txt 时代无自报）。
+        os.makedirs(self.stamps, exist_ok=True)
+        with open(os.path.join(self.stamps, "bai5.txt"), "w",
+                  encoding="utf-8") as f:
+            f.write("1798288826\nused_pct: 100\nquota_rem: 4820\n"
+                    "reset_at: 2026-12-28 21:40 JST\n"
+                    "template_ver: team-next-template-v18\n")
+        members = publish.merge_stamps(self.stamps)
+        self.assertIn("bai5", members)
+        self.assertEqual(members["bai5"]["used_pct"], 1.0)
+        self.assertEqual(members["bai5"]["last_seen"], 1798288826)
+        self.assertEqual(members["bai5"]["capabilities"], [])
+        self.assertEqual(members["bai5"]["reset_at"], 1798461600)
+
+    def test_merge_stamps_json_overrides_txt(self):
+        os.makedirs(self.stamps, exist_ok=True)
+        with open(os.path.join(self.stamps, "bai5.txt"), "w",
+                  encoding="utf-8") as f:
+            f.write("1798288826\nused_pct: 100\n")
+        with open(os.path.join(self.stamps, "bai5.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump({"used_pct": 0.3, "last_seen": T0,
+                       "capabilities": ["live-browser"]}, f)
+        members = publish.merge_stamps(self.stamps)
+        self.assertEqual(members["bai5"]["used_pct"], 0.3)
+        self.assertEqual(members["bai5"]["capabilities"], ["live-browser"])
+
     def test_merge_stamps_passes_reset_at_through(self):
         # S14：戳带的 reset_at 透传进 members 快照；没带的键不出现。
         os.makedirs(self.stamps, exist_ok=True)
