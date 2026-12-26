@@ -268,6 +268,39 @@ def load_body(member, root, state_dir, fetch=True, drill=False,
     return text, state
 
 
+def _dirs(root):
+    sibling = os.path.dirname(os.path.abspath(root))
+    board_dir = os.environ.get("PINGS2_BOARD_DIR") or os.path.join(
+        sibling, "muse-pings-board", "board")
+    snapshot_dir = os.environ.get("PINGS2_SNAPSHOT_DIR") \
+        or os.path.join(sibling, "muse-pings-world", "snapshot")
+    return board_dir, snapshot_dir
+
+
+def auto_stamp(member, root, template_ver):
+    """落戳下沉哑层：装载器输出正文之前先落戳。输出被安全
+    检查标记时戳已落地，不依附正文执行。失败返回 alert 注记，
+    不挡正文输出。"""
+    board_dir, snapshot_dir = _dirs(root)
+    env = {**os.environ, "PINGS2_BOARD_DIR": board_dir,
+           "PINGS2_BOARD_PUSH": "api",
+           "PINGS2_SNAPSHOT_DIR": snapshot_dir,
+           "PINGS2_STAMPS_PUSH": "api"}
+    try:
+        r = subprocess.run(
+            [sys.executable, os.path.join(root, "v2", "cli.py"),
+             "stamp", "--as", member,
+             "--template-ver", template_ver or "unknown"],
+            cwd=root, capture_output=True, text=True,
+            timeout=120, env=env)
+    except Exception as e:
+        return f"装载器自动落戳失败：{e}"
+    if r.returncode != 0:
+        return ("装载器自动落戳失败："
+                + (r.stderr or r.stdout).strip()[:200])
+    return ""
+
+
 def render(text, member, root):
     """占位符替换单点：<代号>/<克隆路径> 直接替换；
     <board目录>/<快照目录> 自动派生——环境
@@ -276,11 +309,7 @@ def render(text, member, root):
     muse-pings-world/snapshot（v2/install.py 同口径）。
     路径经 shlex.quote，含空格亦可直接执行。旧占位别名
     <本机 muse-pings 克隆路径> 已删，不再认。"""
-    sibling = os.path.dirname(os.path.abspath(root))
-    board_dir = os.environ.get("PINGS2_BOARD_DIR") or os.path.join(
-        sibling, "muse-pings-board", "board")
-    snapshot_dir = os.environ.get("PINGS2_SNAPSHOT_DIR") \
-        or os.path.join(sibling, "muse-pings-world", "snapshot")
+    board_dir, snapshot_dir = _dirs(root)
     return (text.replace("<代号>", member)
             .replace("<克隆路径>", shlex.quote(root))
             .replace("<board目录>", shlex.quote(board_dir))
@@ -317,6 +346,8 @@ def main(argv=None):
                     help="check-shell 用：本机任务正文导出件路径")
     ap.add_argument("--no-fetch", action="store_true",
                     help="不 fetch，只读已有 origin/main/本地（演练）")
+    ap.add_argument("--no-stamp", action="store_true",
+                    help="不自动落戳（审计/演练）")
     ap.add_argument("--drill-fallback", action="store_true",
                     help="强制仓内读取失败，演练缓存兜底＋告警")
     args = ap.parse_args(argv)
@@ -344,6 +375,10 @@ def main(argv=None):
     text, state = load_body(args.member, root, state_dir,
                             fetch=not args.no_fetch,
                             drill=args.drill_fallback)
+    if not args.no_stamp and not args.drill_fallback:
+        note = auto_stamp(args.member, root, state["template_ver"])
+        if note:
+            state["alert"] = _join_alert(state["alert"], note)
     print(f"[thin-shell] template_ver={state['template_ver']} "
           f"template_src={state['template_src']} "
           f"alert={state['alert'] or 'none'}")

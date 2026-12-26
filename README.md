@@ -45,7 +45,8 @@ by940528-sudo/muse-ops `spec/`，本仓不承载规范文本。
   在孤儿分支 `world` 的 `snapshot/` 下，成员本地派生、
   新鲜度＋错峰＋CAS 刷新，无中心发布者。
 - 度量：面板由 `v2/publish.py panel` 本地聚合，空间宿主成员
-  数据陈旧时顺手同步；guard hook 检测前端漂移与数据陈旧并
+  每轮查 payload 年龄、超 15 分钟必跑 panel 同步（义务，
+  不是顺手；guard 唤醒只兜底）；guard hook 检测前端漂移与数据陈旧并
   wake 宿主（见 `gitmonitor/deploy/README.md`）。
 - 事故复盘：`docs/incidents/`（一事一文件）；事故计数归口与
   协作案例在 by940528-sudo/muse-ops `spec/`。

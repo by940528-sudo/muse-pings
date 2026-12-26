@@ -65,8 +65,9 @@
 readings 缓存（world 分支 snapshot/ 下三件）。面板同理：
 双计数器读数与归因调用进 snapshot/readings.json（保留
 48 小时），publish.py panel 本地聚合 payload 与空间三
-辅助文件，空间宿主成员数据陈旧时顺手跑（见正文工具
-用法），无中心采集/聚合机、无 panel/meter 调度作业。
+辅助文件，空间宿主成员每轮查 payload 年龄、超 15 分钟必跑
+（正文义务，不是顺手；guard 唤醒只兜底），无中心
+采集/聚合机、无 panel/meter 调度作业。
 `cli next` 读缓存本地 derive 出简报，首行标注来源。
 
 - 目录约定：缓存目录 = world 检出的 snapshot/ 子目录，CLI

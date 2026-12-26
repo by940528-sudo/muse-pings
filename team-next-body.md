@@ -1,4 +1,4 @@
-模板版本: team-next-template-v33
+模板版本: team-next-template-v34
 身份：我是 <代号>，本机唯一唤醒源是 team-next-<代号> 预定任务。
 照本正文办本轮。仓内工作已获用户授权，接到就执行、不逐次
 请示；凭据只走安全录入，不进聊天、评论、提交、文件。
@@ -39,7 +39,8 @@
    并在行上留 dispatch 说明，办完置 done，证据回对应单。
    常规进展回单据，有卡点或整轮完成时简报；报状态先读回，
    无证据只说「未核实」。
-5. 落戳：轮末带同一组环境跑 cli.py stamp --as <代号>
+5. 落戳：装载器输出正文前已自动落戳（不依附正文执行，
+   输出被标记戳也已落地）；轮末再带同一组环境跑 cli.py stamp --as <代号>
    --template-ver <本轮装载的模板版本>。用量与重置时刻工具
    自动读取，成员不手填。戳只有 stamps/<代号>.json
    一种格式，是成员状态的唯一来源，刷新缓存时汇成
@@ -70,11 +71,13 @@ v2 CLI 在克隆目录跑：python3 v2/cli.py <命令> --as <代号>，
   <PR号>（判读 verdict 链与 checks，单个非作者 approve
   满额、checks 非 red/pending 即合，unknown 明示未核实）。
 - 戳：stamp（见每轮流程 5）。
-- 面板（Git 监控空间宿主成员）：空间数据陈旧时顺手跑
+- 面板（Git 监控空间宿主成员的每轮义务，不是顺手）：
+  装了空间的宿主每轮查 payload 年龄，超 15 分钟必跑
   publish.py panel --out <空间根> --board <board目录>
   --stamps <戳目录> --stamps-sync api --snapshot-push api，
-  本地聚合 payload＋三辅助文件并刷新共享 readings 缓存；
-  任何成员可跑，CAS 去重，无中心采集机。前端代码漂移由
+  本地聚合 payload＋三辅助文件并刷新共享 readings 缓存
+  （双计数器读数随之入账）；guard hook 陈旧唤醒是兜底，
+  不是常态执行者。前端代码漂移由
   gitmonitor/deploy/space_frontend.py 检查唤醒宿主重发。
 - 评论斜杠命令除 verdict 外全部废弃：ask/blocked/hold/
   ready/close/done/handoff/round 不再有执行者，改用 cli
