@@ -6,7 +6,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from derive import (derive, parse_verdicts, review_state,
+from derive import (derive, parse_verdicts, review_state, patrol_scan_list,
                     malformed_verdict_lines, window_t,
                     DEFAULT_CONFIG)
 
@@ -330,6 +330,27 @@ out = derive([], {}, members, NOW)
 check("额度未知不算有量、单独计数",
       out["capacity"]["assignable"] == 1
       and out["capacity"]["assignable_unknown"] == 2)
+
+# ---- 巡扫待扫清单（patrol_scan_list）----
+rows = [mkrow(1, updated=NOW - 7200),
+        mkrow(2, updated=NOW - 60),
+        mkrow(3, owner="bai1", state="doing", blocked_by=[1],
+              updated=NOW - 7200),
+        mkrow(4, owner="bai1", state="done", updated=NOW - 7200),
+        mkrow(5, blocked_by=[4], updated=None),
+        mkrow(6, updated=NOW - 3600)]
+out = patrol_scan_list(rows, NOW, scanned=[1])
+check("巡扫：久未更新+年龄未知进待扫，年龄未知排最前",
+      [e["id"] for e in out["scan"]] == [5, 1, 6])
+check("巡扫：更新<1h 不扫", out["skipped_fresh"] == [2])
+check("巡扫：blocked 不扫、blocker 已 done 不算 blocked",
+      out["skipped_blocked"] == [3])
+check("巡扫：done 只计数", out["done_count"] == 1)
+check("巡扫：已扫标记与 remaining",
+      out["scan"][1]["scanned"] is True and out["remaining"] == 2)
+check("巡扫：恰 1h 进待扫（边界）",
+      any(e["id"] == 6 and e["age_sec"] == 3600 for e in out["scan"]))
+check("巡扫：空输入不炸", patrol_scan_list([], NOW)["scan"] == [])
 
 print()
 if FAILURES:
