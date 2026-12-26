@@ -54,6 +54,7 @@ SINGLE_POINTS = {
     "presentation_allows": "teamlib.py",     # 定向呈现范围
     "confirm_review_block": "teamlib.py",    # 确认复核身份约束
     "claimable_pool": "teamlib.py",          # 池可认领判据（R6 归位）
+    "named_first_claim_block": "poolqueue.py",  # 名下优先 claim 硬门（板行 10470）
     "world_inbox_full": "inbox.py",          # 收件箱判读面（R6 下沉）
     "build_world": "inbox.py",              # world 纯判读核心（R6 下沉）
     "parse_contract": "inbox.py",            # 合同机读头解析（R6 下沉）

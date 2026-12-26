@@ -479,6 +479,79 @@ def carried_claim_block(rows, tid, load_archive):
             "patrol 下轮自动收尾（出处见 rules.registry）")
 
 
+# 名下优先硬门（板行 10470 归因 missing_transition，证据
+# by940528-sudo/muse-ops#1076 评论 8083150235）：模板与呈现
+# 都把名下 ready 排在池段之前，但 claim 转换不设顺序门，
+# 成员认领池 work 行绕过名下 ready 行不留痕；一轮只派一件、
+# 轮次间隔可达 1.5 小时以上时被绕过行必然静默满阈值，
+# 回收改派又要等 owner 戳过期/SLA 退池（均慢于 stale 检出）。
+# 判据单点：呈现（team pool_split）与 claim 硬门（板行号
+# claim、claim <ref> 派生 work）共用本函数，不分叉。
+NAMED_FIRST_KINDS = ("work", "review", "decide", "", "task")
+POOL_WORK_KINDS = ("work", "", "task")
+
+
+def named_ready_rows(rows, me, archived_ids=()):
+    """认领者名下未卡 ready 实质行（出处见 rules.registry）：
+    owner=me、state=ready、kind 属实质行（work/review/
+    decide/legacy，ask/veto/silence/check 机制行不触发）、
+    未 hold、非广播、personal_owner 不指向他人、本人不在
+    excluded、blocked_by 为空或已全解。按行号升序。"""
+    rows = list(rows or ())
+    by_id = {r["id"]: r for r in rows}
+    out = []
+    for r in rows:
+        if r.get("owner") != me or r.get("state") != "ready":
+            continue
+        if (r.get("kind") or "") not in NAMED_FIRST_KINDS:
+            continue
+        if teamlib.is_held(r) or teamlib.is_broadcast(r):
+            continue
+        _po = teamlib.personal_owner(r)
+        if _po and _po != me:
+            continue
+        if me in teamlib.row_excluded(r):
+            continue
+        blocked = r.get("blocked_by") or []
+        if blocked and not teamlib.blocked_resolved(
+                blocked, by_id, archived_ids):
+            continue
+        out.append(r)
+    return sorted(out, key=lambda r: r["id"])
+
+
+def named_first_claim_block(rows, me, target, archived_ids=(),
+                            decider=""):
+    """池 work 认领名下优先硬门文案（放行 None，出处见
+    rules.registry）：认领者名下有未卡 ready 实质行时，
+    池行 work 认领拒绝并回明名下行号与出口（先认领名下行
+    转 doing 后可再认领池行并行派工，或 gate 写明等谁、
+    交棒/escape）。豁免：目标非 work（审查/decide/check
+    等高 rank 时效优先）、审查行形态、用户点名池行、
+    decider 专属行（decider=me，等同点名行）。target 为
+    板行 dict；claim <ref> 派生 work 义务传 {"kind": "work"}
+    同门。"""
+    target = target or {}
+    if (target.get("kind") or "") not in POOL_WORK_KINDS:
+        return None
+    if teamlib.is_review_row(target):
+        return None
+    if teamlib.is_user_mention_row(target):
+        return None
+    if decider and decider == me:
+        return None
+    named = named_ready_rows(rows, me, archived_ids)
+    if not named:
+        return None
+    ids = "、".join(f"#{r['id']}" for r in named[:5])
+    more = f"等 {len(named)} 行" if len(named) > 5 else ""
+    return (f"名下优先：你名下有未卡 ready 行 {ids}{more}，"
+            "池 work 行认领拒绝——先认领名下行（转 doing 后"
+            "可再认领池行并行派工），或 gate 写明等谁、交棒/"
+            "escape 后再认领池行（板行 10470 归因 "
+            "missing_transition，出处见 rules.registry）")
+
+
 def resolved_stock_closeable(payload, row, key, rows_by_id,
                              archive_by_id=None):
     """目标已终结的存量行级归因行可否由聚合义务承接收尾

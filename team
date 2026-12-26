@@ -1190,12 +1190,17 @@ def pool_contract_deciders(pool_rows):
 
 
 def pool_split(pool_rows, me, qn, t, members=None,
-               contract_deciders=None, contract_errors=None, carried=None):
+               contract_deciders=None, contract_errors=None, carried=None,
+               all_rows=None, archived_ids=()):
     """池行按查看者适格分段（纯函数）：返回 (可接列表, [(行, 原因)])，
     两段均按已等时长降序、同等时长按行号升序。只影响呈现，不改行数据。
     接不了判据（复用 teamlib 口径；carried＝已被聚合承接的存量归因行）：
     - me 在 teamlib.AUTO_ASSIGN_EXCLUDED（bai0 不接池行，只走点名行）；
     - 审查行且作者＝me（防自审，作者机械键见 row_author）；
+    - 名下优先（all_rows 给全板面时，判据 poolqueue.
+      named_first_claim_block 单点与 claim 硬门共用，出处见
+      rules.registry）：名下有未卡 ready 实质行时池 work 行
+      移入接不了段，呈现不与硬门分叉；
     - 查看者已超 √t 软线（qn 为 teamlib.quota_numbers 的四数；
       qn 为 None＝额度 unknown，按第 5 步中间路径放行，不挡）。"""
     over = qn is not None and qn[0] > qn[2]
@@ -1234,6 +1239,10 @@ def pool_split(pool_rows, me, qn, t, members=None,
                       + (f"；缺席 {'、'.join(_miss)}" if _miss
                          else "；份额已齐可 --close-broadcast 关行")
                       + "）")
+        elif all_rows is not None and (_named_block :=
+                poolqueue.named_first_claim_block(
+                    all_rows, me, r, archived_ids, decider=_dec)):
+            reason = _named_block
         elif over and _dec != me:
             reason = "你已超软档（停接池行新活）"
         if reason:
@@ -1394,7 +1403,8 @@ def cmd_next(me):
         _pool_ok, _pool_no = pool_split(
             pool_ready, me, qn, t,
             members=teamlib.derive_members(rows, stamps),
-            contract_deciders=_cdec, contract_errors=_cerr, carried=poolqueue.carried_stock_carriers_live(rows, _archived_rows))
+            contract_deciders=_cdec, contract_errors=_cerr, carried=poolqueue.carried_stock_carriers_live(rows, _archived_rows),
+        all_rows=rows, archived_ids=ARCHIVED_IDS)
         _extra = []  # 坏板文件警告已在上方恒打印，不重复进 extra
         _prev_epoch = BEGIN_INFO.get("prev_epoch")
         if _prev_epoch:
@@ -1445,6 +1455,22 @@ def cmd_next(me):
             _pool_obs = merge_pool_presentation(
                 _pool_obs, _derived["pool"],
                 _derived.get("pool_all_refs"))
+            # 名下优先呈现同门（板行 10470）：派生 work 义务
+            # 在名下未卡 ready 实质行未办时不呈现可认领，
+            # 与 claim <ref> 硬门同判据；板行 work 已由
+            # pool_split 分段，不在此重复过滤（用户点名豁免
+            # 只在板行面判读）。
+            _named_block = poolqueue.named_first_claim_block(
+                rows, me, {"kind": "work"}, ARCHIVED_IDS)
+            if _named_block:
+                _kept = [o for o in _pool_obs
+                         if o.get("board_id") is not None
+                         or o.get("kind") != "work"
+                         or (o.get("decider") or "") == me]
+                if len(_kept) != len(_pool_obs):
+                    _extra.append("  [名下优先] " + _named_block
+                                  + "（派生 work 义务暂不呈现）")
+                _pool_obs = _kept
             _extra.append(
                 "  [评审链派生驱动] " + teamlib.format_freshness(
                     "派生快照", _derived.get("freshness") or {})
@@ -1594,7 +1620,8 @@ def cmd_next(me):
     pool_ok, pool_no = pool_split(
         pool_ready, me, qn, t,
         members=teamlib.derive_members(rows, stamps),
-        contract_deciders=_cdec, contract_errors=_cerr, carried=poolqueue.carried_stock_carriers_live(rows, _archived_rows))
+        contract_deciders=_cdec, contract_errors=_cerr, carried=poolqueue.carried_stock_carriers_live(rows, _archived_rows),
+        all_rows=rows, archived_ids=ARCHIVED_IDS)
     print("-- 池里可认领（新活入口；按已等时长降序，等最久的先接） --")
     for r in pool_ok:
         print(f"  [已等 {wait_minutes(r, t)} 分钟] "
@@ -2440,6 +2467,16 @@ def cmd_claim(me, tid, takeover=False, close_broadcast=False):
                 "文员回收会把行回绑定人")
         gate_msg = None
         if r["owner"] == "pool" or takeover_from:
+            # 名下优先硬门（板行 10470，判据 poolqueue.
+            # named_first_claim_block 单点与呈现共用，出处见
+            # rules.registry）：名下未卡 ready 实质行未办时
+            # 池 work 认领/接管拒绝，先名下后池不靠自觉排序。
+            _named_block = poolqueue.named_first_claim_block(
+                rows, me, r, ARCHIVED_IDS,
+                decider=teamlib.effective_decider(
+                    r, _contract_decider))
+            if _named_block:
+                raise BusinessError(_named_block)
             gate_msg = _claim_pool_gate(
                 me, tid, r, t, _confirm_ob, _contract_decider,
                 as_pool=bool(takeover_from))
@@ -2782,6 +2819,17 @@ def cmd_claim_ref(me, ref, close_broadcast=False):
             r["updated"] = t
             r["holder"] = my_holder(me)
             return writes_of(rows, shas, {r["id"]}), (r, gate_msg)
+        if is_work:
+            # 名下优先硬门（板行 10470，与板行号 claim 同判据
+            # poolqueue.named_first_claim_block，出处见
+            # rules.registry）：派生 work 义务同池 work 口径，
+            # review/decide/conflict/degraded 不进本门；本人
+            # 既有行认领已在上方返回，不被他行名下优先误拦。
+            _named_block = poolqueue.named_first_claim_block(
+                rows, me, {"kind": "work"}, ARCHIVED_IDS,
+                decider=_ob_decider)
+            if _named_block:
+                raise BusinessError(_named_block)
         pool_rows = [r for r in live if r["owner"] == "pool"]
         if pool_rows:
             if is_decide:
