@@ -291,7 +291,9 @@ def build_aux(payload, members, out_dir, now):
         rec = members[who] or {}
         quota_rows.append({
             "who": who, "stamp_ts": rec.get("last_seen"),
-            "used_pct": round((rec.get("used_pct") or 0) * 100),
+            # 空间 readTeamQuotaData 契约 used_pct 是字符串
+            # （旧戳原样），写数字整表会被解析丢弃、用量页空白。
+            "used_pct": str(round((rec.get("used_pct") or 0) * 100)),
             "quota_rem": rec.get("quota_rem"),
             "reset_at": str(rec["reset_at"]) if rec.get("reset_at")
             else None,
@@ -317,7 +319,7 @@ def build_aux(payload, members, out_dir, now):
                 if r["stamp_ts"] and (r["who"], r["stamp_ts"]) not in existing:
                     f.write(json.dumps(
                         {"who": r["who"], "ts": r["stamp_ts"],
-                         "pct": r["used_pct"],
+                         "pct": int(r["used_pct"]),
                          "reset": int(r["reset_at"] or 0)},
                         ensure_ascii=False) + "\n")
 

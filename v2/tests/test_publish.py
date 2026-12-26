@@ -739,6 +739,8 @@ class ReadingsCacheTest(unittest.TestCase):
             self.assertEqual(series["totals"]["stale_pool"],1)
             quota=open(os.path.join(d,"team-quota-data.jsonl")).read()
             self.assertIn('"who": "bai1"',quota)
+            # 空间契约 used_pct 字符串，数字会被整表丢弃
+            self.assertIn('"used_pct": "50"',quota)
             hist=open(os.path.join(d,"team-usage-history.jsonl")).read()
             self.assertIn('"pct": 50',hist)
 
