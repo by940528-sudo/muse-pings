@@ -81,7 +81,7 @@ REGISTRY = [
     {'id': 'criterion:parse_acceptor_name', 'kind': 'criterion', 'params': {}, 'since': 'ops#612', 'note': 'parse_acceptor_name', 'impl': 'rules/scans.py:parse_acceptor_name'},
     {'id': 'criterion:src_issue_number', 'kind': 'criterion', 'params': {}, 'since': 'ops#612', 'note': 'src_issue_number', 'impl': 'rules/scans.py:src_issue_number'},
     {'id': 'criterion:stuck_findings', 'kind': 'criterion', 'params': {}, 'since': 'ops#613', 'note': 'stuck_findings', 'impl': 'teamgraph.py:stuck_findings'},
-    {'id': 'criterion:substantive_activity_at', 'kind': 'criterion', 'params': {}, 'since': 'ops#650', 'note': '实质板面活动判据；created_at 入候选 ops#499 板行 5112（实证 ops#661 板行 5111）', 'impl': 'boardactivity.py:substantive_activity_at'},
+    {'id': 'criterion:substantive_activity_at', 'kind': 'criterion', 'params': {}, 'since': 'ops#650', 'note': '实质板面活动判据；created_at 入候选 ops#499 板行 5112（实证 ops#661 板行 5111）；returned_at/ready_at 入候选 ops#1107 板行 10545（回收回 ready 即新静默段）', 'impl': 'boardactivity.py:substantive_activity_at'},
     {'id': 'criterion:offline_diff', 'kind': 'criterion', 'params': {}, 'since': 'ops#885', 'note': '离线差集五类判读（板行 8276）：本人行旧快照真被卡、新快照已不被卡（含前置终结清板未到）进 unblocked 类，next 简报 [刚解锁] 全量呈现；续航包过滤同走 gate_waiting 真判读，已解未清行不隐形', 'impl': 'boardactivity.py:offline_diff'},
     {'id': 'criterion:gate_resume_at', 'kind': 'criterion', 'params': {}, 'since': 'ops#685', 'note': '门控等待活动钟暂停与解锁恢复时刻（板行 5288 裁定）：blocked_by 未解期 progress/dispatch/lease 检出与租约回收暂停，解锁自 gate_resume_at 恢复', 'impl': 'boardactivity.py:gate_resume_at'},
     {'id': 'criterion:title_ref_mentions', 'kind': 'criterion', 'params': {}, 'since': 'ops#925', 'note': '标题显式仓引用识别单点（板行 8887 抽出）：全称/仓名/短名与裸 PR #N，审查行 ref 一致性守卫与跨 ref 等待承接判读共用', 'impl': 'teamlib.py:title_ref_mentions'},
