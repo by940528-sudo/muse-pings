@@ -1,7 +1,53 @@
 {
- "generated_at": 1798282285,
+ "generated_at": 1798282661,
  "member": "bai7",
  "obligations": [
+  {
+   "assignee": "bai7",
+   "command": "先解阻塞行，下游在等",
+   "created_at": 1798227528.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "卡住 2 件：板行 10401、板行 10221；最老已等 918 分钟",
+   "excluded": [],
+   "head_pushed_at": null,
+   "head_sha": "",
+   "id": "0006d26b466d",
+   "kind": "unblock",
+   "origin": "",
+   "pool": false,
+   "streak": 1,
+   "subtype": "",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "10399",
+    "type": "board"
+   }
+  },
+  {
+   "assignee": "bai7",
+   "command": "合入目标分支解冲突后推新头",
+   "created_at": 1798282171.0,
+   "cycle": "",
+   "dissolving": false,
+   "evidence": "mergeable=dirty base=main",
+   "excluded": [],
+   "head_pushed_at": 1798281037.0,
+   "head_sha": "f7a64f814a759088a9882493debadaabac2a0f55",
+   "id": "05a73764b949",
+   "kind": "conflict",
+   "origin": "https://github.com/by940528-sudo/muse-pings/pull/509",
+   "pool": false,
+   "streak": 2,
+   "subtype": "merge-conflict",
+   "suspend_reason": "",
+   "suspended": false,
+   "target": {
+    "ref": "by940528-sudo/muse-pings#509",
+    "type": "pr"
+   }
+  },
   {
    "assignee": "bai7",
    "command": "按打回意见返工推新头",
@@ -16,7 +62,7 @@
    "kind": "rework",
    "origin": "https://github.com/by940528-sudo/muse-pings/pull/509",
    "pool": false,
-   "streak": 2,
+   "streak": 3,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
@@ -28,23 +74,23 @@
   {
    "assignee": "bai7",
    "command": "在办行续做",
-   "created_at": 1798282167.0,
+   "created_at": 1798282476.0,
    "cycle": "",
    "dissolving": false,
-   "evidence": "[巡查异常] team stuck 有卡住项，请认领看 world 分支收件箱 inbox/patrol.md（git show origin/world:inbox/patrol.md）逐项处置（处置完 done 本行；巡查转空会自动收尾未认领行）；【点名推进义务】办结本行前先判本事项还在等谁：等具体成员的，先落指名行给该成员（写清等他做什么）再关本行；等外部条件的，写明等什么、到期动作（gate/blocked_by）；只核销本行、事项未推进的关行不算处置（by940528-sudo/muse-ops#509）",
+   "evidence": "[SW2.5][F63残件] 舞台の骨組み手順1・3以降（StageFrame・目標1行等）：人のデザイン決定と指示書docs/muse/tasks/F63-stage-frame.md改訂がdevに入ってから着手（tssl#183最新コメント・指示書冒頭「まだ始めない」、docs/status/F63.md一部できた）。手順2 CombatPanel分割はtssl#251合入済み（板行10096）。本行doneまでF72板行10102等、舞台右列/右シート前提の画面は着手不可。出处：ops#1095、ops#1100、板行10102",
    "excluded": [],
    "head_pushed_at": null,
    "head_sha": "",
-   "id": "a3bec50e7ec9",
+   "id": "153df65431f7",
    "kind": "work",
    "origin": "",
    "pool": false,
-   "streak": 18,
+   "streak": 270,
    "subtype": "",
    "suspend_reason": "",
    "suspended": false,
    "target": {
-    "ref": "10766",
+    "ref": "10399",
     "type": "board"
    }
   }
