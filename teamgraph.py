@@ -285,19 +285,15 @@ def _stale_unblocked(r, now, by_id, arch, stamp_meta=None):
     # owner 周用量硬耗尽（判据 rules.quota.quota_exhausted）：
     # 池认领者不能替 owner 本人/用户面依赖推进，派生归因
     # 行只繁殖；重置后静默钟照旧起算、满阈值照报。
-    if teamlib.quota_exhausted(
-            (stamp_meta or {}).get(r.get("owner") or ""), now):
+    if teamlib.quota_exhausted((stamp_meta or {}).get(r.get("owner") or ""), now):
         return False
-    if teamlib.is_broadcast(r) or teamlib.is_held(r):
-        return False
-    # 静默行本身生命周期归文员静默检出（teamlib.is_silence_row
-    # 注释），不自触发行级归因；指名 owner 已在静默链处置中
-    # （活问行/升级行，判据 boardactivity.silence_chain_covered
-    # 单点，板行 10487）同样不叠归因行，链断裂/终结照报。
-    if teamlib.is_silence_row(r):
-        return False
-    if boardactivity.silence_chain_covered(
-            r.get("owner"), by_id.values(), now):
+    # 静默行不自触发；owner 在静默链处置中（判据
+    # boardactivity.silence_chain_covered 单点，出处见
+    # rules.registry）不叠归因行，链断裂/终结/作废照报。
+    if teamlib.is_broadcast(r) or teamlib.is_held(r) \
+            or teamlib.is_silence_row(r) \
+            or boardactivity.silence_chain_covered(
+                r.get("owner"), by_id.values(), now):
         return False
     # 巡查机制行不自触发，不算实质静默行；例外归因行自指
     # 一层（判据 stuckloop.attribution_self_trigger，出处见
@@ -313,14 +309,11 @@ def _stale_unblocked(r, now, by_id, arch, stamp_meta=None):
     # 落痕）：max(updated, 解锁时刻)，刚解锁不误报、满阈值
     # 照报；未来时刻是坏数据不作起算。返回 epoch 供 since/
     # 冷却同源。
-    cand = max(teamlib.unblocked_since(
-        r.get("blocked_by") or [], by_id, arch) or 0,
+    cand = max(teamlib.unblocked_since(r.get("blocked_by") or [], by_id, arch) or 0,
         boardactivity.substantive_activity_at(r, by_id, arch))
     since = max(updated, cand if cand <= now else 0)
     if boardactivity.bai0_user_facing_pending(r, now, since): return False
-    return since if now - since > teamlib.STALE_UNBLOCKED_SEC \
-        else False
-
+    return since if now - since > teamlib.STALE_UNBLOCKED_SEC else False
 
 def _blocker_idle_finding(r, tgt, b, now):
     # relay-pending 单点判据：blocker owner=bai0 且静默未超窗
@@ -328,15 +321,13 @@ def _blocker_idle_finding(r, tgt, b, now):
     # 恢复报告；终结/改派/下游新增由 finding 消失或指纹
     # 稳定键变化自然恢复。
     relay = tgt["owner"] == "bai0" and now - tgt["updated"] <= BLOCKER_IDLE_BAI0_RELAY_SEC
-    return {"category": "blocker_idle", "row_id": r["id"], "owner": tgt["owner"],
-            "blocker_id": b, "blocker_owner": tgt["owner"],
+    return {"category": "blocker_idle", "row_id": r["id"], "owner": tgt["owner"], "blocker_id": b, "blocker_owner": tgt["owner"],
             "blocker_state": tgt["state"], "blocker_updated": tgt["updated"],
             "relay_pending": relay, "since": r["updated"],
             "waiting_on": (f"#{r['id']}（owner {r['owner']}）等 #{b}（owner {tgt['owner']}，{tgt['state']}）"
                            f"已 {(now - r['updated']) // 60} 分钟，#{b} 自 updated 起静默 {(now - tgt['updated']) // 60} 分钟"),
             "action": (f"relay-pending：等 bai0 推进或收口 #{b}，聚合巡查不重复唤醒，静默超 24h 恢复报告" if relay else
                        f"催 {tgt['owner']} 推进或收口 #{b}（done 解锁下游）；活已转手则改派/落行给接手人，不许只在评论里说")}
-
 
 def board_findings(index, rows, stamp_epochs, now, ages=None, stamp_meta=None,
                    ready_unclaimed_sec=READY_UNCLAIMED_SEC,
@@ -770,8 +761,7 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings, stamp_meta=N
     # 已有同对象异常 finding 的 ref（去重）：行级 finding 无 ref 字段，经 row_id 回查行 ref。
     covered_refs = {f.get("ref") or (by_id.get(f.get("row_id")) or {}).get("ref")
                     for f in prior_findings or ()
-                    if f.get("category") in ("stale_unblocked",
-                        "closed_issue_open_rows", "held_only_issue")} - {None, ""}
+                    if f.get("category") in ("stale_unblocked", "closed_issue_open_rows", "held_only_issue")} - {None, ""}
     covered_rows = boardactivity.activity_covered_rows(snap["all_rows"], by_id, prior_findings, now)
 
     def _row_blocked(r):
@@ -789,21 +779,15 @@ def _stale_entity_findings(snap, index, now, xrepo, prior_findings, stamp_meta=N
         # 单点，出处见 rules.registry）：池认领者不能替 owner 本人/
         # 用户面依赖推进，行级抑制后单级再报只繁殖归因行；任一
         # 可行动行 owner 未耗尽/未知/已重置照报，无行单照报。
-        if teamlib.quota_exhausted((stamp_meta or {}).get(r.get("owner") or ""), now) or boardactivity.bai0_user_facing_pending(r, now):
-            return True
-        # owner 已在静默链处置中同阻塞（判据 boardactivity.
-        # silence_chain_covered 单点，与行级 stale_unblocked
-        # 同调，板行 10487）：行级抑制后单级再报只繁殖归因行；
-        # 任一可行动行 owner 未被静默链覆盖照报。
-        if boardactivity.silence_chain_covered(
-                r.get("owner"), snap["all_rows"], now):
+        # 静默链覆盖同理（判据 boardactivity.silence_chain_covered
+        # 单点，出处见 rules.registry），防单级再繁殖归因行。
+        if teamlib.quota_exhausted((stamp_meta or {}).get(r.get("owner") or ""), now) or boardactivity.bai0_user_facing_pending(r, now) or boardactivity.silence_chain_covered(r.get("owner"), snap["all_rows"], now):
             return True
         bb = r.get("blocked_by") or []
         if not bb: return False
         # 前置全终结（done/cancel 同列，ops#534 板行 3807）＝非阻塞；
         # 文本门控/悬空/未终结走 blocked_resolved 未解。
         return not teamlib.blocked_resolved(bb, by_id, index.get("archived_ids") or ())
-
     findings = []
     unknown = 0
     for repo_full in sorted(xrepo):

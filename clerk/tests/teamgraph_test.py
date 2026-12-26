@@ -634,16 +634,26 @@ class AttributionSelfTriggerTest(unittest.TestCase):
 
 
 class SilenceChainCoverTest(unittest.TestCase):
-    """静默链覆盖（板行 10487）：指名 owner 已在静默链处置中
-    （活问行/升级行）时 stale_unblocked 不叠归因行，静默行
-    本身不自触发；问行超阈未升级（链断裂）/链终结照报；
-    pool 行不受影响。"""
+    """静默链覆盖：指名 owner 已在静默链处置中（活问行/
+    升级行）时 stale_unblocked 不叠归因行，静默行本身不
+    自触发；问行超阈未升级（链断裂）/链终结/作废行照报；
+    升级行 idle 脱离口为 ready_unclaimed；pool 行不受影响。"""
+
+    def findings(self, rows, ages=None):
+        return teamgraph.board_findings(
+            teamgraph.build_index(rows), rows, {}, NOW, ages=ages)
 
     def stale_ids(self, rows):
-        f = teamgraph.board_findings(
-            teamgraph.build_index(rows), rows, {}, NOW)
-        return {x["row_id"] for x in f
+        return {x["row_id"] for x in self.findings(rows)
                 if x["category"] == "stale_unblocked"}
+
+    def esc(self, updated, extra=None):
+        meta = {"member": "bai7", "esc": "1", "exclude": "bai7"}
+        meta.update(extra or {})
+        return mkrow(3, owner="pool", kind="silence",
+                     src="clerk-silence-esc-bai7",
+                     updated=updated,
+                     meta=teamlib.fmt_meta(meta))
 
     def work(self):
         return mkrow(1, owner="bai7", updated=NOW - 2 * 3600)
@@ -660,13 +670,9 @@ class SilenceChainCoverTest(unittest.TestCase):
             set())
 
     def test_live_escalation_covers_named_row(self):
-        esc = mkrow(3, owner="pool", kind="silence",
-                    src="clerk-silence-esc-bai7",
-                    updated=NOW - 10 * 60,
-                    meta=teamlib.fmt_meta(
-                        {"member": "bai7", "esc": "1",
-                         "exclude": "bai7"}))
-        self.assertEqual(self.stale_ids([self.work(), esc]), set())
+        self.assertEqual(
+            self.stale_ids(
+                [self.work(), self.esc(NOW - 10 * 60)]), set())
 
     def test_silence_row_itself_no_self_trigger(self):
         self.assertEqual(
@@ -683,6 +689,36 @@ class SilenceChainCoverTest(unittest.TestCase):
             self.stale_ids([self.work(),
                             self.ask(NOW - 42 * 60, state="done")]),
             {1})
+
+    def test_cancelled_escalation_does_not_cover(self):
+        # 作废升级行 state 未同步 done 也不得无限覆盖
+        esc = self.esc(NOW - 10 * 60,
+                       {"cancelled_by": "bai16"})
+        self.assertEqual(
+            self.stale_ids([self.work(), esc]), {1})
+
+    def test_cancelled_ask_does_not_cover(self):
+        ask = mkrow(2, owner="bai7", kind="silence",
+                    src="clerk-silence-bai7",
+                    updated=NOW - 42 * 60,
+                    meta=teamlib.fmt_meta(
+                        {"member": "bai7",
+                         "cancelled_by": "bai16"}))
+        self.assertEqual(
+            self.stale_ids([self.work(), ask]), {1})
+
+    def test_escalation_idle_ready_unclaimed_escape(self):
+        # 升级行自身不报 stale_unblocked，脱离口是池面
+        # ready_unclaimed 超 READY_UNCLAIMED_SEC 出声
+        esc = self.esc(NOW - 5 * 3600)
+        f = self.findings([self.work(), esc],
+                          ages={3: NOW - 5 * 3600})
+        self.assertEqual(
+            {x["row_id"] for x in f
+             if x["category"] == "stale_unblocked"}, set())
+        self.assertEqual(
+            {x["row_id"] for x in f
+             if x["category"] == "ready_unclaimed"}, {3})
 
     def test_pool_row_not_covered(self):
         pool = mkrow(4, owner="pool", updated=NOW - 2 * 3600)

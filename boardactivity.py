@@ -48,22 +48,25 @@ def bai0_user_facing_pending(r, now, since=None):
 
 
 def silence_chain_covered(owner, rows, now):
-    """指名 owner 是否已在文员静默链处置中（板行 10487，实证
-    ops#1048：bai7 静默问行 10464 活行期间，其名下 ready 行
-    10439 仍被 stale_unblocked 叠归因行 10487）：活的静默问行
+    """指名 owner 是否已在文员静默链处置中：活的静默问行
     （owner 本人、kind=silence/src=clerk-silence-<代号>）或静默
-    升级行（meta member=<代号>）任一在板即覆盖——等待对象与
-    到期动作（两轮无应答升级进池改派/回收）已被静默链机读
-    承载，行级/单级 stale 再报只繁殖归因行（与额度硬耗尽、
-    bai0 用户面抑制同理，出处见 rules.registry）。问行覆盖
-    有界：问行 updated 超 STALE_THRESHOLD_SEC 仍未升级说明
-    静默链本身断裂，不再覆盖、照常检出防无限掩盖；升级行
-    是 pool 行，idle 超阈由其自身 stale_unblocked 出声，
-    不另设界。pool/bai0 不走静默链，恒不覆盖。"""
+    升级行（meta esc=1/member=<代号>）任一在板即覆盖——等待
+    对象与到期动作（两轮无应答升级进池改派/回收）已被静默链
+    机读承载，行级/单级 stale 再报只繁殖归因行（与额度硬
+    耗尽、bai0 用户面抑制同理，出处见 rules.registry）。问行
+    覆盖有界：问行 updated 超 STALE_THRESHOLD_SEC 仍未升级
+    说明静默链本身断裂，不再覆盖、照常检出防无限掩盖；升级
+    行是 pool ready 行，自身不报 stale_unblocked（静默行不
+    自触发），脱离口是池面 ready_unclaimed：无人认领超
+    READY_UNCLAIMED_SEC 即出声，不另设界。作废行（meta
+    cancelled_by，判据 teamlib.is_cancelled 单点）与 done 行
+    同列终结、不覆盖，防 state 未同步时无限掩盖。pool/bai0
+    不走静默链，恒不覆盖。"""
     if not owner or owner in ("pool", "bai0"):
         return False
     for r in rows or ():
-        if r.get("state") == "done" or not teamlib.is_silence_row(r):
+        if r.get("state") == "done" or teamlib.is_cancelled(r) \
+                or not teamlib.is_silence_row(r):
             continue
         meta = teamlib.parse_meta(r.get("meta") or "")
         if meta.get("esc") == "1":
