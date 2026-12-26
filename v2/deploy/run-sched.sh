@@ -12,17 +12,25 @@ if [ -z "${PINGS2_SYNCED:-}" ]; then
   # 临时目录必须建在目标外（同级同文件系统）：建在目标内则
   # mirror 的「目标不许包含源」安全检查必拒、每轮回退旧代码。
   SYNC_TMP=$(mktemp -d /home/hatch/workspace/.pings2-sync.XXXXXX)
-  if git -C "$CLONE" fetch --quiet origin main \
+  SYNC_ERR=$(mktemp /home/hatch/workspace/.pings2-sync-err.XXXXXX)
+  if git -C "$CLONE" fetch --quiet origin main 2>"$SYNC_ERR" \
      && git -C "$CLONE" archive origin/main v2 \
-        | tar -x --strip-components=1 -C "$SYNC_TMP" \
+        | tar -x --strip-components=1 -C "$SYNC_TMP" 2>>"$SYNC_ERR" \
      && python3 "$SYNC_TMP/mirror.py" \
           --preserve state --preserve board-checkout \
-          "$SYNC_TMP" /home/hatch/workspace/pings2; then
-    :
+          "$SYNC_TMP" /home/hatch/workspace/pings2 2>>"$SYNC_ERR"; then
+    PINGS2_CLONE="$CLONE" python3 "$SYNC_TMP/mirror.py" \
+      --sync-status /home/hatch/workspace/pings2 ok >/dev/null || true
   else
     echo "pings2-sched: code sync failed; using local copy" >&2
+    cat "$SYNC_ERR" >&2
+    # 失败结论落固定状态文件，自检脚本读它判读，不靠翻日志。
+    # mirror.py 可能不在本地旧拷贝里，用克隆里的现行版写。
+    PINGS2_CLONE="$CLONE" python3 "$CLONE/v2/mirror.py" \
+      --sync-status /home/hatch/workspace/pings2 fail "$SYNC_ERR" \
+      >/dev/null || true
   fi
-  rm -rf "$SYNC_TMP"
+  rm -rf "$SYNC_TMP" "$SYNC_ERR"
   # 脚本自身可能已被同步替换：重 exec 新版再继续，避免 bash
   # 按旧偏移读新文件。
   PINGS2_SYNCED=1 exec "$0" "$@"

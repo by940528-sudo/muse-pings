@@ -17,10 +17,13 @@
 安全边界：mirror_tree 拒绝 src==dst、dst 是 src 祖先；
 只删 dst 内部文件，不跟随符号链接（链接本身按文件删/拷）。
 """
+import hashlib
+import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 
 TOOL_PATHS = ("v2", "gitmonitor", "gh")
 
@@ -115,7 +118,82 @@ def clone_clean(clone, dry_run=False):
     return sorted(targets)
 
 
+def _hash(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _git_head(clone, ref):
+    out = subprocess.run(
+        ["git", "-c", f"safe.directory={clone}", "-C", clone,
+         "rev-parse", ref], capture_output=True, text=True, timeout=30)
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def write_sync_status(runtime, ok, error="", head=None):
+    """调度自同步结论落固定状态文件，自检读它判读不翻日志。"""
+    state = os.path.join(runtime, "state")
+    os.makedirs(state, exist_ok=True)
+    data = {"ok": bool(ok), "at": int(time.time()),
+            "error": error[-2000:], "head": head}
+    path = os.path.join(state, "sync-status.json")
+    with open(path, "w") as f:
+        json.dump(data, f, ensure_ascii=False)
+    return data
+
+
+def sync_check(clone, runtime, preserve=("state", "board-checkout")):
+    """机读自检结论：克隆 HEAD、镜像差异、同步状态。
+
+    源头是克隆 v2/，运行目录应与之逐文件一致（白名单除外，
+    __pycache__ 不计）。正文、兜底、调度三处调同一道检查。
+    """
+    clone, runtime = os.path.abspath(clone), os.path.abspath(runtime)
+    src = os.path.join(clone, "v2")
+    src_files = {r for r in _rel_files(src)
+                 if "__pycache__" not in r.split(os.sep)}
+    dst_files = {r for r in _rel_files(runtime)
+                 if "__pycache__" not in r.split(os.sep)
+                 and not _preserved(r, preserve)} \
+        if os.path.isdir(runtime) else set()
+    differ = sorted(r for r in src_files & dst_files
+                    if _hash(os.path.join(src, r))
+                    != _hash(os.path.join(runtime, r)))
+    status = None
+    spath = os.path.join(runtime, "state", "sync-status.json")
+    if os.path.isfile(spath):
+        try:
+            status = json.load(open(spath))
+        except Exception as e:
+            status = {"ok": False, "error": f"sync-status unreadable: {e}"}
+    head, remote = _git_head(clone, "HEAD"), _git_head(clone, "origin/main")
+    extra = sorted(dst_files - src_files)
+    missing = sorted(src_files - dst_files)
+    ok = (not extra and not missing and not differ
+          and (remote is None or head == remote)
+          and (status is None or status.get("ok") is not False))
+    return {"ok": ok, "clone_head": head, "remote_head": remote,
+            "extra": extra, "missing": missing, "differ": differ,
+            "sync_status": status}
+
+
 def main(argv):
+    if argv[:1] == ["--verify"] and len(argv) == 3:
+        result = sync_check(argv[1], argv[2])
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if result["ok"] else 1
+    if argv[:1] == ["--sync-status"] and len(argv) in (3, 4):
+        error = ""
+        if len(argv) == 4 and os.path.isfile(argv[3]):
+            error = open(argv[3], errors="replace").read()
+        head = _git_head(os.environ.get("PINGS2_CLONE", ""), "origin/main") \
+            if os.environ.get("PINGS2_CLONE") else None
+        print(json.dumps(write_sync_status(
+            argv[1], argv[2] == "ok", error, head), ensure_ascii=False))
+        return 0
     if argv[:1] == ["--clone-clean"] and len(argv) == 2:
         for rel in clone_clean(argv[1]):
             print(f"removed {rel}")
@@ -129,7 +207,10 @@ def main(argv):
             args.append(a)
     if len(args) != 2:
         print("usage: mirror.py [--preserve REL]... SRC DST\n"
-              "       mirror.py --clone-clean CLONE", file=sys.stderr)
+              "       mirror.py --clone-clean CLONE\n"
+              "       mirror.py --verify CLONE RUNTIME\n"
+              "       mirror.py --sync-status RUNTIME ok|fail [ERRFILE]",
+              file=sys.stderr)
         return 2
     result = mirror_tree(args[0], args[1], preserve)
     for rel in result["deleted"]:
