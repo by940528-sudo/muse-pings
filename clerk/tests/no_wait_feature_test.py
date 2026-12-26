@@ -283,6 +283,57 @@ class NoWaitFeatureTest(unittest.TestCase):
         self.assertEqual(len(run([work(1), work(2), check()])), 1)
         self.assertEqual(len(run([work(1)])), 1)
 
+    def test_stale_entity_capability_confirmed_only_suppresses_entity(self):
+        # 板行 10530：pool ready＋meta capability 合法 slug
+        # （confirmed）只抑制单级 stale_entity 叠行，行级
+        # stale_unblocked 不变；混合/suspected/具名/坏 slug
+        # 照报。行 updated 取近期（非实质刷新形态，行级未满
+        # 阈值）而单据久静默，复刻 10496 形态：covered_refs
+        # 为空时单级不得独立触发。
+        from datetime import datetime, timezone
+        iso = datetime.fromtimestamp(
+            NOW - 7200, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        def row(i, owner="pool", meta="", title="部署确认"):
+            return {"id": i, "owner": owner, "state": "ready",
+                    "blocked_by": [], "updated": NOW - 600,
+                    "meta": meta, "kind": "work", "ref": "ops#1035",
+                    "title": title, "src": "", "lease_until": 0}
+
+        def run(rows):
+            snap = {"all_rows": rows}
+            index = {"by_id": {r["id"]: r for r in rows},
+                     "archived_ids": ()}
+            xrepo = {"muse-ops": {"open_issues": [
+                {"number": 1035, "title": "单",
+                 "updated_at": iso}], "open_prs": []}}
+            findings, _ = teamgraph._stale_entity_findings(
+                snap, index, NOW, xrepo, [])
+            return findings
+
+        cap = "capability=supabase-mcp-deploy"
+        self.assertEqual(run([row(1, meta=cap)]), [])
+        self.assertEqual(run([row(1, meta=cap),
+                              row(2, meta=cap)]), [])
+        self.assertEqual(len(run([row(1, meta=cap), row(2)])), 1)
+        self.assertEqual(len(run([row(
+            1, title="game-command デプロイ確認")])), 1)
+        self.assertEqual(len(run([row(
+            1, owner="bai7", meta=cap)])), 1)
+        self.assertEqual(len(run([row(
+            1, meta="capability=Bad Slug")])), 1)
+        stale = row(1, meta=cap)
+        stale["updated"] = NOW - 7200
+        self.assertTrue(teamgraph._stale_unblocked(
+            stale, NOW, {1: stale}, ()))
+        import poolqueue
+        self.assertIs(poolqueue.valid_capability_slug,
+                      boardactivity.valid_capability_slug)
+        self.assertTrue(boardactivity.capability_gate_pending(
+            row(1, meta=cap)))
+        self.assertFalse(boardactivity.capability_gate_pending(
+            row(1, meta="capability=Bad Slug")))
+
     def test_next_wait_guard_only_blocked_by_excuses(self):
         self.assertIsNotNone(stuckloop.note_next_wait_guard(
             "等对方确认", []))
