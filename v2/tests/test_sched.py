@@ -126,26 +126,11 @@ class SampleRegistryTest(unittest.TestCase):
         path = os.path.join(os.path.dirname(__file__), "..",
                             "jobs.json")
         jobs = sched.load_registry(path)
-        # meter-collect 先产计量输入；world-publish 只是共享
-        # 缓存的备份刷新者（成员 next 也会刷），panel 产面板。
-        # autoclose 已整类删除，不在注册表内。
-        self.assertEqual([j["name"] for j in jobs],
-                         ["meter-collect", "world-publish",
-                          "panel-publish"])
-        by_name = {j["name"]: j for j in jobs}
-        self.assertEqual(by_name["meter-collect"]["argv"][1],
-                         "collect.py")
-        for name in ("world-publish", "panel-publish"):
-            self.assertEqual(by_name[name]["argv"][1], "publish.py")
-        # panel 消费 collect 的产出文件，路径对得上。
-        collect_out = by_name["meter-collect"]["argv"][
-            by_name["meter-collect"]["argv"].index("--out") + 1]
-        for name in ("panel-publish",):
-            argv = by_name[name]["argv"]
-            self.assertEqual(
-                argv[argv.index("--readings") + 1],
-                f"{collect_out}/readings.json")
-
+        # 中心作业只剩 world-publish 备份刷新者（成员 next 也会
+        # 刷）；panel/meter-collect 已去中心化删除，面板由任何
+        # 成员 publish.py panel 本地聚合。
+        self.assertEqual([j["name"] for j in jobs], ["world-publish"])
+        self.assertEqual(jobs[0]["argv"][1], "publish.py")
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,17 +2,6 @@
   {
     "argv": [
       "python3",
-      "collect.py",
-      "--out",
-      "state/meter-inputs"
-    ],
-    "cwd": ".",
-    "every_seconds": 300,
-    "name": "meter-collect"
-  },
-  {
-    "argv": [
-      "python3",
       "publish.py",
       "world",
       "--out",
@@ -27,27 +16,5 @@
     "cwd": ".",
     "every_seconds": 300,
     "name": "world-publish"
-  },
-  {
-    "argv": [
-      "python3",
-      "publish.py",
-      "panel",
-      "--out",
-      "/home/hatch/workspace/gitmonitor-host/data",
-      "--stamps",
-      "state/stamps",
-      "--stamps-sync",
-      "api",
-      "--readings",
-      "state/meter-inputs/readings.json",
-      "--calls",
-      "state/meter-inputs/calls.json",
-      "--registry",
-      "state/meter-inputs/registry.json"
-    ],
-    "cwd": ".",
-    "every_seconds": 300,
-    "name": "panel-publish"
   }
 ]

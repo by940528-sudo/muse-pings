@@ -178,7 +178,7 @@ class DeclarationTest(unittest.TestCase):
             set(DECLARED),
             {"board", "archive", "stamps", "batch-ledger",
              "world", "clerk-metrics", "patrol-inbox",
-             "transfer", "gitmonitor-mirror", "org-facts"})
+             "transfer", "readings-cache", "org-facts"})
         for row in store.SINGLE_WRITERS:
             self.assertTrue(row["writer"].strip(), row)
             self.assertTrue(row["paths"], row)

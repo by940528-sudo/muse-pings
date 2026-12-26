@@ -433,14 +433,20 @@ class StampMergeTest(unittest.TestCase):
                      "--capabilities", "deploy"], T0)
         out = os.path.join(self.root, "out")
         with contextlib.redirect_stdout(io.StringIO()):
-            rc = publish.main(["meter", "--out", out,
+            self.board.add({"title": "t", "kind": "work",
+                        "owner": "pool", "state": "ready"})
+        os.environ["PINGS2_NO_GH"] = "1"
+        try:
+            rc = publish.main(["world", "--out", out,
+                               "--board", self.board.dir,
                                "--stamps", self.stamps,
                                "--now", str(T0)])
+        finally:
+            del os.environ["PINGS2_NO_GH"]
         self.assertEqual(rc, 0)
         members = read_json(os.path.join(out, "members.json"))
         self.assertEqual(members["bai1"]["used_pct"], 0.5)
         self.assertEqual(members["bai1"]["capabilities"], ["deploy"])
-        self.assertTrue(os.path.isfile(os.path.join(out, "meter.json")))
 
 
 class FakeGhApi:
@@ -500,6 +506,9 @@ class StampSyncWiringTest(unittest.TestCase):
                  "reset_at": 1799999999}).encode(),
             "stamps/bai0.txt": b"old format stays on branch only",
         })
+        self.board = Board(os.path.join(self.root, "board"))
+        self.board.add({"title": "t", "kind": "work",
+                        "owner": "pool", "state": "ready"})
         self._orig = cli.GhChannel
         cli.GhChannel = lambda *a, **k: self.fake
 
@@ -509,7 +518,7 @@ class StampSyncWiringTest(unittest.TestCase):
     def test_main_syncs_then_merges(self):
         out = os.path.join(self.root, "out")
         with contextlib.redirect_stdout(io.StringIO()):
-            rc = publish.main(["meter", "--out", out,
+            rc = publish.main(["world", "--out", out, "--board", self.board.dir,
                                "--stamps", self.stamps,
                                "--stamps-sync", "api",
                                "--now", str(T0)])
@@ -535,16 +544,16 @@ class StampSyncWiringTest(unittest.TestCase):
         out = os.path.join(self.root, "out")
         os.makedirs(out)
         sentinel = '{"sentinel": true}'
-        with open(os.path.join(out, "meter.json"), "w",
+        with open(os.path.join(out, "facts.json"), "w",
                   encoding="utf-8") as f:
             f.write(sentinel)
         with contextlib.redirect_stderr(io.StringIO()):
-            rc = publish.main(["meter", "--out", out,
+            rc = publish.main(["world", "--out", out, "--board", self.board.dir,
                                "--stamps", self.stamps,
                                "--stamps-sync", "api",
                                "--now", str(T0)])
         self.assertEqual(rc, 1)
-        with open(os.path.join(out, "meter.json"),
+        with open(os.path.join(out, "facts.json"),
                   encoding="utf-8") as f:
             self.assertEqual(f.read(), sentinel)
         status = read_json(os.path.join(out, "publish-status.json"))
@@ -680,6 +689,39 @@ class SnapshotPushTest(PublishTestBase):
         self.assertTrue(status["ok"])
         self.assertTrue(status["snapshot_push"]["ok"])
         self.assertEqual(len(fake_push.calls), 1)
+
+
+class ReadingsCacheTest(unittest.TestCase):
+    def test_merge_dedup_trim_and_calls_from_stamps(self):
+        old={"generated_at":T0-100,"readings":[
+          {"account":"account","counter":"A","used":10,"limit":5000,"reset_at":T0+100,"read_at":T0-50},
+          {"account":"account","counter":"A","used":5,"limit":5000,"reset_at":T0-49*3600,"read_at":T0-49*3600}],
+         "calls":[],"seen_cum":{"bai1":100}}
+        new=[{"account":"account","counter":"A","used":10,"limit":5000,"reset_at":T0+100,"read_at":T0-50},
+             {"account":"account","counter":"B","used":20,"limit":5000,"reset_at":T0+200,"read_at":T0}]
+        members={"bai1":{"gm_cum":130,"gm_segments":[{"reset":T0+100,"counts":{"member|repo_read":3}}]},
+                 "bai2":{"gm_cum":50,"gm_segments":[{"reset":T0+100,"counts":{"member|bai2|repo_write":2}}]}}
+        doc=publish.merge_readings_cache(old,new,members,T0)
+        self.assertEqual(len(doc["readings"]),2)
+        self.assertEqual(sorted(c["count"] for c in doc["calls"]),[2,3])
+        self.assertEqual(doc["seen_cum"],{"bai1":130,"bai2":50})
+        again=publish.merge_readings_cache(doc,[],members,T0+10)
+        self.assertEqual(len(again["calls"]),2)  # 同 gm_cum 不重复入账
+
+    def test_build_aux_three_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            payload={"generated_at":T0,"snapshot":{"items":[
+              {"kind":"board","owner":"bai0","updated_at":T0},
+              {"kind":"issue","repo":"by940528-sudo/muse-ops","blocked":False,"work_status":"ready","updated_at":T0-8000}]}}
+            members={"bai1":{"used_pct":0.5,"last_seen":T0,"reset_at":T0+86400}}
+            publish.build_aux(payload,members,d,T0)
+            series=read_json(os.path.join(d,"intervention-series.json"))
+            self.assertEqual(series["totals"]["bai0_named"],1)
+            self.assertEqual(series["totals"]["stale_pool"],1)
+            quota=open(os.path.join(d,"team-quota-data.jsonl")).read()
+            self.assertIn('"who": "bai1"',quota)
+            hist=open(os.path.join(d,"team-usage-history.jsonl")).read()
+            self.assertIn('"pct": 50',hist)
 
 
 if __name__ == "__main__":

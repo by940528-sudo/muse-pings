@@ -4,8 +4,9 @@
 本地 derive，共享的只有贵的那部分——facts＋members 缓存
 （world 分支 snapshot/，见 cli.load_cache/refresh_cache）。
 world 模式就是「顺手刷新一次缓存」的中心侧备份（成员唤醒时
-也会刷，CAS 竞态单赢家）；panel 模式产面板 payload.json
-（形状与线上兼容，前端零改动）；meter 模式另写 meter.json。
+也会刷，CAS 竞态单赢家）；panel 模式本地聚合产面板 payload.json＋空间三辅助文件
+（形状与线上兼容，前端零改动），输入是共享 readings 缓存
+（snapshot/readings.json）＋成员戳归因，任何成员可跑。
 
 成员戳单一来源：stamps 分支 stamps/<成员>.{json,txt}，汇算
 实现在 cli.merge_stamps（成员刷新缓存与本模块共用一个）。
@@ -14,7 +15,7 @@ world 模式就是「顺手刷新一次缓存」的中心侧备份（成员唤�
 警告写 publish-status.json，退出码非零。静默发空缓存会让
 全队看到假「没活」（2026-12-26 22:13 实证），最不许犯。
 
-用法：publish.py [all|world|panel|meter] --out DIR [--board DIR]
+用法：publish.py [all|world|panel] --out DIR [--board DIR]
       [--members FILE] [--stamps DIR] [--readings FILE]
       [--calls FILE] [--registry FILE] [--now EPOCH]
       [--stamps-sync api] [--snapshot-push api]"""
@@ -94,7 +95,10 @@ def push_snapshot(out_dir, repo, branch, now, gh=None, push=None):
     try:
         docs = {}
         h = hashlib.sha256()
-        for name in ("facts.json", "members.json"):
+        names = ["facts.json", "members.json"]
+        if os.path.isfile(os.path.join(out_dir, "readings.json")):
+            names.append("readings.json")
+        for name in names:
             doc = _load_json_file(os.path.join(out_dir, name),
                                   "共享缓存")
             docs[name] = doc
@@ -113,7 +117,7 @@ def push_snapshot(out_dir, repo, branch, now, gh=None, push=None):
             return {"ok": True, "skipped": "unchanged",
                     "generated_at": generated_at}
         pairs = [(f"snapshot/{name}", os.path.join(out_dir, name))
-                 for name in ("facts.json", "members.json")]
+                 for name in names]
         push = push if push is not None else cli.branch_batch_push(
             repo, branch)
         push(pairs, f"v2 facts 缓存刷新 {generated_at}", [])
@@ -125,6 +129,197 @@ def push_snapshot(out_dir, repo, branch, now, gh=None, push=None):
     except Exception as e:
         return {"ok": False, "detail": str(e)[:300]}
 
+
+
+# ---------------------------------------------------------------- readings 缓存
+#
+# 面板去中心化：双计数器读数与归因调用进共享缓存
+# snapshot/readings.json（world 分支），与 facts 同模式——
+# 新鲜直接用、过期唤醒成员顺手刷新、CAS 单赢家。保留窗
+# 48 小时（面板看 8 小时窗曲线＋24h 序列）。归因调用从
+# 成员戳 gm_segments 累积，gm_cum 去重：同一戳读多少次
+# 只入账一次；漏读中间戳的增量进残差，不猜。
+
+READINGS_KEEP_SEC = 48 * 3600
+
+
+def merge_readings_cache(old, new_readings, members, now):
+    old = old or {}
+    readings, seen = [], set()
+    for r in list(old.get("readings") or []) + list(new_readings or []):
+        if r.get("reset_at", 0) < now - READINGS_KEEP_SEC:
+            continue
+        key = (r.get("account"), r.get("counter"), r.get("reset_at"),
+               r.get("read_at"), r.get("used"))
+        if key in seen:
+            continue
+        seen.add(key)
+        readings.append(r)
+    readings.sort(key=lambda r: (r.get("read_at") or 0,
+                                 str(r.get("counter"))))
+    calls = [c for c in old.get("calls") or []
+             if c.get("reset_at", 0) >= now - READINGS_KEEP_SEC]
+    call_ids = {c.get("id") for c in calls}
+    seen_cum = dict(old.get("seen_cum") or {})
+    for actor, rec in sorted((members or {}).items()):
+        cum = (rec or {}).get("gm_cum")
+        if not isinstance(cum, int) or cum <= seen_cum.get(actor, -1):
+            continue
+        for seg in rec.get("gm_segments") or []:
+            reset = seg.get("reset")
+            if not reset or reset < now - READINGS_KEEP_SEC:
+                continue
+            for key, count in sorted((seg.get("counts") or {}).items()):
+                parts = key.split("|")
+                if len(parts) == 3:
+                    label, who, category = parts
+                elif len(parts) == 2:
+                    label, who, category = parts[0], actor, parts[1]
+                else:
+                    continue
+                cid = f"{actor}:{cum}:{reset}:{key}"
+                if cid in call_ids:
+                    continue
+                call_ids.add(cid)
+                calls.append({"credential": label, "actor": who,
+                              "category": category, "count": count,
+                              "reset_at": reset, "id": cid})
+        seen_cum[actor] = cum
+    return {"generated_at": now, "readings": readings,
+            "calls": calls, "seen_cum": seen_cum}
+
+
+def load_readings_cache(cache_dir):
+    path = os.path.join(cache_dir, "readings.json")
+    if not os.path.isfile(path):
+        return None
+    try:
+        doc = _load_json_file(path, "readings 缓存")
+    except PublishError:
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def read_counters(gh, now):
+    """双计数器直读 -> meter 读数列表。A=/rate_limit 体，
+    B=issues 探针头（gh 通道若提供 counter_b）；读不到的
+    跳过，单计数器仍可用，构成从窗 counters 看得出。"""
+    out = []
+    raw = None
+    try:
+        if gh is not None and hasattr(gh, "rate_limit"):
+            raw = gh.rate_limit()
+        elif gh is not None and hasattr(gh, "_api"):
+            body = gh._api("GET", "/rate_limit")
+            core = ((body or {}).get("resources") or {}).get("core") or {}
+            raw = {"used": core.get("used"), "limit": core.get("limit"),
+                   "reset_at": core.get("reset")}
+    except Exception:
+        raw = None
+    if raw:
+        try:
+            out.append(meter.stamp_reading("account", "A", raw, now,
+                                           via="member"))
+        except meter.MeterError:
+            pass
+    probe = None
+    try:
+        if gh is not None and hasattr(gh, "counter_b"):
+            probe = gh.counter_b()
+        else:
+            root = os.path.dirname(os.path.dirname(
+                os.path.abspath(__file__)))
+            if root not in sys.path:
+                sys.path.insert(0, root)
+            from gh.transport import probe_counter_b_reading
+            probe = probe_counter_b_reading(
+                "member", "panel", auth="surrogate:custom.github",
+                auth_label="member")
+    except Exception:
+        probe = None
+    if probe:
+        try:
+            out.append(meter.stamp_reading(
+                "account", "B",
+                {"used": probe.get("used"), "limit": probe.get("limit"),
+                 "reset_at": probe.get("reset")},
+                int(probe.get("at") or now), via="member"))
+        except meter.MeterError:
+            pass
+    return out
+
+
+def build_aux(payload, members, out_dir, now):
+    """空间三辅助文件本地派生（旧 space_aux_build 口径）：
+    intervention-series（48h 小时桶，bai0_named=当刻 owner
+    为 bai0 的 open 板行数、stale_pool=open issue 久未更新
+    >2h 非组织仓非阻塞存量）、team-quota-data（成员用量
+    快照）、team-usage-history（用量点追加）。历史桶/点靠
+    空间根既有文件续写，生产者是谁都行。"""
+    os.makedirs(out_dir, exist_ok=True)
+    items = (payload.get("snapshot") or {}).get("items") or []
+    gen = int(payload.get("generated_at") or now)
+    hour = gen - gen % 3600
+    named = sum(1 for it in items if it.get("kind") == "board"
+                and it.get("owner") == "bai0")
+    stale = sum(1 for it in items if it.get("kind") == "issue"
+                and (it.get("repo") or "").split("/")[0]
+                in ("", "by940528-sudo")
+                and not it.get("blocked")
+                and it.get("work_status") != "blocked"
+                and gen - int(it.get("updated_at") or gen) > 7200)
+    series_path = os.path.join(out_dir, "intervention-series.json")
+    series = {"buckets": []}
+    if os.path.isfile(series_path):
+        try:
+            series = _load_json_file(series_path, "intervention") or series
+        except PublishError:
+            series = {"buckets": []}
+    buckets = {b["start"]: b for b in series.get("buckets") or []
+               if isinstance(b, dict) and "start" in b}
+    buckets[hour] = {"start": hour, "bai0_named": named,
+                     "stale_pool": stale}
+    ordered = [buckets[k] for k in sorted(buckets)][-48:]
+    write_json(series_path, {
+        "generated_at": gen, "bucket_seconds": 3600,
+        "stale_pool_kind": "stock_open_issues_stale_gt_2h",
+        "buckets": ordered,
+        "totals": {"bai0_named": ordered[-1]["bai0_named"],
+                   "stale_pool": ordered[-1]["stale_pool"]}})
+    quota_rows = []
+    for who in sorted(members or {}):
+        rec = members[who] or {}
+        quota_rows.append({
+            "who": who, "stamp_ts": rec.get("last_seen"),
+            "used_pct": round((rec.get("used_pct") or 0) * 100),
+            "quota_rem": rec.get("quota_rem"),
+            "reset_at": str(rec["reset_at"]) if rec.get("reset_at")
+            else None,
+            "sync_ts": now})
+    if quota_rows:
+        tmp = os.path.join(out_dir, "team-quota-data.jsonl.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            for r in quota_rows:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        os.replace(tmp, os.path.join(out_dir, "team-quota-data.jsonl"))
+        hpath = os.path.join(out_dir, "team-usage-history.jsonl")
+        existing = set()
+        if os.path.isfile(hpath):
+            with open(hpath, encoding="utf-8") as f:
+                for ln in f:
+                    try:
+                        r = json.loads(ln)
+                        existing.add((r["who"], int(r["ts"])))
+                    except Exception:
+                        pass
+        with open(hpath, "a", encoding="utf-8") as f:
+            for r in quota_rows:
+                if r["stamp_ts"] and (r["who"], r["stamp_ts"]) not in existing:
+                    f.write(json.dumps(
+                        {"who": r["who"], "ts": r["stamp_ts"],
+                         "pct": r["used_pct"],
+                         "reset": int(r["reset_at"] or 0)},
+                        ensure_ascii=False) + "\n")
 
 # ---------------------------------------------------------------- 面板
 #
@@ -696,7 +891,7 @@ def _panel_warnings(summary):
 
 
 def run_panel(board, gh, summary, out_dir, now, readings=None,
-              collector_clone=None):
+              collector_clone=None, members=None):
     rows = list(board.rows.values())
     items = _panel_items(gh, rows)
     panel = meter.panel_payload(summary, now)
@@ -706,13 +901,8 @@ def run_panel(board, gh, summary, out_dir, now, readings=None,
                             segments=_segments_by_window(readings),
                             collector=collector)
     write_json(os.path.join(out_dir, "payload.json"), payload)
+    build_aux(payload, members or {}, out_dir, now)
     return payload
-
-
-def run_meter(summary, out_dir, now):
-    doc = meter.panel_payload(summary, now)
-    write_json(os.path.join(out_dir, "meter.json"), doc)
-    return doc
 
 
 # ---------------------------------------------------------------- 入口
@@ -745,7 +935,7 @@ def main(argv=None):
     mode = "all"
     if argv and not argv[0].startswith("--"):
         mode, argv = argv[0], argv[1:]
-    if mode not in ("all", "world", "panel", "meter"):
+    if mode not in ("all", "world", "panel"):
         print(f"未知模式: {mode}", file=sys.stderr)
         return 2
     try:
@@ -797,12 +987,37 @@ def main(argv=None):
                 # 它是 GhChannel 子类，world 派生照常可用。
                 gh = PanelGhChannel() if mode in ("all", "panel") \
                     else cli.GhChannel()
-        if mode in ("all", "panel", "meter"):
-            readings = _load_json_file(opts.get("readings"), "读数")
-            summary = _meter_summary(
-                readings,
-                _load_json_file(opts.get("calls"), "调用记录"),
-                _load_json_file(opts.get("registry"), "注册表"))
+        readings_doc = None
+        if mode in ("all", "panel"):
+            if opts.get("readings"):
+                readings = _load_json_file(opts.get("readings"), "读数")
+                summary = _meter_summary(
+                    readings,
+                    _load_json_file(opts.get("calls"), "调用记录"),
+                    _load_json_file(opts.get("registry"), "注册表")
+                    or meter.REGISTRY)
+            else:
+                # 去中心化默认路：共享 readings 缓存＋戳归因，
+                # 缓存陈旧且未禁刷新时顺手直读双计数器并回写
+                # 缓存（推送走 snapshot-push 同批 CAS）。
+                cache_dir = opts.get("snapshot-dir") or os.environ.get(
+                    "PINGS2_SNAPSHOT_DIR") or cli.snapshot_dir(board)
+                old = load_readings_cache(cache_dir)
+                stale = not old or now - (old.get("generated_at") or 0) \
+                    > cli.CACHE_MAX_AGE_SEC
+                fresh = read_counters(gh, now) if (
+                    stale and gh is not None
+                    and not os.environ.get("PINGS2_NO_REFRESH")) else []
+                readings_doc = merge_readings_cache(
+                    old, fresh, members, now)
+                readings = readings_doc["readings"]
+                summary = _meter_summary(readings,
+                                         readings_doc["calls"],
+                                         meter.REGISTRY)
+                write_json(os.path.join(cache_dir, "readings.json"),
+                           readings_doc)
+                write_json(os.path.join(out_dir, "readings.json"),
+                           readings_doc)
         snap_status = None
         if mode in ("all", "world"):
             run_world(board, gh, members, out_dir, now)
@@ -814,6 +1029,19 @@ def main(argv=None):
             # 只记状态（push_snapshot 永不抛错），本机产出为准。
             snap_mode = opts.get("snapshot-push") or os.environ.get(
                 "PINGS2_SNAPSHOT_PUSH")
+            if mode == "panel" and snap_mode == "api" \
+                    and os.environ.get("PINGS2_NO_GH") != "1" \
+                    and readings_doc is not None:
+                try:
+                    cli.branch_batch_push(
+                        opts.get("snapshot-repo")
+                        or os.environ.get("PINGS2_SNAPSHOT_REPO")
+                        or "by940528-sudo/muse-pings", "world")(
+                        [("snapshot/readings.json",
+                          os.path.join(out_dir, "readings.json"))],
+                        f"v2 readings 缓存刷新 {now}", [])
+                except Exception as e:
+                    print(f"readings 缓存分发失败：{e}", file=sys.stderr)
             if snap_mode == "api" \
                     and os.environ.get("PINGS2_NO_GH") != "1":
                 snap_status = push_snapshot(
@@ -829,12 +1057,11 @@ def main(argv=None):
                     print(f"快照分发失败（本机产出不受影响）："
                           f"{snap_status.get('detail')}",
                           file=sys.stderr)
-        if mode in ("all", "meter"):
-            run_meter(summary, out_dir, now)
         if mode in ("all", "panel"):
             run_panel(board, gh, summary, out_dir, now,
                       readings=readings,
-                      collector_clone=opts.get("collector-clone"))
+                      collector_clone=opts.get("collector-clone"),
+                      members=members)
     except (PublishError, ledger.LedgerError, cli.CliError) as e:
         try:
             write_json(os.path.join(out_dir, "publish-status.json"),

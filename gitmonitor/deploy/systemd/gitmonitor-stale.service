@@ -1,9 +1,0 @@
-[Unit]
-Description=Git monitor hourly stale-issue count (stale_series.py, 2026-12-23)
-
-[Service]
-@PROXY_ENV@
-Type=oneshot
-Environment=HOME=@HOME@
-Environment=GITMONITOR_CONFIG=@CONFIG@
-ExecStart=/usr/bin/python3 @DEPLOY_DIR@/stale_series.py

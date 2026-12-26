@@ -8,7 +8,7 @@ gh.transport 账本即 REST 打点残差来源（by940528-sudo/muse-ops#479
 不再自拼 urllib/凭据/读体，只做绊线与连接器形态适配）；每次收到
 GitHub 响应（含 HTTP 错误、含 Git Data 接口）经传输层入同一账本（克隆旁 .gm-ledger.json，
 戳 gm_segments 捎带），打点零新增 REST；类别/排除口径在
-gitmonitor.collector.classify_call（Git 监控切换裁定）；网络层失败未达 GitHub 不记。凭据身份由
+reststamp.classify_call（Git 监控切换裁定）；网络层失败未达 GitHub 不记。凭据身份由
 调用点明示 auth_label="member"（连接器拿的是成员令牌），不靠
 TEAM_AUTH 环境变量猜——进程环境里 TEAM_AUTH 可能是文员凭据。
 

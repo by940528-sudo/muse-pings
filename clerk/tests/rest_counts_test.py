@@ -646,10 +646,8 @@ class SingleBucketDocTest(unittest.TestCase):
         # 二次发射（同账本重发 + fresh 账本）不复活不双计；
         # 本地账本计数保留；新文档经摄入 quarantined=0、
         # 无 unregistered errors（隔离逻辑本身由
-        # gitmonitor/test_ingest 继续钉住）。
+        # 摄入侧已随面板去中心化删除，归因走戳段累积）。
         import reconciler
-        from gitmonitor.collector import Store
-        from gitmonitor.ingest import ingest_clerk_doc
         key = f"{self.reset}|clerk-pat|issues_pulls_read"
         other = f"{self.reset}|actions-token|issues_pulls_read"
 
@@ -716,16 +714,6 @@ class SingleBucketDocTest(unittest.TestCase):
                 self.assertEqual(doc["gm"]["ledger_segments"],
                                  {key: 1})
                 self.assertEqual(doc["gm"]["cum"], 8)
-            # 新文档经摄入：零隔离、零 unregistered errors。
-            with tempfile.TemporaryDirectory() as data_dir:
-                state = {"member_cum": {}, "clerk_segments": {},
-                         "clerk_reading_at": 0}
-                result, _reading = ingest_clerk_doc(
-                    Store(data_dir), state, doc)
-                self.assertEqual(result["quarantined"], 0)
-                self.assertEqual(result["errors"], [])
-                self.assertEqual(result["stamps"], 8)
-
     def test_emit_gm_three_process_actors_same_ledger(self):
         # ops#872：clerk/patrol/world 共用同一账本文件、靠
         # TEAM_GM_ACTOR 分段；文员步内先发射、巡查/发布后

@@ -3,7 +3,7 @@
 Run: python3 -m unittest gitmonitor.test_space_frontend
 A real temp git repo stands in for the clone (origin/main ref),
 a temp dir for the installed space; the wake file is the real
-guard-wake.json protocol via gitmonitor.guard.
+guard-wake.json protocol in space_frontend.
 """
 import json
 import os
@@ -14,7 +14,6 @@ import unittest
 from pathlib import Path
 
 from gitmonitor.deploy import space_frontend as sf
-from gitmonitor import guard
 
 NOW = 1_800_000_000
 
@@ -80,7 +79,7 @@ class SpaceFrontend(unittest.TestCase):
         self.assertEqual(r["status"], "stale")
         self.assertTrue(r["wake"])
         self.assertEqual(r["changed_files"], ["client/src/App.tsx"])
-        entries = guard._wake_entries(str(self.wake))
+        entries = sf.wake_entries(str(self.wake))
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["source"], "space-frontend")
         self.assertEqual(entries[0]["faults"], ["space_frontend_stale"])
@@ -94,14 +93,14 @@ class SpaceFrontend(unittest.TestCase):
     def test_consumed_but_still_stale_rewakes_after_cooldown(self):
         self.bump_main()
         self.check()
-        taken = guard.consume_wake(str(self.wake))
+        taken = sf.consume_wake(str(self.wake))
         self.assertEqual(len(taken), 1)
         r = self.check(now=NOW + 60)
         self.assertFalse(r["wake"])  # inside 45-min cooldown
         self.assertFalse(self.wake.exists())
         r = self.check(now=NOW + sf.REWAKE_SECONDS)
         self.assertTrue(r["wake"])  # publish never happened: re-wake
-        entries = guard._wake_entries(str(self.wake))
+        entries = sf.wake_entries(str(self.wake))
         self.assertNotEqual(entries[0]["wake_id"], taken[0]["wake_id"])
 
     def test_publish_clears_wake(self):
@@ -118,7 +117,7 @@ class SpaceFrontend(unittest.TestCase):
     def test_new_hash_wakes_immediately_despite_cooldown(self):
         self.bump_main("v2\n")
         self.check()
-        guard.consume_wake(str(self.wake))
+        sf.consume_wake(str(self.wake))
         self.bump_main("v3\n")
         r = self.check(now=NOW + 60)
         self.assertTrue(r["wake"])
@@ -167,17 +166,17 @@ class SpaceFrontend(unittest.TestCase):
         self.assertFalse(self.wake.exists())
 
     def test_other_source_wake_preserved(self):
-        guard._merge_wake(str(self.wake), {
+        sf.merge_wake(str(self.wake), {
             "wake_id": "payload:1:x", "source": "payload", "at": NOW,
             "faults": ["payload_stale"], "reason": "r", "detail": {}})
         self.bump_main()
         self.check()
-        sources = {e["source"] for e in guard._wake_entries(str(self.wake))}
+        sources = {e["source"] for e in sf.wake_entries(str(self.wake))}
         self.assertEqual(sources, {"payload", "space-frontend"})
         shutil.copy(self.clone / "gitmonitor/space/client/src/App.tsx",
                     self.space_dir / "client/src/App.tsx")
         self.check(now=NOW + 60)
-        sources = {e["source"] for e in guard._wake_entries(str(self.wake))}
+        sources = {e["source"] for e in sf.wake_entries(str(self.wake))}
         self.assertEqual(sources, {"payload"})  # only own entry cleared
 
     def test_broken_clone_wakes_check_failed_not_silent(self):
@@ -185,7 +184,7 @@ class SpaceFrontend(unittest.TestCase):
         r = self.check()
         self.assertEqual(r["status"], "error")
         self.assertTrue(r["wake"])
-        entries = guard._wake_entries(str(self.wake))
+        entries = sf.wake_entries(str(self.wake))
         self.assertEqual(entries[0]["faults"],
                          ["space_frontend_check_failed"])
 

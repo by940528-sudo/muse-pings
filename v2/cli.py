@@ -33,6 +33,11 @@ from ledger import Board, LedgerError
 REPOS = {
     "pings": "by940528-sudo/muse-pings",
     "ops": "by940528-sudo/muse-ops",
+    "trpg": "by940528-sudo/muse-trpg",
+    "btc": "by940528-sudo/muse-btc",
+    "exp": "by940528-sudo/muse-exp",
+    "math": "by940528-sudo/muse-math",
+    "sw": "by940528-sudo/sword-world-2-5",
     "tssl": "TSSL-ISI/sword-world-2-5-1",
 }
 GH_BIN = os.path.expanduser(
@@ -148,9 +153,16 @@ class GhChannel:
         except CliError:
             pr = None
         if isinstance(pr, dict) and "head" in pr:
-            comments = self._api(
-                "GET", f"/repos/{repo}/issues/{num}/comments?per_page=100"
-                ) or []
+            comments = []
+            page = 1
+            while True:
+                batch = self._api(
+                    "GET", f"/repos/{repo}/issues/{num}/comments"
+                           f"?per_page=100&page={page}") or []
+                comments += batch
+                if len(batch) < 100:
+                    break
+                page += 1
             title = pr.get("title") or ""
             m = _AUTHOR_TAG_RE.match(title)
             return {
@@ -191,9 +203,19 @@ class GhChannel:
         """
         out = {}
         for alias, repo in self.repos.items():
+            prs = []
+            page = 1
             try:
-                prs = self._api(
-                    "GET", f"/repos/{repo}/pulls?state=all&per_page=100")
+                while True:
+                    batch = self._api(
+                        "GET", f"/repos/{repo}/pulls?state=all"
+                               f"&per_page=100&page={page}")
+                    if not isinstance(batch, list):
+                        break
+                    prs += batch
+                    if len(batch) < 100:
+                        break
+                    page += 1
             except CliError:
                 continue
             if not isinstance(prs, list):
@@ -361,6 +383,13 @@ def _parse_txt_stamp(path):
             pass
     if kv.get("capability_slugs"):
         rec["capabilities"] = _stamp_caps(kv["capability_slugs"])
+    if kv.get("gm_cum"):
+        try:
+            rec["gm_cum"] = int(kv["gm_cum"])
+        except ValueError:
+            pass
+    if kv.get("gm_segments"):
+        rec["gm_segments"] = _parse_gm_segments(kv["gm_segments"])
     if kv.get("reset_at"):
         try:
             dt = datetime.strptime(kv["reset_at"], "%Y-%m-%d %H:%M JST")
@@ -369,6 +398,27 @@ def _parse_txt_stamp(path):
         except ValueError:
             pass
     return rec
+
+
+def _parse_gm_segments(text):
+    """gm_segments 戳行 -> [{reset, counts}]（reststamp 同形状，
+    v2 独立实现不跨层 import）；坏段跳过。"""
+    out = []
+    for part in str(text or "").split(";"):
+        head, _, rest = part.strip().partition(":")
+        _res, _, reset = head.rpartition("@")
+        try:
+            reset_i = int(reset)
+        except ValueError:
+            continue
+        counts = {}
+        for item in rest.split(","):
+            k, _, v = item.strip().rpartition("=")
+            if k and v.strip().isdigit() and int(v) > 0:
+                counts[k] = counts.get(k, 0) + int(v)
+        if counts:
+            out.append({"reset": reset_i, "counts": counts})
+    return out
 
 
 def merge_stamps(stamps_dir):
@@ -404,6 +454,10 @@ def merge_stamps(stamps_dir):
         }
         if stamp.get("reset_at") is not None:
             rec["reset_at"] = stamp["reset_at"]
+        if stamp.get("gm_cum") is not None:
+            rec["gm_cum"] = stamp["gm_cum"]
+        if stamp.get("gm_segments"):
+            rec["gm_segments"] = stamp["gm_segments"]
         members[name[:-len(".json")]] = rec
     return members
 
@@ -942,6 +996,18 @@ def cmd_next(pos, flags, ctx):
                  if ln]
         lines.extend(shown or ["（无）"])
 
+    rec = out.get("reconcile") or {}
+    if rec:
+        lines.append(
+            f"-- 对账覆盖 open {rec.get('open_rows')} 行 "
+            f"未分类 {rec.get('unclassified')} "
+            f"auto候选 {rec.get('auto_candidates')} --")
+    if findings:
+        from collections import Counter
+        tally = Counter(f["expectation"] for f in findings)
+        lines.append("-- findings 全队摘要（处置走池行认领）--")
+        lines.append(" ".join(f"{k}={v}" for k, v in
+                              sorted(tally.items())))
     lines.append("-- findings（与本人相关）--")
     rel = []
     for f in findings:

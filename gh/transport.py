@@ -382,7 +382,7 @@ def record_response(method, url, headers, auth_label=None,
         rem = _header_int(headers, "x-ratelimit-remaining")
         reset = _header_int(headers, "x-ratelimit-reset")
         path = urllib.parse.urlparse(url).path
-        from gitmonitor.collector import classify_call
+        from reststamp import classify_call
         try:
             kind, value = classify_call(method, path, status, resource)
         except Exception:

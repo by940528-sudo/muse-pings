@@ -44,19 +44,6 @@ REGISTRY = {
     "TEAM_CLONE": ("permanent", "",
                    "各机 team-next 任务正文恒置克隆路径",
                    "2026-12-19", None),
-    "GITMONITOR_CONFIG": ("permanent", "",
-                          "gitmonitor 宿主配置路径覆写"
-                          "（deploy 脚本与 install.sh 共用），"
-                          "未置读 ~/.config/gitmonitor/config.json",
-                          "2026-12-24", None),
-    "GITMONITOR_DATA_DIR": ("permanent", "",
-                            "gitmonitor 数据目录覆写，未置读"
-                            "配置 data_dir 再回缺省路径",
-                            "2026-12-24", None),
-    "GITMONITOR_SPACE_DIR": ("permanent", "",
-                             "gitmonitor 空间目录覆写，未置读"
-                             "配置 space_dir 再回缺省路径",
-                             "2026-12-24", None),
     "CLERK_MODE": ("permanent", "dry-run",
                    "reconcile.yml 由 inputs.mode 注入、自动轮缺省 live；"
                    "本地缺省 dry-run 防误写",

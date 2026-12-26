@@ -25,6 +25,13 @@ WINDOW_SEC = 3600
 DAY_SEC = 24 * 3600
 COUNTERS = ("A", "B")
 CRED_KINDS = ("member", "clerk", "org")
+# 凭据注册表（ops#914 单池口径）：member 与 clerk-pat 同绑
+# account 池；tssl-org 组织通道退出归因、量入残差。
+REGISTRY = {
+    "member": {"account": "account", "kind": "member"},
+    "clerk-pat": {"account": "account", "kind": "clerk"},
+    "tssl-org": {"account": "account", "kind": "org"},
+}
 
 
 class MeterError(Exception):

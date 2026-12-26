@@ -258,6 +258,73 @@ EXPECTATIONS = [
 ]
 
 
+# 对账分层（2026-12-26 重新设计）：旧判定「ref 关闭⇒行可关」
+# 对残件/check/确认行误杀（autoclose 误关 8 行实证）。新设计
+# 机械确定层才进 auto 候选（kind=work、ref 与事实类型匹配且
+# 已关/已合、无未解阻塞、无活租约、标题无残件语义、owner
+# 为 pool）；其余一律 human 层只呈现认领处置，永不自动关。
+# 完整性：全部 open 行逐行分类，未分类计数显式呈现，覆盖率
+# 可见，不靠中心扫描轮次。
+_RESIDUAL_WORDS = ("确认", "残件", "check", "実機", "实机",
+                   "スクショ", "截图", "残り", "残")
+
+
+def reconcile_tier(row, fact, by_id, now):
+    if row.get("state") == "done" or not fact:
+        return "human"
+    if row.get("kind") != "work" or row.get("owner") != "pool":
+        return "human"
+    if _unresolved_blockers(row, by_id):
+        return "human"
+    lease = row.get("lease_until")
+    if lease and lease >= now:
+        return "human"
+    title = row.get("title") or ""
+    if any(w in title for w in _RESIDUAL_WORDS):
+        return "human"
+    if fact.get("kind") == "issue" and fact.get("state") == "closed":
+        return "auto"
+    if fact.get("kind") == "pr" and fact.get("merged"):
+        return "auto"
+    return "human"
+
+
+def reconcile(rows, github, now):
+    """全部 open 行逐行分类 -> 覆盖率与 auto 候选。"""
+    by_id = {r.get("id"): r for r in rows}
+    cats = {}
+    auto = []
+    total = 0
+    for row in rows:
+        if row.get("state") == "done":
+            continue
+        total += 1
+        fact = github.get(row.get("ref") or "")
+        lease = row.get("lease_until")
+        if row.get("state") == "doing" and lease and lease < now:
+            cat = "lease_expired"
+        elif fact and fact.get("kind") == "issue" \
+                and fact.get("state") == "closed":
+            cat = "issue_closed"
+        elif fact and fact.get("kind") == "pr" and fact.get("merged"):
+            cat = "pr_merged"
+        elif _unresolved_blockers(row, by_id):
+            cat = "blocked"
+        elif row.get("owner") == "pool" and row.get("state") == "ready":
+            cat = "pool_ready"
+        elif row.get("state") in ("ready", "doing"):
+            cat = "in_progress"
+        else:
+            cat = "unclassified"
+        cats[cat] = cats.get(cat, 0) + 1
+        if cat in ("issue_closed", "pr_merged") and \
+                reconcile_tier(row, fact, by_id, now) == "auto":
+            auto.append(row.get("id"))
+    return {"open_rows": total, "by_category": cats,
+            "unclassified": cats.get("unclassified", 0),
+            "auto_candidates": auto}
+
+
 def run_expectations(ctx):
     findings = []
     for exp in EXPECTATIONS:
@@ -268,10 +335,15 @@ def run_expectations(ctx):
         for oid, obj in objects:
             evidence = exp["check"](ctx, obj)
             if evidence is not None:
+                tier = "human"
+                if exp["target"] == "row":
+                    tier = reconcile_tier(
+                        obj, ctx["github"].get(obj.get("ref") or ""),
+                        ctx["by_id"], ctx["now"])
                 findings.append({
                     "expectation": exp["name"],
                     "target": {"type": exp["target"], "id": oid},
-                    "evidence": evidence,
+                    "evidence": evidence, "tier": tier,
                 })
     return findings
 
@@ -392,4 +464,5 @@ def derive(rows, github, members, now, config=None):
 
     return {"obligations": dict(obligations),
             "findings": run_expectations(ctx),
+            "reconcile": reconcile(rows, github, now),
             "capacity": capacity}

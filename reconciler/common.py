@@ -83,7 +83,7 @@ def _gm_registered(counts):
     只收窄发射面，不放行任何未登记桶入池。键形
     <reset>|<label>|<category>，label 不在登记表（含键形
     残缺）一律不发。"""
-    from gitmonitor.collector import DEFAULT_POOL_BY_LABEL
+    from reststamp import POOL_BY_LABEL as DEFAULT_POOL_BY_LABEL
     out = {}
     for k, v in counts.items():
         parts = k.split("|")

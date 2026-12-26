@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Space-frontend freshness check + publish wake (board 9726).
 
-space-sync (space_aux_build.py) syncs only data files into the
-git-jian-kong space root; the space's frontend/server code is a
+The space host syncs only data files into the
+git-jian-kong space root (publish.py panel); the space's frontend/server code is a
 published artifact, so a merge touching gitmonitor/space/ on main
 used to leave every host's space running old code until someone
 noticed and re-published by hand (ops#1008, 2026-12-25: bai5's
@@ -11,15 +11,15 @@ spacing fix sat on main while bai6's space still ran the install
 tools, which a systemd timer cannot drive, so this module closes
 the loop the ops#617 way (generate + wake to publish):
 
-- Each space-sync round, compare the gitmonitor/space/ tree on
+- Each host sync round, compare the gitmonitor/space/ tree on
   origin/main (blob SHAs from ls-tree, no checkout, no content
   fetch) against the installed space directory (git blob SHA of
   each corresponding file). Equal means the published code is
   current; the check is the acceptance, not a manual marker.
 - On drift, merge a wake entry (source="space-frontend", fault
   space_frontend_stale) into the shared guard-wake.json using
-  gitmonitor.guard's wake-file protocol, so the existing guard
-  hook wakes this host's agent with the changed-file list and the
+  the guard-wake.json protocol, so the host hook
+  wakes this host's agent with the changed-file list and the
   exact publish steps. The agent re-publishes via artifact.edit
   from the clone's gitmonitor/space/; the next round sees equal
   hashes and clears the wake entry itself.
@@ -45,7 +45,6 @@ every other byte is compared verbatim, otherwise the check
 would report stale forever on tooling-owned drift.
 """
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -54,7 +53,7 @@ import subprocess
 SPACE_PREFIX = "gitmonitor/space/"
 EXCLUDED = ("AGENTS.md",)
 EXCLUDED_PREFIXES = ("client/tests/",)
-REWAKE_SECONDS = 2700  # 45 min, mirrors gitmonitor.guard
+REWAKE_SECONDS = 2700  # 45 min
 WAKE_SOURCE = "space-frontend"
 FAULT_STALE = "space_frontend_stale"
 FAULT_CHECK_FAILED = "space_frontend_check_failed"
@@ -151,56 +150,81 @@ def tree_hash(blobs):
     return h.hexdigest()
 
 
-def _load_guard():
-    """gitmonitor.guard wake protocol, from package or sibling file.
-
-    space_aux_build runs both from the clone (repo root on
-    sys.path) and from a copied deploy package; the sibling
-    ../guard.py covers the package layout. Raising here is fine:
-    the caller turns it into a visible check failure.
-    """
+def wake_entries(wake_path):
+    """guard-wake.json 未消费条目；缺失/坏文件回 []。"""
     try:
-        from gitmonitor import guard
-        return guard
-    except Exception:
-        pass
-    path = os.path.join(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))), "guard.py")
-    spec = importlib.util.spec_from_file_location(
-        "gitmonitor_guard_sibling", path)
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"cannot load guard wake protocol from {path}")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+        with open(wake_path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return []
+    wakes = data.get("wakes") if isinstance(data, dict) else None
+    return [w for w in wakes if isinstance(w, dict)] \
+        if isinstance(wakes, list) else []
 
 
-def _pending_wake(guard, wake_path):
-    for entry in guard._wake_entries(wake_path):
+def _write_wakes(wake_path, entries):
+    if not entries:
+        try:
+            os.unlink(wake_path)
+        except FileNotFoundError:
+            pass
+        return
+    parent = os.path.dirname(wake_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    tmp = wake_path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"wakes": entries}, f, ensure_ascii=False)
+    os.replace(tmp, wake_path)
+
+
+def merge_wake(wake_path, entry):
+    """插入/替换本 source 条目，保留其他 source。"""
+    entries = [e for e in wake_entries(wake_path)
+               if e.get("source") != entry["source"]]
+    entries.append(entry)
+    _write_wakes(wake_path, entries)
+
+
+def consume_wake(wake_path):
+    """钩子侧原子取走待处理唤醒（改名后读，防误删新唤醒）。"""
+    if not os.path.exists(wake_path):
+        return []
+    taken = f"{wake_path}.consumed-{os.getpid()}"
+    os.replace(wake_path, taken)
+    try:
+        return wake_entries(taken)
+    finally:
+        try:
+            os.unlink(taken)
+        except FileNotFoundError:
+            pass
+
+
+def _pending_wake(wake_path):
+    for entry in wake_entries(wake_path):
         if entry.get("source") == WAKE_SOURCE:
             return entry
     return None
 
 
-def _maybe_wake(guard, wake_path, state, now, fault, detail, key):
-    """Merge a wake unless an identical one is pending or cooling.
-
-    Returns True when a wake was (re-)issued this round.
-    """
-    pending = _pending_wake(guard, wake_path)
+def _maybe_wake(wake_path, state, now, fault, detail, key):
+    pending = _pending_wake(wake_path)
     if pending and (pending.get("detail") or {}).get("wake_key") == key:
-        return False  # already waiting for the agent; do not rewrite
+        return False
     last = state.get("space_frontend") or {}
     if (last.get("wake_key") == key
             and now - int(last.get("last_wake_at") or 0) < REWAKE_SECONDS):
-        return False  # consumed recently, still stale: cooldown
-    detail = dict(detail, wake_key=key)
-    guard._merge_wake(wake_path, {
+        return False
+    entries = [e for e in wake_entries(wake_path)
+               if e.get("source") != WAKE_SOURCE]
+    entries.append({
         "wake_id": f"{WAKE_SOURCE}:{now}:{key[:16]}",
         "source": WAKE_SOURCE, "at": now, "faults": [fault],
         "reason": PUBLISH_STEPS if fault == FAULT_STALE else
         "space frontend freshness check failed; see detail.error",
-        "detail": detail})
+        "detail": dict(detail, wake_key=key)})
+    _write_wakes(wake_path, entries)
     state.setdefault("space_frontend", {}).update(
         {"wake_key": key, "last_wake_at": now})
     return True
@@ -216,7 +240,6 @@ def check_frontend(clone, space_dir, wake_path, state, now,
     """
     if not os.path.isdir(space_dir):
         return {"status": "not_installed", "space_dir": space_dir}
-    guard = _load_guard()
     fetch_error = None
     if fetch:
         out = _git(clone, "fetch", "--quiet", "origin", "main")
@@ -229,7 +252,7 @@ def check_frontend(clone, space_dir, wake_path, state, now,
         main_sha = _git(clone, "rev-parse", "origin/main").stdout.strip()
     except Exception as e:
         woke = _maybe_wake(
-            guard, wake_path, state, now, FAULT_CHECK_FAILED,
+            wake_path, state, now, FAULT_CHECK_FAILED,
             {"error": str(e), "fetch_error": fetch_error,
              "clone": clone, "space_dir": space_dir},
             key="check-failed:" + hashlib.sha256(
@@ -252,12 +275,12 @@ def check_frontend(clone, space_dir, wake_path, state, now,
     sf.update({"checked_at": now, "repo_hash": repo_hash,
                "main_sha": main_sha})
     if not changed and not missing:
-        guard._clear_wake(wake_path, WAKE_SOURCE)
+        _write_wakes(wake_path, [e for e in wake_entries(wake_path) if e.get("source") != WAKE_SOURCE])
         sf.update({"published_hash": repo_hash, "wake_key": None})
         return {"status": "current", "repo_hash": repo_hash,
                 "main_sha": main_sha, "fetch_error": fetch_error}
     woke = _maybe_wake(
-        guard, wake_path, state, now, FAULT_STALE,
+        wake_path, state, now, FAULT_STALE,
         {"repo_hash": repo_hash, "main_sha": main_sha,
          "changed_files": changed[:50], "missing_files": missing[:50],
          "clone": clone, "space_dir": space_dir,

@@ -240,9 +240,22 @@ check("blocked_by 指向活行不报 dangling",
 sil = findings_of(out, "member_silent")
 check("成员静默超阈 → member_silent",
       len(sil) == 1 and sil[0]["target"] == {"type": "member", "id": "bai9"})
-check("finding 不带处置字段",
-      all(set(f) == {"expectation", "target", "evidence"}
+check("finding 只带事实与分层",
+      all(set(f) == {"expectation", "target", "evidence", "tier"}
           for f in out["findings"]))
+
+# 对账分层误杀回归：残件/check 行 ref 已关也永不 auto
+residual = {"id": 900, "title": "[部署后确认] GM/PL确认", "kind": "check",
+            "owner": "pool", "state": "ready", "blocked_by": [],
+            "lease_until": None, "ref": "ops#1", "created": NOW-100,
+            "updated": NOW-100}
+plain = dict(residual, id=901, title="普通实施行", kind="work")
+out2 = derive([residual, plain],
+                     {"ops#1": {"kind": "issue", "state": "closed"}},
+                     {}, NOW)
+check("残件行不对账 auto、普通 work 行可 auto",
+      out2["reconcile"]["auto_candidates"] == [901]
+      and out2["reconcile"]["unclassified"] == 0)
 
 # 旧格式 verdict（/verdict approve@sha7＋Agent 署名）继续算数
 legacy = mkpr(comments=["結論：承認します。\n\n/verdict approve@abcdef1 ｜ 理由\n\nAgent: bai3"])

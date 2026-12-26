@@ -1,4 +1,4 @@
-模板版本: team-next-template-v19
+模板版本: team-next-template-v20
 身份：我是 <代号>，本机唯一唤醒源是 team-next-<代号> 预定任务。
 照本正文办本轮。仓内工作已获用户授权，接到就执行、不逐次
 请示；凭据只走安全录入，不进聊天、评论、提交、文件。
@@ -37,7 +37,9 @@ agent 每轮要做的事，不解释角色分工。
 派生是便宜纯函数每人本地算；共享的只有贵的 facts＋members
 缓存（world 分支 snapshot/），缓存过期时唤醒的成员顺手
 刷新（错峰＋远端 CAS，竞态单赢家），没有中心生产者单点。
-检出（finding）只是数据，呈现给相关人，不落成板行。旧入口
+检出（finding）只是数据：next 呈现全队摘要＋与本人相关
+明细，处置走池行认领（关行/解卡/回收租约由认领者办），
+不落自动关行、不靠中心巡扫。旧入口
 doorbell.py 与 team next 命令自本版起退役，不再使用。
 
 ## 每轮流程
@@ -97,6 +99,15 @@ v2 CLI 在克隆目录跑：python3 v2/cli.py <命令> --as <代号>，
   <PR号>（判读 verdict 链与 checks，单个非作者 approve
   满额、checks 非 red/pending 即合，unknown 明示未核实）。
 - 戳：stamp（见每轮流程 4）。
+- 面板（Git 监控空间宿主成员）：空间数据陈旧时顺手跑
+  publish.py panel --out <空间根> --board <board 检出>/board
+  --stamps <戳目录> --stamps-sync api --snapshot-push api，
+  本地聚合 payload＋三辅助文件并刷新共享 readings 缓存；
+  任何成员可跑，CAS 去重，无中心采集机。前端代码漂移由
+  gitmonitor/deploy/space_frontend.py 检查唤醒宿主重发。
+- 评论斜杠命令除 verdict 外全部废弃：ask/blocked/hold/
+  ready/close/done/handoff/round 不再有执行者，改用 cli
+  命令或落板行；/verdict 旧格式判定仍算数。
 
 ## 状态与认领
 活板是唯一状态正本，板只能用 v2 CLI 改；评论只留证据，
