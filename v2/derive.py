@@ -118,7 +118,8 @@ def review_state(pr, cfg):
     status ∈ approved/changes/awaiting。
     """
     head8 = (pr.get("head") or "")[:8].lower()
-    needed = 2 if is_big_pr(pr, cfg) else 1
+    needed = 1  # 直推口径（用户 2026-12-26）：单个非作者 approve 即满额，
+    # 大件只经 big 标记呈现，不再要求第二审——双审曾把全队堵死。
     approvers = []
     status = "awaiting"
     for v in parse_verdicts(pr.get("comments")):
@@ -135,7 +136,7 @@ def review_state(pr, cfg):
         status = "approved"
     return {"status": status, "approvers": approvers,
             "approvals": len(approvers), "needed": needed,
-            "big": needed == 2}
+            "big": is_big_pr(pr, cfg)}
 
 
 # ---------------------------------------------------------------- 可认领

@@ -86,7 +86,7 @@ rows = [mkrow(10),                                        # 无门槛
         mkrow(16, owner="bai2", state="done"),            # 已解阻塞
         mkrow(17, state="doing")]                         # 非 ready
 out = derive(rows, {}, MEMBERS, NOW)
-claims = {o["row"]: o["claimable_by"] for o in out["obligations"]["pool"]
+claims = {o["row"]: o["claimable_by"] for o in out["obligations"].get("pool", [])
           if o["kind"] == "claim"}
 check("无门槛行全员可认领", claims.get(10) == ["bai1", "bai2", "bai3"])
 check("capability 只认持有者", claims.get(11) == ["bai3"])
@@ -104,7 +104,7 @@ def v(verdict, head8, by):
 
 gh = {"pings#1": mkpr(comments=[])}
 out = derive([], gh, MEMBERS, NOW)
-rev = [o for o in out["obligations"]["pool"] if o["kind"] == "review"]
+rev = [o for o in out["obligations"].get("pool", []) if o["kind"] == "review"]
 check("无 verdict → 审查义务", len(rev) == 1 and rev[0]["ref"] == "pings#1")
 check("作者不在 eligible", "bai1" not in rev[0]["eligible"])
 check("小件需 1 个 approve", rev[0]["needed"] == 1)
@@ -117,31 +117,31 @@ check("当前头 approve 满额 → 无审查义务",
 gh = {"pings#1": mkpr(comments=[v("approve", "00000000", "bai2")])}
 out = derive([], gh, MEMBERS, NOW)
 check("旧头 approve 不覆盖当前头 → 仍欠审查",
-      len([o for o in out["obligations"]["pool"] if o["kind"] == "review"]) == 1)
+      len([o for o in out["obligations"].get("pool", []) if o["kind"] == "review"]) == 1)
 
 gh = {"pings#1": mkpr(comments=[v("approve", "abcdef12", "bai1")])}
 out = derive([], gh, MEMBERS, NOW)
 check("作者自审不算 → 仍欠审查",
-      len([o for o in out["obligations"]["pool"] if o["kind"] == "review"]) == 1)
+      len([o for o in out["obligations"].get("pool", []) if o["kind"] == "review"]) == 1)
 
 gh = {"pings#1": mkpr(labels=["large"],
                       comments=[v("approve", "abcdef12", "bai2")])}
 out = derive([], gh, MEMBERS, NOW)
-rev = [o for o in out["obligations"]["pool"] if o["kind"] == "review"]
-check("大件（标签）1 个 approve 不够", len(rev) == 1 and rev[0]["needed"] == 2)
-check("已 approve 的人不重复进 eligible", "bai2" not in rev[0]["eligible"])
+rev = [o for o in out["obligations"].get("pool", []) if o["kind"] == "review"]
+check("大件（标签）1 个 approve 即满额 → 无审查义务", len(rev) == 0)
+
+gh = {"pings#1": mkpr(labels=["large"])}
+out = derive([], gh, MEMBERS, NOW)
+rev = [o for o in out["obligations"].get("pool", []) if o["kind"] == "review"]
+check("大件无 verdict → 审查义务在，needed=1",
+      len(rev) == 1 and rev[0]["needed"] == 1)
+check("未 approve 的人进 eligible", "bai2" in rev[0]["eligible"])
 
 gh = {"pings#1": mkpr(changed_files=20,
                       comments=[v("approve", "abcdef12", "bai2")])}
 out = derive([], gh, MEMBERS, NOW)
-rev = [o for o in out["obligations"]["pool"] if o["kind"] == "review"]
-check("大件（体积）同样须双审", len(rev) == 1 and rev[0]["needed"] == 2)
-
-gh = {"pings#1": mkpr(labels=["large"], comments=[
-    v("approve", "abcdef12", "bai2"), v("approve", "abcdef12", "bai3")])}
-out = derive([], gh, MEMBERS, NOW)
-check("大件双 approve → 无审查义务",
-      not [o for o in out["obligations"].get("pool", []) if o["kind"] == "review"])
+rev = [o for o in out["obligations"].get("pool", []) if o["kind"] == "review"]
+check("大件（体积）同样单 approve 即满额", len(rev) == 0)
 
 gh = {"pings#1": mkpr(comments=[v("changes", "abcdef12", "bai2")])}
 out = derive([], gh, MEMBERS, NOW)

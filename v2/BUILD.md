@@ -31,3 +31,8 @@
 ## 迁移演练（2026-12-26）＋ blocked_by 三方冲突裁定
 - migrate.py 150 行；现行板面 83 行 → 81 行（丢 silence 行 2：10783/10784，其功能由 member_silent finding 替代，演练中正好产出 18 条）；空 kind 推断 work 5 行；created_at 全量存在、兜底 0 行；meta 丢弃 60 余种键，全是过程痕迹，状态类只有 capability（15 行）、excluded（27 行）被提取。
 - 冲突：真实数据 blocked_by 是多值列表（13 行，最多一行 54 个阻塞者——收口行等多个前置是真实践），derive 契约是列表，ledger 只收单值。裁定：以真实数据与派生契约为准，ledger 推广为列表语义——blocked_by 存逗号分隔 id 列，全部阻塞者 done（或不存在，按 dangling 裁定）才算解；gate 改为追加一个阻塞者（幂等），ungate 去一个或全清。已落地并补多阻塞测试，六套测试全绿；官方验证链（ledger 打开 migration-out 81 行 → derive）复现参考跑数字：obligations 43、findings 85、capacity {claimable 32, assignable 18, oldest_ready_age ≈29.3h}。
+
+## 直推口径（2026-12-26 22:05，用户裁定）
+- 一切工具仓改动直接推目标分支，不开 PR：工具坏时全队瘫痪，PR 的审查者在瘫痪一侧，流程自锁、工具永不得修。
+- derive.review_state 的 needed 恒为 1：单个非作者 approve 即满额；大件（large 标签／≥10 文件／≥500 行）只经 big 字段呈现，不再要求第二审。changes 作废此前 approve 的语义不变。
+- 审查仍留痕：verdict 照发、审查行照走；合入不再等第二审。
