@@ -477,6 +477,21 @@ class StampTransportTest(unittest.TestCase):
         self.assertEqual(members["bai1"]["gm_cum"], 123)
         self.assertTrue(members["bai1"]["gm_segments"])
 
+    def test_merge_stamps_corrects_percent_integer(self):
+        # 存量 json 戳把百分数整数写成 used_pct（70 而非 0.70，
+        # 落戳校验上线前）：合并纠正单位，否则面板显示 7000%。
+        os.makedirs(self.stamps, exist_ok=True)
+        with open(os.path.join(self.stamps, "bai12.json"), "w") as f:
+            json.dump({"used_pct": 70, "last_seen": 1798295737}, f)
+        members = cli.merge_stamps(self.stamps)
+        self.assertEqual(members["bai12"]["used_pct"], 0.7)
+
+    def test_stamp_rejects_percent_integer(self):
+        rc, out = self._stamp(
+            ["--as", "bai1", "stamp", "--used-pct", "70"])
+        self.assertNotEqual(rc, 0)
+        self.assertIn("0.94", out)
+
 
 class BranchPushTest(unittest.TestCase):
     """分支推送通道的形态：_branch_push 逐文件一提交（board/

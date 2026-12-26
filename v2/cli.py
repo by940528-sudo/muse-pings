@@ -362,6 +362,20 @@ def _stamps_push(stamps_dir):
 
 # ---------------------------------------------------------------- 成员戳
 
+def _norm_used_pct(value):
+    """用量统一成 0..1 小数。存量戳有把百分数整数写进 json 的
+    （70 而非 0.70，落戳校验上线前的存量），合并时纠正单位，
+    否则 publish 再 ×100 面板就显示 7000%。>100 的无从纠正，
+    钳到 1；负数钳到 0。"""
+    try:
+        v = float(value or 0)
+    except (TypeError, ValueError):
+        return 0
+    if 1.0 < v <= 100.0:
+        v /= 100.0
+    return min(1.0, max(0.0, v))
+
+
 def _parse_txt_stamp(path):
     """旧格式 .txt 戳 -> 同形记录。成员名册以戳分支全集为准：
     只有 .txt 戳的成员同样是成员（身份、用量、重置时刻都在 .txt 里）。"""
@@ -382,7 +396,8 @@ def _parse_txt_stamp(path):
     rec = {"used_pct": 0, "last_seen": last_seen}
     if kv.get("used_pct"):
         try:
-            rec["used_pct"] = float(kv["used_pct"]) / 100.0  # .txt 是百分数
+            rec["used_pct"] = _norm_used_pct(
+                float(kv["used_pct"]) / 100.0)  # .txt 是百分数
         except ValueError:
             pass
     if kv.get("gm_cum"):
@@ -454,7 +469,7 @@ def merge_stamps(stamps_dir):
         # 归因整份丢掉——reset_at 一丢 √t 门就失效（t=1 不拦
         # 人），全队对谁有量的判断随之失真。
         rec = dict(members.get(name[:-len(".json")]) or {})
-        rec["used_pct"] = stamp.get("used_pct") or 0
+        rec["used_pct"] = _norm_used_pct(stamp.get("used_pct"))
         rec["last_seen"] = stamp.get("last_seen")
         if stamp.get("reset_at") is not None:
             rec["reset_at"] = stamp["reset_at"]

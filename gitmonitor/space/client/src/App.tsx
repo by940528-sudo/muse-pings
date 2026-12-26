@@ -2010,7 +2010,9 @@ function TeamCard({
             const timePct = elapsedFrac === null ? null : elapsedFrac * 100;
             const sqrtPct = elapsedFrac === null ? null : Math.sqrt(elapsedFrac) * 100;
             const pct =
-              row.used_pct !== null && /^\d+$/.test(row.used_pct) ? Number(row.used_pct) : null;
+              row.used_pct !== null && /^\d+$/.test(row.used_pct)
+                ? Math.min(100, Number(row.used_pct))
+                : null;
             const overGate = pct !== null && sqrtPct !== null && pct > sqrtPct;
             const staleThreshold = overGate ? STALE_OVER_GATE_SECONDS : STALE_SECONDS;
             const stale =

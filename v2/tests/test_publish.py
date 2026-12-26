@@ -781,6 +781,12 @@ class ReadingsCacheTest(unittest.TestCase):
             self.assertIn('"used_pct": "50"',quota)
             hist=open(os.path.join(d,"team-usage-history.jsonl")).read()
             self.assertIn('"pct": 50',hist)
+            # 写出侧钳 0..100：异常存量值不许再放大成 7000%
+            publish.build_aux(payload,{"bai12":{"used_pct":70,
+              "last_seen":T0,"reset_at":T0+86400}},d,T0)
+            quota=open(os.path.join(d,"team-quota-data.jsonl")).read()
+            self.assertIn('"used_pct": "100"',quota)
+            self.assertNotIn('"used_pct": "7000"',quota)
 
 
 class SystemActorAttributionTest(unittest.TestCase):
