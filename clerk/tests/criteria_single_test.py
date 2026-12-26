@@ -109,8 +109,10 @@ SINGLE_POINTS = {
     "quota_exhausted": "rules/quota.py",  # 周用量硬耗尽判据
     "bai0_user_facing_pending": "boardactivity.py",  # bai0 用户面 relay-pending 判据
     "silence_chain_covered": "boardactivity.py",  # 静默链覆盖判据
+    "capability_title_gate_errors": "boardactivity.py",  # 能力限定标题一致性判据
     "capability_gate_pending": "boardactivity.py",  # 能力门 confirmed 阻塞判据
     "valid_capability_slug": "boardactivity.py",  # 能力门 slug 判读单点
+    "merge_excluded_backfill": "poolqueue.py",  # excluded 只增不减补登判读
     "capability_pending_candidate": "boardactivity.py",  # capability_pending 单列候选判据
     "capability_holders": "boardactivity.py",  # 机读能力持有者可派判据
     "relay_gate_blockers": "boardactivity.py",  # doing 全 gate relay 行判据
