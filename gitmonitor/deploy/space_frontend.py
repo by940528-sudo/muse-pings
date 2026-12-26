@@ -67,8 +67,10 @@ DATA_FILES = ("payload.json", "intervention-series.json",
 GENERATED_FILES = ("AGENTS.md", "DATA-PLAN.md", "space.json",
                    ".xmds-icon", "icon.webp", "bun.lock",
                    "app.db", "app.db-shm", "app.db-wal")
-GENERATED_PREFIXES = (".harness/", ".space-build/",
-                      ".space-build-cloudflare/", ".space-build-cvm/",
+# .space-build* 整类（含构建中途的 *-staging 暂存目录）都是空间
+# 工具生成件：只列成品目录会让守护在构建中途把暂存文件误报漂移
+# 并 wake 宿主重发，重发又造暂存——自激循环（2026-12-26 实证）。
+GENERATED_PREFIXES = (".harness/", ".space-build",
                       "node_modules/", "client/tests/", "audits/",
                       "client/dist/", "server/dist/",
                       "server/.generated/")
