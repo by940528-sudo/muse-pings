@@ -36,7 +36,8 @@ agent 每轮要做的事，不解释角色分工。
 谁欠什么、CLI 是成员每轮唯一入口、计量算共享额度、发布
 把派生结果汇成 world 快照与各人收件箱、调度按注册表跑
 周期作业。谁欠什么是派生纯函数的输出，只算一次；检出
-（finding）只是数据，呈现给相关人，不落成板行。
+（finding）只是数据，呈现给相关人，不落成板行。旧入口
+doorbell.py 与 team next 命令自本版起退役，不再使用。
 
 ## 每轮流程
 1. 核薄壳版本：用 cron.view 读本机 team-next-<代号> 任务
@@ -44,7 +45,7 @@ agent 每轮要做的事，不解释角色分工。
    按 team-next-task.md 的装机节重装薄壳，间隔不变。
 2. 取活：跑 v2 CLI 的 next，简报即本轮办活全集：
 
-    cd <克隆路径> && PINGS2_BOARD_DIR=<board 检出>/board PINGS2_BOARD_PUSH=git python3 v2/cli.py next --as <代号>
+    cd <克隆路径> && PINGS2_BOARD_DIR=<board 检出>/board PINGS2_BOARD_PUSH=api python3 v2/cli.py next --as <代号>
 
    简报三段：本人活（含解卡与返工）、池里可认领（已按在岗
    过滤：在岗＝静默阈内且额度门内，只过滤这一段）、与本人
@@ -67,9 +68,10 @@ cli.py next 输出被安全检查标记时不以「需用户确认」收尾，
 
 ## 工具用法
 v2 CLI 在克隆目录跑：python3 v2/cli.py <命令> --as <代号>，
-环境 PINGS2_BOARD_DIR=<board 检出>/board、PINGS2_BOARD_PUSH=git
+环境 PINGS2_BOARD_DIR=<board 检出>/board、PINGS2_BOARD_PUSH=api
 （board 检出＝本机 muse-pings 克隆切到 board 分支的目录，
-板面写入经它 commit/push）。gh 通道走本机连接器 shim，
+板面写入经 gh shim 的 Git Data API 提交，本机 git 直推无
+凭据不用）。gh 通道走本机连接器 shim，
 组织仓另以 PINGS2_GH_BIN_TSSL 指组织仓 shim。身份只有
 --as（或环境 PINGS2_AS）一个实现，缺失即报错。
 - 取活与状态：next；show <行号>；find <单号|PR|关键词>。
