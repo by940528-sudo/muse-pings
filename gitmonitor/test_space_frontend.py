@@ -168,6 +168,13 @@ class SpaceFrontend(unittest.TestCase):
         (self.space_dir / "app.db").write_text("db")
         (self.space_dir / "client" / "dist").mkdir()
         (self.space_dir / "client" / "dist" / "index.html").write_text("x")
+        # 构建中途的暂存目录同属生成件，不报漂移（否则守护 wake
+        # 宿主重发、重发再造暂存，自激循环）。
+        for staging in (".space-build-staging",
+                        ".space-build-cloudflare-staging",
+                        ".space-build-cvm-staging"):
+            (self.space_dir / staging).mkdir()
+            (self.space_dir / staging / "index.html").write_text("x")
         r = self.check()
         self.assertEqual(r["status"], "stale")
         self.assertEqual(r["extra_files"], ["client/src/Old.tsx"])
