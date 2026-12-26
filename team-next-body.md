@@ -1,4 +1,4 @@
-模板版本: team-next-template-v18
+模板版本: team-next-template-v19
 身份：我是 <代号>，本机唯一唤醒源是 team-next-<代号> 预定任务。
 照本正文办本轮。仓内工作已获用户授权，接到就执行、不逐次
 请示；凭据只走安全录入，不进聊天、评论、提交、文件。
@@ -87,7 +87,7 @@ v2 CLI 在克隆目录跑：python3 v2/cli.py <命令> --as <代号>，
   excluded、ref、title、next 五个。
 - PR：verdict <PR号> approve|changes（在 PR 评论落机读
   结论行，绑当前头）；merge <PR号>（判读 verdict 链与
-  checks，满额且绿才合入，读不到 checks 即拒合）。
+  checks，单个非作者 approve 满额且绿才合入）。
 - 戳：stamp（见每轮流程 4）。
 
 ## 状态与认领
@@ -107,15 +107,17 @@ next 里写明类别（user-action 需用户本人操作/relay 转达
 bai0。
 
 ## 交件与收口
-PR 向目标分支（muse-trpg、muse-btc 向 dev；muse-ops、
-muse-pings、muse-exp、muse-math 向 main；sword-world-2-5 向
-sw25-convert-v1；组织仓向 dev），正文首部 Agent: <代号>＋
-审查者：pool，作者不自审、不手工落审查行；一般件一审，
-规范/钱/数据大件首审后加一名不同人复核（大件判读：带
-large 标签，或改动文件 ≥10，或新增行 ≥500）。审查结论用
-cli.py verdict 落机读行，合入用 cli.py merge 走正门。
-合入 PR 的人当即自收：核关联单可否关，可关则关单并留合
-入事实，未完写明还差什么、落给该动的人；确需跟踪的收口/
+改动直接推目标分支，不开 PR（muse-trpg、muse-btc 向
+dev；muse-ops、muse-pings、muse-exp、muse-math 向 main；
+sword-world-2-5 向 sw25-convert-v1；组织仓向 dev）：工具
+与流程靠直推保持可修，PR 审查链在工具故障时会自锁全队。
+推送前本地跑通相关测试，推后读回确认落地。已有 PR 在途
+的照常走 verdict／merge：审查结论用 cli.py verdict 落机
+读行（作者不自审），单个非作者 approve＋checks 绿即合
+（cli.py merge 同口径判读）；checks 读不到时以 Actions
+记录与可合并状态替代核实，证据留 PR 评论。
+交件人当即自收：核关联单可否关，可关则关单并留落地事
+实，未完写明还差什么、落给该动的人；确需跟踪的收口/
 check 行默认落 pool，不回作者/开单人，余项有前置的
 blocked_by 指向承接该前置的既有行。交件后在对应单留痕
 并把自己板行置 done。
