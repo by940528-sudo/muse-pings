@@ -149,6 +149,63 @@ class NoWaitFeatureTest(unittest.TestCase):
         self.assertEqual(len(run([row(1, "bai0")], {})), 1)
         self.assertEqual(len(run([], exhausted)), 1)
 
+    def test_stale_bai0_user_facing_pending_window(self):
+        # 板行 10469：bai0 用户面标记（relay/user-action/
+        # human-confirm）静默未超 24h relay 窗时行级与单级
+        # 双面抑制；超窗、非用户面标记、无标记、非 bai0
+        # 照常检出。
+        from datetime import datetime, timezone
+
+        def row(reason="", age=5 * 3600, owner="bai0"):
+            meta = f"bai0_reason={reason}" if reason else ""
+            return {"id": 1, "owner": owner, "state": "ready",
+                    "blocked_by": [], "updated": NOW - age,
+                    "meta": meta, "kind": "work", "ref": "ops#1054",
+                    "title": "Q45转达", "src": "", "lease_until": 0}
+
+        for reason in ("relay", "user-action", "human-confirm"):
+            r = row(reason)
+            self.assertFalse(teamgraph._stale_unblocked(
+                r, NOW, {1: r}, ()), reason)
+        for reason in ("self-channel", "user-direct",
+                       "milestone", ""):
+            r = row(reason)
+            self.assertTrue(teamgraph._stale_unblocked(
+                r, NOW, {1: r}, ()), reason)
+        r = row("relay", owner="bai1")
+        self.assertTrue(teamgraph._stale_unblocked(
+            r, NOW, {1: r}, ()))
+        # 窗界：恰 24h 抑制、超 24h 照报
+        r = row("relay", age=24 * 3600)
+        self.assertFalse(teamgraph._stale_unblocked(
+            r, NOW, {1: r}, ()))
+        r = row("relay", age=24 * 3600 + 60)
+        self.assertTrue(teamgraph._stale_unblocked(
+            r, NOW, {1: r}, ()))
+
+        iso = datetime.fromtimestamp(
+            NOW - 5 * 3600, timezone.utc).strftime(
+                "%Y-%m-%dT%H:%M:%SZ")
+
+        def run(rows):
+            snap = {"all_rows": rows}
+            index = {"by_id": {r["id"]: r for r in rows},
+                     "archived_ids": ()}
+            xrepo = {"muse-ops": {"open_issues": [
+                {"number": 1054, "title": "单",
+                 "updated_at": iso}], "open_prs": []}}
+            findings, _ = teamgraph._stale_entity_findings(
+                snap, index, NOW, xrepo, [])
+            return findings
+
+        self.assertEqual(run([row("relay")]), [])
+        self.assertEqual(len(run([row("self-channel")])), 1)
+        self.assertEqual(
+            len(run([row("relay", age=25 * 3600)])), 1)
+        mixed = row("relay")
+        other = dict(row("", owner="bai1"), id=2)
+        self.assertEqual(len(run([mixed, other])), 1)
+
     def test_stale_entity_covered_by_progress_stalled_check(self):
         # doing 行静默段已被行级活动检查覆盖（活 finding /
         # 活检查行 / 冷却内人工终结且进度基准未推进）时单级
