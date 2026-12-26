@@ -489,9 +489,9 @@ class StampTransportTest(unittest.TestCase):
         self.assertNotEqual(rc, 0)
         self.assertIn("用量自动读取失败", out)
 
-    def test_merge_stamps_json_ignores_txt(self):
-        # .txt 解析/继承已删：json 戳字段只认 json 本身，
-        # txt 里的 reset_at/gm 不再继承进来。
+    def test_merge_stamps_json_only(self):
+        # 戳只有 .json：字段只认 json 本身，旧格式文件
+        # 里的 reset_at/gm 不继承进来。
         os.makedirs(self.stamps, exist_ok=True)
         with open(os.path.join(self.stamps, "bai1.txt"), "w") as f:
             f.write("1798290000\nused_pct: 70\n"
@@ -504,8 +504,8 @@ class StampTransportTest(unittest.TestCase):
         self.assertNotIn("reset_at", members["bai1"])
         self.assertNotIn("gm_cum", members["bai1"])
 
-    def test_merge_stamps_txt_only_warns_unknown(self):
-        # txt-only 成员不进名册，警告名册未知、下次 stamp 自愈。
+    def test_merge_stamps_non_json_warns(self):
+        # 非 .json 旧格式不进名册，警告点名、下次 stamp 自愈。
         os.makedirs(self.stamps, exist_ok=True)
         with open(os.path.join(self.stamps, "bai5.txt"), "w") as f:
             f.write("1798290000\nused_pct: 70\n")
@@ -516,8 +516,8 @@ class StampTransportTest(unittest.TestCase):
             members = cli.merge_stamps(self.stamps)
         self.assertEqual(set(members), {"bai1"})
         self.assertIn("bai5", err.getvalue())
-        self.assertIn("名册未知", err.getvalue())
-        self.assertIn("自愈", err.getvalue())
+        self.assertIn("非 .json", err.getvalue())
+        self.assertIn("重新 stamp", err.getvalue())
 
     def test_merge_stamps_bad_json_isolates_member(self):
         # 单份坏 json 只隔离该成员，其余照常汇表，不整表停。

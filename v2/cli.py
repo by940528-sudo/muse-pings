@@ -390,32 +390,31 @@ def _stamps_push(stamps_dir):
 
 # ---------------------------------------------------------------- 成员戳
 
-def _warn_txt_only(names):
-    """只有旧 .txt 戳、无 .json 戳的成员：名册未知，不解析
-    .txt 冒充成员记录。警告点名；该成员下次 stamp 写出
-    .json 即自愈进名册，无需人工处置。"""
+def _warn_non_json(names):
+    """戳只有 .json 一种格式：非 .json 文件是旧版工具写的
+    旧格式，不解析不兼容，响亮警告点名（fail fast 发现
+    谁没更新）；该成员 pull 最新 main 后 stamp 写出 .json
+    即自愈进名册，无需人工处置。"""
     for name in sorted(names):
-        print(f"警告：{name} 只有旧 .txt 戳、无 .json 戳，"
-              "名册未知（暂不计入成员表）；下次 stamp 写出 "
-              ".json 后自愈", file=sys.stderr)
+        print(f"警告：戳目录有非 .json 文件 {name}，旧格式"
+              "不解析；pull 最新 main 后重新 stamp 写出 .json",
+              file=sys.stderr)
 
 
 def merge_stamps(stamps_dir):
     """stamps/<成员>.json -> members 快照
     {成员: {used_pct, last_seen, ...}}。成员戳只有 .json
-    一种格式（旧 .txt 解析/字段继承已删）：txt-only 成员
-    警告名册未知、不进表，下次 stamp 自愈。单个 .json 戳
+    一种格式：非 .json 文件警告点名、不解析，该成员不进
+    表，下次 stamp 写出 .json 自愈。单个 .json 戳
     坏（读不到/形状不对/used_pct 不在 0..1）只隔离该成员
     并警告，其余成员照常汇表——一份坏戳不许停掉整表，
     被隔离者下次 stamp 写出好戳即自愈。"""
     members = {}
     if not stamps_dir or not os.path.isdir(stamps_dir):
         return members
-    names = sorted(os.listdir(stamps_dir))
-    json_members = {n[:-len(".json")] for n in names
-                    if n.endswith(".json")}
-    _warn_txt_only({n[:-len(".txt")] for n in names
-                    if n.endswith(".txt")} - json_members)
+    names = sorted(n for n in os.listdir(stamps_dir)
+                   if os.path.isfile(os.path.join(stamps_dir, n)))
+    _warn_non_json([n for n in names if not n.endswith(".json")])
     for name in names:
         if not name.endswith(".json"):
             continue
@@ -456,11 +455,10 @@ def sync_stamps_dir(gh, stamps_dir, repo, branch="stamps"):
     """读戳前先把 stamps 分支的 .json 戳镜像到本地戳目录：
     戳的权威存放在分支上，本地目录只是镜像。读法走整仓
     快照（gh.repo_snapshot，≤2 次 REST）：逐 blob 读有
-    绊线计数、且戳量每轮全读必自噬，整包读不计。旧 .txt
-    戳不再镜像：分支上 txt-only 成员只警告名册未知（下次
-    stamp 自愈），本地残留 .txt 一并清掉。分支没有的本地
-    .json 删掉。同步失败抛 CliError——整轮不发，旧产出
-    继续服役。"""
+    绊线计数、且戳量每轮全读必自噬，整包读不计。戳只有
+    .json 一种格式：分支上非 .json 文件警告点名、不镜像；
+    本地目录镜像成与分支 .json 集完全一致，多余文件删。
+    同步失败抛 CliError——整轮不发，旧产出继续服役。"""
     try:
         tree_dir = gh.repo_snapshot(repo, branch)
     except CliError as e:
@@ -468,13 +466,12 @@ def sync_stamps_dir(gh, stamps_dir, repo, branch="stamps"):
     src = os.path.join(tree_dir, "stamps")
     os.makedirs(stamps_dir, exist_ok=True)
     present = set()
-    txt_only = set()
     if os.path.isdir(src):
-        branch_names = sorted(os.listdir(src))
-        json_members = {n[:-len(".json")] for n in branch_names
-                        if n.endswith(".json")}
-        txt_only = {n[:-len(".txt")] for n in branch_names
-                    if n.endswith(".txt")} - json_members
+        branch_names = sorted(
+            n for n in os.listdir(src)
+            if os.path.isfile(os.path.join(src, n)))
+        _warn_non_json([n for n in branch_names
+                        if not n.endswith(".json")])
         for fn in branch_names:
             if not fn.endswith(".json"):
                 continue
@@ -485,11 +482,10 @@ def sync_stamps_dir(gh, stamps_dir, repo, branch="stamps"):
                 f.write(raw)
             os.replace(tmp, os.path.join(stamps_dir, fn))
             present.add(fn)
-    _warn_txt_only(txt_only)
     for fn in os.listdir(stamps_dir):
-        if fn.endswith(".txt") or (fn.endswith(".json")
-                                   and fn not in present):
-            os.unlink(os.path.join(stamps_dir, fn))
+        path = os.path.join(stamps_dir, fn)
+        if fn not in present and os.path.isfile(path):
+            os.unlink(path)
     return sorted(present)
 
 

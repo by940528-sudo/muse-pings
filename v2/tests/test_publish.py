@@ -417,9 +417,9 @@ class StampMergeTest(unittest.TestCase):
         members = cli.merge_stamps(self.stamps)
         self.assertEqual(members["bai1"]["gm_cum"], 12)
 
-    def test_merge_stamps_txt_only_member_unknown(self):
-        # .txt 解析已删：txt-only 成员不进名册，警告名册
-        # 未知、下次 stamp 自愈。
+    def test_merge_stamps_non_json_member_unknown(self):
+        # 戳只有 .json：非 .json 成员不进名册，警告点名、
+        # 下次 stamp 自愈。
         os.makedirs(self.stamps, exist_ok=True)
         with open(os.path.join(self.stamps, "bai5.txt"), "w",
                   encoding="utf-8") as f:
@@ -430,9 +430,9 @@ class StampMergeTest(unittest.TestCase):
             members = cli.merge_stamps(self.stamps)
         self.assertNotIn("bai5", members)
         self.assertIn("bai5", err.getvalue())
-        self.assertIn("名册未知", err.getvalue())
+        self.assertIn("非 .json", err.getvalue())
 
-    def test_merge_stamps_json_ignores_txt(self):
+    def test_merge_stamps_json_only(self):
         os.makedirs(self.stamps, exist_ok=True)
         with open(os.path.join(self.stamps, "bai5.txt"), "w",
                   encoding="utf-8") as f:
@@ -508,7 +508,7 @@ class FakeGhApi:
             for p, s in self.shas.items():
                 if s == sha:
                     # 真实 shim 契约：JSON 文件解析成对象返回，
-                    # 其余（如 .txt 戳）原样字符串返回。
+                    # 其余原样字符串返回。
                     try:
                         return json.loads(self.files[p].decode("utf-8"))
                     except ValueError:
@@ -554,13 +554,13 @@ class StampSyncWiringTest(unittest.TestCase):
                                "--now", str(T0)])
         self.assertEqual(rc, 0)
         members = read_json(os.path.join(out, "members.json"))
-        # bai9 走 .json 进名册；bai0 只有 .txt 戳：不解析、
-        # 不镜像，警告名册未知，下次 stamp 自愈。
+        # bai9 走 .json 进名册；bai0 只有旧格式戳：不解析、
+        # 不镜像，警告点名，下次 stamp 自愈。
         self.assertEqual(members, {"bai9": {
             "used_pct": 0.33, "last_seen": T0,
             "reset_at": 1799999999}})
         self.assertIn("bai0", err.getvalue())
-        self.assertIn("名册未知", err.getvalue())
+        self.assertIn("非 .json", err.getvalue())
         self.assertFalse(os.path.exists(
             os.path.join(self.stamps, "ghost.json")))
         self.assertFalse(os.path.exists(
