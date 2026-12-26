@@ -257,7 +257,7 @@ def readiness(member, root, template_ver):
         with open(stamp_path, encoding="utf-8") as f:
             stamp = json.load(f)
         fresh = abs(time.time() - float(stamp["last_seen"])) < 900
-        ver_ok = stamp.get("template_ver") == template_ver
+        ver_ok = template_ver is None or stamp.get("template_ver") == template_ver
     except Exception:
         return "就绪不过：本人戳读不到"
     if not fresh or not ver_ok:
@@ -492,7 +492,7 @@ def check_shell(member, root, body_text):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="team-next 薄壳装载器")
-    ap.add_argument("cmd", choices=("shell", "check-shell", "load"))
+    ap.add_argument("cmd", choices=("shell", "check-shell", "load", "doctor"))
     ap.add_argument("--as", dest="member", required=True)
     ap.add_argument("--root", required=True)
     ap.add_argument("--state-dir", default=None)
@@ -526,6 +526,30 @@ def main(argv=None):
         status, ver = check_shell(args.member, root, body_text)
         print(f"shell_ver={ver} status={status}")
         return 0 if status == "current" else 1
+    if args.cmd == "doctor":
+        # 自检壳/入口/快照/戳：只读报告，降级存活不计失败
+        board_dir, snapshot_dir = _dirs(root)
+        checks = {
+            "shell_ver": SHELL_VER,
+            "entry_cli": os.path.isfile(
+                os.path.join(root, "v2", "cli.py")),
+            "entry_shims": all(os.path.isfile(
+                os.path.join(root, f)) for f in ("doorbell.py", "team")),
+            "board_rows": len([f for f in os.listdir(board_dir)
+                               if f.endswith(".tsv")])
+            if os.path.isdir(board_dir) else 0,
+            "snapshot_age_sec": None,
+            "readiness": readiness(args.member, root, None) or "ok",
+        }
+        try:
+            with open(os.path.join(snapshot_dir, "facts.json"),
+                      encoding="utf-8") as f:
+                checks["snapshot_age_sec"] = int(
+                    time.time() - json.load(f)["generated_at"])
+        except Exception:
+            pass
+        print(json.dumps(checks, ensure_ascii=False, sort_keys=True))
+        return 0
     text, state = load_body(args.member, root, state_dir,
                             fetch=not args.no_fetch,
                             drill=args.drill_fallback)

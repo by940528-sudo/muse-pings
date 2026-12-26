@@ -1238,7 +1238,7 @@ def cmd_refresh_cache(pos, flags, ctx):
     world。成败只落 snapshot/publish-status.json 后端聚合，
     不进简报不进前端；锁文件收尾必清。"""
     cache_dir = snapshot_dir(ctx.board)
-    status = {"ok": True, "at": ctx.now, "by": ctx.member}
+    status = {"ok": True, "accepted_at": ctx.now, "by": ctx.member}
     try:
         refresh_cache(ctx, list(ctx.board.rows.values()),
                       load_cache(ctx.board))
@@ -1248,8 +1248,9 @@ def cmd_refresh_cache(pos, flags, ctx):
         if not cache or cache["generated_at"] < ctx.now - 60:
             raise CliError("刷新后缓存仍陈旧，验证不过")
     except Exception as e:
-        status = {"ok": False, "at": ctx.now, "by": ctx.member,
-                  "error": str(e)[:300]}
+        status = {"ok": False, "accepted_at": ctx.now,
+                  "by": ctx.member, "error": str(e)[:300]}
+    status["produced_at"] = int(time.time())
     try:
         os.makedirs(cache_dir, exist_ok=True)
         tmp = os.path.join(cache_dir, "publish-status.json.tmp")
