@@ -1019,6 +1019,8 @@ def main(argv=None):
                 write_json(os.path.join(out_dir, "readings.json"),
                            readings_doc)
         snap_status = None
+        snap_mode = opts.get("snapshot-push") or os.environ.get(
+            "PINGS2_SNAPSHOT_PUSH")
         if mode in ("all", "world"):
             run_world(board, gh, members, out_dir, now)
             # 快照分发（world 产物的跨机出口）：--snapshot-push
@@ -1027,21 +1029,6 @@ def main(argv=None):
             # 跳过。目标仓/分支可经 --snapshot-repo/
             # --snapshot-branch 或同名 PINGS2_ 环境覆盖。失败
             # 只记状态（push_snapshot 永不抛错），本机产出为准。
-            snap_mode = opts.get("snapshot-push") or os.environ.get(
-                "PINGS2_SNAPSHOT_PUSH")
-            if mode == "panel" and snap_mode == "api" \
-                    and os.environ.get("PINGS2_NO_GH") != "1" \
-                    and readings_doc is not None:
-                try:
-                    cli.branch_batch_push(
-                        opts.get("snapshot-repo")
-                        or os.environ.get("PINGS2_SNAPSHOT_REPO")
-                        or "by940528-sudo/muse-pings", "world")(
-                        [("snapshot/readings.json",
-                          os.path.join(out_dir, "readings.json"))],
-                        f"v2 readings 缓存刷新 {now}", [])
-                except Exception as e:
-                    print(f"readings 缓存分发失败：{e}", file=sys.stderr)
             if snap_mode == "api" \
                     and os.environ.get("PINGS2_NO_GH") != "1":
                 snap_status = push_snapshot(
@@ -1062,6 +1049,19 @@ def main(argv=None):
                       readings=readings,
                       collector_clone=opts.get("collector-clone"),
                       members=members)
+        if mode == "panel" and snap_mode == "api" \
+                and os.environ.get("PINGS2_NO_GH") != "1" \
+                and readings_doc is not None:
+            try:
+                cli.branch_batch_push(
+                    opts.get("snapshot-repo")
+                    or os.environ.get("PINGS2_SNAPSHOT_REPO")
+                    or "by940528-sudo/muse-pings", "world")(
+                    [("snapshot/readings.json",
+                      os.path.join(out_dir, "readings.json"))],
+                    f"v2 readings 缓存刷新 {now}", [])
+            except Exception as e:
+                print(f"readings 缓存分发失败：{e}", file=sys.stderr)
     except (PublishError, ledger.LedgerError, cli.CliError) as e:
         try:
             write_json(os.path.join(out_dir, "publish-status.json"),
