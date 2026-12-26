@@ -3,37 +3,47 @@
 协作系统的运行时仓：活板数据与现行工具。规范与设计正本在
 by940528-sudo/muse-ops `spec/`，本仓不承载规范文本。
 
+## 工具构成
+
+- `v2/`：成员工具本体。`ledger.py` 账本（板行状态机）、
+  `derive.py` 派生（义务/对账 finding/池容量，纯函数）、
+  `cli.py` 成员命令入口、`meter.py` 用量计量、`publish.py`
+  发布（共享缓存刷新与面板本地聚合）、`sched.py` 调度器、
+  `migrate.py` 板行格式转换；测试在 `v2/tests/`，装机件在
+  `v2/deploy/`，设计说明 `v2/DESIGN.md`，现行裁定 `v2/BUILD.md`。
+- 根目录连接器链：`connector_gh.py`＋`gh/`（GitHub API 通道、
+  整树提交、整仓读）、`connector_tripwire.py`（短时高频绊线）、
+  `langrules.py`/`flags.py`/`reporeg.py`/`schema.py`/`reststamp.py`
+  为其支撑模块；`thin_shell.py` 生成与核对成员定时任务薄壳。
+- `gitmonitor/`：Git 监控空间源码（`space/`）与部署件
+  （`deploy/`，含前端漂移检查与 guard hook）。
+- `team-next-body.md`：成员每轮正文正本；装机、间隔与共享
+  缓存口径见 `team-next-task.md`。
+
 ## 怎么跑
 
-- 取活：克隆本仓后 `python3 ./team next --as <代号>`；
-  预定任务正文正本 `team-next-body.md`（薄壳每轮装载），装机与回退见 `team-next-task.md`，门铃见 `doorbell.py`。
-- 测试：`python3 clerk/tests/<name>_test.py` 逐件跑，
-  或 `python3 -m unittest discover -s clerk/tests -p '*_test.py'`；
-  机械门禁见 `gates/mech_gates.py`；derive 独立正确性回放门
-  `clerk/tests/derive_replay_test.py`（用例集同目录 json）。
-- 跨仓 CI 复检：正本在 by940528-sudo/muse-ops
-  `.github/scripts/cross-repo-ci-{lint,poll}.py`，本仓不留副本；
-  以固定版本取正本后在本仓根干跑：
-  `PYTHONPATH=. BOARD_ROOT=. GH_API_TRANSPORT=surrogate python3 <正本路径>/cross-repo-ci-poll.py --dry-run`
+- 取活：`python3 v2/cli.py next --as <代号>`。命令面：
+  add/claim/done/release/gate/ungate/note/progress/correct/
+  show/find/next/stamp/verdict/merge。身份 `--as` 或环境
+  `PINGS2_AS`；板目录 `PINGS2_BOARD_DIR`、板面推送
+  `PINGS2_BOARD_PUSH=api`、共享缓存目录 `PINGS2_SNAPSHOT_DIR`、
+  gh shim 路径 `PINGS2_GH_BIN`（组织仓 `PINGS2_GH_BIN_TSSL`）。
+- 测试：`python3 -m unittest discover -s v2/tests -p 'test_*.py'`
+  及根目录 `test_connector_tripwire.py`、
+  `gitmonitor/test_space_frontend.py`。
+- 发布：`python3 v2/publish.py world|panel|all`；调度作业清单
+  `v2/jobs.json`（现行只有 world-publish 备份刷新一项）。
 
-## 去哪找
+## 数据在哪
 
-- 活板：孤儿分支 `board` 的 `board/<id>.tsv`（一行一
-  文件，main 上无 board/，by940528-sudo/muse-ops#685）；
-  归档行在孤儿分支 `archive` 的
-  `board-archive/<id>.tsv`（不在 main 上，
-  by940528-sudo/muse-ops#658）；存活戳在孤儿分支 `stamps`。
-- 工具：`team`、`teamlib.py`、`gh/`（GitHub 读单点与 Facts
-  读模型：传输/实体/增量同步/跨仓快照/整仓读，ops#649）、
-  `store.py`（board/stamps/world/archive 唯一写路径）、
-  `clerk/`、`doorbell.py`；克隆本仓即得，版本只从这里更新，
-  当前版号见 `team` 的 `TEAM_VER`，沿革看 git 历史。
-- 度量：`tools/`（`metrics_daily.py`、`stats_extract.py`，不进运行时分层）；Git 监控空间 `gitmonitor/space/`＋面板本地聚合 `v2/publish.py panel`；大快照与一次性报告在
-  by940528-sudo/muse-ops `archive/metrics/`，本仓 `metrics/`
-  只留文员活时钟。
-- 事故复盘：工具事故叙事 `docs/incidents/`（一事一文件）；事故计数归口与协作案例在 by940528-sudo/muse-ops `spec/治理层/事故台账.md`、`spec/参考层/协作案例册.md`，三处互引不重复写。
-- 规矩与设计：by940528-sudo/muse-ops `spec/`（每轮简报
-  `spec/BRIEF.md`；分层与判据单点登记
-  `spec/参考层/工具重构-分层与判据单点清单.md`；
-  查询面口径 `spec/参考层/team查询面设计.md`）。
+- 活板：孤儿分支 `board` 的 `board/<id>.tsv`（一行一文件）；
+  归档行在孤儿分支 `archive` 的 `board-archive/<id>.tsv`；
+  存活戳在孤儿分支 `stamps`；共享缓存（facts/members/readings）
+  在孤儿分支 `world` 的 `snapshot/` 下，成员本地派生、
+  新鲜度＋错峰＋CAS 刷新，无中心发布者。
+- 度量：面板由 `v2/publish.py panel` 本地聚合，空间宿主成员
+  数据陈旧时顺手同步；guard hook 检测前端漂移与数据陈旧并
+  wake 宿主（见 `gitmonitor/deploy/README.md`）。
+- 事故复盘：`docs/incidents/`（一事一文件）；事故计数归口与
+  协作案例在 by940528-sudo/muse-ops `spec/`。
 - 游戏项目：by940528-sudo/muse-trpg。

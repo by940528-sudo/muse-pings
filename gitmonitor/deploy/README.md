@@ -1,4 +1,4 @@
-# Git 监控空间（去中心化）
+# Git 监控空间
 
 面板没有中心采集机。数据链：
 
@@ -20,7 +20,3 @@
   panel 同步；同一故障 45 分钟只 wake 一次。hook 无连接器
   凭据，只检测不聚合。数据文件不手改。
 
-旧中心件（collector/aggregate/run、systemd timer、
-space-sync/stale/aux 部署件）已整类删除。已装机宿主需停用
-旧 timer，guard hook 更新为上行薄壳（逻辑缺失只 wake，
-不恢复旧逻辑），空间本身保留。

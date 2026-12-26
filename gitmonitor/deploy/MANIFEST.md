@@ -1,4 +1,4 @@
-# Git 监控空间装机清单（去中心化）
+# Git 监控空间装机清单
 
 正本只在仓里：`gitmonitor/space/`（空间源码）＋
 `gitmonitor/deploy/space_frontend.py`（前端漂移检查）＋
