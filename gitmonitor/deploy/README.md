@@ -12,10 +12,15 @@
   小时桶）＋team-quota-data.jsonl＋team-usage-history.jsonl。
 - 空间宿主成员在 next 轮发现空间数据陈旧时顺手跑上面命令；
   空间服务端只读文件、不调外部 API。
-- 前端代码漂移：`space_frontend.py` 的 check_frontend 比对
-  `gitmonitor/space/` 与已装空间哈希，漂移写 guard-wake.json
-  唤醒宿主 agent 用 artifact 工具重发；数据文件不手改。
+- 前端代码漂移与数据陈旧：guard hook（薄壳
+  `hooks/gitmonitor-guard-shim.sh` 注册进钩子运行时，逻辑
+  `hooks/gitmonitor-guard.sh` 随仓）每分钟比对
+  `gitmonitor/space/` 与已装空间哈希、看 payload 年龄，
+  漂移或数据超 15 分钟 wake 宿主 agent 重发/跑 publish
+  panel 同步；同一故障 45 分钟只 wake 一次。hook 无连接器
+  凭据，只检测不聚合。数据文件不手改。
 
-旧中心件（collector/aggregate/guard/run、systemd timer、
+旧中心件（collector/aggregate/run、systemd timer、
 space-sync/stale/aux 部署件）已整类删除。已装机宿主需停用
-旧 timer 与 guard hook（见主会话报告），空间本身保留。
+旧 timer，guard hook 更新为上行薄壳（逻辑缺失只 wake，
+不恢复旧逻辑），空间本身保留。
