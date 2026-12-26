@@ -8,6 +8,9 @@ gh 与 board 存储都是可注入通道（构造参数），测试用假通道�
 board 目录：环境 PINGS2_BOARD_DIR，缺省 ~/workspace/pings2/board。
 成员表：JSON 文件，环境 PINGS2_MEMBERS，缺省 <board 上级>/members.json，
         形状 {成员名: {used_pct, last_seen, capabilities}}，缺文件视为空表。
+发布快照：next 优先读 <board 上级>/snapshot（环境 PINGS2_SNAPSHOT_DIR
+        可覆盖）下的 world.json＋inbox/<成员>.json，新鲜线 10 分钟，
+        不可用则回退 live 采集（见 load_snapshot）。
 配置：JSON 文件，环境 PINGS2_CONFIG，覆盖 derive.DEFAULT_CONFIG 的阈值。
 """
 
@@ -587,20 +590,60 @@ def collect_facts(gh, rows):
     return facts
 
 
-def cmd_next(pos, flags, ctx):
-    board = ctx.board
-    rows = list(board.rows.values())
-    by_id = {r["id"]: r for r in rows}
-    facts = collect_facts(ctx.gh, rows)
-    out = derive.derive(rows, facts, ctx.members, ctx.now, ctx.config)
-    member = ctx.member
-    lines = []
+# 发布快照可用的新鲜线（秒）：publish 周期 300s 的两倍。超过即
+# 视为发布链停摆，回退 live 采集——不许静默吃陈旧快照（旧系统
+# world 冻结、成员拿过期义务冻住全队，正是这个教训）。
+SNAPSHOT_MAX_AGE_SEC = 600
 
-    lines.append(f"-- 本人活（{member}）--")
-    mine = out["obligations"].get(member, [])
-    if not mine:
-        lines.append("（无）")
-    for ob in mine:
+
+def snapshot_dir(board):
+    """发布快照目录：环境 PINGS2_SNAPSHOT_DIR 优先；缺省
+    <board 上级>/snapshot——与 members.json、stamps 同一上级
+    约定（team-next-task 装机口径：CLI 状态都住在检出上级）。"""
+    env = os.environ.get("PINGS2_SNAPSHOT_DIR")
+    if env:
+        return env
+    return os.path.join(os.path.dirname(board.dir), "snapshot")
+
+
+def load_snapshot(board, member, now):
+    """读发布快照（world.json＋inbox/<成员>.json）。
+
+    两份同属一轮发布（generated_at 必须一致）、形状齐全、且
+    年龄在 SNAPSHOT_MAX_AGE_SEC 内才用；缺失、坏 JSON、形状
+    不对、两份不同轮、过期、时刻在未来（两机时钟不一致、
+    新鲜无从证明），一律返回 None——调用方回退 live 采集，
+    宁可慢，不吃陈旧或半份快照。
+    返回 (world, inbox, age_sec)。"""
+    d = snapshot_dir(board)
+    try:
+        with open(os.path.join(d, "world.json"),
+                  encoding="utf-8") as f:
+            world = json.load(f)
+        with open(os.path.join(d, "inbox", f"{member}.json"),
+                  encoding="utf-8") as f:
+            inbox = json.load(f)
+    except (OSError, ValueError):
+        return None
+    gen = world.get("generated_at")
+    if not isinstance(gen, int) or inbox.get("generated_at") != gen:
+        return None
+    age = now - gen
+    if age < 0 or age > SNAPSHOT_MAX_AGE_SEC:
+        return None
+    if not isinstance(world.get("obligations"), dict) \
+            or not isinstance(world.get("findings"), list) \
+            or not isinstance(inbox.get("obligations"), list) \
+            or not isinstance(inbox.get("available"), list):
+        return None
+    return world, inbox, age
+
+
+def _named_ob_lines(obs, by_id):
+    """指名义务 -> 简报行（四种义务的格式一处实现，live 派生
+    与快照派生共用，两条路径只差义务来源）。"""
+    lines = []
+    for ob in obs:
         if ob["kind"] == "work":
             row = by_id.get(ob["row"]) or {}
             line = _row_line(row) if row else f"#{ob['row']}"
@@ -616,6 +659,52 @@ def cmd_next(pos, flags, ctx):
             lines.append(f"{ob['ref']} 当前头被 changes，待返工")
         else:
             lines.append(f"{ob['kind']} #{ob.get('row')} {ob.get('ref') or ''}")
+    return lines
+
+
+def _pool_ob_line(ob, by_id):
+    """一条池义务（已按本人过滤）-> 简报行；非 claim/review
+    返回 None。"""
+    if ob["kind"] == "claim":
+        row = by_id.get(ob["row"]) or {}
+        return _row_line(row) if row else f"#{ob['row']}"
+    if ob["kind"] == "review":
+        return (f"{ob['ref']} 待审 approve {ob['approvals']}/"
+                f"{ob['needed']}")
+    return None
+
+
+def cmd_next(pos, flags, ctx):
+    board = ctx.board
+    rows = list(board.rows.values())
+    by_id = {r["id"]: r for r in rows}
+    member = ctx.member
+    lines = []
+
+    # 取数两条路：优先发布快照（publish 集中算一次、成员读
+    # 快照，单轮零 GitHub 扇出——旧系统快的思想）；快照不可用
+    # 才回退 live 现场采集（collect_facts 逐 ref 串行 REST，
+    # 慢但永远新鲜）。派生仍只有 derive 一处：快照里的义务与
+    # findings 就是 publish 跑 derive 的产物，本处不重算。
+    snap = load_snapshot(board, member, ctx.now)
+    if snap is not None:
+        world, inbox, age = snap
+        age_txt = f"{age} 秒前" if age < 60 else f"{age // 60} 分钟前"
+        lines.append(f"数据：发布快照（{age_txt}）")
+        mine = inbox["obligations"]
+        pool_ready = inbox["available"]
+        findings = world["findings"]
+    else:
+        facts = collect_facts(ctx.gh, rows)
+        out = derive.derive(rows, facts, ctx.members, ctx.now,
+                            ctx.config)
+        lines.append("数据：实时采集")
+        mine = out["obligations"].get(member, [])
+        pool_ready = None  # 下方按 live 口径从全量池义务里筛
+        findings = out["findings"]
+
+    lines.append(f"-- 本人活（{member}）--")
+    lines.extend(_named_ob_lines(mine, by_id) or ["（无）"])
 
     lines.append("-- 可认领 --")
     rec = ctx.member_rec()
@@ -623,23 +712,21 @@ def cmd_next(pos, flags, ctx):
         # 在岗过滤只作用于这一段（BUILD 派生裁定 3）：指名义务永不过滤。
         lines.append("（不在岗：静默超阈或额度门外，略）")
     else:
-        shown = 0
-        for ob in out["obligations"].get("pool", []):
-            if ob["kind"] == "claim" and member in ob["claimable_by"]:
-                row = by_id.get(ob["row"]) or {}
-                lines.append(_row_line(row) if row else f"#{ob['row']}")
-                shown += 1
-            elif ob["kind"] == "review" and member in ob["eligible"]:
-                lines.append(
-                    f"{ob['ref']} 待审 approve {ob['approvals']}/"
-                    f"{ob['needed']}")
-                shown += 1
-        if not shown:
-            lines.append("（无）")
+        if pool_ready is None:
+            pool_ready = [
+                ob for ob in out["obligations"].get("pool", [])
+                if (ob["kind"] == "claim"
+                    and member in ob["claimable_by"])
+                or (ob["kind"] == "review"
+                    and member in ob["eligible"])]
+        shown = [ln for ln in
+                 (_pool_ob_line(ob, by_id) for ob in pool_ready)
+                 if ln]
+        lines.extend(shown or ["（无）"])
 
     lines.append("-- findings（与本人相关）--")
     rel = []
-    for f in out["findings"]:
+    for f in findings:
         t = f["target"]
         if t["type"] == "member" and t["id"] == member:
             rel.append(f)

@@ -230,6 +230,122 @@ class NextTest(CliTestBase):
         self.assertIn("在办的活", out)
 
 
+class CountingGh(FakeGh):
+    """计 get_fact/open_prs 调用数的假通道：快照命中时应为 0。"""
+
+    def __init__(self):
+        super().__init__()
+        self.calls = 0
+
+    def get_fact(self, ref):
+        self.calls += 1
+        return super().get_fact(ref)
+
+    def open_prs(self):
+        self.calls += 1
+        return super().open_prs()
+
+
+class NextSnapshotTest(CliTestBase):
+    """next 取数两条路：新鲜快照直读（零 gh 调用）、过期/缺失/
+    两份不同轮一律回退 live。快照写在缺省目录
+    <board 上级>/snapshot，形状与 publish 产出一致。"""
+
+    def setUp(self):
+        super().setUp()
+        self.gh = CountingGh()
+        self.board.add("快照指名活", owner="bai1", ref="ops#9",
+                       now=T0)
+        self.board.add("快照池活", ref="ops#10", now=T0)
+        self.board.add("快照在办活", ref="ops#11", now=T0)
+        self.board.claim(3, "bai1", now=T0)
+        self.snap = os.path.join(
+            os.path.dirname(self.board.dir), "snapshot")
+        self._env = os.environ.get("PINGS2_SNAPSHOT_DIR")
+        os.environ.pop("PINGS2_SNAPSHOT_DIR", None)
+
+    def tearDown(self):
+        if self._env is None:
+            os.environ.pop("PINGS2_SNAPSHOT_DIR", None)
+        else:
+            os.environ["PINGS2_SNAPSHOT_DIR"] = self._env
+
+    def _write_snapshot(self, gen, inbox_gen=None):
+        world = {
+            "generated_at": gen,
+            "obligations": {"bai1": [], "pool": []},
+            "findings": [{
+                "expectation": "lease_expired",
+                "target": {"type": "row", "id": 3},
+                "evidence": "lease_until passed"}],
+            "capacity": {},
+        }
+        inbox = {
+            "member": "bai1",
+            "generated_at": gen if inbox_gen is None else inbox_gen,
+            "obligations": [{
+                "kind": "work", "row": 1, "ref": "ops#9",
+                "blocked_by": []}],
+            "available": [{
+                "kind": "claim", "row": 2, "ref": "ops#10",
+                "claimable_by": ["bai1"]}],
+        }
+        os.makedirs(os.path.join(self.snap, "inbox"),
+                    exist_ok=True)
+        with open(os.path.join(self.snap, "world.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump(world, f)
+        with open(os.path.join(self.snap, "inbox", "bai1.json"),
+                  "w", encoding="utf-8") as f:
+            json.dump(inbox, f)
+
+    def _next(self):
+        return run(self.board, self.gh, self.members,
+                   ["--as", "bai1", "next"], now=T0)
+
+    def test_fresh_snapshot_used_without_gh_calls(self):
+        self._write_snapshot(T0)
+        rc, out = self._next()
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.gh.calls, 0)  # 不调 collect
+        first = out.splitlines()[0]
+        self.assertIn("发布快照", first)     # 简报标注来源
+        self.assertIn("快照指名活", out)     # 指名义务来自 inbox
+        self.assertIn("快照池活", out)       # 可认领来自 inbox
+        self.assertIn("lease_expired", out)  # findings 来自 world
+
+    def test_stale_snapshot_falls_back_to_live(self):
+        self._write_snapshot(T0 - cli.SNAPSHOT_MAX_AGE_SEC - 1)
+        rc, out = self._next()
+        self.assertEqual(rc, 0)
+        self.assertGreater(self.gh.calls, 0)
+        self.assertEqual(out.splitlines()[0], "数据：实时采集")
+
+    def test_missing_snapshot_falls_back_to_live(self):
+        rc, out = self._next()
+        self.assertEqual(rc, 0)
+        self.assertGreater(self.gh.calls, 0)
+        self.assertEqual(out.splitlines()[0], "数据：实时采集")
+
+    def test_mismatched_generations_fall_back_to_live(self):
+        self._write_snapshot(T0, inbox_gen=T0 - 5)
+        rc, out = self._next()
+        self.assertEqual(rc, 0)
+        self.assertGreater(self.gh.calls, 0)
+        self.assertEqual(out.splitlines()[0], "数据：实时采集")
+
+    def test_snapshot_dir_env_override(self):
+        self._write_snapshot(T0)
+        other = os.path.join(
+            os.path.dirname(self.board.dir), "elsewhere")
+        os.rename(self.snap, other)
+        os.environ["PINGS2_SNAPSHOT_DIR"] = other
+        rc, out = self._next()
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.gh.calls, 0)
+        self.assertIn("发布快照", out.splitlines()[0])
+
+
 class IdentityTest(CliTestBase):
     def test_missing_identity_rejected(self):
         rc, _ = run(self.board, self.gh, self.members,
