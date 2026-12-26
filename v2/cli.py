@@ -88,11 +88,11 @@ class GhChannel:
             args += ["--data-file", tmp]
         out = subprocess.run(args, capture_output=True, text=True)
         text = out.stdout or ""
-        if text.startswith("HTTP "):
-            status, _, text = text.partition("\n")
-            if not status.startswith("HTTP 200"):
-                raise CliError(f"gh {method} {path}: {status}")
-        if out.returncode != 0 and not text:
+        status = (out.stderr or "").strip().splitlines()
+        status = status[0] if status else ""
+        if status.startswith("HTTP ") and not status.startswith("HTTP 2"):
+            raise CliError(f"gh {method} {path}: {status}")
+        if out.returncode != 0:
             raise CliError(
                 f"gh {method} {path} 失败: {(out.stderr or '')[:200]}")
         return json.loads(text) if text.strip() else None
