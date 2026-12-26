@@ -486,25 +486,25 @@ class ClaimGateTest(unittest.TestCase):
         self.assertEqual((row["owner"], row["state"], row["gen"]),
                          ("bai13", "doing", 2))
 
-    def test_takeover_by_bai0_rejected_row_untouched(self):
-        # 接管同走认领门：bai0 不认领池任务硬拦同样适用于接管
+    def test_takeover_by_bai0_allowed(self):
+        # 接管同走认领门：bai0 与其余成员同口径，租约过期可接管
         row = mkrow(id=1, owner="bai13", state="doing", gen=2,
                     lease_until=T - 60)
-        with self.assertRaises(team.BusinessError) as cm:
-            self.run_claim([row], dict(QuotaGateTest.UNDER),
-                           me="bai0", takeover=True)
-        self.assertIn("不认领池任务", str(cm.exception))
+        rc, _out = self.run_claim([row], dict(QuotaGateTest.UNDER),
+                                  me="bai0", takeover=True)
+        self.assertEqual(rc, 0)
         self.assertEqual((row["owner"], row["state"], row["gen"]),
-                         ("bai13", "doing", 2))
+                         ("bai0", "doing", 3))
+        self.assertIn("takeover_from=bai13", row["meta"])
 
-    def test_bai0_pool_claim_hard_blocked_named_allowed(self):
-        # ops#361：bai0 认领池行硬拦（额度软档内也拦）、行不被改动；
+    def test_bai0_pool_claim_allowed_named_allowed(self):
+        # bai0 认领池行与其余成员同口径（软档内放行）；
         # 点名行 owner=bai0 照常认领
         row = mkrow(id=1, owner="pool")
-        with self.assertRaises(team.BusinessError) as cm:
-            self.run_claim([row], dict(QuotaGateTest.UNDER), me="bai0")
-        self.assertIn("不认领池任务", str(cm.exception))
-        self.assertEqual((row["owner"], row["state"]), ("pool", "ready"))
+        rc, _out = self.run_claim([row], dict(QuotaGateTest.UNDER),
+                                  me="bai0")
+        self.assertEqual(rc, 0)
+        self.assertEqual((row["owner"], row["state"]), ("bai0", "doing"))
         named = mkrow(id=1, owner="bai0")
         rc, _out = self.run_claim([named], dict(QuotaGateTest.OVER),
                                   me="bai0")
@@ -830,8 +830,8 @@ class ConfirmReviewClaimTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual((row["owner"], row["state"]), ("bai9", "doing"))
 
-    def test_board_claim_expanded_author_first_bai0_refused(self):
-        for me in ("bai1", "bai7", "bai0"):
+    def test_board_claim_expanded_author_first_refused(self):
+        for me in ("bai1", "bai7"):
             with self.assertRaises(team.BusinessError, msg=me):
                 self.run_board_claim(me, T - 1)
 
@@ -853,8 +853,8 @@ class ConfirmReviewClaimTest(unittest.TestCase):
         self.assertEqual((rows[0]["owner"], rows[0]["state"]),
                          ("bai9", "doing"))
 
-    def test_ref_claim_expanded_author_first_bai0_refused(self):
-        for me in ("bai1", "bai7", "bai0"):
+    def test_ref_claim_expanded_author_first_refused(self):
+        for me in ("bai1", "bai7"):
             with self.assertRaises(team.BusinessError, msg=me):
                 self.run_ref_claim(me, T - 1)
 
@@ -1484,11 +1484,11 @@ class PoolSplitTest(unittest.TestCase):
         self.assertEqual(len(ok2), 2)
         self.assertEqual(no2, [])
 
-    def test_bai0_never_in_bai0_queue(self):
+    def test_bai0_in_queue_like_members(self):
         rows = [mkrow(id=1, updated=T - 60)]
         ok, no = team.pool_split(rows, "bai0", self.UNDER, T)
-        self.assertEqual(ok, [])
-        self.assertIn("bai0", no[0][1])
+        self.assertEqual([r["id"] for r in ok], [1])
+        self.assertEqual(no, [])
 
     def test_carried_stock_row_not_claimable(self):
         # 板行 9991：已被聚合行承接的存量归因行移入接不了段

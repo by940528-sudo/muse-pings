@@ -752,17 +752,12 @@ class StampTtlTest(unittest.TestCase):
             teamlib.heartbeat_stale_sec("bai0", slow, NOW), 270 * 60)
 
 class Bai0TierTest(unittest.TestCase):
-    """ops#361 bai0 自动档位：claim 硬拦/点名放行、额度文案、能力位。"""
+    """bai0 特殊档位：额度文案、能力位。"""
 
-    def test_claim_pool_block_bai0_only_pool_rows(self):
-        self.assertIsNotNone(teamlib.claim_pool_block("bai0", "pool"))
-        self.assertIsNone(teamlib.claim_pool_block("bai0", "bai0"))
-        self.assertIsNone(teamlib.claim_pool_block("bai6", "pool"))
-
-    def test_quota_route_no_stop_text_for_bai0(self):
+    def test_quota_route_same_stop_text_for_bai0(self):
         meta = {"used_pct": "99", "reset_at": "2026-12-13 14:35 JST"}
-        self.assertNotIn("停接池行新活",
-                         teamlib.quota_route_text("bai0", meta, NOW))
+        self.assertIn("停接池行新活",
+                      teamlib.quota_route_text("bai0", meta, NOW))
         self.assertIn("停接池行新活",
                       teamlib.quota_route_text("bai6", meta, NOW))
 

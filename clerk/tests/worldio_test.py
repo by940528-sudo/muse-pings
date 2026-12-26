@@ -409,13 +409,13 @@ class FetchFactsTest(unittest.TestCase):
         self.assertFalse(gh.sync._pr_incomplete(closed))
 
     def test_repo_list_derives_from_registry(self):
-        old = schema.REPO_REGISTRY
-        try:
-            schema.REPO_REGISTRY = (("new-repo", "new", "main"),)
-            self.assertEqual(gh.repo_fulls(),
-                             ["by940528-sudo/new-repo"])
-        finally:
-            schema.REPO_REGISTRY = old
+        # reporeg import 时把注册表冻成派生 dict，运行期改
+        # schema.REPO_REGISTRY 不再生效，故以真实注册表断言
+        # 派生等值：注册表增仓而清单写死旧集即在此红。
+        self.assertEqual(
+            gh.repo_fulls(),
+            [f"{schema.ACCOUNT_LOGIN}/{name}"
+             for name, _short, _base in schema.REPO_REGISTRY])
         # 现行注册表全仓都在清单内（含 muse-math，ops#271 教训）
         self.assertIn("by940528-sudo/muse-math", gh.repo_fulls())
 

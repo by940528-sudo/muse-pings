@@ -101,7 +101,8 @@ def merge_excluded_backfill(row, meta, value, error):
 # 只认机读 meta capability=<slug>（valid_capability_slug 单点）。
 CAPABILITY_SUSPECTED_WORDS = (
     "migration", "部署", "デプロイ", "supabase mcp", "mcp",
-    "deploy", "持有者认领", "登录持有者")
+    "deploy", "ログイン済み", "実機確認", "を持つ者のみ",
+    "logged-in", "持有者认领", "登录持有者")
 
 
 def capability_suspected(row):

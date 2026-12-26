@@ -96,6 +96,7 @@ SINGLE_POINTS = {
     "gate_resume_at": "boardactivity.py",  # 门控等待活动钟恢复时刻
     "offline_diff": "boardactivity.py",  # 离线差集五类判读
     "title_ref_mentions": "teamlib.py",  # 标题显式仓引用识别
+    "title_gate_errors": "teamlib.py",  # 标题门控与机读门控一致性判据
     "fix_inflight_suppression": "boardactivity.py",  # 归因修复在办抑制判据
     "derived_closure_owner": "boardactivity.py",  # 派生收口行落点判据
     "dispatch_protection_lapsed": "boardactivity.py",  # 派单保护提前失效判据（by940528-sudo/muse-ops#1077）
@@ -108,6 +109,7 @@ SINGLE_POINTS = {
     "quota_exhausted": "rules/quota.py",  # 周用量硬耗尽判据
     "bai0_user_facing_pending": "boardactivity.py",  # bai0 用户面 relay-pending 判据
     "silence_chain_covered": "boardactivity.py",  # 静默链覆盖判据
+    "capability_title_gate_errors": "boardactivity.py",  # 能力限定标题一致性判据
     "capability_gate_pending": "boardactivity.py",  # 能力门 confirmed 阻塞判据
     "valid_capability_slug": "boardactivity.py",  # 能力门 slug 判读单点
     "merge_excluded_backfill": "poolqueue.py",  # excluded 只增不减补登判读
